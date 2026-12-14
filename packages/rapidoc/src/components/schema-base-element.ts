@@ -213,17 +213,19 @@ export default class SchemaBaseElement extends LitElement {
     return false;
   }
 
-  // Ends with the space before the name, so rows without the icon have no whitespace node there
+  // Ends with the space before the name, so rows without the icon have no whitespace node there.
+  // The space is an expression because the build's HTML minifier trims whitespace at the edges of a template.
   renderDeprecatedIcon(node) {
     return node?.deprecated
       ? html`<svg viewBox="0 0 10 10" width="10" height="10" style="stroke:var(--destructive); margin-right:-6px">
           <path d="M2 2L8 8M2 8L8 2" />
-        </svg> `
+        </svg>${" "}`
       : "";
   }
 
+  // The leading space is an expression because the build's HTML minifier trims whitespace at the edges of a template
   getReadWriteBadge(node) {
-    return node?.readOnly ? html` 🆁` : node?.writeOnly ? html` 🆆` : "";
+    return node?.readOnly ? html`${" "}🆁` : node?.writeOnly ? html`${" "}🆆` : "";
   }
 
   getReadWriteTip(node) {
