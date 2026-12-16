@@ -26,6 +26,7 @@ The command comes from the npm package `@rapidoc/cli`. In a project that has it 
 | `pdf <spec>` | Writes the API reference of a spec as a PDF; `--api <id>` takes an API of the portal ([every option](https://rapidocui.com/docs/cli/pdf/)). Needs `rapipdf`. |
 | `mcp export <spec>` | Writes an MCP server project for the spec ([MCP server](/docs/tools/mcp-server/#from-the-command-line), [every option](https://rapidocui.com/docs/cli/mcp/)). |
 | `mcp serve <spec>` | Runs that MCP server over stdio, without writing files. |
+| `flow run [arazzo files]` | Runs Arazzo workflows against an API as tests, for CI; without files, the `workflows:` of the portal config ([Running in CI](https://flow.rapidocui.com/docs/ci/)). |
 | `migrate [dir] [--from <src>]` | Writes `rapidoc.config.yaml` from a `zudoku` or `redocly` project in `dir` (found in the folder when `--from` is left out). An existing `rapidoc.config.yaml` is replaced only with `--force`, or after asking in a terminal. |
 | `doctor [dir]` | Checks Node, the packages' versions, the portal config and the browser bundle; `--format json` for bug reports. |
 | `completion <zsh \| bash \| fish>` | Prints a completion script for the shell ([Shell completion](https://rapidocui.com/docs/cli/reference/#shell-completion)). |

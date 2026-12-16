@@ -109,6 +109,7 @@ navigation:
       - { slug: reference, label: API Reference }
       - { slug: pairing, label: "Pairing with <rapi-doc>" }
       - { slug: running, label: Running Workflows }
+      - { slug: ci, label: Running in CI }
       - { slug: extensions, label: Arazzo Extensions }
       - { slug: styling, label: "Slots & Styling" }
 docs:

@@ -1,0 +1,368 @@
+import { UsageError } from "../lib/errors.js";
+import { closest } from "../lib/suggest.js";
+import { createMasker } from "./mask.js";
+import { coerceInputs, credentialEnv } from "./options.js";
+
+/*
+ * Runs the workflows of loaded Arazzo files (load.js) with @rapidoc/mcp's workflow runtime, the same
+ * one <rapi-flow>'s run panel uses, and collects what happened as the JSON report (reportVersion 1).
+ * Timing comes from the runtime's onStepStart and onStep hooks; the request timeout and the run timeout
+ * from a wrapped fetch, so the runtime itself is unchanged.
+ *
+ * Results: a workflow "passed", "failed" (a step's criterion, or the HTTP status of a step without
+ * criteria), was "skipped" (a dependsOn workflow didn't pass), or is an "error": it couldn't run (the
+ * runtime can't run it, an input is missing, the run timed out). A file that can't be loaded is an error.
+ */
+
+export const REPORT_VERSION = 1;
+
+/** "workflow X is left out of the MCP export: why" → [X, why] */
+function problemOf(message) {
+  const match = /^workflow (\S+) is left out of the MCP export: (.*)$/s.exec(message);
+  return match ? [match[1], match[2]] : null;
+}
+
+/** The dependsOn ids of a workflow; an entry that names another document can't run here. */
+function dependencies(workflow) {
+  const plain = [];
+  const external = [];
+  for (const entry of workflow.dependsOn || []) {
+    if (typeof entry !== "string") continue;
+    if (entry.startsWith("$")) external.push(entry);
+    else plain.push(entry);
+  }
+  return { plain, external };
+}
+
+/** The workflows of one file to run, dependencies first, in the document's order otherwise. */
+function selectWorkflows(arazzo, { workflows: only, skip }) {
+  const all = (arazzo.workflows || []).filter((w) => w?.workflowId);
+  const byId = new Map(all.map((w) => [w.workflowId, w]));
+  const wanted = all.filter((w) =>
+    only.length ? only.includes(w.workflowId) : !skip.includes(w.workflowId),
+  );
+  const ordered = [];
+  const seen = new Set();
+  const visit = (workflow, chain) => {
+    if (seen.has(workflow.workflowId) || chain.has(workflow.workflowId)) return;
+    chain.add(workflow.workflowId);
+    for (const id of dependencies(workflow).plain) if (byId.has(id)) visit(byId.get(id), chain);
+    chain.delete(workflow.workflowId);
+    seen.add(workflow.workflowId);
+    ordered.push(workflow);
+  };
+  for (const workflow of wanted) visit(workflow, new Set());
+  return ordered;
+}
+
+/** Checks --workflow and --skip name workflows that exist in the files loaded. */
+function checkSelection(targets, options) {
+  const ids = new Set(
+    targets.flatMap((t) => (t.arazzo?.workflows || []).map((w) => w?.workflowId).filter(Boolean)),
+  );
+  const unreadable = targets.some((t) => !t.arazzo);
+  for (const [flag, list] of [
+    ["--workflow", options.workflows],
+    ["--skip", options.skip],
+  ]) {
+    for (const id of list) {
+      if (ids.has(id) || unreadable) continue;
+      const suggestion = closest(id, [...ids]);
+      throw new UsageError(
+        `${flag} ${id}: no such workflow in the files run.${suggestion ? ` Did you mean ${suggestion}?` : ""}`,
+        { command: "flow" },
+      );
+    }
+  }
+}
+
+/** fetch with the request timeout, stopped with the whole run when the run timeout passes. */
+function timedFetch(options, runSignal) {
+  return async (url, init = {}) => {
+    const signal = AbortSignal.any([AbortSignal.timeout(options.requestTimeout), runSignal]);
+    try {
+      return await fetch(url, { ...init, signal });
+    } catch (err) {
+      if (runSignal.aborted)
+        throw new Error(`the run took longer than ${options.runTimeout} ms (--run-timeout)`);
+      if (err?.name === "TimeoutError")
+        throw new Error(`no response within ${options.requestTimeout} ms (--request-timeout)`);
+      throw err;
+    }
+  };
+}
+
+/** Builds each loadable file's manifest and runtime; a file that fails gets `error`. */
+async function prepare(targets, options, env) {
+  const mcp = await import("@rapidoc/mcp");
+  const prepared = [];
+  for (const target of targets) {
+    if (target.error) {
+      prepared.push({ target, error: target.error });
+      continue;
+    }
+    const [first, ...rest] = target.sources;
+    const problems = new Map();
+    let manifest;
+    try {
+      manifest = mcp.buildMcpManifest(first.spec, {
+        arazzo: target.arazzo,
+        sourceName: first.name,
+        sources: Object.fromEntries(rest.map((s) => [s.name, s.spec])),
+        ...(/^https?:/i.test(first.location) && { specUrl: first.location }),
+        sourceUrls: Object.fromEntries(
+          rest.filter((s) => /^https?:/i.test(s.location)).map((s) => [s.name, s.location]),
+        ),
+        includeOperations: false,
+        onProblem: (p) => {
+          const parsed = problemOf(p.message);
+          if (parsed) problems.set(parsed[0], parsed[1]);
+        },
+      });
+    } catch (err) {
+      prepared.push({ target, error: `${target.file}: ${err.message}` });
+      continue;
+    }
+    const baseUrls = {};
+    for (const name of Object.keys(manifest.sources || {}))
+      if (options.servers[name]) baseUrls[name] = options.servers[name];
+    const missing = mcp.sourcesWithoutBaseUrl(manifest, baseUrls);
+    if (missing.length) {
+      prepared.push({
+        target,
+        error: `no server for ${missing.map((n) => `"${n}"`).join(", ")}: its OpenAPI document names no absolute server URL. Pass ${missing.map((n) => `--server ${n}=<url>`).join(" ")}`,
+      });
+      continue;
+    }
+    const credentials = mcp.credentialsFromEnv(manifest, credentialEnv(env));
+    prepared.push({ target, manifest, problems, baseUrls, credentials });
+  }
+  return prepared;
+}
+
+/**
+ * Warnings about credentials: a RAPIDOC_FLOW_AUTH_* variable that no security scheme reads (a typo, a
+ * scheme id spelled as written rather than in UPPER_SNAKE), and files whose API has security schemes
+ * when no variable gives them a credential.
+ */
+function credentialWarnings(prepared, env, mcp) {
+  const warnings = [];
+  const known = new Set();
+  for (const p of prepared) {
+    if (!p.manifest) continue;
+    const names = Object.values(mcp.credentialEnvNames(p.manifest))
+      .flat()
+      .map((name) => name.replace(/^MCP_AUTH_/, "RAPIDOC_FLOW_AUTH_"));
+    for (const name of names) known.add(name);
+    if (names.length && !Object.keys(p.credentials).length)
+      warnings.push(`${p.target.file}: no credentials set; its API reads ${names.join(", ")}`);
+  }
+  for (const key of Object.keys(env)) {
+    if (!key.startsWith("RAPIDOC_FLOW_AUTH_") || known.has(key) || !known.size) continue;
+    const suggestion = closest(key, [...known]);
+    warnings.push(
+      `${key} is read by no security scheme of the APIs run.${suggestion ? ` Did you mean ${suggestion}?` : ""}`,
+    );
+  }
+  return warnings;
+}
+
+/**
+ * @param {import("./load.js").FlowTarget[]} targets
+ * @param {ReturnType<import("./options.js").readRunOptions>} options
+ * @param {object} [reporter] terminal callbacks: fileError, workflowStart, step, workflowEnd
+ * @param {object} [env]
+ * @returns {Promise<object>} the report
+ */
+export async function runFlows(targets, options, reporter = {}, env = process.env) {
+  checkSelection(targets, options);
+  const mcp = await import("@rapidoc/mcp");
+  const { createMcpRuntime } = mcp;
+  const pkg = (await import("../../package.json", { with: { type: "json" } })).default;
+  const started = Date.now();
+  const prepared = await prepare(targets, options, env);
+
+  for (const text of credentialWarnings(prepared, env, mcp)) reporter.warning?.(text);
+
+  const masker = createMasker({
+    manifests: prepared.filter((p) => p.manifest).map((p) => p.manifest),
+    credentials: Object.assign({}, ...prepared.map((p) => p.credentials || {})),
+    enabled: options.maskSecrets,
+  });
+  const servers = {};
+  for (const p of prepared) {
+    for (const [name, source] of Object.entries(p.manifest?.sources || {}))
+      servers[name] ??= p.baseUrls[name] || source.baseUrl;
+  }
+
+  const run = new AbortController();
+  const timer = setTimeout(() => run.abort(), options.runTimeout);
+  timer.unref?.();
+  const fetchImpl = timedFetch(options, run.signal);
+
+  const files = [];
+  try {
+    for (const p of prepared) {
+      const file = { file: p.target.file, workflows: [] };
+      files.push(file);
+      if (p.error) {
+        file.error = p.error;
+        reporter.fileError?.(file);
+        continue;
+      }
+      const runtime = createMcpRuntime(p.manifest, {
+        credentials: p.credentials,
+        baseUrls: p.baseUrls,
+        externalHosts: ["*"],
+        fetch: fetchImpl,
+      });
+      const results = new Map();
+      for (const workflow of selectWorkflows(p.target.arazzo, options)) {
+        const entry = await runOne({
+          workflow,
+          file,
+          prepared: p,
+          runtime,
+          options,
+          masker,
+          results,
+          signal: run.signal,
+          reporter,
+        });
+        results.set(workflow.workflowId, entry.result);
+        file.workflows.push(entry);
+        reporter.workflowEnd?.(entry, file);
+      }
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const all = files.flatMap((f) => f.workflows);
+  const count = (result) => all.filter((w) => w.result === result).length;
+  const totals = {
+    workflows: all.length,
+    passed: count("passed"),
+    failed: count("failed"),
+    errors: count("error") + files.filter((f) => f.error).length,
+    skipped: count("skipped"),
+  };
+  return {
+    reportVersion: REPORT_VERSION,
+    tool: { name: "@rapidoc/cli", version: pkg.version },
+    startedAt: new Date(started).toISOString(),
+    durationMs: Date.now() - started,
+    result: totals.errors ? "error" : totals.failed ? "failed" : "passed",
+    totals,
+    servers: masker.deep(servers),
+    files,
+  };
+}
+
+async function runOne({
+  workflow,
+  file,
+  prepared,
+  runtime,
+  options,
+  masker,
+  results,
+  signal,
+  reporter,
+}) {
+  const { manifest, problems } = prepared;
+  const id = workflow.workflowId;
+  const compiled = manifest.workflows?.[id];
+  const schema = compiled?.inputs || {};
+  const inputs = coerceInputs(schema, options.inputs);
+  masker.addSecretInputs(schema, inputs);
+  const entry = {
+    workflowId: id,
+    result: "passed",
+    inputs: masker.inputs(schema, inputs),
+    outputs: null,
+    startedAt: new Date().toISOString(),
+    durationMs: 0,
+    steps: [],
+  };
+  const stop = (result, reason) => {
+    entry.result = result;
+    entry.error = reason;
+    return entry;
+  };
+
+  const deps = dependencies(workflow);
+  if (deps.external.length)
+    return stop(
+      "error",
+      `dependsOn ${deps.external.join(", ")}: another document's workflows can't run here`,
+    );
+  const notPassed = deps.plain.filter((d) => results.has(d) && results.get(d) !== "passed");
+  if (notPassed.length)
+    return stop("skipped", `dependsOn ${notPassed.join(", ")}, which did not pass`);
+  if (problems.has(id)) return stop("error", `can't run: ${problems.get(id)}`);
+  const tool = manifest.tools.find((t) => t.workflow === id);
+  if (!tool) return stop("error", "can't run: not in the compiled workflows");
+  if (signal.aborted)
+    return stop("error", `the run took longer than ${options.runTimeout} ms (--run-timeout)`);
+
+  reporter.workflowStart?.(entry, file);
+  const rawSteps = new Map((workflow.steps || []).map((s) => [s.stepId, s]));
+  const compiledSteps = new Map((compiled.steps || []).map((s) => [s.stepId, s]));
+  let stepStarted = Date.now();
+  const began = Date.now();
+  const result = await runtime.callTool(tool.name, inputs, {
+    signal,
+    maxStepRuns: options.maxSteps,
+    onStepStart: () => {
+      stepStarted = Date.now();
+    },
+    onStep: (e) => {
+      const op = compiledSteps.get(e.stepId)?.operation || {};
+      const raw = rawSteps.get(e.stepId) || {};
+      const passed = e.outcome === "success";
+      const step = {
+        stepId: e.stepId,
+        attempt: e.attempt,
+        result: passed ? "passed" : "failed",
+        operation: {
+          source: op.source,
+          ...(raw.operationId && { operationId: raw.operationId }),
+          method: op.method,
+          ...(op.url ? { url: op.url } : { path: op.path }),
+        },
+        startedAt: new Date(stepStarted).toISOString(),
+        durationMs: Date.now() - stepStarted,
+        status: e.response?.status ?? null,
+        checks: [
+          {
+            check: "SUCCESS_CRITERIA_CHECK",
+            passed,
+            severity: "error",
+            ...(!passed && { message: masker.text(e.failedCriterion || "failed") }),
+          },
+        ],
+        outputs: e.outputs === undefined ? null : masker.deep(e.outputs),
+        action: e.action || null,
+        request: masker.request(e.request) || null,
+        response: masker.response(e.response) || null,
+      };
+      entry.steps.push(step);
+      reporter.step?.(step, entry);
+    },
+  });
+  entry.durationMs = Date.now() - began;
+  // A run that timed out says nothing about the API: the test setup has to change
+  if (signal.aborted)
+    return stop("error", `the run took longer than ${options.runTimeout} ms (--run-timeout)`);
+  if (result.isError) {
+    const message = masker
+      .text(result.content?.[0]?.text || "failed")
+      .split("\n")[0]
+      .replace(/^Workflow \S+ failed /, "");
+    // Nothing was sent: an input is missing, or the run was stopped before the first step
+    return stop(entry.steps.length ? "failed" : "error", message);
+  }
+  entry.outputs = masker.deep(result.structuredContent ?? null);
+  return entry;
+}

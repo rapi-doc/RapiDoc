@@ -1,0 +1,165 @@
+import { UsageError } from "../lib/errors.js";
+
+/*
+ * The command line of `rapidoc flow run` and its environment variables: each option can also come from
+ * RAPIDOC_FLOW_<NAME> (an option given wins). Lists in a variable are comma-separated; --input and
+ * RAPIDOC_FLOW_INPUT also take a JSON object, for nested values.
+ */
+
+const COMMAND = "flow";
+
+/** The value of an option, else its environment variable, else undefined. */
+function fromEnv(values, name, env) {
+  if (values[name] !== undefined) return values[name];
+  const variable = `RAPIDOC_FLOW_${name.toUpperCase().replace(/-/g, "_")}`;
+  const raw = env[variable];
+  return raw === undefined || raw === "" ? undefined : raw;
+}
+
+/** A repeatable option as a list: the option's values, else the variable split on commas. */
+function list(values, name, env) {
+  const value = fromEnv(values, name, env);
+  if (value === undefined) return [];
+  if (Array.isArray(value)) return value;
+  return splitList(value);
+}
+
+/** `a=1,b=2` → ["a=1", "b=2"]; a JSON object stays whole. */
+function splitList(text) {
+  const trimmed = text.trim();
+  if (trimmed.startsWith("{")) return [trimmed];
+  return trimmed
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function positiveInt(values, name, env, fallback) {
+  const value = fromEnv(values, name, env);
+  if (value === undefined) return fallback;
+  const number = Number(value);
+  if (!Number.isInteger(number) || number <= 0)
+    throw new UsageError(`--${name} needs a whole number above 0, got "${value}"`, {
+      command: COMMAND,
+    });
+  return number;
+}
+
+/**
+ * Inputs from `--input key=value` (repeatable) or `--input '{"key": …}'`. Values from `key=value` stay
+ * strings here; coerceInputs turns them into each workflow's input types.
+ * @returns {{ values: Record<string, unknown>, typed: Set<string> }} typed: keys that came from JSON
+ */
+export function parseInputs(entries) {
+  const values = {};
+  const typed = new Set();
+  for (const entry of entries) {
+    const text = String(entry).trim();
+    if (text.startsWith("{")) {
+      let object;
+      try {
+        object = JSON.parse(text);
+      } catch (err) {
+        throw new UsageError(`--input: not valid JSON: ${err.message}`, { command: COMMAND });
+      }
+      if (!object || typeof object !== "object" || Array.isArray(object))
+        throw new UsageError("--input: JSON must be an object of inputs", { command: COMMAND });
+      for (const [key, value] of Object.entries(object)) {
+        values[key] = value;
+        typed.add(key);
+      }
+      continue;
+    }
+    const at = text.indexOf("=");
+    if (at <= 0)
+      throw new UsageError(`--input takes key=value or a JSON object, got "${text}"`, {
+        command: COMMAND,
+      });
+    const key = text.slice(0, at).trim();
+    values[key] = text.slice(at + 1);
+    typed.delete(key);
+  }
+  return { values, typed };
+}
+
+/** `--server name=url` (repeatable) → { name: url }. */
+export function parseServers(entries) {
+  const servers = {};
+  for (const entry of entries) {
+    const text = String(entry).trim();
+    const at = text.indexOf("=");
+    const name = at > 0 ? text.slice(0, at).trim() : "";
+    const url = at > 0 ? text.slice(at + 1).trim() : "";
+    if (!name || !/^https?:\/\//i.test(url))
+      throw new UsageError(
+        `--server takes <source>=<http(s) URL>, the name of a source description and where its API is, got "${text}"`,
+        { command: COMMAND },
+      );
+    servers[name] = url;
+  }
+  return servers;
+}
+
+/**
+ * A workflow's inputs: the given values that it declares, converted to the types of its inputs
+ * schema (a key=value value is a string: "3" for an integer input becomes 3).
+ */
+export function coerceInputs(schema, inputs) {
+  const properties = schema?.properties || {};
+  const result = {};
+  for (const [name, raw] of Object.entries(inputs.values)) {
+    if (!(name in properties)) continue;
+    if (inputs.typed.has(name) || typeof raw !== "string") {
+      result[name] = raw;
+      continue;
+    }
+    const type = [properties[name]?.type].flat()[0];
+    if (type === "integer" || type === "number") {
+      const number = Number(raw);
+      result[name] = raw.trim() !== "" && Number.isFinite(number) ? number : raw;
+    } else if (type === "boolean") {
+      result[name] = raw === "true" ? true : raw === "false" ? false : raw;
+    } else if (type === "object" || type === "array") {
+      try {
+        result[name] = JSON.parse(raw);
+      } catch {
+        result[name] = raw;
+      }
+    } else result[name] = raw;
+  }
+  return result;
+}
+
+/** Everything `flow run` needs from its options and the environment, checked. */
+export function readRunOptions(values, env = process.env) {
+  const workflows = list(values, "workflow", env);
+  const skip = list(values, "skip", env);
+  if (workflows.length && skip.length)
+    throw new UsageError("--workflow and --skip can't be used together", { command: COMMAND });
+  return {
+    workflows,
+    skip,
+    inputs: parseInputs(list(values, "input", env)),
+    servers: parseServers(list(values, "server", env)),
+    maxSteps: positiveInt(values, "max-steps", env, 2000),
+    requestTimeout: positiveInt(values, "request-timeout", env, 40_000),
+    runTimeout: positiveInt(values, "run-timeout", env, 3_600_000),
+    jsonOutput: fromEnv(values, "json-output", env),
+    verbose: Boolean(values.verbose),
+    maskSecrets: values["secrets-masking"] !== false,
+  };
+}
+
+/**
+ * Credentials for `@rapidoc/mcp`'s credentialsFromEnv, which reads MCP_AUTH_<SCHEME>: the same
+ * variables under RAPIDOC_FLOW_AUTH_<SCHEME>, and only those (an MCP server's variables in the same
+ * environment are not picked up by a test run).
+ */
+export function credentialEnv(env = process.env) {
+  const mapped = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (key.startsWith("RAPIDOC_FLOW_AUTH_"))
+      mapped[`MCP_AUTH_${key.slice("RAPIDOC_FLOW_AUTH_".length)}`] = value;
+  }
+  return mapped;
+}

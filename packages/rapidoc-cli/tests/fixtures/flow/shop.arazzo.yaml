@@ -1,0 +1,56 @@
+arazzo: 1.0.1
+info:
+  title: Shop
+  version: 1.0.0
+sourceDescriptions:
+  - name: shop
+    url: ./api.yaml
+    type: openapi
+workflows:
+  - workflowId: readItem
+    inputs:
+      type: object
+      properties:
+        id:
+          type: integer
+          default: 1
+        pin:
+          type: string
+          format: password
+    steps:
+      - stepId: getItem
+        operationId: getItem
+        parameters:
+          - name: id
+            in: path
+            value: $inputs.id
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          name: $response.body#/name
+    outputs:
+      name: $steps.getItem.outputs.name
+  - workflowId: missingItem
+    steps:
+      - stepId: getMissing
+        operationId: getItem
+        parameters:
+          - name: id
+            in: path
+            value: 404
+        successCriteria:
+          - condition: $statusCode == 200
+  - workflowId: afterMissing
+    dependsOn:
+      - missingItem
+    steps:
+      - stepId: getAgain
+        operationId: getItem
+        parameters:
+          - name: id
+            in: path
+            value: 1
+  - workflowId: slowCall
+    steps:
+      - stepId: callSlow
+        operationId: slow

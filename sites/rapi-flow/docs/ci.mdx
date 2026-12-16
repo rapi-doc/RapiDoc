@@ -1,0 +1,105 @@
+---
+title: Running in CI
+description: Run Arazzo workflows as API tests from the command line with rapidoc flow run, in any CI system, against a real API or rapidoc mock.
+---
+
+`rapidoc flow run` runs the workflows of Arazzo files against an API and exits with a code a CI job can act on. It uses the same runner as the run panel of `<rapi-flow>`, so a workflow behaves the same in the page and in CI.
+
+```bash
+npx @rapidoc/cli flow run checkout.arazzo.yaml --server api=https://staging.example.com
+```
+
+Without files, in a portal folder, it runs the `workflows:` listed in `rapidoc.config.yaml`, and each source description is read from the portal API it maps to.
+
+## Where requests go
+
+Each source description's requests go to the first server of its OpenAPI document. `--server <source>=<url>` sends them somewhere else, such as a staging API or a mock:
+
+```bash
+rapidoc mock &
+rapidoc flow run --server shipments=http://localhost:4010/shipments
+```
+
+A spec with no absolute server URL needs `--server` for its source. Without it, the run stops with exit code 3 and names the option to pass.
+
+## Credentials
+
+Credentials come only from environment variables, so they stay out of CI logs and shell history. Each security scheme reads `RAPIDOC_FLOW_AUTH_<SCHEME>`, with the scheme's id in upper snake case. For example, `BearerAuth` reads `RAPIDOC_FLOW_AUTH_BEARER_AUTH`, and HTTP Basic reads `_USERNAME` and `_PASSWORD`. When no credential is set, the run names the variables its APIs read, and it points out a `RAPIDOC_FLOW_AUTH_` variable that no scheme reads.
+
+A workflow can also log in in a step of its own and pass the token to later steps with [`x-security`](/docs/extensions/).
+
+## Options
+
+| Option | Meaning |
+| :--- | :--- |
+| `-w, --workflow <id>` | Run only this workflow (repeatable). The workflows in its `dependsOn` run first. |
+| `-s, --skip <id>` | Don't run this workflow (repeatable). Not with `--workflow`. |
+| `--input <key=value>` | A workflow input (repeatable), converted to the input's type, or a JSON object of inputs. |
+| `--server <source=url>` | Where a source description's API is (repeatable). |
+| `--json-output <file>` | Write the JSON report to this file. |
+| `--max-steps <n>` | Steps a workflow may take, retries and gotos included. Default 2000. |
+| `--request-timeout <ms>` | How long one request may take. Default 40000. |
+| `--run-timeout <ms>` | How long the whole run may take. Default 3600000. |
+| `--no-secrets-masking` | Show credentials and secret inputs in the output and the report. |
+| `-v, --verbose` | Print every request and response. |
+
+Every option can also be set as an environment variable: `RAPIDOC_FLOW_SERVER`, `RAPIDOC_FLOW_INPUT`, `RAPIDOC_FLOW_WORKFLOW` and so on. Lists are comma-separated. An option given on the command line wins.
+
+## Results and exit codes
+
+| Code | Meaning |
+| :--- | :--- |
+| 0 | Every workflow passed. |
+| 1 | A workflow failed: a step's success criteria, or the HTTP status of a step without criteria. A workflow whose `dependsOn` failed is skipped. |
+| 2 | A wrong command line, such as an unknown option or a workflow that isn't in the files. |
+| 3 | Something could not run: a file or spec that can't be read, a missing server or input, a workflow that uses what the runner doesn't support yet, or the run timeout. |
+
+Code 3 wins over 1, because a broken test setup says nothing about the API.
+
+## Secrets in the output
+
+The terminal and the report never show `Authorization`, `Cookie` or `Set-Cookie` headers, the header or query parameter of an `apiKey` scheme, a credential value anywhere it appears (a token echoed in a response body, say), or inputs with `format: password` or `writeOnly: true`. Each is replaced with `********`.
+
+## The JSON report
+
+`--json-output` writes one file per run. Its `reportVersion` is 1.
+
+```json
+{
+  "reportVersion": 1,
+  "result": "failed",
+  "totals": { "workflows": 2, "passed": 1, "failed": 1, "errors": 0, "skipped": 0 },
+  "servers": { "shipments": "http://localhost:4010/shipments" },
+  "files": [{
+    "file": "workflows/ship-a-parcel.arazzo.yaml",
+    "workflows": [{
+      "workflowId": "shipParcel",
+      "result": "failed",
+      "error": "at step book: $statusCode == 201",
+      "inputs": { "weight": 2 },
+      "outputs": null,
+      "steps": [{
+        "stepId": "book", "attempt": 1, "result": "failed",
+        "operation": { "source": "shipments", "operationId": "createShipment", "method": "POST", "path": "/shipments" },
+        "durationMs": 11, "status": 401,
+        "checks": [{ "check": "SUCCESS_CRITERIA_CHECK", "passed": false, "severity": "error", "message": "$statusCode == 201" }],
+        "request": { "method": "POST", "url": "…", "headers": { "Authorization": "********" } },
+        "response": { "status": 401, "headers": { }, "body": { } }
+      }]
+    }]
+  }]
+}
+```
+
+There is one step entry for each attempt, so retries show. A workflow's `result` is `passed`, `failed`, `skipped` or `error`.
+
+## GitHub Actions
+
+```yaml
+- run: npx @rapidoc/cli flow run --server api=${{ vars.STAGING_URL }} --json-output flow-results/report.json
+  env:
+    RAPIDOC_FLOW_AUTH_BEARER_AUTH: ${{ secrets.STAGING_TOKEN }}
+- uses: actions/upload-artifact@v4
+  if: always()
+  with: { name: flow-results, path: flow-results }
+```
