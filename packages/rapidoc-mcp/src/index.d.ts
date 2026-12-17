@@ -237,6 +237,50 @@ export interface McpRunHooks {
   beforeRequest?: (ctx: McpBeforeRequestContext) => void | boolean | Promise<void | boolean>;
   /** After each response and its success criteria. Gets copies: it can't change the result. */
   afterResponse?: (ctx: McpAfterResponseContext) => void | Promise<void>;
+  /**
+   * A security scheme's credentials, asked for the first time a step needs them and again after
+   * a 401 (then the request is sent once more). Nothing returned: the runtime's own credential.
+   * Not called for a step with `x-security`.
+   */
+  authenticate?: (
+    info: McpAuthenticateInfo,
+  ) => McpAuthenticateResult | undefined | Promise<McpAuthenticateResult | undefined>;
+  /** What authenticate returned, by scheme id: share one Map across a run's workflows. */
+  authCache?: Map<string, unknown>;
+  /**
+   * Checks of each response, after the success criteria: one with severity "error" that didn't
+   * pass fails the step. `rapidoc flow run` checks status code, content type, headers and schema.
+   */
+  checkResponse?: (ctx: {
+    workflowId: string;
+    stepId: string;
+    attempt: number;
+    operation: McpOperation;
+    request: { url: string; method: string; headers: Record<string, string>; body?: unknown };
+    response: { status: number; headers: Record<string, string>; body: unknown };
+  }) => McpCheck[] | Promise<McpCheck[]>;
+  /** The workflows run so far, by id, which `$workflows.<id>` reads; each finished one adds itself. */
+  workflows?: Record<string, { inputs: Record<string, unknown>; outputs: Record<string, unknown> }>;
+}
+
+export interface McpAuthenticateInfo {
+  schemeId: string;
+  /** The security scheme, as the manifest's source has it. */
+  scheme: object;
+  source: string;
+  workflowId: string;
+  reason: "start" | "unauthorized";
+}
+
+/** What authenticate returns: a credential, `{ apiKey }`, or `{ accessToken }`. */
+export type McpAuthenticateResult = McpCredential | { apiKey: string } | { accessToken: string };
+
+export interface McpCheck {
+  /** STATUS_CODE_CHECK, CONTENT_TYPE_CHECK, RESPONSE_HEADER_CHECK, SCHEMA_CHECK, … */
+  check: string;
+  passed: boolean;
+  severity: "error" | "warn";
+  message?: string;
 }
 
 export interface McpBeforeRequestContext {
@@ -255,6 +299,7 @@ export interface McpAfterResponseContext extends McpBeforeRequestContext {
   outcome: "success" | "failure";
   failedCriterion?: string;
   outputs?: Record<string, unknown>;
+  checks: McpCheck[];
 }
 
 /** What a workflow run reports after each step. */
@@ -268,6 +313,11 @@ export interface McpStepEvent {
   outputs?: Record<string, unknown>;
   failedCriterion?: string;
   action: { type: string; name: string; stepId?: string } | null;
+  checks: McpCheck[];
+  /** A step that calls another workflow: that workflow's id. */
+  workflow?: string;
+  /** A step of a workflow that a step called. */
+  calledFrom?: { workflowId: string; stepId: string };
 }
 
 export interface McpContent {

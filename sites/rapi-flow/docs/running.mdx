@@ -51,15 +51,17 @@ With `server-is-mock="true"`, the same **Mock Response Status** table works here
 | Arazzo feature | Runs |
 | :--- | :--- |
 | `inputs`, `outputs`, step `outputs` | Yes |
-| `$inputs`, `$steps.<id>.outputs`, `$response.body#/pointer`, `$response.header`, `$statusCode` | Yes |
+| `$inputs`, `$steps.<id>.outputs`, `$workflows.<id>.outputs`, `$response.body#/pointer`, `$response.header`, `$statusCode` | Yes |
 | `successCriteria` with simple conditions (`==`, `!=`, `<`, `>`, `&&`, `||`) | Yes |
+| `regex` criteria, and `jsonpath` criteria with an RFC 9535 query (`$.items[?@.price < 10]`) | Yes |
 | `onSuccess` / `onFailure`: `end`, `goto`, `retry` with `retryAfter` and `retryLimit` | Yes |
 | `requestBody` with payload and replacements | Yes |
-| `regex`, `jsonpath` and `xpath` criteria | Not yet |
+| `xpath` criteria | Not yet |
 | [`x-security`](/docs/extensions/#credentials-in-the-workflow-x-security) on a workflow or step: API key, HTTP Basic, bearer | Yes |
 | `x-security` with HTTP Digest | No |
 | `x-allowReserved` on a step's query parameter, and the OpenAPI parameter's `allowReserved` | Yes |
 | [`x-operation`](/docs/extensions/#calls-outside-the-api-sources-x-operation): a step that calls a URL outside the sources | Yes |
-| Steps that call another workflow, AsyncAPI sources | Not yet |
+| A step that calls another workflow of the same document (`workflowId`), its parameters as that workflow's inputs and its outputs as `$outputs.<name>` | Yes |
+| Steps that call a workflow of another document, actions that go to another workflow, AsyncAPI sources | Not yet |
 
-A step without `successCriteria` succeeds on a 2xx status; the first matching action runs; a run stops after 1,000 steps. A workflow that uses something not supported yet is still drawn, with a note that explains why it can't run.
+A `jsonpath` criterion holds when its query selects anything in the `context` value. A step that calls a workflow succeeds when that workflow does; its own steps show in the Execution Log only as the calling step. A step without `successCriteria` succeeds on a 2xx status; the first matching action runs; a run stops after 1,000 steps. A workflow that uses something not supported yet is still drawn, with a note that explains why it can't run.

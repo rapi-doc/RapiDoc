@@ -226,13 +226,17 @@ export default class RapiFlow extends LitElement {
   @property({ type: Object, attribute: false }) statusCodes: Record<string, string> = {};
   /**
    * Request and response hooks for runs, the same module `rapidoc flow run --hooks` imports:
-   * `{ beforeRequest(ctx), afterResponse(ctx) }`, either may be async. beforeRequest may change
-   * `ctx.request` in place or return false to stop the run; afterResponse only reads. A hook that
-   * throws fails its step. Called before the `before-step` and `step-end` events.
+   * `{ beforeRequest(ctx), afterResponse(ctx), authenticate(info) }`, each may be async.
+   * beforeRequest may change `ctx.request` in place or return false to stop the run; afterResponse
+   * only reads; authenticate returns a security scheme's credentials (`{ token }`, `{ apiKey }` or
+   * `{ username, password }`), asked once per run and again after a 401, over those of a paired
+   * element. A hook that throws fails its step. Called before the `before-step` and `step-end`
+   * events.
    */
   @property({ type: Object, attribute: false }) hooks: {
     beforeRequest?: (ctx: any) => unknown;
     afterResponse?: (ctx: any) => unknown;
+    authenticate?: (info: any) => unknown;
   } | null = null;
   // Credentials typed into the run panel, by security scheme id, for sources with no paired element
   @state() private manualCredentials: Record<string, string> = {};
@@ -1492,11 +1496,12 @@ export default class RapiFlow extends LitElement {
       signal: abort.signal,
       maxStepRuns: MAX_RUN_STEPS,
       onStepStart: (e) => {
-        if (this.runAbort === abort) this.runningStepId = e.stepId;
+        // Steps of a workflow a step calls run inside that step, which stays the one running
+        if (this.runAbort === abort && !e.calledFrom) this.runningStepId = e.stepId;
       },
       onStep: (e) => {
         // A step that finishes after Clear or a switch belongs to no log any more
-        if (this.runAbort !== abort) return;
+        if (this.runAbort !== abort || e.calledFrom) return;
         this.runningStepId = "";
         const external = externalSteps.has(e.stepId);
         const inBrowser = mockedSources.has(sourceOfStep.get(e.stepId));
@@ -1517,6 +1522,7 @@ export default class RapiFlow extends LitElement {
         await hooks?.afterResponse?.(ctx);
         this.emit("step-end", ctx);
       },
+      ...(hooks?.authenticate && { authenticate: hooks.authenticate }),
       // Steps answered in the browser take their codes from the element's mock instead
       requestHeaders: (e) => {
         if (mockedSources.has(sourceOfStep.get(e.stepId)) || externalSteps.has(e.stepId))

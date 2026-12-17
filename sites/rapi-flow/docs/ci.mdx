@@ -40,21 +40,58 @@ A workflow can also log in in a step of its own and pass the token to later step
 | `--json-output <file>` | Write the [report](#the-report) to this file, as CTRF JSON. |
 | `--junit-output <file>` | Write JUnit XML to this file. |
 | `--har-output <file>` | Write every request and response to this file, as HAR. |
-| `--hooks <file>` | A JavaScript module with `beforeRequest` and `afterResponse` [hooks](/docs/hooks/). |
+| `--hooks <file>` | A JavaScript module with `beforeRequest`, `afterResponse` and `authenticate` [hooks](/docs/hooks/). |
+| `--severity <json>` | The level of each [response check](#response-checks): `error`, `warn` or `off`, as `{"SCHEMA_CHECK":"warn"}`. |
+| `--allow-additional-properties` | Response fields the schema doesn't describe pass the schema check. |
+| `--fill-requests` | Fill in a required parameter or request body a step leaves out, from the OpenAPI document. See [Filling requests](#filling-requests). |
+| `--coverage` | Print which operations of each API the run called, and add them to the report. |
+| `--client-cert <file>`, `--client-key <file>` | A client certificate and its key (PEM), for APIs that require mTLS. |
+| `--ca-cert <file>` | A CA certificate (PEM) to trust for the API's server, such as a private CA. |
 | `--max-steps <n>` | Steps a workflow may take, retries and gotos included. Default 2000. |
-| `--request-timeout <ms>` | How long one request may take. Default 40000. |
-| `--run-timeout <ms>` | How long the whole run may take. Default 3600000. |
+| `--request-timeout <ms>` | How long one request may take. Default 40000. Also `--max-fetch-timeout`. |
+| `--run-timeout <ms>` | How long the whole run may take. Default 3600000. Also `--execution-timeout`. |
 | `--no-secrets-masking` | Show credentials and secret inputs in the output and the report. |
 | `-v, --verbose` | Print every request and response. |
 
-Every option can also be set as an environment variable: `RAPIDOC_FLOW_SERVER`, `RAPIDOC_FLOW_INPUT`, `RAPIDOC_FLOW_WORKFLOW` and so on. Lists are comma-separated. An option given on the command line wins.
+Every option can also be set as an environment variable: `RAPIDOC_FLOW_SERVER`, `RAPIDOC_FLOW_INPUT`, `RAPIDOC_FLOW_WORKFLOW` and so on. Lists are comma-separated, and a switch such as `RAPIDOC_FLOW_COVERAGE` takes `true`. `RAPIDOC_FLOW_SEVERITY` also takes `SCHEMA_CHECK=warn,STATUS_CODE_CHECK=off`. An option given on the command line wins.
+
+The options have Redocly Respect's names where the meaning is the same, and its spellings `--max-fetch-timeout` and `--execution-timeout` work too, so a Respect command line mostly needs only the command renamed. Respect's `REDOCLY_CLI_RESPECT_*` variables are not read: rename them to `RAPIDOC_FLOW_*`.
+
+## Response checks
+
+After a step's success criteria, each response is checked against the step's OpenAPI operation:
+
+| Check | Passes when |
+| :--- | :--- |
+| `STATUS_CODE_CHECK` | The status is one the operation documents: exactly, as a range such as `2XX`, or through `default`. |
+| `CONTENT_TYPE_CHECK` | A response with a body has a content type documented for that status. |
+| `RESPONSE_HEADER_CHECK` | The headers documented as `required` for that status are there. |
+| `SCHEMA_CHECK` | A JSON body matches the schema documented for that status and content type. |
+
+Every check is an error by default, so a response the OpenAPI document doesn't describe fails the step, even when its success criteria hold. `--severity` sets a check to `warn`, which prints it and lets the step pass, or to `off`:
+
+```bash
+rapidoc flow run checkout.arazzo.yaml --severity '{"SCHEMA_CHECK":"warn","RESPONSE_HEADER_CHECK":"off"}'
+```
+
+The schema check uses JSON Schema 2020-12, with OpenAPI 3.0's `nullable` and Swagger 2.0 schemas brought to it. An object schema with `properties` rejects fields it doesn't describe, as Respect does; `--allow-additional-properties` lets them pass. A schema that says `additionalProperties` keeps its own rule. A check with nothing to compare against, such as a response with no body or a step with `x-operation`, is not reported. Each check is in the report, with the step's attempts.
+
+## Filling requests
+
+`--fill-requests` fills in what a step leaves out: a required path, query, header or cookie parameter, and a required request body. The value is the OpenAPI example; without one, a value is built from the schema: its `default`, `const` or first `enum` value, else a value of its type and format, and for an object, its required properties. The values are fixed, so runs repeat, and each step lists what it got as `filled` in the report.
+
+It is off by default, unlike in Respect: a step that forgot a required parameter fails, instead of being sent with a made-up value.
+
+## Coverage
+
+`--coverage` prints, for each API, how many of its operations the run called; with `--verbose`, also the ones it didn't. The report has the full list under `results.extra["rapidoc.flow"].coverage`, with the statuses each operation answered. Like Respect's `--coverage`, it shows what the workflows exercise, not whether it works.
 
 ## Results and exit codes
 
 | Code | Meaning |
 | :--- | :--- |
 | 0 | Every workflow passed. |
-| 1 | A workflow failed: a step's success criteria, or the HTTP status of a step without criteria. A workflow whose `dependsOn` failed is skipped. |
+| 1 | A workflow failed: a step's success criteria, a [response check](#response-checks) set to `error`, or the HTTP status of a step without criteria. A workflow whose `dependsOn` failed is skipped. |
 | 2 | A wrong command line, such as an unknown option or a workflow that isn't in the files. |
 | 3 | Something could not run: a file or spec that can't be read, a missing server or input, a workflow that uses what the runner doesn't support yet, or the run timeout. |
 
@@ -85,7 +122,9 @@ Each workflow is a CTRF test and each of its steps a CTRF step:
 | `attachments` | The HAR file, when one is written |
 | `results.errors` | Files that couldn't be loaded |
 
-What CTRF has no field for is in each object's `extra`, under `"rapidoc.flow"`. On a step that's its line, its operation and each attempt, with its checks, request, response and `harEntry`, the index of its request in the HAR file. On a test it's the workflow's outputs. On `results` it's the run's result, totals and servers, and `formatVersion`, the version of these fields, now 1.
+What CTRF has no field for is in each object's `extra`, under `"rapidoc.flow"`. On a step that's its line, its operation (or `calls`, the workflow a step calls), what `--fill-requests` filled in, and each attempt, with its checks, request, response and `harEntry`, the index of its request in the HAR file. On a test it's the workflow's outputs. On `results` it's the run's result, totals, servers and, with `--coverage`, the coverage, and `formatVersion`, the version of these fields, now 1.
+
+The steps of a workflow that a step calls are listed under the calling workflow, named `callingStep › step`, before the calling step itself.
 
 ```json
 {
@@ -134,7 +173,7 @@ CI systems that read JUnit XML show the run as tests: GitLab (`artifacts:reports
 
 ### HAR file
 
-`run.har` is HAR 1.2, readable by browser developer tools and HAR viewers: one entry per request, retries included, in the order sent, and one page per workflow run. It holds the request as it was sent, after the `beforeRequest` hook. Each entry also has `_workflowId`, `_stepId`, `_attempt`, `_result` and `_checks`. Bodies longer than 1 MB are cut, with `_truncated: true`.
+`run.har` is HAR 1.2, readable by browser developer tools and HAR viewers: one entry per request, retries included (and a request sent again after a 401 with fresh credentials from `authenticate`), in the order sent, and one page per workflow run. It holds the request as it was sent, after the `beforeRequest` hook. Each entry also has `_workflowId`, `_stepId`, `_attempt`, `_result` and `_checks`. Bodies longer than 1 MB are cut, with `_truncated: true`.
 
 ## GitHub Actions
 

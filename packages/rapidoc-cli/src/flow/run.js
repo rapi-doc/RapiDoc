@@ -6,6 +6,7 @@ import { closest } from "../lib/suggest.js";
 import { createHarRecorder } from "./har.js";
 import { createMasker } from "./mask.js";
 import { coerceInputs, credentialEnv } from "./options.js";
+import { readTls, tlsFetch } from "./tls.js";
 
 /*
  * Runs the workflows of loaded Arazzo files (load.js) with @rapidoc/mcp's workflow runtime, the same
@@ -13,9 +14,13 @@ import { coerceInputs, credentialEnv } from "./options.js";
  * step attempts. The outputs are built from it: report.json (ctrf.js), JUnit XML (junit.js), the GitHub
  * output (github.js) and the terminal (print.js).
  * Timing comes from the runtime's onStepStart and onStep hooks; the request timeout and the run timeout
- * from a wrapped fetch, which also records each exchange for the HAR file (har.js). The user's
- * beforeRequest and afterResponse hooks (--hooks) go to the runtime as they are, so they run as in
- * <rapi-flow>.
+ * from a wrapped fetch (over node:https with mTLS, tls.js), which also records each exchange for the
+ * HAR file (har.js). The user's beforeRequest, afterResponse and authenticate hooks (--hooks) go to
+ * the runtime as they are, so they run as in <rapi-flow>; what authenticate returns is masked. The
+ * response checks (checks.js) run through the runtime's checkResponse hook, request filling
+ * (fill.js) changes the compiled manifest before the run, and coverage (coverage.js) is counted from
+ * the steps afterwards. Steps of a workflow that a step calls are recorded under the calling
+ * workflow, named `callingStep › step`.
  *
  * Results: a workflow "passed", "failed" (a step's criterion, or the HTTP status of a step without
  * criteria), was "skipped" (a dependsOn workflow didn't pass), or is an "error": it couldn't run (the
@@ -83,15 +88,16 @@ function checkSelection(targets, options) {
 }
 
 /** fetch with the request timeout, stopped with the whole run when the run timeout passes. */
-function timedFetch(options, runSignal) {
+function timedFetch(options, runSignal, fetchImpl = fetch) {
   return async (url, init = {}) => {
-    const signal = AbortSignal.any([AbortSignal.timeout(options.requestTimeout), runSignal]);
+    const timeout = AbortSignal.timeout(options.requestTimeout);
+    const signal = AbortSignal.any([timeout, runSignal]);
     try {
-      return await fetch(url, { ...init, signal });
+      return await fetchImpl(url, { ...init, signal });
     } catch (err) {
       if (runSignal.aborted)
         throw new Error(`the run took longer than ${options.runTimeout} ms (--run-timeout)`);
-      if (err?.name === "TimeoutError")
+      if (timeout.aborted || err?.name === "TimeoutError")
         throw new Error(`no response within ${options.requestTimeout} ms (--request-timeout)`);
       throw err;
     }
@@ -105,10 +111,13 @@ function couldNotRun(message) {
   return err;
 }
 
+const HOOKS = ["beforeRequest", "afterResponse", "authenticate"];
+
 /**
- * The --hooks module: `beforeRequest` and `afterResponse`, as named exports or on the default export
- * (the module <rapi-flow>'s hooks property takes). One that can't be loaded stops the run (exit 3).
- * @returns {Promise<{ beforeRequest?: Function, afterResponse?: Function }>}
+ * The --hooks module: `beforeRequest`, `afterResponse` and `authenticate`, as named exports or on the
+ * default export (the module <rapi-flow>'s hooks property takes). One that can't be loaded stops the
+ * run (exit 3).
+ * @returns {Promise<{ beforeRequest?: Function, afterResponse?: Function, authenticate?: Function }>}
  */
 export async function loadHooks(file) {
   if (!file) return {};
@@ -122,14 +131,14 @@ export async function loadHooks(file) {
   }
   const source = module.default && typeof module.default === "object" ? module.default : module;
   const hooks = {};
-  for (const name of ["beforeRequest", "afterResponse"]) {
+  for (const name of HOOKS) {
     if (source[name] === undefined) continue;
     if (typeof source[name] !== "function")
       throw couldNotRun(`--hooks ${file}: ${name} is not a function`);
     hooks[name] = source[name];
   }
   if (!Object.keys(hooks).length)
-    throw couldNotRun(`--hooks ${file} exports neither beforeRequest nor afterResponse`);
+    throw couldNotRun(`--hooks ${file} exports none of ${HOOKS.join(", ")}`);
   return hooks;
 }
 
@@ -174,6 +183,10 @@ async function prepare(targets, options, env) {
         error: `no server for ${missing.map((n) => `"${n}"`).join(", ")}: its OpenAPI document names no absolute server URL. Pass ${missing.map((n) => `--server ${n}=<url>`).join(" ")}`,
       });
       continue;
+    }
+    if (options.fillRequests) {
+      const { fillRequests } = await import("./fill.js");
+      fillRequests(manifest, target.sources);
     }
     const credentials = mcp.credentialsFromEnv(manifest, credentialEnv(env));
     prepared.push({ target, manifest, problems, baseUrls, credentials });
@@ -220,7 +233,9 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
   const mcp = await import("@rapidoc/mcp");
   const { createMcpRuntime } = mcp;
   const pkg = (await import("../../package.json", { with: { type: "json" } })).default;
-  const hooks = await loadHooks(options.hooks);
+  const userHooks = await loadHooks(options.hooks);
+  const tls = readTls(options.tls);
+  const { createResponseChecker } = await import("./checks.js");
   const started = Date.now();
   const prepared = await prepare(targets, options, env);
 
@@ -241,7 +256,18 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
   const timer = setTimeout(() => run.abort(), options.runTimeout);
   timer.unref?.();
   const recorder = createHarRecorder({ masker });
-  const fetchImpl = recorder.wrap(timedFetch(options, run.signal));
+  const fetchImpl = recorder.wrap(timedFetch(options, run.signal, tls ? tlsFetch(tls) : fetch));
+  // What authenticate returns is a credential like any other: masked everywhere
+  const hooks = { ...userHooks };
+  if (userHooks.authenticate) {
+    hooks.authenticate = async (info) => {
+      const result = await userHooks.authenticate(info);
+      masker.addCredential(result);
+      return result;
+    };
+  }
+  // Asked once per run, for every workflow of every file
+  const authCache = new Map();
 
   const files = [];
   try {
@@ -260,6 +286,13 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
         fetch: fetchImpl,
       });
       const results = new Map();
+      const checkResponse = createResponseChecker({
+        sources: p.target.sources,
+        severity: options.severity,
+        allowAdditionalProperties: options.allowAdditionalProperties,
+      });
+      // The workflows of this file that finished, for $workflows.<id> expressions
+      const workflowsCtx = {};
       for (const workflow of selectWorkflows(p.target.arazzo, options)) {
         const entry = await runOne({
           workflow,
@@ -272,7 +305,7 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
           signal: run.signal,
           reporter,
           recorder,
-          hooks,
+          hooks: { ...hooks, checkResponse, authCache, workflows: workflowsCtx },
         });
         results.set(workflow.workflowId, entry.result);
         file.workflows.push(entry);
@@ -301,6 +334,13 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
     servers: masker.deep(servers),
     files,
   };
+  if (options.coverage) {
+    const { coverageOf } = await import("./coverage.js");
+    report.coverage = coverageOf(
+      prepared.filter((p) => p.manifest).flatMap((p) => p.target.sources),
+      all,
+    );
+  }
   return { report, har: recorder.toHar(pkg.version) };
 }
 
@@ -359,52 +399,85 @@ async function runOne({
   const pageref = `${file.file}#${id}`;
   recorder.page(pageref, entry.startedAt);
   const rawSteps = new Map((workflow.steps || []).map((s) => [s.stepId, s]));
-  const compiledSteps = new Map((compiled.steps || []).map((s) => [s.stepId, s]));
-  let stepStarted = Date.now();
   const began = Date.now();
+  // When each step started: a step that calls a workflow is still running while that one's run
+  const startedAt = new Map();
+  // Where each step of a called workflow was called from, to name it `callingStep › step`
+  const calledFrom = new Map();
+  const nameOf = (e) => {
+    const parts = [e.stepId];
+    for (let from = e.calledFrom; from; from = calledFrom.get(`${from.workflowId}#${from.stepId}`))
+      parts.unshift(from.stepId);
+    return parts.join(" › ");
+  };
   const result = await runtime.callTool(tool.name, inputs, {
     signal,
     maxStepRuns: options.maxSteps,
     ...hooks,
-    onStepStart: () => {
-      stepStarted = Date.now();
+    onStepStart: (e) => {
+      if (e.calledFrom) calledFrom.set(`${e.workflowId}#${e.stepId}`, e.calledFrom);
+      startedAt.set(`${e.workflowId}#${e.stepId}`, Date.now());
       recorder.take();
     },
     onStep: (e) => {
-      const op = compiledSteps.get(e.stepId)?.operation || {};
-      const raw = rawSteps.get(e.stepId) || {};
+      const compiledStep = manifest.workflows?.[e.workflowId]?.steps?.find(
+        (s) => s.stepId === e.stepId,
+      );
+      const op = compiledStep?.operation;
+      const raw =
+        (e.workflowId === id
+          ? rawSteps.get(e.stepId)
+          : prepared.target.arazzo.workflows
+              ?.find((w) => w?.workflowId === e.workflowId)
+              ?.steps?.find((s) => s?.stepId === e.stepId)) || {};
       const passed = e.outcome === "success";
+      // The response checks, the one that failed the step first; then those that only warn
+      const responseChecks = masker.deep(e.checks || []);
+      const blocking = responseChecks.find((c) => !c.passed && c.severity === "error");
+      const criteriaPassed =
+        passed || Boolean(blocking && e.failedCriterion === (blocking.message || blocking.check));
       const checks = [
         {
           check: "SUCCESS_CRITERIA_CHECK",
-          passed,
+          passed: criteriaPassed,
           severity: "error",
-          ...(!passed && { message: masker.text(e.failedCriterion || "failed") }),
+          ...(!criteriaPassed && { message: masker.text(e.failedCriterion || "failed") }),
         },
+        ...responseChecks.filter((c) => c === blocking),
+        ...responseChecks.filter((c) => c !== blocking),
       ];
-      const exchange = recorder.take();
-      const harEntry = exchange
-        ? recorder.add(exchange, {
-            pageref,
-            workflowId: id,
-            stepId: e.stepId,
-            attempt: e.attempt,
-            result: passed ? "passed" : "failed",
-            checks,
-          })
-        : undefined;
-      const line = lines?.steps?.[e.stepId];
+      const stepId = nameOf(e);
+      const stepStarted = startedAt.get(`${e.workflowId}#${e.stepId}`) ?? Date.now();
+      // The step's request, and a first one a 401 had sent again; harEntry is the last
+      let harEntry;
+      for (const exchange of recorder.take()) {
+        harEntry = recorder.add(exchange, {
+          pageref,
+          workflowId: id,
+          stepId,
+          attempt: e.attempt,
+          result: passed ? "passed" : "failed",
+          checks,
+        });
+      }
+      const line = prepared.target.lines?.[e.workflowId]?.steps?.[e.stepId];
       const step = {
-        stepId: e.stepId,
+        stepId,
         attempt: e.attempt,
         ...(line && { line }),
+        ...(e.calledFrom && { workflowId: e.workflowId }),
         result: passed ? "passed" : "failed",
-        operation: {
-          source: op.source,
-          ...(raw.operationId && { operationId: raw.operationId }),
-          method: op.method,
-          ...(op.url ? { url: op.url } : { path: op.path }),
-        },
+        ...(e.workflow
+          ? { calls: e.workflow, operation: null }
+          : {
+              operation: {
+                source: op?.source,
+                ...(raw.operationId && { operationId: raw.operationId }),
+                method: op?.method,
+                ...(op?.url ? { url: op.url } : { path: op?.path }),
+              },
+            }),
+        ...(compiledStep?.filled && { filled: compiledStep.filled }),
         startedAt: new Date(stepStarted).toISOString(),
         durationMs: Date.now() - stepStarted,
         status: e.response?.status ?? null,

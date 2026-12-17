@@ -66,7 +66,8 @@ function checkValue(name, def, value, command) {
  *   options: { "out-dir": { type: "string", value: "path", default: "dist", description },
  *              port: { type: "string", kind: "port" }, force: { type: "boolean", short: "f" },
  *              install: { type: "boolean", negatable: true, default: true }, from: { type: "string",
- *              choices: ["redocly", "zudoku"], required: true } }
+ *              choices: ["redocly", "zudoku"], required: true },
+ *              "request-timeout": { type: "string", aliases: ["max-fetch-timeout"] } }
  *   positionals: { name: "dir", max: 1 }
  *
  * Positionals may come anywhere. Unknown options, missing or malformed values, bad choices and extra
@@ -81,6 +82,14 @@ export function parseCommandArgs(command, argv) {
       { type: def.type, ...(def.short && { short: def.short }) },
     ]),
   );
+  // Another spelling of an option (`aliases: ["max-fetch-timeout"]`): parsed as the option itself
+  const aliasOf = {};
+  for (const [name, def] of Object.entries(defs)) {
+    for (const alias of def.aliases || []) {
+      aliasOf[alias] = name;
+      parseOptions[alias] = { type: def.type };
+    }
+  }
 
   let parsed;
   try {
@@ -99,6 +108,7 @@ export function parseCommandArgs(command, argv) {
   const values = {};
   for (const token of parsed.tokens) {
     if (token.kind !== "option") continue;
+    if (aliasOf[token.name]) token.name = aliasOf[token.name];
     const def = defs[token.name];
     if (!def) throw unknownOption(token.rawName, defs, command.name);
     const negated = token.rawName !== `--${token.name}` && token.rawName.startsWith("--no-");

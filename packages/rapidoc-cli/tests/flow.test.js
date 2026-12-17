@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
+import https from "node:https";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { coerceInputs, parseInputs, parseServers, readRunOptions } from "../src/flow/options.js";
 import { createMasker, MASK } from "../src/flow/mask.js";
@@ -457,8 +458,340 @@ export default {
     fs.writeFileSync(empty, "export const unrelated = 1;\n");
     const none = await run(["flow", "run", ARAZZO, "--hooks", empty]);
     assert.equal(none.status, 3, none.stderr);
-    assert.match(none.stderr, /exports neither beforeRequest nor afterResponse/);
+    assert.match(none.stderr, /exports none of beforeRequest, afterResponse, authenticate/);
   });
+});
+
+const PARITY = path.join(FIXTURES, "parity.arazzo.yaml");
+
+/** The API of parity.arazzo.yaml: lists and creates items, answers off its spec on purpose. */
+async function startParityApi(t) {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, "http://localhost");
+    const json = (status, body, headers = {}) => {
+      res.writeHead(status, { "Content-Type": "application/json", ...headers });
+      res.end(JSON.stringify(body));
+    };
+    let text = "";
+    req.on("data", (chunk) => (text += chunk));
+    req.on("end", () => {
+      if (url.pathname === "/items" && req.method === "GET") {
+        const limit = url.searchParams.get("limit");
+        if (!limit) return json(400, { error: "limit is required" });
+        const items = [
+          { id: 1, name: "Anvil", price: 3, note: null },
+          { id: 2, name: "Bell", price: 9 },
+        ];
+        return json(200, items.slice(0, Number(limit)), { "X-Total": "2" });
+      }
+      if (url.pathname === "/items" && req.method === "POST") {
+        const body = text ? JSON.parse(text) : {};
+        if (!body.name) return json(400, { error: "name is required" });
+        return json(201, { id: 3, ...body });
+      }
+      if (url.pathname === "/broken")
+        return json(200, { id: "x", name: "Broken", price: 2, extra: true });
+      if (url.pathname === "/teapot") {
+        res.writeHead(418, { "Content-Type": "text/plain" });
+        return res.end("short and stout");
+      }
+      if (url.pathname === "/secure")
+        return req.headers["x-api-key"] === "fresh-key-2" ? json(200, { ok: true }) : json(401, {});
+      res.statusCode = 404;
+      res.end();
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
+test("rapidoc flow run: Respect parity", async (t) => {
+  await t.test(
+    "regex and jsonpath criteria, a step that calls a workflow, a step without a required value",
+    async (t) => {
+      const api = await startParityApi(t);
+      const report = path.join(tempDir(t), "report.json");
+      const workflows = ["listItems", "callsList", "listUnfilled", "createItem"];
+      const args = ["flow", "run", PARITY, "--server", `parity=${api}`, "--json-output", report];
+      const result = await run([...args, ...workflows.flatMap((w) => ["-w", w])]);
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stdout, /useList › list +GET \/items\?limit=2 +200/);
+      assert.match(result.stdout, /useList +→ workflow listItems/);
+      const tests = new Map(readCtrf(report).results.tests.map((x) => [x.name, x]));
+      assert.equal(tests.get("listItems").status, "passed");
+      const calls = tests.get("callsList");
+      assert.equal(calls.status, "passed");
+      assert.deepEqual(flowExtra(calls).outputs, { first: "Anvil", direct: "Anvil" });
+      assert.deepEqual(
+        calls.steps.map((s) => [s.name, flowExtra(s).calls ?? flowExtra(s).operation.operationId]),
+        [
+          ["useList › list", "listItems"],
+          ["useList", "listItems"],
+        ],
+      );
+      assert.equal(flowExtra(calls.steps[0]).workflowId, "listItems");
+      assert.equal(tests.get("listUnfilled").status, "failed");
+      assert.equal(tests.get("createItem").status, "failed");
+
+      // --fill-requests: the limit from the parameter's example, the body from the schema
+      const filled = await run([
+        ...args,
+        "--fill-requests",
+        "-w",
+        "listUnfilled",
+        "-w",
+        "createItem",
+      ]);
+      assert.equal(filled.status, 0, filled.stdout + filled.stderr);
+      const after = new Map(readCtrf(report).results.tests.map((x) => [x.name, x]));
+      const listAll = after.get("listUnfilled").steps[0];
+      assert.deepEqual(flowExtra(listAll).filled, ["query limit"]);
+      assert.match(flowExtra(listAll).attempts[0].request.url, /\/items\?limit=2$/);
+      const create = after.get("createItem").steps[0];
+      assert.deepEqual(flowExtra(create).filled, ["body"]);
+      assert.deepEqual(flowExtra(create).attempts[0].request.body, { name: "Widget", price: 1 });
+    },
+  );
+
+  await t.test(
+    "response checks: schema, status code, --severity, --allow-additional-properties",
+    async (t) => {
+      const api = await startParityApi(t);
+      const report = path.join(tempDir(t), "report.json");
+      const args = ["flow", "run", PARITY, "--server", `parity=${api}`, "--json-output", report];
+
+      const strict = await run([...args, "-w", "broken", "-w", "listItems"]);
+      assert.equal(strict.status, 1, strict.stderr);
+      assert.match(
+        strict.stdout,
+        /HTTP 200 of getBroken doesn't match its schema: \/id must be integer; \/ has a field "extra" the schema doesn't describe/,
+      );
+      const tests = new Map(readCtrf(report).results.tests.map((x) => [x.name, x]));
+      // An allOf schema with nullable fields and a required header: all match
+      assert.equal(tests.get("listItems").status, "passed");
+      const checks = flowExtra(tests.get("listItems").steps[0]).attempts[0].checks;
+      assert.deepEqual(
+        checks.map((c) => [c.check, c.passed]),
+        [
+          ["SUCCESS_CRITERIA_CHECK", true],
+          ["STATUS_CODE_CHECK", true],
+          ["RESPONSE_HEADER_CHECK", true],
+          ["CONTENT_TYPE_CHECK", true],
+          ["SCHEMA_CHECK", true],
+        ],
+      );
+      const broken = flowExtra(tests.get("broken").steps[0]).attempts[0].checks;
+      assert.deepEqual(broken[0], {
+        check: "SUCCESS_CRITERIA_CHECK",
+        passed: true,
+        severity: "error",
+      });
+      assert.equal(broken[1].check, "SCHEMA_CHECK");
+
+      const loose = await run([...args, "-w", "broken", "--allow-additional-properties"]);
+      assert.equal(loose.status, 1);
+      assert.match(loose.stdout, /\/id must be integer\n/);
+
+      const warned = await run([...args, "-w", "broken", "--severity", '{"SCHEMA_CHECK":"warn"}']);
+      assert.equal(warned.status, 0, warned.stderr);
+      assert.match(warned.stderr, /SCHEMA_CHECK: HTTP 200 of getBroken doesn't match its schema/);
+
+      const teapot = await run([...args, "-w", "teapot"]);
+      assert.equal(teapot.status, 1);
+      assert.match(teapot.stdout, /HTTP 418 is not a response teapot documents \(200\)/);
+      const off = await run([...args, "-w", "teapot"], {
+        RAPIDOC_FLOW_SEVERITY: "STATUS_CODE_CHECK=off",
+      });
+      assert.equal(off.status, 0, off.stdout);
+
+      const unknown = await run([...args, "--severity", '{"SCHEMA_CHEK":"warn"}']);
+      assert.equal(unknown.status, 2);
+      assert.match(unknown.stderr, /no check SCHEMA_CHEK.*Did you mean SCHEMA_CHECK\?/);
+    },
+  );
+
+  await t.test("--hooks authenticate: asked once, asked again after a 401, masked", async (t) => {
+    const api = await startParityApi(t);
+    const dir = tempDir(t);
+    const hooks = path.join(dir, "hooks.mjs");
+    fs.writeFileSync(
+      hooks,
+      `export default {\n  authenticate: ({ schemeId, reason }) =>\n    schemeId === "apiKey" ? { apiKey: reason === "start" ? "stale-key-1" : "fresh-key-2" } : undefined,\n};\n`,
+    );
+    const out = path.join(dir, "out");
+    const result = await run([
+      "flow",
+      "run",
+      PARITY,
+      "-w",
+      "secure",
+      "--server",
+      `parity=${api}`,
+      "--hooks",
+      hooks,
+      "--output-dir",
+      out,
+      "-v",
+    ]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    for (const file of ["report.json", "run.har", "junit.xml"]) {
+      const text = fs.readFileSync(path.join(out, file), "utf8");
+      assert.ok(!text.includes("fresh-key-2") && !text.includes("stale-key-1"), file);
+    }
+    assert.ok(!result.stdout.includes("fresh-key-2"));
+    // Both requests are in the HAR file: the 401, and the one sent again
+    const har = JSON.parse(fs.readFileSync(path.join(out, "run.har"), "utf8"));
+    assert.deepEqual(
+      har.log.entries.map((e) => e.response.status),
+      [401, 200],
+    );
+    const step = readCtrf(path.join(out, "report.json")).results.tests[0].steps[0];
+    assert.equal(flowExtra(step).attempts[0].harEntry, 1);
+  });
+
+  await t.test(
+    "--coverage: operations called per API, in the terminal and the report",
+    async (t) => {
+      const api = await startParityApi(t);
+      const report = path.join(tempDir(t), "report.json");
+      const result = await run([
+        "flow",
+        "run",
+        PARITY,
+        "-w",
+        "listItems",
+        "--server",
+        `parity=${api}`,
+        "--coverage",
+        "--json-output",
+        report,
+      ]);
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /parity +1 of 5 operations called \(20%\)/);
+      const coverage = flowExtra(readCtrf(report).results).coverage.parity;
+      assert.deepEqual(coverage.calls, [
+        { method: "GET", path: "/items", operationId: "listItems", statuses: [200] },
+      ]);
+      assert.equal(coverage.notCalled.length, 4);
+    },
+  );
+
+  await t.test("Respect's option names: --max-fetch-timeout, --execution-timeout", async () => {
+    const result = await run(["flow", "run", ARAZZO, "--max-fetch-timeout", "soon"]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--request-timeout needs a whole number above 0, got "soon"/);
+    const help = await run(["flow", "--help"]);
+    assert.match(help.stdout, /also --execution-timeout/);
+  });
+});
+
+test("flow run: mTLS with --client-cert, --client-key and --ca-cert", async (t) => {
+  const dir = tempDir(t);
+  const openssl = (...args) => execFileSync("openssl", args, { cwd: dir, stdio: "pipe" });
+  try {
+    openssl("version");
+  } catch {
+    t.skip("openssl is not installed");
+    return;
+  }
+  fs.writeFileSync(path.join(dir, "san.cnf"), "subjectAltName=IP:127.0.0.1\n");
+  openssl(
+    "req",
+    "-x509",
+    "-newkey",
+    "rsa:2048",
+    "-nodes",
+    "-keyout",
+    "ca.key",
+    "-out",
+    "ca.pem",
+    "-days",
+    "1",
+    "-subj",
+    "/CN=test-ca",
+  );
+  for (const name of ["server", "client"]) {
+    openssl(
+      "req",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-keyout",
+      `${name}.key`,
+      "-out",
+      `${name}.csr`,
+      "-subj",
+      `/CN=${name}`,
+    );
+    openssl(
+      "x509",
+      "-req",
+      "-in",
+      `${name}.csr`,
+      "-CA",
+      "ca.pem",
+      "-CAkey",
+      "ca.key",
+      "-CAcreateserial",
+      "-out",
+      `${name}.pem`,
+      "-days",
+      "1",
+      "-extfile",
+      "san.cnf",
+    );
+  }
+  const file = (name) => path.join(dir, name);
+  const server = https.createServer(
+    {
+      key: fs.readFileSync(file("server.key")),
+      cert: fs.readFileSync(file("server.pem")),
+      ca: fs.readFileSync(file("ca.pem")),
+      requestCert: true,
+      rejectUnauthorized: true,
+    },
+    (req, res) => {
+      const cn = req.socket.getPeerCertificate().subject?.CN;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ id: 1, name: cn }));
+    },
+  );
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const api = `https://127.0.0.1:${server.address().port}`;
+  const report = file("report.json");
+  const args = [
+    "flow",
+    "run",
+    ARAZZO,
+    "-w",
+    "readItem",
+    "--server",
+    `shop=${api}`,
+    "--json-output",
+    report,
+  ];
+  const result = await run([
+    ...args,
+    "--client-cert",
+    file("client.pem"),
+    "--client-key",
+    file("client.key"),
+    "--ca-cert",
+    file("ca.pem"),
+  ]);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.deepEqual(flowExtra(readCtrf(report).results.tests[0]).outputs, { name: "client" });
+  // Without the client certificate the server turns the connection away
+  const refused = await run(args, { RAPIDOC_FLOW_CA_CERT: file("ca.pem") });
+  assert.equal(refused.status, 1, refused.stdout);
+  const half = await run([...args, "--client-cert", file("client.pem")]);
+  assert.equal(half.status, 2);
+  assert.match(half.stderr, /--client-cert and --client-key go together/);
 });
 
 test("flow options", async (t) => {
