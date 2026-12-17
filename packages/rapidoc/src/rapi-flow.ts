@@ -739,7 +739,7 @@ export default class RapiFlow extends LitElement {
         font-size: var(--font-size-xs);
       }
       /* An entry's row: #, step, method and URL, status, outcome, expander. Single line: fixed
-         columns, one row, the URL cut with an ellipsis. Multiline: the same cells, wrapping. */
+         columns, one row, the URL cut with an ellipsis. Multiline: the URL on a second line. */
       .run-trace summary {
         display: grid;
         grid-template-columns: 1.75em 9em minmax(0, 1fr) 5.5em 1em 1.25em;
@@ -755,15 +755,42 @@ export default class RapiFlow extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      /* Multiline: the same columns, top-aligned, with the cells wrapping inside them (the URL
-         breaks anywhere), so the outcome and expander stay on the first line */
+      /* Multiline: the method and URL get a line of their own under the step, the whole row
+         wide, and every cell wraps (the URL breaks anywhere); the outcome and expander stay on
+         the first line */
       .run-trace.multi summary {
+        grid-template-columns: 1.75em minmax(0, 1fr) auto 1em 1.25em;
+        grid-template-areas:
+          "seq step status outcome expander"
+          ". request request request request";
         align-items: start;
+        row-gap: 0.125rem;
       }
       .run-trace.multi summary > span {
         white-space: normal;
         overflow: visible;
         overflow-wrap: anywhere;
+      }
+      .run-trace.multi .trace-seq {
+        grid-area: seq;
+      }
+      .run-trace.multi .trace-step {
+        grid-area: step;
+      }
+      .run-trace.multi .trace-request {
+        grid-area: request;
+      }
+      .run-trace.multi .trace-status {
+        grid-area: status;
+      }
+      .run-trace.multi .trace-outcome {
+        grid-area: outcome;
+      }
+      .run-trace.multi .trace-expander {
+        grid-area: expander;
+      }
+      .run-trace.multi .trace-request:empty {
+        display: none;
       }
       .trace-seq {
         color: var(--muted-foreground);
