@@ -2,7 +2,7 @@
 
 ## 1. Package Scope & Identity
 
-`packages/rapidoc-cli` provides the `rapidoc` command, the one tool users run: `rapidoc init` (scaffold a portal, optionally around existing OpenAPI files), `rapidoc dev` (local preview), `rapidoc build` (static portal build), `rapidoc serve` (serve a build with sign-in and access rules), `rapidoc mock` (mock server for the portal's APIs), `rapidoc validate` (OpenAPI validation), `rapidoc lint` (what a portal needs beyond valid OpenAPI), `rapidoc bundle` (one file from a spec split over several), `rapidoc pdf` (a spec's reference as a PDF), `rapidoc preview` (one spec in `<rapi-doc>`, reloading on save), `rapidoc mcp export|serve` (a spec as MCP tools), `rapidoc doctor` (setup check), `rapidoc migrate` (config migration from Redocly or Zudoku; replaces an existing `rapidoc.config.yaml` only with `--force` or after asking) and `rapidoc completion` (shell completion scripts). Future spec tools belong here too.
+`packages/rapidoc-cli` provides the `rapidoc` command, the one tool users run: `rapidoc init` (scaffold a portal, optionally around existing OpenAPI files), `rapidoc dev` (local preview), `rapidoc build` (static portal build), `rapidoc serve` (serve a build with sign-in and access rules), `rapidoc mock` (mock server for the portal's APIs), `rapidoc validate` (OpenAPI validation), `rapidoc lint` (what a portal needs beyond valid OpenAPI), `rapidoc bundle` (one file from a spec split over several), `rapidoc pdf` (a spec's reference as a PDF), `rapidoc preview` (one spec in `<rapi-doc>`, reloading on save), `rapidoc mcp export|serve` (a spec as MCP tools), `rapidoc flow run` (Arazzo workflows run against an API as tests, for CI), `rapidoc doctor` (setup check), `rapidoc migrate` (config migration from Redocly or Zudoku; replaces an existing `rapidoc.config.yaml` only with `--force` or after asking) and `rapidoc completion` (shell completion scripts). Future spec tools belong here too.
 
 - **Package Name**: `@rapidoc/cli`
 - **Binary Name**: `rapidoc`
@@ -39,6 +39,12 @@ bundle/             # rapidoc bundle's engine, over loadFiles (imported only by 
 ├── components.js   # toComponents: other-file $refs → components (#/components/<kind>/<name>; Swagger 2.0: definitions/parameters/responses), by the OpenAPI structure the walk knows; unknown kinds inlined
 ├── dereference.js  # dereference: every $ref inlined; CycleError (with the chain) on a recursive one
 └── write.js        # formatFor (--format, else the output's extension), serialize (yaml without aliases, or json)
+flow/               # rapidoc flow run's engine (imported only by that command); the runner is @rapidoc/mcp's workflow runtime, unchanged
+├── options.js      # options and their RAPIDOC_FLOW_* variables; --input / --server parsing; inputs coerced to each workflow's types; RAPIDOC_FLOW_AUTH_* mapped onto credentialsFromEnv's MCP_AUTH_* names
+├── load.js         # Arazzo files and their OpenAPI sources (bundleSpec), from file arguments or the portal config's workflows: (sources read from their portal API); a file that can't load gets `error`, not a throw
+├── run.js          # manifests, runtimes, dependsOn order, timing (onStepStart/onStep), request and run timeouts (a wrapped fetch), results passed/failed/skipped/error, the JSON report (reportVersion 1)
+├── mask.js         # secrets out of every output: credential headers, apiKey headers and query parameters, credential values anywhere, format: password / writeOnly inputs
+└── print.js        # terminal output: a line per step, why a workflow failed, the summary
 lint/               # rapidoc lint's engine (imported only by that command, and by mock for for-mock.js)
 ├── types.js        # @typedef Finding, Rule { name, description, default, on, check, needs? }, LintContext
 ├── examples.js     # namedExampleMap: an `example` written as a map of named examples (both example rules use it)
@@ -113,7 +119,7 @@ Run these commands from `packages/rapidoc-cli`:
 1. **Pure Node ESM**: Use native Node.js APIs (e.g., `node:fs`, `node:path`, `node:process`).
 2. **CLI Output & Error Handling**:
    - Provide clean, readable terminal output.
-   - Exit codes: `0` success, `1` problems in the input (spec, config, build, missing engine), `2` a wrong command line.
+   - Exit codes: `0` success, `1` problems in the input (spec, config, build, missing engine), `2` a wrong command line. `flow run` alone adds `3`: something could not run (its `1` means a workflow failed), so CI tells a broken API from a broken test setup.
    - Gracefully handle file reading errors, network timeouts, and OpenAPI parse errors.
 3. **Execution Permissions**:
    - Ensure `src/index.js` retains executable permissions (`chmod +x src/index.js`).
