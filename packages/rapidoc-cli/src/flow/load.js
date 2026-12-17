@@ -16,6 +16,8 @@ import { isUrl } from "../validate/bundle.js";
  * @property {object} [arazzo] the parsed document
  * @property {LoadedSource[]} [sources] OpenAPI sources in the document's order
  * @property {string} [error] why it can't run
+ * @property {Record<string, { line: number, steps: Record<string, number> }>} [lines] where each
+ *   workflow and step starts in the file (1-based), by workflowId and stepId
  */
 
 const shown = (location) => (isUrl(location) ? location : path.relative(process.cwd(), location));
@@ -25,6 +27,34 @@ async function readText(location) {
   const response = await fetch(location);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.text();
+}
+
+/**
+ * The line each workflow and step starts on, for annotations that point at the Arazzo file. Read
+ * with `yaml` (JSON is YAML); a file it can't read gets no lines, which only costs the annotations.
+ */
+export async function arazzoLines(text) {
+  const { LineCounter, parseDocument } = await import("yaml");
+  const counter = new LineCounter();
+  const lines = {};
+  try {
+    const doc = parseDocument(text, { lineCounter: counter });
+    const lineOf = (node) => (node?.range ? counter.linePos(node.range[0]).line : undefined);
+    const workflows = doc.get("workflows", true);
+    for (const workflow of workflows?.items || []) {
+      const id = workflow.get?.("workflowId");
+      if (typeof id !== "string") continue;
+      const steps = {};
+      for (const step of workflow.get("steps", true)?.items || []) {
+        const stepId = step.get?.("stepId");
+        if (typeof stepId === "string") steps[stepId] = lineOf(step);
+      }
+      lines[id] = { line: lineOf(workflow), steps };
+    }
+  } catch {
+    // no lines
+  }
+  return lines;
 }
 
 /** Where a source description's `url` points, relative to the Arazzo file. */
@@ -48,11 +78,14 @@ export async function loadTarget(location, sourceFiles = {}) {
   if (!isUrl(location) && !fs.existsSync(location))
     return { ...target, error: `${target.file}: file not found` };
   let arazzo;
+  let text;
   try {
-    arazzo = parseArazzo(await readText(location));
+    text = await readText(location);
+    arazzo = parseArazzo(text);
   } catch (err) {
     return { ...target, error: `can't read ${target.file}: ${err.message}` };
   }
+  target.lines = await arazzoLines(text);
   if (!Array.isArray(arazzo.workflows) || !arazzo.workflows.length)
     return { ...target, arazzo, error: `${target.file} has no workflows` };
   const descriptions = (arazzo.sourceDescriptions || []).filter(

@@ -1,20 +1,26 @@
-import { UsageError } from "../lib/errors.js";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { ProblemError, UsageError } from "../lib/errors.js";
 import { closest } from "../lib/suggest.js";
+import { createHarRecorder } from "./har.js";
 import { createMasker } from "./mask.js";
 import { coerceInputs, credentialEnv } from "./options.js";
 
 /*
  * Runs the workflows of loaded Arazzo files (load.js) with @rapidoc/mcp's workflow runtime, the same
- * one <rapi-flow>'s run panel uses, and collects what happened as the JSON report (reportVersion 1).
+ * one <rapi-flow>'s run panel uses, and collects what happened as the run model: files, workflows and
+ * step attempts. The outputs are built from it: report.json (ctrf.js), JUnit XML (junit.js), the GitHub
+ * output (github.js) and the terminal (print.js).
  * Timing comes from the runtime's onStepStart and onStep hooks; the request timeout and the run timeout
- * from a wrapped fetch, so the runtime itself is unchanged.
+ * from a wrapped fetch, which also records each exchange for the HAR file (har.js). The user's
+ * beforeRequest and afterResponse hooks (--hooks) go to the runtime as they are, so they run as in
+ * <rapi-flow>.
  *
  * Results: a workflow "passed", "failed" (a step's criterion, or the HTTP status of a step without
  * criteria), was "skipped" (a dependsOn workflow didn't pass), or is an "error": it couldn't run (the
  * runtime can't run it, an input is missing, the run timed out). A file that can't be loaded is an error.
  */
-
-export const REPORT_VERSION = 1;
 
 /** "workflow X is left out of the MCP export: why" → [X, why] */
 function problemOf(message) {
@@ -90,6 +96,41 @@ function timedFetch(options, runSignal) {
       throw err;
     }
   };
+}
+
+/** Exit code 3: the test setup is broken, not the API. */
+function couldNotRun(message) {
+  const err = new ProblemError(message);
+  err.exitCode = 3;
+  return err;
+}
+
+/**
+ * The --hooks module: `beforeRequest` and `afterResponse`, as named exports or on the default export
+ * (the module <rapi-flow>'s hooks property takes). One that can't be loaded stops the run (exit 3).
+ * @returns {Promise<{ beforeRequest?: Function, afterResponse?: Function }>}
+ */
+export async function loadHooks(file) {
+  if (!file) return {};
+  const location = path.resolve(file);
+  if (!fs.existsSync(location)) throw couldNotRun(`--hooks ${file}: file not found`);
+  let module;
+  try {
+    module = await import(pathToFileURL(location).href);
+  } catch (err) {
+    throw couldNotRun(`--hooks ${file}: ${err.message}`);
+  }
+  const source = module.default && typeof module.default === "object" ? module.default : module;
+  const hooks = {};
+  for (const name of ["beforeRequest", "afterResponse"]) {
+    if (source[name] === undefined) continue;
+    if (typeof source[name] !== "function")
+      throw couldNotRun(`--hooks ${file}: ${name} is not a function`);
+    hooks[name] = source[name];
+  }
+  if (!Object.keys(hooks).length)
+    throw couldNotRun(`--hooks ${file} exports neither beforeRequest nor afterResponse`);
+  return hooks;
 }
 
 /** Builds each loadable file's manifest and runtime; a file that fails gets `error`. */
@@ -172,13 +213,14 @@ function credentialWarnings(prepared, env, mcp) {
  * @param {ReturnType<import("./options.js").readRunOptions>} options
  * @param {object} [reporter] terminal callbacks: fileError, workflowStart, step, workflowEnd
  * @param {object} [env]
- * @returns {Promise<object>} the report
+ * @returns {Promise<{ report: object, har: object }>} the run model and the HAR document
  */
 export async function runFlows(targets, options, reporter = {}, env = process.env) {
   checkSelection(targets, options);
   const mcp = await import("@rapidoc/mcp");
   const { createMcpRuntime } = mcp;
   const pkg = (await import("../../package.json", { with: { type: "json" } })).default;
+  const hooks = await loadHooks(options.hooks);
   const started = Date.now();
   const prepared = await prepare(targets, options, env);
 
@@ -198,7 +240,8 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
   const run = new AbortController();
   const timer = setTimeout(() => run.abort(), options.runTimeout);
   timer.unref?.();
-  const fetchImpl = timedFetch(options, run.signal);
+  const recorder = createHarRecorder({ masker });
+  const fetchImpl = recorder.wrap(timedFetch(options, run.signal));
 
   const files = [];
   try {
@@ -228,6 +271,8 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
           results,
           signal: run.signal,
           reporter,
+          recorder,
+          hooks,
         });
         results.set(workflow.workflowId, entry.result);
         file.workflows.push(entry);
@@ -247,8 +292,7 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
     errors: count("error") + files.filter((f) => f.error).length,
     skipped: count("skipped"),
   };
-  return {
-    reportVersion: REPORT_VERSION,
+  const report = {
     tool: { name: "@rapidoc/cli", version: pkg.version },
     startedAt: new Date(started).toISOString(),
     durationMs: Date.now() - started,
@@ -257,6 +301,7 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
     servers: masker.deep(servers),
     files,
   };
+  return { report, har: recorder.toHar(pkg.version) };
 }
 
 async function runOne({
@@ -269,8 +314,11 @@ async function runOne({
   results,
   signal,
   reporter,
+  recorder,
+  hooks,
 }) {
   const { manifest, problems } = prepared;
+  const lines = prepared.target.lines?.[workflow.workflowId];
   const id = workflow.workflowId;
   const compiled = manifest.workflows?.[id];
   const schema = compiled?.inputs || {};
@@ -281,6 +329,7 @@ async function runOne({
     result: "passed",
     inputs: masker.inputs(schema, inputs),
     outputs: null,
+    ...(lines?.line && { line: lines.line }),
     startedAt: new Date().toISOString(),
     durationMs: 0,
     steps: [],
@@ -307,6 +356,8 @@ async function runOne({
     return stop("error", `the run took longer than ${options.runTimeout} ms (--run-timeout)`);
 
   reporter.workflowStart?.(entry, file);
+  const pageref = `${file.file}#${id}`;
+  recorder.page(pageref, entry.startedAt);
   const rawSteps = new Map((workflow.steps || []).map((s) => [s.stepId, s]));
   const compiledSteps = new Map((compiled.steps || []).map((s) => [s.stepId, s]));
   let stepStarted = Date.now();
@@ -314,16 +365,39 @@ async function runOne({
   const result = await runtime.callTool(tool.name, inputs, {
     signal,
     maxStepRuns: options.maxSteps,
+    ...hooks,
     onStepStart: () => {
       stepStarted = Date.now();
+      recorder.take();
     },
     onStep: (e) => {
       const op = compiledSteps.get(e.stepId)?.operation || {};
       const raw = rawSteps.get(e.stepId) || {};
       const passed = e.outcome === "success";
+      const checks = [
+        {
+          check: "SUCCESS_CRITERIA_CHECK",
+          passed,
+          severity: "error",
+          ...(!passed && { message: masker.text(e.failedCriterion || "failed") }),
+        },
+      ];
+      const exchange = recorder.take();
+      const harEntry = exchange
+        ? recorder.add(exchange, {
+            pageref,
+            workflowId: id,
+            stepId: e.stepId,
+            attempt: e.attempt,
+            result: passed ? "passed" : "failed",
+            checks,
+          })
+        : undefined;
+      const line = lines?.steps?.[e.stepId];
       const step = {
         stepId: e.stepId,
         attempt: e.attempt,
+        ...(line && { line }),
         result: passed ? "passed" : "failed",
         operation: {
           source: op.source,
@@ -334,24 +408,21 @@ async function runOne({
         startedAt: new Date(stepStarted).toISOString(),
         durationMs: Date.now() - stepStarted,
         status: e.response?.status ?? null,
-        checks: [
-          {
-            check: "SUCCESS_CRITERIA_CHECK",
-            passed,
-            severity: "error",
-            ...(!passed && { message: masker.text(e.failedCriterion || "failed") }),
-          },
-        ],
+        checks,
         outputs: e.outputs === undefined ? null : masker.deep(e.outputs),
         action: e.action || null,
         request: masker.request(e.request) || null,
         response: masker.response(e.response) || null,
+        ...(harEntry !== undefined && { harEntry }),
       };
       entry.steps.push(step);
       reporter.step?.(step, entry);
     },
   });
   entry.durationMs = Date.now() - began;
+  const reached = new Set(entry.steps.map((s) => s.stepId));
+  const notRun = (workflow.steps || []).map((s) => s.stepId).filter((s) => !reached.has(s));
+  if (notRun.length) entry.stepsNotRun = notRun;
   // A run that timed out says nothing about the API: the test setup has to change
   if (signal.aborted)
     return stop("error", `the run took longer than ${options.runTimeout} ms (--run-timeout)`);

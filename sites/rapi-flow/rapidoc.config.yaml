@@ -110,6 +110,7 @@ navigation:
       - { slug: pairing, label: "Pairing with <rapi-doc>" }
       - { slug: running, label: Running Workflows }
       - { slug: ci, label: Running in CI }
+      - { slug: hooks, label: Request and Response Hooks }
       - { slug: extensions, label: Arazzo Extensions }
       - { slug: styling, label: "Slots & Styling" }
 docs:

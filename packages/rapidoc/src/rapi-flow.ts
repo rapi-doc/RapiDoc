@@ -53,6 +53,14 @@ const openapiSources = (doc): any[] =>
  * }</span>.
  * @fires view-change - The reader switched between compact and expanded. <span class="mono
  * yellow">e.detail</span> is <span class="mono yellow">{ view }</span>.
+ * @fires before-step - Before each request of a run, retries included, with the credentials
+ * applied. <span class="mono yellow">e.detail</span> is <span class="mono yellow">{ workflowId,
+ * stepId, attempt, operation, inputs, request }</span>; changing <span class="mono
+ * yellow">request</span> (url, headers, body) changes what is sent, and <span class="mono
+ * yellow">e.preventDefault()</span> stops the run there.
+ * @fires step-end - After each response of a run and its success criteria. <span class="mono
+ * yellow">e.detail</span> is <span class="mono yellow">{ workflowId, stepId, attempt, request,
+ * response, outcome, failedCriterion, outputs }</span>, copies the run doesn't read back.
  * @fires workflow-run - A run finished. <span class="mono yellow">e.detail</span> is <span
  * class="mono yellow">{ workflowId, inputs, result, trace }</span>: <span class="mono
  * yellow">result</span> is the MCP tool result, and <span class="mono yellow">trace</span> has one
@@ -216,6 +224,16 @@ export default class RapiFlow extends LitElement {
    * `rapidoc mock` honours.
    */
   @property({ type: Object, attribute: false }) statusCodes: Record<string, string> = {};
+  /**
+   * Request and response hooks for runs, the same module `rapidoc flow run --hooks` imports:
+   * `{ beforeRequest(ctx), afterResponse(ctx) }`, either may be async. beforeRequest may change
+   * `ctx.request` in place or return false to stop the run; afterResponse only reads. A hook that
+   * throws fails its step. Called before the `before-step` and `step-end` events.
+   */
+  @property({ type: Object, attribute: false }) hooks: {
+    beforeRequest?: (ctx: any) => unknown;
+    afterResponse?: (ctx: any) => unknown;
+  } | null = null;
   // Credentials typed into the run panel, by security scheme id, for sources with no paired element
   @state() private manualCredentials: Record<string, string> = {};
   @state() private runningStepId = "";
@@ -1468,6 +1486,8 @@ export default class RapiFlow extends LitElement {
     const pick = (list: string, attempt: number) => pickStatusCode(list, attempt - 1);
     const abort = new AbortController();
     this.runAbort = abort;
+    // Read once: a run keeps the hooks it started with
+    const hooks = this.hooks;
     const result = await prepared.runtime.callTool(prepared.tool.name, inputs, {
       signal: abort.signal,
       maxStepRuns: MAX_RUN_STEPS,
@@ -1482,6 +1502,20 @@ export default class RapiFlow extends LitElement {
         const inBrowser = mockedSources.has(sourceOfStep.get(e.stepId));
         const mocked = !external && (inBrowser || this.serverIsMock === "true");
         this.trace = [...this.trace, { ...e, mocked, external }];
+      },
+      beforeRequest: async (ctx) => {
+        if ((await hooks?.beforeRequest?.(ctx)) === false) return false;
+        const event = new CustomEvent("before-step", {
+          detail: ctx,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        return this.dispatchEvent(event) ? undefined : false;
+      },
+      afterResponse: async (ctx) => {
+        await hooks?.afterResponse?.(ctx);
+        this.emit("step-end", ctx);
       },
       // Steps answered in the browser take their codes from the element's mock instead
       requestHeaders: (e) => {

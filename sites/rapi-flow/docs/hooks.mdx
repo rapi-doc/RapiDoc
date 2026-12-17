@@ -1,0 +1,85 @@
+---
+title: Request and Response Hooks
+description: Change each request of a workflow run, such as signing it, and read each response, with one JavaScript module that works in <rapi-flow> and in rapidoc flow run.
+---
+
+Hooks are two functions in a JavaScript module. The same module works in the browser, with `<rapi-flow>`, and in CI, with `rapidoc flow run`, because both call it from the same workflow runner.
+
+| Hook | Called | Can do |
+| :--- | :--- | :--- |
+| `beforeRequest(ctx)` | Before each request, retries included, after the credentials are applied | Change `ctx.request` in place (URL, headers, body), for instance to sign it. Return `false` to stop the run: the step fails as "stopped by beforeRequest". |
+| `afterResponse(ctx)` | After each response and its success criteria | Read only: log, measure or save bodies. It gets copies, so it can't change the response or turn a failure into a pass. |
+
+Both may be async. A hook that throws fails its step and ends the workflow, with the hook's error as the reason, in the run panel and in the reports.
+
+## The context
+
+`beforeRequest` gets:
+
+| Field | What it holds |
+| :--- | :--- |
+| `workflowId`, `stepId`, `attempt` | Which step this is; `attempt` counts retries from 1. |
+| `operation` | The step's operation: `source`, `method`, `path` (or `url` for an `x-operation` step). |
+| `inputs` | The workflow's inputs (a copy). |
+| `request` | `{ url, method, headers, body }` as it will be sent. `body` is the text sent, such as the JSON. |
+
+`afterResponse` gets the same, plus:
+
+| Field | What it holds |
+| :--- | :--- |
+| `response` | `{ status, headers, body }`, the body parsed when it's JSON. |
+| `outcome` | `success` or `failure`, from the step's success criteria. |
+| `failedCriterion` | The criterion that failed, if any. |
+| `outputs` | The step's outputs, when it succeeded. |
+
+## Writing the module
+
+```js title="flow-hooks.js"
+export async function beforeRequest(ctx) {
+  // Sign every request to the payments API
+  if (ctx.operation.source === "payments") {
+    ctx.request.headers["X-Signature"] = await sign(ctx.request.method, ctx.request.url, ctx.request.body);
+  }
+}
+
+export function afterResponse(ctx) {
+  console.log(`${ctx.stepId} → ${ctx.response.status} (${ctx.outcome})`);
+}
+```
+
+Named exports or a default export with both functions both work. A hook that uses only `ctx` behaves the same in both places; one that reads `process.env` or `window` does not.
+
+## In CI
+
+Pass the module with `--hooks`, or set `RAPIDOC_FLOW_HOOKS`:
+
+```bash
+rapidoc flow run checkout.arazzo.yaml --hooks ./flow-hooks.js
+```
+
+A module that can't be loaded, or that exports neither hook, stops the run with exit code 3. The HAR file records each request after `beforeRequest`, so it shows what was sent.
+
+## In the browser
+
+Set the module on the element's `hooks` property:
+
+```html
+<script type="module">
+  import * as hooks from "./flow-hooks.js";
+  document.querySelector("rapi-flow").hooks = hooks;
+</script>
+```
+
+A page that prefers events gets the same calls as two events, with the context as `e.detail`. Both are fired after the `hooks` property's functions:
+
+- `before-step`: before each request. `e.preventDefault()` stops the run, like `beforeRequest` returning `false`.
+- `step-end`: after each response and its success criteria.
+
+```js
+const flow = document.querySelector("rapi-flow");
+flow.addEventListener("before-step", (e) => {
+  e.detail.request.headers["X-Request-Id"] = crypto.randomUUID();
+});
+```
+
+Anything a hook uses in the browser, such as a signing key, is visible to the reader. Use hooks there only with keys the reader may see.

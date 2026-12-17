@@ -41,7 +41,10 @@ methods, and the network calls themselves (the runtime only builds and sends req
   call is an error result. `callTool`'s hooks reach the workflow runner: `onStepStart`, `onStep`,
   `sleep`, `maxStepRuns`, `signal` (an `AbortSignal`), and `requestHeaders({ workflowId, stepId, attempt, operation })`, whose result is sent
   with that step's request (how `<rapi-flow>` asks `rapidoc mock` for a status with
-  `Prefer: code=`).
+  `Prefer: code=`), and the user's hooks `beforeRequest(ctx)` and `afterResponse(ctx)`.
+  `beforeRequest` reaches `execute` as `extra.beforeSend(request)`, called on the built request
+  (credentials applied) before `fetch`; it may change it in place, and `false` keeps it from being
+  sent.
 - `runWorkflow(runtime, tool, args, { onStepStart, onStep, sleep })` and
   `createMcpWorkflowRuntime(manifest, options)` (createMcpRuntime with `runWorkflow` plugged in;
   `options.sleep` waits between retries) [workflow-runtime.js], plus `evaluateExpression`,
@@ -183,7 +186,12 @@ methods, and the network calls themselves (the runtime only builds and sends req
   retry's wait short. The result is the workflow's
   `outputs` as `structuredContent`; `onStepStart` gets `{ workflowId, stepId, attempt }` before
   each request and `onStep` gets `{ workflowId, stepId, attempt, outcome, request, response,
-  outputs, failedCriterion, action }` after it.
+  outputs, failedCriterion, action }` after it. `beforeRequest` gets `{ workflowId, stepId,
+  attempt, operation, inputs, request }` (the request as sent, changeable in place) and
+  `afterResponse` the same plus `response`, `outcome`, `failedCriterion` and `outputs`, as copies
+  (it can't change the result); `afterResponse` runs before `onStep`. `beforeRequest` returning
+  `false`, or either hook throwing, fails the step and ends the workflow without running its
+  actions.
 - **Environment.** One rule for the exported `server.ts`, `rapidoc mcp serve` and
   `@rapidoc/server`'s `/mcp`: every variable has the `MCP_` prefix, and no other variable is read
   (`tests/unit/mcp-generator.test.js` reads through a recording environment). A scheme's
