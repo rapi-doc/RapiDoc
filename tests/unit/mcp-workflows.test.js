@@ -51,6 +51,153 @@ function apiStub(answers) {
   return { impl, calls };
 }
 
+describe("mcp: workflows of other Arazzo documents", () => {
+  // auth.arazzo.yaml: a login workflow over its own source "store", the same Petstore document
+  const auth = {
+    arazzo: "1.0.1",
+    info: { title: "Auth", version: "1" },
+    sourceDescriptions: [{ name: "store", url: "./petstore.yaml", type: "openapi" }],
+    workflows: [
+      {
+        workflowId: "login",
+        inputs: { type: "object", properties: { username: { type: "string" } } },
+        steps: [
+          {
+            stepId: "signIn",
+            operationId: "$sourceDescriptions.store.loginUser",
+            parameters: [{ name: "username", in: "query", value: "$inputs.username" }],
+            successCriteria: [{ condition: "$statusCode == 200" }],
+            outputs: { session: "$response.body" },
+          },
+          { stepId: "profile", workflowId: "readUser" },
+        ],
+        outputs: { session: "$steps.signIn.outputs.session" },
+      },
+      {
+        workflowId: "readUser",
+        steps: [
+          {
+            stepId: "get",
+            operationId: "getUserByName",
+            parameters: [{ name: "username", in: "path", value: "user1" }],
+          },
+        ],
+      },
+      { workflowId: "broken", steps: [{ stepId: "s", operationId: "noSuchOperation" }] },
+    ],
+  };
+  const caller = (steps) => ({
+    arazzo: "1.0.1",
+    info: { title: "Shop", version: "1" },
+    sourceDescriptions: [
+      { name: "petstore", url: "./petstore.yaml", type: "openapi" },
+      { name: "auth", url: "./auth.arazzo.yaml", type: "arazzo" },
+      { name: "billing", url: "./billing.arazzo.yaml", type: "arazzo" },
+    ],
+    workflows: [{ workflowId: "shop", steps }],
+  });
+  const build = (doc, problems = []) =>
+    buildMcpManifest(petstore, {
+      arazzo: doc,
+      arazzoSources: { auth: { arazzo: auth, sourceNames: { store: "petstore" } } },
+      onProblem: (p) => problems.push(p.message),
+    });
+  const loginThenPet = [
+    {
+      stepId: "login",
+      workflowId: "$sourceDescriptions.auth.login",
+      parameters: [{ name: "username", value: "user1" }],
+      outputs: { session: "$outputs.session" },
+    },
+    {
+      stepId: "readPet",
+      operationId: "getPetById",
+      parameters: [{ name: "petId", in: "path", value: 7 }],
+    },
+  ];
+
+  it("compiles the called workflow under its source's name, as no tool of its own", () => {
+    const problems = [];
+    const manifest = build(caller(loginThenPet), problems);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(
+      manifest.tools.filter((t) => t.workflow).map((t) => t.workflow),
+      ["shop"],
+    );
+    assert.deepEqual(Object.keys(manifest.workflows), ["shop", "auth.login", "auth.readUser"]);
+    assert.equal(manifest.workflows.shop.steps[0].workflow, "auth.login");
+    const login = manifest.workflows["auth.login"];
+    assert.equal(login.workflowId, "auth.login");
+    // its steps use its own source names, mapped to the manifest's; its own calls get the prefix
+    assert.deepEqual(
+      { source: login.steps[0].operation.source, path: login.steps[0].operation.path },
+      { source: "petstore", path: "/user/login" },
+    );
+    assert.equal(login.steps[1].workflow, "auth.readUser");
+    // a workflow that only reads is read-only, through the call too
+    assert.equal(manifest.tools.find((t) => t.workflow).annotations.readOnlyHint, true);
+  });
+
+  it("runs the called workflow's steps and passes its outputs back", async () => {
+    const manifest = build(caller(loginThenPet));
+    const stub = apiStub({
+      "GET /user/login": "session-1",
+      "GET /user/user1": { username: "user1" },
+      "GET /pet/7": { id: 7 },
+    });
+    const steps = [];
+    const runtime = createMcpRuntime(manifest, { fetch: stub.impl });
+    const result = await runtime.callTool(
+      "shop",
+      {},
+      {
+        onStep: (e) =>
+          steps.push(
+            `${e.calledFrom ? `${e.calledFrom.workflowId}/` : ""}${e.stepId} ${e.outcome}`,
+          ),
+      },
+    );
+    assert.equal(result.isError, undefined, result.content?.[0]?.text);
+    assert.deepEqual(steps, [
+      "shop/signIn success",
+      "auth.login/get success",
+      "shop/profile success",
+      "login success",
+      "readPet success",
+    ]);
+    assert.deepEqual(
+      stub.calls.map((c) => new URL(c.url).pathname + new URL(c.url).search),
+      ["/api/v3/user/login?username=user1", "/api/v3/user/user1", "/api/v3/pet/7"],
+    );
+  });
+
+  it("says why a workflow of another document can't be called", () => {
+    const problems = [];
+    build(
+      caller([
+        { stepId: "a", workflowId: "$sourceDescriptions.billing.pay" },
+        { stepId: "b", workflowId: "$sourceDescriptions.auth.nope" },
+      ]),
+      problems,
+    );
+    assert.match(
+      problems[0],
+      /steps\.a: calls \$sourceDescriptions\.billing\.pay, but the Arazzo source "billing" was not loaded/,
+    );
+    assert.match(
+      problems[0],
+      /steps\.b: calls \$sourceDescriptions\.auth\.nope, which is not a workflow of the Arazzo source "auth"/,
+    );
+    // a called workflow that can't run says why, since it is reported nowhere else
+    const broken = [];
+    build(caller([{ stepId: "a", workflowId: "$sourceDescriptions.auth.broken" }]), broken);
+    assert.match(
+      broken[0],
+      /calls workflow "auth\.broken", which can't run: steps\.s: operation noSuchOperation was not found in store/,
+    );
+  });
+});
+
 describe("mcp: workflows compiled into the manifest", () => {
   const problems = [];
   const manifest = buildMcpManifest(petstore, { arazzo, onProblem: (p) => problems.push(p) });
@@ -205,7 +352,7 @@ describe("mcp: workflows compiled into the manifest", () => {
           "steps.a.successCriteria[0]: criterion type xpath is not supported, only simple, regex and jsonpath",
           "steps.a.successCriteria[1]: a regex criterion needs a context",
           "steps.a.successCriteria[2]: Invalid regular expression: /(/: Unterminated group",
-          "steps.b: calls $sourceDescriptions.other.w, a workflow of another document, which is not supported",
+          `steps.b: calls $sourceDescriptions.other.w, but "other" is not an Arazzo source description`,
           'steps.c: calls workflow "missing", which is not in this document',
         ].join("; "),
       ],

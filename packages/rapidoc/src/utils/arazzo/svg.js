@@ -674,7 +674,7 @@ function headerWidth(step) {
       8 +
       textWidth(op.path ?? shortUrl(op.url), MONO_W) +
       (step.external ? EXTERNAL_TAG_W : 0)
-    : textWidth(step.workflowId || step.operationRef, MONO_W) + 90;
+    : textWidth(step.workflowLabel || step.workflowId || step.operationRef, MONO_W) + 90;
   return Math.max(textWidth(step.stepId, CHAR_W) + 90, sub) + PAD * 2;
 }
 
@@ -909,7 +909,7 @@ export function renderFlowDiagram(graph, options = {}) {
     const clickable = interactive && (op || s.kind === "workflow");
     let sub;
     if (s.kind === "workflow") {
-      sub = `<text class="rf-sub" x="${boxX + PAD}" y="${n.y + 44}">workflow ▸ ${escapeXml(truncate(s.workflowId, boxChars - 11))}</text>`;
+      sub = `<text class="rf-sub" x="${boxX + PAD}" y="${n.y + 44}">workflow ▸ ${escapeXml(truncate(s.workflowLabel || s.workflowId, boxChars - 11))}</text>`;
     } else if (s.external) {
       // x-operation: a call to an endpoint no source describes; not clickable, no operation to show
       const ext = s.external;

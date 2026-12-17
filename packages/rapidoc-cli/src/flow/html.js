@@ -44,8 +44,30 @@ const LABEL = { passed: "Passed", failed: "Failed", skipped: "Skipped", other: "
 const duration = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
 
 /**
+ * An Arazzo document as the page holds it: its text, its OpenAPI sources' texts by `url` (`names`
+ * gives each source's name in the run, where `specs` has it) and its loaded Arazzo sources, the
+ * same way, by `url`.
+ */
+function documentOf(arazzo, names, arazzoSources, specs) {
+  const sources = {};
+  const imports = {};
+  for (const description of arazzo.sourceDescriptions || []) {
+    if (!description?.url) continue;
+    const url = String(description.url);
+    const loaded = arazzoSources?.[description.name];
+    if (description.type === "arazzo") {
+      if (loaded)
+        imports[url] = documentOf(loaded.arazzo, loaded.sourceNames, loaded.arazzoSources, specs);
+    } else if (specs.has(names[description.name])) {
+      sources[url] = JSON.stringify(specs.get(names[description.name]));
+    }
+  }
+  return { text: JSON.stringify(arazzo), sources, imports };
+}
+
+/**
  * @param {object} ctrf the report, as ctrf.js wrote it
- * @param {Array<{ file: string, arazzo?: object, sources?: Array<{ name: string, spec: object }> }>} targets
+ * @param {Array<{ file: string, arazzo?: object, sources?: Array<{ name: string, spec: object }>, arazzoSources?: object }>} targets
  *   the loaded Arazzo files of the run
  * @param {{ code: string, license: string }} bundle readFlowBundle()
  * @returns {string} the page
@@ -54,18 +76,19 @@ export function toHtml(ctrf, targets, bundle) {
   const results = ctrf.results;
   const extra = results.extra?.["rapidoc.flow"] || {};
 
-  // The documents the page holds: each Arazzo file by its path, its sources by their `url`
+  // The documents the page holds: each Arazzo file by its path, its OpenAPI sources by their
+  // `url`, and the Arazzo files it calls (`imports`, by their `url`), each with theirs
   const documents = [];
   for (const target of targets) {
     if (!target.arazzo) continue;
-    const sources = {};
-    for (const source of target.sources || []) {
-      const description = (target.arazzo.sourceDescriptions || []).find(
-        (s) => s?.name === source.name,
-      );
-      if (description?.url) sources[String(description.url)] = JSON.stringify(source.spec);
-    }
-    documents.push({ path: target.file, text: JSON.stringify(target.arazzo), sources });
+    const specs = new Map((target.sources || []).map((s) => [s.name, s.spec]));
+    const ownNames = Object.fromEntries(
+      (target.arazzo.sourceDescriptions || []).map((s) => [s?.name, s?.name]),
+    );
+    documents.push({
+      path: target.file,
+      ...documentOf(target.arazzo, ownNames, target.arazzoSources, specs),
+    });
   }
   const shown = new Set(targets.filter((t) => t.arazzo).map((t) => t.file));
 
@@ -217,11 +240,12 @@ ${scriptText(bundle.code)}
   const read = (id) => JSON.parse(document.getElementById(id).textContent);
   // By the address <rapi-flow> asks for each at: the path against the page, a source against its file
   const documents = {};
-  for (const d of read("rapiflow-documents")) {
-    const arazzo = new URL(d.path, document.baseURI).href;
+  const hold = (d, arazzo) => {
     documents[arazzo] = d.text;
     for (const [url, text] of Object.entries(d.sources)) documents[new URL(url, arazzo).href] = text;
-  }
+    for (const [url, called] of Object.entries(d.imports || {})) hold(called, new URL(url, arazzo).href);
+  };
+  for (const d of read("rapiflow-documents")) hold(d, new URL(d.path, document.baseURI).href);
   const fetchNext = window.fetch.bind(window);
   window.fetch = (input, init) => {
     const url = typeof input === "string" ? input : input?.url;

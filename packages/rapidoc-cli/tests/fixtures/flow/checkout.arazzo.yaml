@@ -1,0 +1,34 @@
+arazzo: 1.0.1
+info:
+  title: Checkout
+  version: 1.0.0
+  description: Calls the workflows of shop.arazzo.yaml, whose API is the same file under another name.
+sourceDescriptions:
+  - name: store
+    url: ./api.yaml
+    type: openapi
+  - name: shop
+    url: ./shop.arazzo.yaml
+    type: arazzo
+workflows:
+  - workflowId: buyItem
+    steps:
+      - stepId: lookUp
+        workflowId: $sourceDescriptions.shop.readItem
+        parameters:
+          - name: id
+            value: 7
+        outputs:
+          name: $outputs.name
+      - stepId: readAgain
+        operationId: getItem
+        parameters:
+          - name: id
+            in: path
+            value: 7
+        successCriteria:
+          - condition: $response.body#/name == $steps.lookUp.outputs.name
+  - workflowId: buyMissing
+    steps:
+      - stepId: lookUp
+        workflowId: $sourceDescriptions.shop.missingItem
