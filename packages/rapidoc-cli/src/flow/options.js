@@ -207,6 +207,7 @@ function outputPaths(values, env) {
     json: pick("json-output", "report.json"),
     junit: pick("junit-output", "junit.xml"),
     har: pick("har-output", "run.har"),
+    html: pick("html-output", "report.html"),
   };
 }
 

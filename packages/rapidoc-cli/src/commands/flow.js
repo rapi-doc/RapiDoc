@@ -97,7 +97,7 @@ export default {
     "output-dir": {
       type: "string",
       value: "dir",
-      description: "Write report.json, junit.xml and run.har in this folder",
+      description: "Write report.json, junit.xml, run.har and report.html in this folder",
     },
     "json-output": {
       type: "string",
@@ -113,6 +113,11 @@ export default {
       type: "string",
       value: "file",
       description: "Write every request and response as a HAR file",
+    },
+    "html-output": {
+      type: "string",
+      value: "file",
+      description: "Write the run as one page to open in a browser, with its workflow diagrams",
     },
     mock: {
       type: "boolean",
@@ -247,7 +252,7 @@ export default {
       fs.writeFileSync(file, text, "utf8");
       info(`${label}: ${path.relative(process.cwd(), file)}`);
     };
-    if (options.outputs.json) {
+    if (options.outputs.json || options.outputs.html) {
       const { toCtrf } = await import("../flow/ctrf.js");
       // The HAR file as the report names it: relative to the report, as CTRF attachments are
       const harPath =
@@ -259,11 +264,12 @@ export default {
           )
           .split(path.sep)
           .join("/");
-      write(
-        options.outputs.json,
-        "Report",
-        `${JSON.stringify(toCtrf(report, { harPath }), null, 2)}\n`,
-      );
+      const ctrf = toCtrf(report, { harPath });
+      write(options.outputs.json, "Report", `${JSON.stringify(ctrf, null, 2)}\n`);
+      if (options.outputs.html) {
+        const { toHtml, readFlowBundle } = await import("../flow/html.js");
+        write(options.outputs.html, "HTML", toHtml(ctrf, targets, readFlowBundle()));
+      }
     }
     write(options.outputs.junit, "JUnit", toJunit(report));
     write(options.outputs.har, "HAR", `${JSON.stringify(har, null, 2)}\n`);

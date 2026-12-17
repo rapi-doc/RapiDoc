@@ -96,6 +96,19 @@ export default css`
     stroke: var(--primary);
     stroke-width: 2;
   }
+  /* After a run (<rapi-flow>, live or from a report): the step's last attempt passed or failed, or
+     the run never reached it. Before the selected rule, which wins on the border */
+  .rf-step.rf-passed:not(.rf-selected) rect {
+    stroke: var(--green);
+    stroke-width: 2;
+  }
+  .rf-step.rf-failed:not(.rf-selected) rect {
+    stroke: var(--destructive);
+    stroke-width: 2;
+  }
+  .rf-step.rf-skipped {
+    opacity: 0.5;
+  }
   .rf-step.rf-running rect {
     stroke-dasharray: 6 4;
     animation: rf-march 1s linear infinite;

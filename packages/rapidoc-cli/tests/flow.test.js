@@ -744,6 +744,56 @@ test("rapidoc flow run: mock and replay", async (t) => {
     },
   );
 
+  await t.test(
+    "report.html holds the run, its documents and <rapi-flow>, failed workflows first",
+    () => {
+      const page = fs.readFileSync(path.join(out, "report.html"), "utf8");
+      const script = (id) => {
+        const match = new RegExp(`<script type="[^"]+" id="${id}">([\\s\\S]*?)</script>`).exec(
+          page,
+        );
+        assert.ok(match, `no ${id} in report.html`);
+        return match[1];
+      };
+      // the report as report.json has it
+      assert.deepEqual(
+        JSON.parse(script("rapiflow-report")),
+        JSON.parse(fs.readFileSync(path.join(out, "report.json"), "utf8")),
+      );
+      // the Arazzo file by its path in the report, and its source by its url, as the run read them
+      const [doc] = JSON.parse(script("rapiflow-documents"));
+      assert.match(doc.path, /mock\.arazzo\.yaml$/);
+      assert.equal(JSON.parse(doc.text).info.title, "Mock and replay");
+      assert.equal(JSON.parse(doc.sources["./parity-api.yaml"]).info.title, "Parity API");
+      // the bundle and its license notices are in the page: it needs no other file
+      assert.match(page, /<script type="module">\n\/\*!\n \* @license\n \* rapidoc v/);
+      assert.match(script("rapidoc-flow-licenses"), /lit/i);
+      assert.ok(!/src="[^"]+\.js"/.test(page));
+      assert.match(page, /<rapi-flow allow-run="false"/);
+      // the overview: failed first, and the page title says how the run ended
+      const order = [...page.matchAll(/data-workflow="([^"]+)"/g)].map((m) => m[1]);
+      assert.deepEqual(order, ["teapot", "listItems", "retried"]);
+      assert.match(page, /<title>RapiFlow run: Failed<\/title>/);
+    },
+  );
+
+  await t.test("--html-output writes the page without the other files", async () => {
+    const html = path.join(dir, "only", "run.html");
+    const result = await run([
+      "flow",
+      "run",
+      MOCK_ARAZZO,
+      "--mock",
+      "-w",
+      "listItems",
+      "--html-output",
+      html,
+    ]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.ok(fs.statSync(html).size > 100_000);
+    assert.deepEqual(fs.readdirSync(path.dirname(html)), ["run.html"]);
+  });
+
   await t.test("the HAR names each request's source and each source's server", () => {
     const har = JSON.parse(fs.readFileSync(path.join(out, "run.har"), "utf8"));
     assert.match(har.log._servers.parity, /^http:\/\/localhost:\d+\/parity$/);

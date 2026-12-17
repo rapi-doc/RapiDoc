@@ -65,12 +65,14 @@ package) stays out of it.
   compiler.
 - `buildFlowGraph(doc, workflowId?, { sources })` [graph.js]: the graph the SVG draws; null when
   the workflow does not exist.
-- `renderFlowDiagram(graph, { view, idPrefix, interactive, stepClasses }) -> { svg, legend }` [svg.js]:
+- `renderFlowDiagram(graph, { view, idPrefix, interactive, stepClasses, stepBadges }) -> { svg, legend }` [svg.js]:
   `minScale` (0.85 for 85%) sets the SVG's `min-width`, so with the flow CSS's `max-width: 100%`
   it shrinks to fit a narrower container only that far and the container scrolls past it
   (`<rapi-flow>` uses 0.85); step boxes list `x-security` values first, under "Security" with
   their schemes (`bearer, apiKey header X-Key`); `stepClasses` adds classes to step boxes by step id (`<rapi-flow>` marks the selected step and
-  the running one, `rf-selected` / `rf-running`, this way);
+  the running one, `rf-selected` / `rf-running`, and after a run `rf-passed` / `rf-failed` /
+  `rf-skipped`, this way); `stepBadges` puts a short note at the top right of a step's box, after
+  the compact view's number of checks (`<rapi-flow>`: "3 attempts");
   `legend` names the kinds of lines drawn (`seq`, `success`, `failure`, `retry`). Neither
   `<rapi-flow>` nor the portal shows a legend: the colors (next step and goto on success green, goto
   on failure red, retry orange) and the line labels say it;
@@ -81,6 +83,16 @@ package) stays out of it.
   other actions) and `escapeXml` are exported too.
 - `renderArazzoWorkflow(arazzo, options)` [index.js]: parse, validate, index `options.sources`,
   build and draw in one call; returns `{ svg, legend, graph, problems, workflowIds }`.
+- `readRunReport(input) -> { format, tool, start, mocked, runs }` [run-report.js]: the
+  `report.json` (CTRF) or `run.har` of `rapidoc flow run`, as text or parsed, read back as runs
+  `<rapi-flow>` shows (`report-url`): per workflow run its file, status, message, inputs and
+  outputs (report only), each step's status and number of attempts, and a log of every attempt in
+  the shape of a live run's `onStep` entries, in the order they ran. Steps of a called workflow
+  (`callingStep › step`) are in the log, not in `steps`. Throws for anything else (a `junit.xml`
+  included). `findRecordedRun(report, workflowId, arazzoUrl)`: the run of a workflow, the one
+  whose file path ends like the shown document's when several files have that id. No imports, and
+  not exported from `index.js`: only `<rapi-flow>` reads reports. The format it reads is the CLI's
+  (`packages/rapidoc-cli/src/flow/ctrf.js`, `har.js`): change them together.
 
 ## Invariants
 
@@ -175,6 +187,7 @@ package) stays out of it.
 ## Verification
 
 - `npm run test:unit` from the repo root; `tests/unit/arazzo-flow.test.js` covers parsing,
-  validation, lookup, the graph and the SVG, using `sites/rapidoc/public/specs/petstore.arazzo.yaml`.
+  validation, lookup, the graph and the SVG, using `sites/rapidoc/public/specs/petstore.arazzo.yaml`;
+  `tests/unit/flow-run-report.test.js` covers `readRunReport` and `findRecordedRun`.
 - The docs page `/examples/arazzo-flow` shows `<rapi-flow>` tied to a `<rapi-doc>`.
 - After editing, `npm run lint` and `npm run format-fix`.

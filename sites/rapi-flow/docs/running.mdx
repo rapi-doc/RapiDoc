@@ -46,6 +46,29 @@ Or list the mock as a server in the OpenAPI spec and pick it in the paired eleme
 
 With `server-is-mock="true"`, the same **Mock Response Status** table works here: each step's codes are sent as `Prefer: code=<status>`, which `rapidoc mock` honors. Without it, and with no paired element mocking, the table is not shown, since a real API ignores the header.
 
+## Viewing a recorded run
+
+A run of [`rapidoc flow run`](/docs/ci/) in CI can be looked at in any page with `<rapi-flow>`. Set `report-url` to the run's `report.json` or `run.har`:
+
+```html
+<rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml"
+           report-url="/ci/flow-results/report.json"></rapi-flow>
+```
+
+The run panel is then the **Recorded run**: how the workflow ended, when, and every attempt's request and response. The diagram shows each step passed (green), failed (red) or not reached (faded), and its number of attempts. Clicking a step opens its entries in the log. The inputs form is hidden, since the recorded run used the inputs shown in it.
+
+**Run live** sets the recorded run aside: the panel is the **Live run**, with the inputs form, and runs in the browser as usual. Switching workflows stays live. **Show recorded run** brings the recording back. The two never mix: the diagram's colors always belong to the run the panel shows.
+
+| | Recorded run | Live run |
+| :--- | :--- | :--- |
+| Ran in | `rapidoc flow run`, in CI or on your machine | This page |
+| Requests went to | `--server`, `--mock` or the specs' servers, from that machine | The paired element's server or mock, `server-url`, or the spec's server, from the browser |
+| Kept in | `report.json`, `run.har`, `report.html` | The run panel, until the page reloads |
+
+A report holds every workflow of a run: the element shows the run of the workflow it shows, matched by workflow id and, when several files have one of that id, by the Arazzo file's path. `report.json` has more than `run.har`: the inputs, the outputs and the steps a run never reached. `junit.xml` isn't read: it holds no requests or responses.
+
+With `allow-report-drop="true"`, a report file dropped on the element is shown the same way. A page that has the report already, as text or parsed, calls `showReport(report, name)`. With `allow-run="false"`, the panel shows only the recorded run, as `report.html` does.
+
 ## What runs
 
 | Arazzo feature | Runs |

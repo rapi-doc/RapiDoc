@@ -48,10 +48,11 @@ A workflow can also log in in a step of its own and pass the token to later step
 | `--server <source=url>` | Where a source description's API is (repeatable). |
 | `--mock` | Run every source without `--server` against RapiMock, started from its spec. See [Against the mock](#against-the-mock-with-no-server). |
 | `--from-report <file>` | Run again the files, workflows and inputs of a `report.json`. See [Replaying a run](#replaying-a-run). |
-| `--output-dir <dir>` | Write `report.json`, `junit.xml` and `run.har` in this folder. |
+| `--output-dir <dir>` | Write `report.json`, `junit.xml`, `run.har` and `report.html` in this folder. |
 | `--json-output <file>` | Write the [report](#the-report) to this file, as CTRF JSON. |
 | `--junit-output <file>` | Write JUnit XML to this file. |
 | `--har-output <file>` | Write every request and response to this file, as HAR. |
+| `--html-output <file>` | Write the run as [one page](#html-page) to open in a browser. |
 | `--hooks <file>` | A JavaScript module with `beforeRequest`, `afterResponse` and `authenticate` [hooks](/docs/hooks/). |
 | `--severity <json>` | The level of each [response check](#response-checks): `error`, `warn` or `off`, as `{"SCHEMA_CHECK":"warn"}`. |
 | `--allow-additional-properties` | Response fields the schema doesn't describe pass the schema check. |
@@ -115,7 +116,7 @@ The terminal and the output files never show `Authorization`, `Cookie` or `Set-C
 
 ## Output files
 
-`--output-dir flow-results` writes all three files there: `report.json`, `junit.xml` and `run.har`. `--json-output`, `--junit-output` and `--har-output` each write one file at a path of their own, and win over `--output-dir` for that file. All three come from the same run and are masked the same way.
+`--output-dir flow-results` writes all four files there: `report.json`, `junit.xml`, `run.har` and `report.html`. `--json-output`, `--junit-output`, `--har-output` and `--html-output` each write one file at a path of their own, and win over `--output-dir` for that file. All four come from the same run and are masked the same way.
 
 ### The report
 
@@ -187,6 +188,12 @@ CI systems that read JUnit XML show the run as tests: GitLab (`artifacts:reports
 
 `run.har` is HAR 1.2, readable by browser developer tools and HAR viewers: one entry per request, retries included (and a request sent again after a 401 with fresh credentials from `authenticate`), in the order sent, and one page per workflow run. It holds the request as it was sent, after the `beforeRequest` hook. Each entry also has `_workflowId`, `_stepId`, `_attempt`, `_result`, `_checks` and `_source`, its source description, and the log has `_servers`, each source's server. Bodies longer than 1 MB are cut, with `_truncated: true`.
 
+### HTML page
+
+`report.html` shows the run in a browser, with nothing else to install or serve: download the CI artifact and open the file. At the top are the run's result, its servers and a card per workflow, failed ones first, with the check that failed. Below, `<rapi-flow>` draws the chosen workflow with its recorded run: each step passed (green), failed (red) or not reached (faded), with its number of attempts, and the run panel lists the request and response of every attempt. Clicking a step opens its entries.
+
+The page holds everything it shows: the report, each Arazzo file with its OpenAPI documents as the run read them, and the `<rapi-flow>` bundle with its license notices, about 300 KB in all. It sends no requests and runs nothing. The same view is in any page with `<rapi-flow>`: see [Viewing a recorded run](/docs/running/#viewing-a-recorded-run).
+
 ## Replaying a run
 
 A run can be run again from its output files, to retry it or to see a failure from CI on your machine.
@@ -215,6 +222,20 @@ In GitHub Actions (`GITHUB_ACTIONS=true`), with no option to set:
 
 - Each failed workflow gets an error annotation on the line of its failed step in the Arazzo file, shown on the pull request's changed files.
 - A table of the workflows and their results goes to the job's summary page (`$GITHUB_STEP_SUMMARY`).
+
+The [RapiFlow action](https://github.com/rapi-doc/rapiflow-action) runs the command and uploads the output files as an artifact, also when workflows fail, then fails the step:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: rapi-doc/rapiflow-action@v1
+  with:
+    files: workflows/checkout.arazzo.yaml
+    server: shipments=${{ vars.STAGING_URL }}
+  env:
+    RAPIDOC_FLOW_AUTH_BEARER_AUTH: ${{ secrets.STAGING_TOKEN }}
+```
+
+Its inputs are the command's options (`files`, `workflow`, `skip`, `inputs`, `server`, `mock`, `output-dir`, and `args` for the rest); credentials stay in `env`. Its outputs are `result` (`passed`, `failed` or `error`), `exit-code`, and the paths of `report.json` and `report.html`. Without the action, the same in two steps:
 
 ```yaml
 - run: npx @rapidoc/cli flow run --server api=${{ vars.STAGING_URL }} --output-dir flow-results
