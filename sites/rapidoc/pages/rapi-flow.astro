@@ -5,6 +5,8 @@ import PortalHeader from '@rapidoc/portal/components/PortalPageHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import CodeBlock from '../components/CodeBlock.astro';
 import Icon from '../components/Icon.astro';
+import ComparisonTable from '../components/ComparisonTable.astro';
+import { rapiFlowComparison } from '../page-data/rapi-flow-comparison';
 import { RAPIFLOW_SNIPPET } from '../page-data/snippets';
 
 const pageSnippet = RAPIFLOW_SNIPPET;
@@ -558,6 +560,16 @@ const mockServerHtmlSnippet = `<rapi-flow
             </p>
           </div>
         </div>
+      </section>
+
+      <!-- A short comparison (data: page-data/rapi-flow-comparison.ts); the full one is on the docs site -->
+      <section class="rd-section" id="comparison">
+        <div class="rd-section-badge">Comparison</div>
+        <h2 class="rd-section-title">RapiFlow and Other Arazzo Tools</h2>
+        <p class="rd-section-desc">
+          Next to the tools that also validate and run Arazzo. RapiFlow is the one that also draws the workflow, runs it in the reader's browser, brings its own mock and shows a CI run on the diagram. Every row, and where RapiFlow is behind, is in <a href="https://flow.rapidocui.com/docs/compare/">the full comparison</a>.
+        </p>
+        <ComparisonTable data={rapiFlowComparison} />
       </section>
 
       <section class="rd-section" id="conformance">

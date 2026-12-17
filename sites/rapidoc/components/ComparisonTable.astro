@@ -33,6 +33,10 @@ const legend: Record<Verdict, string> = {
   ...data.legend,
 };
 
+// The legend lists only the marks this table uses
+const inUse = new Set(data.groups.flatMap((g) => g.rows.flatMap((r) => Object.values(r.cells).map((c) => c.verdict))));
+const used = (Object.keys(MARK) as Verdict[]).filter((verdict) => inUse.has(verdict));
+
 const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US', {
   year: 'numeric',
   month: 'long',
@@ -122,7 +126,7 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
 
 <div class="rd-compare-legend">
   {
-    (Object.keys(MARK) as Verdict[]).map((verdict) => (
+    used.map((verdict) => (
       <span>
         <span class={`rd-status rd-status--${verdict}`}>
           <Icon name={MARK[verdict].icon} size={12} />
@@ -134,7 +138,7 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
 </div>
 
 <details class="rd-compare-sources">
-  <summary>Other products as described in their own documentation on {checked}. Sources</summary>
+  <summary>{data.sourceNote ?? 'Other products as described in their own documentation'} on {checked}. Sources</summary>
   <ul>
     {
       others
