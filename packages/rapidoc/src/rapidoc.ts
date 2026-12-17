@@ -640,7 +640,8 @@ export default class RapiDoc extends LitElement {
 
   /**
    * Initial depth level for auto-expanding complex nested schema properties and sub-objects (the
-   * default expands all levels).
+   * default expands all levels). Whatever the value, in a very large schema the objects and arrays nested more
+   * than 4 levels deep start collapsed, once it has drawn 8000 fields, and open on click.
    * @summary Initial expansion depth for nested schemas
    * @group Schemas
    * @example /examples/schema-expand-level

@@ -147,15 +147,22 @@ UI helpers:
   returned as `formatNote`, shown as a Format chip or constraint. The color comes from the
   declared type, never the format. `getTypeInfo().type` still puts any format in place of
   `string`; example generation reads it, so labels must use `baseType` and `typeLabel`.
-- **Schema depth limits** (`[schema-utils.js]`): `schemaToSampleObj` returns `undefined` and
-  `schemaInObjectNotation` returns a `::type` stub when `level > 8`. `schemaToAST` expands to
-  `MAX_SCHEMA_DEPTH` (8); below `MIN_SCHEMA_DEPTH` (4) an object or array stops expanding once it
-  and its direct children would take its tree past `SCHEMA_NODE_BUDGET` (8000 nodes). Cut
-  containers become nodes with `truncated: true`. A node's children (`properties`,
-  `patternProperties`, `additionalProperties`, `items`, a union's `properties`) are getters built on
-  first read with the path and tree the node was built in, then replaced by the value: a tree is
-  built only as far as it is read, and a reader that walks it whole (JSON, the PDF) builds all of it.
-  Its module state makes it synchronous and non-reentrant.
+- **Schema size limits** (`[schema-utils.js]`): nothing is dropped for its depth; only a schema
+  inside itself is. `schemaToSampleObj` always goes 8 levels down (composition counts as a level),
+  cycles included; below that it goes on, to 64, while the schema is not already on the path and
+  the sample has visited at most `SAMPLE_NODE_BUDGET` (1000) schemas, and returns `undefined`
+  otherwise. `schemaInObjectNotation` returns a `::type` stub when `level > 8`. `schemaToAST` has
+  no depth limit. Levels 0 to `MIN_SCHEMA_DEPTH` (4) are always open, so `SCHEMA_NODE_BUDGET`
+  (8000 nodes) is not a cap on a tree; below level 4, an object or array that, with its direct
+  children, would take its tree past the budget is a complete node with `collapsed: true`: the
+  views draw it closed and build its contents when it is opened. The count is of nodes built so
+  far, in the order they are read, and goes on as nodes are opened. A schema that is already on
+  the path to the node (a cycle) becomes a stub with `truncated: true` and no children. A reader
+  that can't open a node (the PDF) stops at both flags. A node's children (`properties`,
+  `patternProperties`, `additionalProperties`, `items`, a union's `properties`) are getters built
+  on first read with the path and tree the node was built in, then replaced by the value: a tree
+  is built only as far as it is read, and a reader that walks it whole, ignoring `collapsed`,
+  builds all of it. Its module state makes it synchronous and non-reentrant.
 - **Sanitization** (`[sanitize.js:sanitizeHTML]`): non-strings return `""`. The native
   `Sanitizer` path allows all attributes; the fallback removes only `<script>`, `on*` attributes
   and `javascript:` / `data:text/html` in `href`/`src`. Without `DOMParser` (Node) the input is

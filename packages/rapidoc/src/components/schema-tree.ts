@@ -114,6 +114,11 @@ export default class SchemaTree extends SchemaBaseElement {
           display: inline-block;
           font-family: var(--font-mono);
         }
+
+        .recursive {
+          font-family: var(--font-mono);
+          color: var(--muted-foreground);
+        }
       `,
       CustomStyles,
     ];
@@ -149,12 +154,25 @@ export default class SchemaTree extends SchemaBaseElement {
 
     const leftPadding = 12;
     const minFieldColWidth = 400 - indentLevel * leftPadding;
-    const isExpanded = schemaLevel < this.schemaExpandLevel;
+    const isExpanded = this.startsExpanded(node, schemaLevel);
     const readWriteBadge = this.getReadWriteBadge(node);
     const readWriteTip = this.getReadWriteTip(node);
     const nullMarker = node.nullable ? "null┃" : "";
     const nullClass = node.nullable ? "nullable" : "";
     const deprecatedIcon = this.renderDeprecatedIcon(node);
+
+    // 0. A schema inside itself: named, not expanded again
+    if (node.truncated) {
+      return html`
+        <div class="tr primitive">
+          <div class="td key" style="min-width:${minFieldColWidth}px">
+            ${node.name ? html`<span class="key-label" title="${node.name}">${node.name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}:</span>` : ""}
+            <span class="recursive" title="This schema is inside itself. It is shown once, further up.">${this.recursiveLabel(node)}</span>
+          </div>
+          ${this.renderDescrCell(node.description)}
+        </div>
+      `;
+    }
 
     // 1. Array kind
     if (node.kind === "array") {

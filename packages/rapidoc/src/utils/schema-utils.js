@@ -1023,12 +1023,43 @@ function isObjectLikeSchema(schema) {
   );
 }
 
+// A sample is always generated down to SAMPLE_DEPTH levels (composition counts as a level here). Below that it goes
+// on, to MAX_SAMPLE_DEPTH, while the schema is not already on the path (a cycle) and the sample is within
+// SAMPLE_NODE_BUDGET schemas: schemas that refer to each other without repeating (Stripe) grow with every level
+const SAMPLE_DEPTH = 8;
+const MAX_SAMPLE_DEPTH = 64;
+const SAMPLE_NODE_BUDGET = 1000;
+// State of the sample in progress (generation is synchronous): the schemas on the path, and how many were visited
+const samplePath = [];
+let sampleNodeCount = 0;
+
 /* For changing JSON-Schema to a Sample Object, as per the schema (to generate examples based on schema) */
 export function schemaToSampleObj(schema, config = {}, level = 0) {
-  let obj = {};
-  if (!schema || level > 8) {
+  if (!schema) {
     return;
   }
+  if (samplePath.length === 0) {
+    sampleNodeCount = 0;
+  }
+  sampleNodeCount += 1;
+  if (
+    level > SAMPLE_DEPTH &&
+    (level > MAX_SAMPLE_DEPTH ||
+      sampleNodeCount > SAMPLE_NODE_BUDGET ||
+      samplePath.includes(schema))
+  ) {
+    return;
+  }
+  samplePath.push(schema);
+  try {
+    return buildSampleObj(schema, config, level);
+  } finally {
+    samplePath.pop();
+  }
+}
+
+function buildSampleObj(schema, config, level) {
+  let obj = {};
   if (schema.allOf && !isObjectLikeSchema(flattenAllOf(schema))) {
     // A primitive, array or single oneOf/anyOf behind allOf: the merged schema says it all
     schema = flattenAllOf(schema);
@@ -1599,10 +1630,10 @@ function createPrimitiveAST(schema, name, isRequired) {
   };
 }
 
-// Deepest JSON nesting level expanded; anything below an object or array at this level is truncated
-const MAX_SCHEMA_DEPTH = 8;
-// Nodes one schema's tree may grow to before objects and arrays below MIN_SCHEMA_DEPTH stop expanding
-// (e.g. Stripe's expandable fields), so a page that shows a whole tree stays responsive
+// Nodes one schema's tree may grow to. Once it would pass that, an object or array below MIN_SCHEMA_DEPTH starts
+// collapsed (`collapsed: true`) and is built and drawn when the reader opens it (e.g. Stripe's expandable fields),
+// so a page that shows a whole tree stays responsive. Levels 0 to MIN_SCHEMA_DEPTH are always open: they count
+// towards the budget but are not held to it. There is no limit on depth itself
 const SCHEMA_NODE_BUDGET = 8000;
 const MIN_SCHEMA_DEPTH = 4;
 
@@ -1706,13 +1737,8 @@ function nodeToAST(schema, level, name, isRequired, suffix) {
     return null;
   }
   currentTree.count += 1;
-  // Below MIN_SCHEMA_DEPTH an object or array stops expanding once it, with its direct children, would pass the budget
-  const overBudget =
-    level > MIN_SCHEMA_DEPTH && currentTree.count + directChildCount(schema) > SCHEMA_NODE_BUDGET;
-  if (
-    schemasInProgress.has(schema) ||
-    ((level > MAX_SCHEMA_DEPTH || overBudget) && isContainerSchema(schema))
-  ) {
+  if (schemasInProgress.has(schema)) {
+    // A schema inside itself: it is not expanded again
     const isArray =
       schema.type === "array" ||
       (Array.isArray(schema.type) && schema.type.includes("array")) ||
@@ -1727,9 +1753,18 @@ function nodeToAST(schema, level, name, isRequired, suffix) {
       truncated: true,
     };
   }
+  // Below MIN_SCHEMA_DEPTH an object or array starts collapsed once it, with its direct children, would pass the budget
+  const startsCollapsed =
+    level > MIN_SCHEMA_DEPTH &&
+    currentTree.count + directChildCount(schema) > SCHEMA_NODE_BUDGET &&
+    isContainerSchema(schema);
   schemasInProgress.add(schema);
   try {
-    return composeSchemaAST(schema, level, name, isRequired, suffix);
+    const node = composeSchemaAST(schema, level, name, isRequired, suffix);
+    if (startsCollapsed && (node?.kind === "object" || node?.kind === "array")) {
+      node.collapsed = true;
+    }
+    return node;
   } finally {
     schemasInProgress.delete(schema);
   }

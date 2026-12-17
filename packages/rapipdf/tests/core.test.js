@@ -307,14 +307,30 @@ describe("schemas in the PDF", () => {
         assert.ok(all.includes("[any-key]"));
       });
 
-      it("cuts off a schema nested deeper than RapiDoc expands", async () => {
+      it("prints a deeply nested schema to its last level", async () => {
         let schema = { type: "object", properties: { leaf: { type: "string" } } };
         for (let depth = 0; depth < 12; depth++) {
           schema = { type: "object", properties: { [`level${depth}`]: schema } };
         }
         const all = await printed(schema, { pdfSchemaStyle });
+        assert.ok(all.includes("leaf"));
+        assert.ok(!all.includes("{…}"));
+      });
+
+      it("cuts off an object that takes a schema past the size RapiDoc expands", async () => {
+        // an object with more properties than a schema's node budget, 6 levels down
+        let schema = {
+          type: "object",
+          properties: Object.fromEntries(
+            Array.from({ length: 9000 }, (_, i) => [`wide${i}`, { type: "string" }]),
+          ),
+        };
+        for (let depth = 0; depth < 6; depth++) {
+          schema = { type: "object", properties: { [`level${depth}`]: schema } };
+        }
+        const all = await printed(schema, { pdfSchemaStyle });
         assert.ok(all.includes("{…}"));
-        assert.ok(!all.includes("leaf"));
+        assert.ok(!all.includes("wide0"));
       });
 
       it("prints a default of false or 0", async () => {

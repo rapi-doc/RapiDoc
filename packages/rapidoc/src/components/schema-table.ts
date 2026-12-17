@@ -208,11 +208,25 @@ export default class SchemaTable extends SchemaBaseElement {
     }
 
     const leftPadding = 16 * (indentLevel + 1);
-    const isExpanded = schemaLevel < this.schemaExpandLevel;
+    const isExpanded = this.startsExpanded(node, schemaLevel);
     const nullClass = node.nullable ? "nullable" : "";
     const deprecatedIcon = this.renderDeprecatedIcon(node);
     const readWriteBadge = this.getReadWriteBadge(node);
     const readWriteTip = this.getReadWriteTip(node);
+
+    // 0. A schema inside itself: named, not expanded again
+    if (node.truncated) {
+      return html`
+        <div class="tr primitive" data-obj="${node.name || ""}">
+          <div class="td key" style="padding-left:${leftPadding}px">
+            <span class="key-label" title="${node.name || nothing}">${node.name || ""}</span>
+            ${node.required ? html`<span style="color:var(--destructive);">*</span>` : ""}
+          </div>
+          <div class="td key-type" title="This schema is inside itself. It is shown once, further up.">${this.recursiveLabel(node)}</div>
+          ${this.renderDescrCell(node.description)}
+        </div>
+      `;
+    }
 
     // 1. Array kind
     if (node.kind === "array") {
