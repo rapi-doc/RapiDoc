@@ -655,8 +655,20 @@ export function indexResolvedSpec(resolvedSpec: object): {
   byPath: Map<string, object>;
 };
 
+/** A step's operation (by `operationId` or `operationPath`) in the indexes of its sources, or null. */
+export function resolveOperation(
+  step: object,
+  sources: Map<string, { byId: Map<string, object>; byPath: Map<string, object> }>,
+): { source: string; operationId: string; method: string; path: string; summary: string } | null;
+/** A step's `$sourceDescriptions.<name>.<workflowId>`, or null for a workflow of the same document. */
+export function parseWorkflowRef(ref: string): { source: string; workflowId: string } | null;
+
 /** Parses Arazzo text (JSON or YAML) to an object. */
 export function parseArazzo(input: string | object): object;
+/**
+ * Problems of an Arazzo document: its structure, and its runtime expressions (their syntax, and
+ * the steps, outputs, inputs, workflows, sources and components they name). Empty when valid.
+ */
 export function validateArazzo(doc: object): McpProblem[];
 
 /** The manifest, the project files, the budget and the host configuration (mcp.json) in one call. */

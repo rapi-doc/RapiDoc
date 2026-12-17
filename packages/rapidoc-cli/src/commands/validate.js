@@ -6,8 +6,8 @@ import { ProblemError } from "../lib/errors.js";
 import { info, setQuiet, success } from "../lib/output.js";
 
 /*
- * rapidoc validate [spec|dir]: one spec (a file or URL), or every spec and workflow file of the portal in a
- * folder. Specs are checked strictly against the OpenAPI Specification (src/validate/check.js), with
+ * rapidoc validate [spec|dir]: one spec or Arazzo document (a file or URL), or every spec and workflow file
+ * of the portal in a folder. An Arazzo document is checked by src/validate/arazzo.js. Specs are checked strictly against the OpenAPI Specification (src/validate/check.js), with
  * file:line:col for each error, files reached through $ref included. With the portal engine installed,
  * its link checks add warnings. Exit 1 on errors, or on warnings with --strict.
  */
@@ -18,6 +18,16 @@ const isUrl = (target) => /^https?:\/\//i.test(target);
 const warning = (message, rule, location) => ({ severity: "warning", rule, message, location });
 
 async function checkSpecItem(id, location, { remote, portal }) {
+  // An Arazzo document is checked as one, wherever a spec can be given
+  const { readIfArazzo, checkArazzo } = await import("../validate/arazzo.js");
+  const arazzo = await readIfArazzo(location);
+  if (arazzo !== null)
+    return {
+      kind: "arazzo",
+      id,
+      location,
+      problems: await checkArazzo(location, arazzo, { remote }),
+    };
   const { checkSpec } = await import("../validate/check.js");
   const result = await checkSpec(location, { remote });
   const problems = [...result.problems];
@@ -36,9 +46,9 @@ export default {
   name: "validate",
   usage: "validate [spec|dir]",
   summary:
-    "Validates one OpenAPI 2.0 / 3.x spec, or every spec in a portal's apis: (default: current folder)",
+    "Validates one OpenAPI 2.0 / 3.x spec or Arazzo document, or every spec in a portal's apis: (default: current folder)",
   description:
-    "Checks against the OpenAPI Specification: required fields, types, path parameters, $refs, including\nfiles reached through $ref. Errors show file:line:col. A portal folder also checks its workflow files\nand, with @rapidoc/portal installed, links between the docs and the specs (warnings).",
+    "Checks against the OpenAPI Specification: required fields, types, path parameters, $refs, including\nfiles reached through $ref. Errors show file:line:col. An Arazzo document is checked for its structure,\nits runtime expressions (their syntax, and the steps, outputs and inputs they name) and that each\nstep's operation exists in its source description. A portal folder also checks its workflow files\nand, with @rapidoc/portal installed, links between the docs and the specs (warnings).",
   positionals: { name: "spec|dir", max: 1 },
   options: {
     format: {
@@ -58,6 +68,7 @@ export default {
     "rapidoc validate",
     "rapidoc validate ./specs/orders-api.yaml",
     "rapidoc validate https://example.com/openapi.json",
+    "rapidoc validate checkout.arazzo.yaml",
     "rapidoc validate --strict --format sarif > rapidoc.sarif",
   ],
 
@@ -115,7 +126,9 @@ export default {
     }
 
     const { errors, warnings } = counts(items);
-    const specs = items.filter((item) => item.kind === "spec" && !item.skipped).length;
+    const checked = items.filter((item) => item.kind !== "workflows" && !item.skipped);
+    const specs = checked.length;
+    const what = checked.every((item) => item.kind === "arazzo") && specs ? "Arazzo file" : "spec";
     const failed = errors > 0 || (strict && warnings > 0);
     if (format === "json")
       process.stdout.write(`${JSON.stringify(toJson(items, { strict }), null, 2)}\n`);
@@ -124,7 +137,7 @@ export default {
         `${JSON.stringify(toSarif(items, { version: pkg.version }), null, 2)}\n`,
       );
 
-    const summary = `${specs} spec(s) checked: ${errors} error(s), ${warnings} warning(s)`;
+    const summary = `${specs} ${what}(s) checked: ${errors} error(s), ${warnings} warning(s)`;
     if (!failed) {
       success(`${summary}.\n`, "\n");
       return;

@@ -1,0 +1,31 @@
+arazzo: 1.1.0
+$self: https://example.com/a.arazzo.yaml
+info:
+  title: T
+  version: "1"
+sourceDescriptions:
+  - name: shop
+    url: ./api.yaml
+    type: openapi
+  - name: events
+    url: ./events.yaml
+    type: asyncapi
+workflows:
+  - workflowId: w
+    steps:
+      - stepId: a
+        operationId: placeOrder
+        parameters:
+          - name: q
+            in: querystring
+            value: "a=1"
+        outputs:
+          id:
+            context: $response.body
+            selector: $.id
+            type: jsonpath
+      - stepId: listen
+        channelPath: '{$sourceDescriptions.events.url}#/channels/orders'
+        action: receive
+        correlationId: $steps.a.outputs.id
+        timeout: 6000

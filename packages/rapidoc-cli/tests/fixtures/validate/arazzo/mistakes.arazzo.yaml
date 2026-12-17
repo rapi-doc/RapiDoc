@@ -1,0 +1,38 @@
+arazzo: 1.0.1
+info:
+  title: Checkout
+  version: 1.0.0
+sourceDescriptions:
+  - name: shop
+    url: ./api.yaml
+workflows:
+  - workflowId: checkout
+    inputs:
+      type: object
+      properties:
+        sku:
+          type: string
+    steps:
+      - stepId: placeOrder
+        operationId: placeOrdr
+        requestBody:
+          payload:
+            sku: $inputs.skew
+        successCriteria:
+          - condition: $statuscode == 201
+        outputs:
+          orderId: $response.bdy#/id
+      - stepId: readOrder
+        operationId: getOrder
+        parameters:
+          - name: orderId
+            in: path
+            value: $steps.placeOrdr.outputs.orderId
+          - name: trace
+            in: header
+            value: $steps.placeOrder.output.orderId
+        outputs:
+          total: $response.body#/total
+    outputs:
+      orderId: $steps.placeOrder.outputs.orderID
+      total: $step.readOrder.outputs.total

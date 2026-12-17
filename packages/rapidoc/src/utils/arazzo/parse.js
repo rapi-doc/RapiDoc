@@ -2,7 +2,7 @@
  * Arazzo document parsing and structural validation.
  */
 import { parseYaml } from "./yaml.js";
-import { collectRefs } from "./refs.js";
+import { expressionProblems } from "./expressions.js";
 import { resolveComponentRef } from "./components.js";
 import { ACTION_TYPES } from "./actions.js";
 import { securityProblems } from "./security.js";
@@ -71,8 +71,9 @@ function checkActions(doc, list, kind, path, stepIds, workflowIds, problems) {
 }
 
 /**
- * Checks the structure the visualizer relies on. Returns problems; an empty list means valid.
- * Expression syntax and JSON Schema of `inputs` are not checked.
+ * Checks the structure the visualizer relies on, and the document's runtime expressions
+ * (expressions.js). Returns problems; an empty list means valid. The JSON Schema of `inputs` is
+ * not checked.
  *
  * @param {object} doc
  * @returns {{ level: 'error'|'warning', path: string, message: string }[]}
@@ -127,9 +128,14 @@ export function validateArazzo(doc) {
       else if (stepIds.has(s.stepId))
         problems.push(problem("error", `${sp}.stepId`, "is a duplicate"));
       else stepIds.add(s.stepId);
-      const targets = ["operationId", "operationPath", "workflowId", "x-operation"].filter(
-        (k) => s?.[k],
-      );
+      // channelPath: an AsyncAPI step of Arazzo 1.1
+      const targets = [
+        "operationId",
+        "operationPath",
+        "workflowId",
+        "channelPath",
+        "x-operation",
+      ].filter((k) => s?.[k]);
       if (targets.length !== 1) {
         problems.push(
           problem(
@@ -201,22 +207,11 @@ export function validateArazzo(doc) {
       for (const sec of securityProblems(s?.["x-security"], `${sp}.x-security`)) {
         problems.push(problem("error", sec.path, sec.message));
       }
-      const refsIn = [s?.parameters, s?.requestBody, s?.["x-security"], s?.["x-operation"]];
-      for (const ref of collectRefs(refsIn)) {
-        if (ref.kind === "step" && !stepIds.has(ref.stepId)) {
-          problems.push(problem("error", sp, `refers to unknown step "${ref.stepId}"`));
-        }
-      }
     });
     for (const sec of securityProblems(w?.["x-security"], `${wp}.x-security`)) {
       problems.push(problem("error", sec.path, sec.message));
     }
-    for (const ref of collectRefs(w?.outputs)) {
-      if (ref.kind === "step" && !stepIds.has(ref.stepId)) {
-        problems.push(problem("error", `${wp}.outputs`, `refers to unknown step "${ref.stepId}"`));
-      }
-    }
   });
 
-  return problems;
+  return [...problems, ...expressionProblems(doc)];
 }

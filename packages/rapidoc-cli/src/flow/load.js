@@ -202,6 +202,56 @@ export async function loadTarget(location, sourceFiles = {}, registry) {
   };
 }
 
+/** A workflow path of validateArazzo ("workflows[2].steps[0].outputs.id") as its index and the rest. */
+const WORKFLOW_PATH = /^workflows\[(\d+)\]\.?(.*)$/;
+
+/**
+ * A loaded target compiled for the runtime: the manifest, and why each workflow that can't run
+ * can't (its id → the reasons as one text): what is wrong in the file (validateArazzo's errors
+ * within that workflow) or, for a valid one, what the runtime does not run.
+ * @param {FlowTarget} target from loadTarget, without `error`
+ * @returns {Promise<{ manifest: object, problems: Map<string, string> }>}
+ */
+export async function compileTarget(target) {
+  const mcp = await import("@rapidoc/mcp");
+  const [first, ...rest] = target.sources;
+  const cannotRun = new Map();
+  // A source another file of the run took the name of goes by its name in the run
+  const renamed = Object.entries(target.sourceNames || {}).some(([own, name]) => own !== name);
+  const manifest = mcp.buildMcpManifest(first.spec, {
+    arazzo: target.arazzo,
+    arazzoSources: target.arazzoSources,
+    sourceName: first.name,
+    sources: Object.fromEntries(rest.map((s) => [s.name, s.spec])),
+    ...(isUrl(first.location) && { specUrl: first.location }),
+    sourceUrls: Object.fromEntries(
+      rest.filter((s) => isUrl(s.location)).map((s) => [s.name, s.location]),
+    ),
+    includeOperations: false,
+    ...(renamed && { sourceNames: target.sourceNames }),
+    onProblem: (p) => {
+      if (p.workflowId) cannotRun.set(p.workflowId, p.reasons.join("; "));
+    },
+  });
+  const invalid = new Map();
+  for (const p of mcp.validateArazzo(target.arazzo)) {
+    const m = p.level === "error" && WORKFLOW_PATH.exec(p.path);
+    const id = m && target.arazzo.workflows[Number(m[1])]?.workflowId;
+    if (!id) continue;
+    invalid.set(id, [...(invalid.get(id) || []), `${m[2] ? `${m[2]} ` : ""}${p.message}`]);
+  }
+  const problems = new Map(cannotRun);
+  // The first few say enough to stop the run; `rapidoc validate` lists them all, with their lines
+  for (const [id, messages] of invalid) {
+    const more = messages.length - 3;
+    problems.set(
+      id,
+      `${messages.slice(0, 3).join("; ")}${more > 0 ? `; and ${more} more (rapidoc validate ${target.file})` : ""}`,
+    );
+  }
+  return { manifest, problems };
+}
+
 /** The Arazzo files given on the command line, as absolute paths or addresses. */
 export function targetsFromFiles(files) {
   return files.map((file) => ({

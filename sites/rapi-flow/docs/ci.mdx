@@ -11,6 +11,12 @@ npx @rapidoc/cli flow run checkout.arazzo.yaml --server api=https://staging.exam
 
 Without files, in a portal folder, it runs the `workflows:` listed in `rapidoc.config.yaml`, and each source description is read from the portal API it maps to.
 
+## Checking the files first
+
+`rapidoc validate checkout.arazzo.yaml` checks an Arazzo file without sending a request: the document against the Arazzo 1.0 or 1.1 schema, its runtime expressions (`$steps.placeOrder.output.id` for `.outputs.`, a step, output or input that does not exist) and that each step's operation is in its OpenAPI document. Each problem comes with its file, line and column, also as JSON or SARIF: see [`rapidoc validate`](https://rapidocui.com/docs/cli/validate/#arazzo-documents).
+
+`flow run` checks the expressions and the operations before it runs: a workflow with such a mistake does not run, and the run ends with code 3.
+
 ## Where requests go
 
 Each source description's requests go to the first server of its OpenAPI document. `--server <source>=<url>` sends them somewhere else, such as a staging API or a mock:
@@ -129,7 +135,7 @@ It is off by default, unlike in Respect: a step that forgot a required parameter
 | 0 | Every workflow passed. |
 | 1 | A workflow failed: a step's success criteria, a [response check](#response-checks) set to `error`, or the HTTP status of a step without criteria. A workflow whose `dependsOn` failed is skipped. |
 | 2 | A wrong command line, such as an unknown option or a workflow that isn't in the files. |
-| 3 | Something could not run: a file or spec that can't be read, a missing server or input, a workflow that uses what the runner doesn't support yet, or the run timeout. |
+| 3 | Something could not run: a file or spec that can't be read, a mistake in a workflow ([a mistyped expression, step or operation](#checking-the-files-first)), a missing server or input, a workflow that uses what the runner doesn't support yet, or the run timeout. |
 
 Code 3 wins over 1, because a broken test setup says nothing about the API.
 

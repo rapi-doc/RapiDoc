@@ -1,11 +1,12 @@
 ---
 title: rapidoc validate
-description: Check an OpenAPI spec strictly against the specification, with file, line and column for each error, in CI too.
+description: Check an OpenAPI spec strictly against the specification, or an Arazzo document for mistyped expressions, steps and operations, with file, line and column for each error, in CI too.
 ---
 
 ```bash
 npx rapidoc validate openapi.yaml
 npx rapidoc validate https://example.com/openapi.json
+npx rapidoc validate checkout.arazzo.yaml  # an Arazzo document
 npx rapidoc validate                       # in a portal: every local OpenAPI spec in apis:, and the Arazzo specs
 ```
 
@@ -23,6 +24,27 @@ Each error names the file, line and column, and the JSON pointer of what's wrong
       specs/orders.yaml:3:1  must have required property 'version'  (#/info)
       specs/shared/responses.yaml:12:3  must have required property 'description'  (#/NotFound)
 ```
+
+## Arazzo documents
+
+Give it an Arazzo file (a document with a top-level `arazzo:`) and it checks that document instead:
+
+- **The specification's schema**, for Arazzo 1.0 and 1.1: required fields, unknown fields (`summery`), types and allowed values. A 1.0 document that uses what only 1.1 has (`channelPath`, `in: querystring`, a selector object, `$self`) is told so.
+- **Structure**: duplicate ids, one target per step, the steps and workflows that actions and `dependsOn` name.
+- **Runtime expressions**: each is written as the specification has it, so `$steps.placeOrder.output.id` (for `.outputs.`) and `$statuscode` are errors, and the step, output, input, workflow, source description or component it names exists.
+- **Operations**: each step's `operationId` or `operationPath` exists in the OpenAPI document its source description names, and a step that calls a workflow of another Arazzo file names one that file has.
+
+```text
+🔍 checkout.arazzo.yaml: checkout.arazzo.yaml
+   ❌ 3 error(s):
+      checkout.arazzo.yaml:17:22  no operation "placeOrdr" in "shop": did you mean "placeOrder"?  (#/workflows/0/steps/0/operationId)
+      checkout.arazzo.yaml:30:20  refers to unknown step "placeOrdr": did you mean "placeOrder"?  (#/workflows/0/steps/1/parameters/0/value)
+      checkout.arazzo.yaml:33:20  "$steps.placeOrder.output.orderId": after the step id comes "outputs" ($steps.placeOrder.outputs.<name>)  (#/workflows/0/steps/1/parameters/1/value)
+```
+
+Input names are checked when the workflow's `inputs` schema lists its `properties` and allows no others. A request body's payload is sent as written, so a `$` of its own (`$5`, `$USD`) is left alone, and only text that looks like a mistyped expression gets a warning.
+
+A source description at an address is read only with `--remote`; without it, the steps that call it are not checked, with a warning. Valid Arazzo that [`rapidoc flow run`](https://flow.rapidocui.com/docs/ci/) does not run yet, such as an `xpath` criterion, is a warning too.
 
 ## Options
 

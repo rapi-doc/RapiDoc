@@ -3,8 +3,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { CouldNotRunError, UsageError } from "../lib/errors.js";
 import { closest } from "../lib/suggest.js";
-import { isUrl } from "../validate/bundle.js";
 import { createHarRecorder } from "./har.js";
+import { compileTarget } from "./load.js";
 import { createMasker } from "./mask.js";
 import { coerceInputs, credentialEnv } from "./options.js";
 import { withRecorded } from "./replay.js";
@@ -185,27 +185,10 @@ async function prepare(targets, options, env, flowMock) {
       prepared.push({ target, error: target.error });
       continue;
     }
-    const [first, ...rest] = target.sources;
-    const problems = new Map();
-    // A source another file of the run took the name of goes by its name in the run
-    const renamed = Object.entries(target.sourceNames || {}).some(([own, name]) => own !== name);
     let manifest;
+    let problems;
     try {
-      manifest = mcp.buildMcpManifest(first.spec, {
-        arazzo: target.arazzo,
-        arazzoSources: target.arazzoSources,
-        sourceName: first.name,
-        sources: Object.fromEntries(rest.map((s) => [s.name, s.spec])),
-        ...(isUrl(first.location) && { specUrl: first.location }),
-        sourceUrls: Object.fromEntries(
-          rest.filter((s) => isUrl(s.location)).map((s) => [s.name, s.location]),
-        ),
-        includeOperations: false,
-        ...(renamed && { sourceNames: target.sourceNames }),
-        onProblem: (p) => {
-          if (p.workflowId) problems.set(p.workflowId, p.reasons.join("; "));
-        },
-      });
+      ({ manifest, problems } = await compileTarget(target));
     } catch (err) {
       prepared.push({ target, error: `${target.file}: ${err.message}` });
       continue;

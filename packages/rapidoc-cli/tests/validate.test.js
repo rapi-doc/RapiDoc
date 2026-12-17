@@ -213,3 +213,160 @@ test("rapidoc validate", async (t) => {
     },
   );
 });
+
+test("rapidoc validate: an Arazzo document", async (t) => {
+  const arazzo = (name) => path.join("arazzo", `${name}.arazzo.yaml`);
+
+  await t.test(
+    "a valid document passes; a `$` of the text's own is not an expression",
+    async () => {
+      const result = await run(["validate", arazzo("valid")]);
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /Valid Arazzo/);
+      assert.match(result.stdout, /1 Arazzo file\(s\) checked: 0 error\(s\), 0 warning\(s\)/);
+    },
+  );
+
+  await t.test("mistyped expressions, names and operationIds, each at its line", async () => {
+    const result = await run(["validate", arazzo("mistakes"), "--format", "json"]);
+    assert.equal(result.status, 1);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.items[0].kind, "arazzo");
+    assert.deepEqual(
+      report.items[0].problems.map((p) => `${p.line}:${p.column} ${p.rule} ${p.message}`),
+      [
+        '17:22 operation no operation "placeOrdr" in "shop": did you mean "placeOrder"?',
+        '20:18 arazzo "$inputs.skew": workflow "checkout" has no input "skew"',
+        '22:24 arazzo unknown expression "$statuscode": did you mean "$statusCode"?',
+        '24:20 arazzo "$response.bdy#/id": after $response comes header, query, path or body: did you mean "body"?',
+        '30:20 arazzo refers to unknown step "placeOrdr": did you mean "placeOrder"?',
+        '33:20 arazzo "$steps.placeOrder.output.orderId": after the step id comes "outputs" ($steps.placeOrder.outputs.<name>)',
+        '37:16 arazzo "$steps.placeOrder.outputs.orderID": step "placeOrder" has no output "orderID": did you mean "orderId"?',
+        '38:14 arazzo unknown expression "$step.readOrder.outputs.total": did you mean "$steps"?',
+      ],
+    );
+    assert.equal(report.items[0].problems[0].pointer, "#/workflows/0/steps/0/operationId");
+  });
+
+  await t.test("pretty and sarif point at the Arazzo file", async () => {
+    const pretty = await run(["validate", arazzo("mistakes")]);
+    assert.equal(pretty.status, 1);
+    assert.match(pretty.stderr, /arazzo\/mistakes\.arazzo\.yaml:17:22 {2}no operation "placeOrdr"/);
+    const sarif = JSON.parse(
+      (await run(["validate", arazzo("mistakes"), "--format", "sarif"])).stdout,
+    );
+    const [first] = sarif.runs[0].results;
+    assert.equal(first.ruleId, "operation");
+    assert.equal(first.locations[0].physicalLocation.region.startLine, 17);
+  });
+
+  await t.test("valid Arazzo that flow run can't run yet is a warning", async () => {
+    const result = await run(["validate", arazzo("xpath")]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /rapidoc flow run can't run "checkout": .*xpath is not supported/);
+    assert.equal((await run(["validate", arazzo("xpath"), "--strict"])).status, 1);
+  });
+
+  await t.test("a source that can't be read, and YAML that can't be parsed", async (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-validate-arazzo-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const text = fs.readFileSync(fixture(arazzo("valid")), "utf8");
+    fs.writeFileSync(path.join(dir, "lost.arazzo.yaml"), text);
+    const lost = await run(["validate", "lost.arazzo.yaml", "--format", "json"], { cwd: dir });
+    assert.equal(lost.status, 1);
+    assert.deepEqual(
+      JSON.parse(lost.stdout).items[0].problems.map((p) => `${p.line} ${p.rule} ${p.message}`),
+      ['7 ref source "shop": can\'t read api.yaml: file not found'],
+    );
+    fs.writeFileSync(path.join(dir, "broken.arazzo.yaml"), "arazzo: 1.0.1\ninfo: [\n");
+    const broken = await run(["validate", "broken.arazzo.yaml", "--format", "json"], { cwd: dir });
+    assert.equal(broken.status, 1);
+    assert.equal(JSON.parse(broken.stdout).items[0].problems[0].rule, "syntax");
+  });
+
+  await t.test("a source at an address is read only with --remote", async (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-validate-arazzo-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const text = fs
+      .readFileSync(fixture(arazzo("valid")), "utf8")
+      .replace("./api.yaml", "https://example.invalid/api.yaml");
+    fs.writeFileSync(path.join(dir, "remote.arazzo.yaml"), text);
+    const result = await run(["validate", "remote.arazzo.yaml"], { cwd: dir });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /source "shop" not read \(remote; use --remote\)/);
+  });
+});
+
+test("rapidoc validate: an Arazzo document against the specification's schema", async (t) => {
+  const problemsOf = async (file, options) => {
+    const result = await run(["validate", file, "--format", "json"], options);
+    return JSON.parse(result.stdout).items[0].problems.map(
+      (p) => `${p.line} ${p.severity} ${p.message}`,
+    );
+  };
+
+  await t.test("unknown, missing and wrong fields, each said once", async () => {
+    assert.deepEqual(await problemsOf(path.join("arazzo", "schema.arazzo.yaml")), [
+      '3 error "version" is required',
+      "5 error must match the pattern ^[A-Za-z0-9_\\-]+$",
+      '7 error must be "arazzo" or "openapi"',
+      '10 error unknown field "summery"',
+      '12 error "stepId" is required',
+      '12 error unknown field "stepID"',
+      '15 error "in" is required',
+      "18 error must have property context when property type is present",
+      "22 error must be end, goto or retry",
+      "23 error needs exactly one of operationId, operationPath, workflowId or x-operation",
+      '29 error "value" is required',
+      "31 error goto needs a stepId or a workflowId",
+      "34 error needs at least one step",
+    ]);
+  });
+
+  await t.test("Arazzo 1.1: AsyncAPI steps, querystring, selector objects and $self", async (t) => {
+    const file = path.join("arazzo", "v1.1.arazzo.yaml");
+    const valid = await run(["validate", file]);
+    assert.equal(valid.status, 0, valid.stderr);
+    assert.match(valid.stdout, /Valid Arazzo/);
+    assert.match(valid.stderr, /flow run can't run "w": .*AsyncAPI steps \(channelPath\) are not/);
+
+    // The same document marked 1.0: what only 1.1 has is said so
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-validate-arazzo-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    fs.copyFileSync(fixture(path.join("arazzo", "api.yaml")), path.join(dir, "api.yaml"));
+    const text = fs.readFileSync(fixture(file), "utf8");
+    fs.writeFileSync(path.join(dir, "old.arazzo.yaml"), text.replace("1.1.0", "1.0.1"));
+    const is11 = ": this is Arazzo 1.1, and the document says 1.0.1";
+    assert.deepEqual(await problemsOf("old.arazzo.yaml", { cwd: dir }), [
+      `2 error unknown field "$self"${is11}`,
+      `12 error must be "arazzo" or "openapi"${is11}`,
+      `20 error must be "path", "query", "header" or "cookie"${is11}`,
+      `24 error must be a string${is11}`,
+      `27 error needs one of "operationId", "operationPath" or "workflowId"${is11}`,
+      `28 error unknown field "channelPath"${is11}`,
+      `29 error unknown field "action"${is11}`,
+      `30 error unknown field "correlationId"${is11}`,
+      `31 error unknown field "timeout"${is11}`,
+    ]);
+
+    // A version with no schema here is checked without one, and says so
+    fs.writeFileSync(path.join(dir, "new.arazzo.yaml"), text.replace("1.1.0", "1.9.0"));
+    assert.equal(
+      (await problemsOf("new.arazzo.yaml", { cwd: dir }))[0],
+      "1 warning checked without the specification's schema: this validates Arazzo 1.0 and 1.1, and the document says 1.9.0",
+    );
+  });
+});
+
+test("rapidoc flow run: a workflow with a mistake in the file does not run", async () => {
+  const result = await run([
+    "flow",
+    "run",
+    path.join("arazzo", "mistakes.arazzo.yaml"),
+    "--server",
+    "shop=http://127.0.0.1:9",
+  ]);
+  assert.equal(result.status, 3);
+  assert.match(result.stderr, /checkout could not run: can't run: outputs\.orderId "\$steps/);
+  assert.match(result.stderr, /and 4 more \(rapidoc validate arazzo\/mistakes\.arazzo\.yaml\)/);
+});
