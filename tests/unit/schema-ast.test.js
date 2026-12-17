@@ -447,19 +447,23 @@ describe("schemaToAST", () => {
       assert.strictEqual(schemaToAST(undefined), null);
     });
 
-    it("should cap recursion at level > 8 and mark truncated: true", () => {
+    it("should not cut or collapse an object for its level alone", () => {
       const schema = {
         type: "object",
         description: "deeply nested",
         properties: { id: { type: "string" } },
       };
       const ast = schemaToAST(schema, 9);
-      assert.strictEqual(ast.truncated, true);
-      assert.strictEqual(ast.properties, undefined);
+      assert.ok(!ast.collapsed);
+      assert.ok(!ast.truncated);
+      assert.deepStrictEqual(
+        ast.properties.map((p) => p.name),
+        ["id"],
+      );
     });
   });
 
-  // https://github.com/rapi-doc/RapiDoc/issues/1160
+  // https://github.com/rapi-doc/RapiDoc/issues/1160, https://github.com/rapi-doc/RapiDoc/issues/1258
   describe("depth limit", () => {
     // Object nested `depth` levels deep through `child`; every level also has an `id` and a `tags` array
     const nestedObject = (depth) =>
@@ -526,23 +530,38 @@ describe("schemaToAST", () => {
       );
     });
 
-    it("should expand objects down to JSON depth 8 and keep primitives below it", () => {
-      const ast = schemaToAST(nestedObject(10));
-      const level8 = childAt(ast, 8);
-      assert.strictEqual(level8.kind, "object");
-      assert.ok(!level8.truncated, "Object at depth 8 is expanded");
-      const level9 = childAt(ast, 9);
-      assert.strictEqual(level9.truncated, true, "Object at depth 9 is truncated");
-      assert.strictEqual(level9.properties, undefined);
-      assert.strictEqual(prop(level8, "id").kind, "primitive", "Primitive at depth 9 is shown");
-      assert.strictEqual(prop(level8, "id").type, "integer");
+    it("should show a deep schema open to its last level while it is within the budget", () => {
+      const ast = schemaToAST(nestedObject(30));
+      for (let level = 1; level <= 30; level++) {
+        const node = childAt(ast, level);
+        assert.strictEqual(node.kind, "object");
+        assert.ok(!node.collapsed && !node.truncated, `Object at depth ${level} is open`);
+      }
+      assert.deepStrictEqual(
+        childAt(ast, 30).properties.map((p) => [p.name, p.type]),
+        [["id", "integer"]],
+      );
+      assert.strictEqual(prop(childAt(ast, 29), "tags").items.type, "string");
     });
 
-    it("should truncate an array below the limit as an array", () => {
-      const ast = schemaToAST(nestedObject(10));
-      const tags = prop(childAt(ast, 8), "tags");
-      assert.strictEqual(tags.kind, "array");
-      assert.strictEqual(tags.truncated, true);
+    // The schema of the issue: l1 … l7 objects, l8 an array of objects with two fields
+    it("should keep the fields of an array of objects nested 9 levels deep (#1258)", () => {
+      let schema = {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { time: { type: "integer" }, strength: { type: "number" } },
+        },
+      };
+      for (let i = 8; i >= 1; i--) schema = { type: "object", properties: { [`l${i}`]: schema } };
+      let node = schemaToAST(schema);
+      for (let i = 1; i <= 8; i++) node = prop(node, `l${i}`);
+      assert.strictEqual(node.kind, "array");
+      assert.ok(!node.collapsed && !node.items.collapsed, "the array and its items are open");
+      assert.deepStrictEqual(
+        node.items.properties.map((p) => p.name),
+        ["time", "strength"],
+      );
     });
 
     it("should not add depth for union options", () => {
@@ -551,7 +570,7 @@ describe("schemaToAST", () => {
       };
       const ast = schemaToAST(wrapped);
       const objectOption = ast.options[0].options[0];
-      assert.ok(!childAt(objectOption, 8).truncated, "Composition wrappers do not use up depth");
+      assert.ok(!childAt(objectOption, 8).collapsed, "Composition wrappers do not use up depth");
     });
 
     it("should stop on a cycle that only goes through composition", () => {
@@ -562,7 +581,7 @@ describe("schemaToAST", () => {
       assert.strictEqual(ast.options[1].truncated, true);
     });
 
-    it("should stop expanding a very large schema below depth 4 once it passes the budget", () => {
+    it("should start an object below depth 4 collapsed once its tree would pass the budget", () => {
       // a chain 6 levels deep whose deepest object has more properties than the budget allows
       const wide = {
         type: "object",
@@ -575,7 +594,9 @@ describe("schemaToAST", () => {
         schema = { type: "object", properties: { id: { type: "integer" }, child: schema } };
       const ast = schemaToAST(schema);
       const level6 = childAt(ast, 6);
-      assert.strictEqual(level6.truncated, true, "Oversized object is cut off");
+      assert.strictEqual(level6.collapsed, true, "Oversized object starts collapsed");
+      assert.strictEqual(level6.properties.length, 9000, "and has its properties once opened");
+      assert.ok(!childAt(ast, 4).collapsed, "Levels 0 to 4 are open whatever the size");
       assert.strictEqual(
         prop(childAt(ast, 5), "id").kind,
         "primitive",
@@ -594,7 +615,7 @@ describe("schemaToAST", () => {
       for (let i = 0; i < 6; i++)
         schema = { type: "object", properties: { id: { type: "integer" }, child: schema } };
       const level6 = childAt(schemaToAST(schema), 6);
-      assert.ok(!level6.truncated);
+      assert.ok(!level6.collapsed);
       assert.strictEqual(level6.properties.length, 100);
     });
   });

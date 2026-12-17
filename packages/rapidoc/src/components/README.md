@@ -72,8 +72,12 @@ The `before-try`, `after-try`, `request-aborted`, `try-dialog-open`, `try-dialog
   is not `"true"` or `"false"`.
 - `isFieldHidden(node)` hides read-only / write-only nodes per the hide flags, and `renderAST`
   skips a hidden node's whole subtree [schema-base-element.ts:SchemaBaseElement.isFieldHidden].
-- A node starts expanded iff `schemaLevel < schemaExpandLevel`; children render at
-  `schemaLevel + 1`. A row that starts collapsed renders no contents until it is first opened
+- A node starts expanded iff `schemaLevel < schemaExpandLevel` and neither it nor, for an array,
+  its items are marked `collapsed` by `schemaToAST` (the tree is past its node budget)
+  [schema-base-element.ts:SchemaBaseElement.startsExpanded]; children render at
+  `schemaLevel + 1`. A `truncated` node (a schema inside itself) is one row labelled
+  `{recursive}` or `[recursive]`, with the schema's title when it has one
+  [schema-base-element.ts:SchemaBaseElement.recursiveLabel]. A row that starts collapsed renders no contents until it is first opened
   (`showContents`; the row carries its node as `schemaNode`), so its lazily built subtree is not
   built before then [schema-base-element.ts:SchemaBaseElement.showContents].
 - `<api-response>` renders a status's panel (examples, schema) only once that status is selected,

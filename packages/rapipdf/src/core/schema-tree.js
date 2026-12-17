@@ -126,14 +126,20 @@ function detailStack(node, localize, description = node.description) {
   return stack;
 }
 
+/**
+ * Whether a node is printed without its contents: a schema inside itself (`truncated`), or an object or array the
+ * schema tree starts collapsed (`collapsed`: the tree is past its node budget), which a page can't open.
+ */
+const isCut = (node) => Boolean(node?.truncated || node?.collapsed);
+
 const hasOwnRows = (node) =>
-  node && !node.truncated && (node.kind === "object" || node.kind === "union");
+  node && !isCut(node) && (node.kind === "object" || node.kind === "union");
 
 /** The array nesting of a node: how many arrays deep, and the node at the bottom. */
 function unwrapArray(node) {
   let depth = 0;
   let inner = node;
-  while (inner?.kind === "array" && !inner.truncated && inner.items) {
+  while (inner?.kind === "array" && !isCut(inner) && inner.items) {
     depth += 1;
     inner = inner.items;
   }
@@ -195,7 +201,7 @@ function treeRow(node, localize, { name = node.name, label = "" } = {}) {
   const heading = (text) => ({ text: [...labelRun, { text, style: ["small", "mono"] }] });
   const leafName = [label, shownName].filter(Boolean).join(" ");
 
-  if (node.truncated) {
+  if (isCut(node)) {
     const type = node.kind === "array" ? "[…]" : "{…}";
     return leafRow(leafName, type, detailStack(node, localize));
   }
@@ -233,10 +239,10 @@ function treeRow(node, localize, { name = node.name, label = "" } = {}) {
     const description = plainText(node.description);
     if (!inner || inner.kind === "array") {
       // No items schema, or cut off further down
-      const type = `${open || "["}${inner?.truncated ? "…" : ""}${close || "]"}`;
+      const type = `${open || "["}${isCut(inner) ? "…" : ""}${close || "]"}`;
       return leafRow(leafName, type, detailStack(node, localize));
     }
-    if (inner.kind === "object" && !inner.truncated) {
+    if (inner.kind === "object" && !isCut(inner)) {
       const about = [flagsOf(node, localize), description || plainText(inner.description)]
         .filter(Boolean)
         .join(": ");
@@ -252,7 +258,7 @@ function treeRow(node, localize, { name = node.name, label = "" } = {}) {
       return blockRow(heading(`${shownName} ${open}`), description, rows, close);
     }
     // An array of plain values: one row, typed [string]
-    const type = inner.truncated ? "{…}" : primitiveType(inner);
+    const type = isCut(inner) ? "{…}" : primitiveType(inner);
     const details = detailStack(inner, localize, description || inner.description);
     const arrayFlags = flagsOf(node, localize);
     if (arrayFlags && !flagsOf(inner, localize)) {
@@ -299,7 +305,7 @@ function tableRows(node, localize, rows, level, { name = node.name, label = "" }
     ]);
   };
 
-  if (node.truncated) {
+  if (isCut(node)) {
     valueRow(node.kind === "array" ? "[…]" : "{…}", detailStack(node, localize));
     return rows;
   }
@@ -328,7 +334,7 @@ function tableRows(node, localize, rows, level, { name = node.name, label = "" }
       childTableRows(inner, localize, rows, level + 1);
       return rows;
     }
-    if (!inner || inner.kind === "array" || inner.truncated) {
+    if (!inner || inner.kind === "array" || isCut(inner)) {
       valueRow("array", detailStack(node, localize));
       return rows;
     }
@@ -364,12 +370,12 @@ export function schemaTableRows(schema, localize) {
   const ast = schemaToAST(schema);
   if (!ast) return { root: "value", rows: [] };
   const rows = [];
-  if (ast.kind === "object" && !ast.truncated) {
+  if (ast.kind === "object" && !isCut(ast)) {
     childTableRows(ast, localize, rows, 0);
     return { root: "object", rows };
   }
   const { depth, inner } = unwrapArray(ast);
-  if (depth === 1 && inner?.kind === "object" && !inner.truncated) {
+  if (depth === 1 && inner?.kind === "object" && !isCut(inner)) {
     childTableRows(inner, localize, rows, 0);
     return { root: "array", rows };
   }

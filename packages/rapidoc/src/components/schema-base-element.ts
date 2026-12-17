@@ -177,6 +177,24 @@ export default class SchemaBaseElement extends LitElement {
     return isExpanded || this.openedNodes.has(node);
   }
 
+  /**
+   * Whether a row starts open: above `schema-expand-level`, unless the schema tree marked the node, or the items an
+   * array's row stands for, as starting collapsed (the tree is past its node budget: see schemaToAST).
+   */
+  startsExpanded(node, schemaLevel) {
+    return (
+      schemaLevel < this.schemaExpandLevel &&
+      !node.collapsed &&
+      !(node.kind === "array" && node.items?.collapsed)
+    );
+  }
+
+  /** What stands in for a schema that is inside itself (a `truncated` node), which is not expanded again */
+  recursiveLabel(node) {
+    const text = node.title ? `recursive: ${node.title}` : "recursive";
+    return node.kind === "array" ? `[${text}]` : `{${text}}`;
+  }
+
   toggleObjectExpand(targetEl) {
     const rowEl = targetEl.closest(".tr");
     if (!rowEl) {

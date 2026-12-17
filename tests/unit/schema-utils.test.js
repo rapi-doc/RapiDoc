@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert";
 import {
   generateExample,
+  schemaToSampleObj,
   getTypeInfo,
   isBinaryFileField,
   standardizeExample,
@@ -323,6 +324,56 @@ describe("generateExample", () => {
     const examples = generateExample(allOfSchema, "application/json");
     assert.strictEqual(examples.length, 1);
     assert.deepStrictEqual(examples[0].exampleValue, { first: "string", second: 0 });
+  });
+});
+
+// https://github.com/rapi-doc/RapiDoc/issues/1171, https://github.com/rapi-doc/RapiDoc/issues/1258
+describe("schemaToSampleObj depth", () => {
+  it("should fill an array of objects nested 9 levels deep", () => {
+    let schema = {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { time: { type: "integer" }, strength: { type: "number" } },
+      },
+    };
+    for (let i = 8; i >= 1; i--) schema = { type: "object", properties: { [`l${i}`]: schema } };
+    let value = schemaToSampleObj(schema)["example-0"];
+    for (let i = 1; i <= 8; i++) value = value[`l${i}`];
+    assert.deepStrictEqual(value, [{ time: 0, strength: 0 }]);
+  });
+
+  it("should fill objects nested 40 levels deep", () => {
+    let schema = { type: "object", properties: { leaf: { type: "string" } } };
+    for (let i = 0; i < 40; i++) schema = { type: "object", properties: { child: schema } };
+    let value = schemaToSampleObj(schema)["example-0"];
+    for (let i = 0; i < 40; i++) value = value.child;
+    assert.deepStrictEqual(value, { leaf: "string" });
+  });
+
+  it("should still end on a schema that contains itself", () => {
+    const node = { type: "object", properties: { id: { type: "integer" } } };
+    node.properties.children = { type: "array", items: node };
+    const sample = schemaToSampleObj(node)["example-0"];
+    let depth = 0;
+    for (let value = sample; value; value = value.children?.[0]) depth += 1;
+    assert.ok(depth > 1 && depth < 12, `nested ${depth} levels`);
+  });
+
+  it("should end on a deep schema that branches at every level", () => {
+    // 30 levels, three objects in each: 3^30 objects without a budget
+    let schema = { type: "object", properties: { id: { type: "integer" } } };
+    for (let i = 0; i < 30; i++) {
+      const child = schema;
+      schema = { type: "object", properties: { id: { type: "integer" } } };
+      for (const key of ["a", "b", "c"]) schema.properties[key] = { ...child };
+    }
+    const started = Date.now();
+    const sample = schemaToSampleObj(schema)["example-0"];
+    let value = sample;
+    for (let i = 0; i < 30; i++) value = value.a;
+    assert.deepStrictEqual(value, { id: 0 }, "the first branch is filled to its last level");
+    assert.ok(Date.now() - started < 5000, "generation is bounded");
   });
 });
 
