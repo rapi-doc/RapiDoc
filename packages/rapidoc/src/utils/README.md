@@ -54,6 +54,12 @@ Request, response, mock:
 - `response-utils.js`: `processFetchResponse` (decode a `Response`),
   `prepareResponseDefinitions`.
 - `curl-utils.js`: `generateCurlCommand`.
+- `try-draft.js`: the Try dialog's request as data, headless: `createDraft(op)` (path, query and
+  header rows from the spec, body by media type), row helpers (`isSendable`: a name, and a value or a file; `editRow` ticks a row once it is
+  sendable and unticks it when it no longer is; required rows stay on), enum helpers (`enumOptions`, `enumControl`: chips
+  when the values fit on one line, else a filterable picker), `missingRequired`, `checkJsonBody`,
+  `automaticHeaders` (Content-Type, Accept and API keys, each with its source), `schemeTypeLabel`
+  (a security scheme's kind in words: "HTTP Bearer · JWT", "API key · header X-API-Key").
 - `mock-interceptor.js`: `enableMockServer`, `disableMockServer`, `updateMockConfig`,
   `isMockServerActive`, `compileRoutes` (from a `ProcessSpec` result).
 
@@ -219,6 +225,7 @@ Run `npm run test:unit` from the repo root before and after changing `spec-parse
 - `url-utils.js`: `query-param-serialization`, `oauth-receiver-url`.
 - `request-utils.js`, `curl-utils.js`: `request-utils`, `multipart-part-types`, `curl-command`.
 - `response-utils.js`: `api-request-response`.
+- `try-draft.js`: `try-draft`.
 - `mock-interceptor.js`, `oauth-utils.js`, `markdown-utils.js`, `mcp-generator.js`: the
   test file of the same name.
 - Headless boundary (imports of the modules above, transitively): `headless-boundary`.

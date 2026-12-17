@@ -2,6 +2,7 @@
  * Renders the authentication modal dialog supporting API Keys, HTTP Basic/Bearer, OAuth2 flows, and OpenID Connect.
  */
 import { html } from "lit";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { sanitizeHTML } from "../utils/sanitize.js";
 import { oauthReceiverUrl } from "../utils/url-utils.js";
@@ -178,13 +179,19 @@ export function recoverPersistedApiKeys() {
   }
 }
 
-function onApiKeyChange(securitySchemeId) {
+/**
+ * SET / UPDATE of a scheme: applies what its inputs hold. `schemeEl` is the scheme's element the
+ * button is in (the Authentication section's, or the Try dialog's Authorize modal's).
+ */
+function onApiKeyChange(
+  securitySchemeId,
+  schemeEl = this.shadowRoot.getElementById(`security-scheme-${securitySchemeId}`),
+) {
   let apiKeyValue = "";
   const securityObj = this.resolvedSpec.securitySchemes.find(
     (v) => v.securitySchemeId === securitySchemeId,
   );
   if (securityObj) {
-    const schemeEl = this.shadowRoot.getElementById(`security-scheme-${securitySchemeId}`);
     if (schemeEl) {
       if (
         securityObj.type &&
@@ -727,7 +734,7 @@ function oAuthFlowTemplate(
                       <span
                         ><span class="oauth-scope-name mono-font">${scope}</span>${
                           scope !== scopeDescr && scopeDescr
-                            ? html` <span class="oauth-scope-descr">${scopeDescr}</span>`
+                            ? html`&nbsp;<span class="oauth-scope-descr">${scopeDescr}</span>`
                             : ""
                         }</span
                       >
@@ -900,182 +907,7 @@ export default function securitySchemeTemplate(allowTry = "true") {
           ? html` <ul class="auth-list" id="auth-list" part="auth-list" role="list">
               ${this.resolvedSpec.securitySchemes
                 .filter((v) => v.type)
-                .map((v) => {
-                  // A key the host page applied with a note (e.g. the reader's sign-in): the note replaces the
-                  // scheme's form, which stays one click away
-                  const hostNote = allowTry === "true" && v.finalKeyValue ? v.hostNote : "";
-                  const folded = hostNote && !v.hostFormOpen;
-                  return html`
-                    <li id="security-scheme-${v.securitySchemeId}" class="auth-scheme ${v.type.toLowerCase()}" part="auth-scheme">
-                      <div class="auth-scheme-body">
-                        <div class="auth-scheme-header">
-                          <span class="auth-scheme-title">${v.typeDisplay}</span>
-                          ${v.deprecated ? html`<span class="badge badge-destructive" title="This authentication method is deprecated">Deprecated</span>` : ""}
-                          ${
-                            v.finalKeyValue
-                              ? html`<span class="blue-text">Key Applied</span>
-                                  <button
-                                    class="btn btn-outline btn-sm"
-                                    part="btn btn-outline"
-                                    @click=${() => {
-                                      removeApiKey.call(this, v.securitySchemeId);
-                                    }}
-                                  >
-                                    REMOVE
-                                  </button>`
-                              : ""
-                          }
-                        </div>
-                        ${v.description ? html`<div class="m-markdown">${unsafeHTML(sanitizeHTML(marked(v.description || "")))}</div>` : ""}
-                        ${
-                          hostNote
-                            ? html`<div class="auth-host-note" part="auth-host-note">${hostNote}</div>
-                                <button
-                                  class="btn btn-link auth-host-toggle"
-                                  part="btn btn-link"
-                                  aria-expanded="${folded ? "false" : "true"}"
-                                  @click=${() => {
-                                    v.hostFormOpen = !v.hostFormOpen;
-                                    this.requestUpdate();
-                                  }}
-                                >
-                                  ${folded ? "Use a different token" : "Hide token form"}
-                                </button>`
-                            : ""
-                        }
-                        ${
-                          !folded && v.type.toLowerCase() === "apikey"
-                            ? html`<div class="auth-hint">Send <code>${v.name}</code> in <code>${v.in}</code></div>
-                                ${
-                                  allowTry === "true"
-                                    ? v.in !== "cookie"
-                                      ? html`<div class="auth-controls">
-                                          <input
-                                            type="text"
-                                            value="${v.value}"
-                                            class="${v.type} ${v.securitySchemeId} api-key-input"
-                                            placeholder="api-token"
-                                            spellcheck="false"
-                                            id="${v.type}-${v.securitySchemeId}-api-key-input"
-                                          />
-                                          <button
-                                            class="btn btn-outline"
-                                            part="btn btn-outline"
-                                            @click="${() => {
-                                              onApiKeyChange.call(this, v.securitySchemeId);
-                                            }}"
-                                          >
-                                            ${v.finalKeyValue ? "UPDATE" : "SET"}
-                                          </button>
-                                        </div>`
-                                      : html`<div class="auth-hint gray-text">Cookies cannot be set from here</div>`
-                                    : ""
-                                }`
-                            : ""
-                        }
-                        ${
-                          !folded &&
-                          v.type.toLowerCase() === "http" &&
-                          v.scheme?.toLowerCase() === "basic"
-                            ? html`<div class="auth-hint">
-                                  Send <code>Authorization</code> in <code>header</code> containing the word <code>Basic</code> followed by
-                                  a space and a base64 encoded string of <code>username:password</code>.
-                                </div>
-                                ${
-                                  allowTry === "true"
-                                    ? html`<div class="auth-controls">
-                                        <input
-                                          type="text"
-                                          value="${v.user}"
-                                          placeholder="username"
-                                          spellcheck="false"
-                                          class="${v.type} ${v.securitySchemeId} api-key-user"
-                                          id="input-${v.type}-${v.securitySchemeId}-api-key-user"
-                                        />
-                                        <input
-                                          type="password"
-                                          value="${v.password}"
-                                          placeholder="password"
-                                          spellcheck="false"
-                                          class="${v.type} ${v.securitySchemeId} api-key-password"
-                                          id="input-${v.type}-${v.securitySchemeId}-api-key-password"
-                                        />
-                                        <button
-                                          class="btn btn-outline"
-                                          @click="${() => {
-                                            onApiKeyChange.call(this, v.securitySchemeId);
-                                          }}"
-                                          part="btn btn-outline"
-                                        >
-                                          ${v.finalKeyValue ? "UPDATE" : "SET"}
-                                        </button>
-                                      </div>`
-                                    : ""
-                                }`
-                            : ""
-                        }
-                        ${
-                          !folded &&
-                          v.type.toLowerCase() === "http" &&
-                          v.scheme?.toLowerCase() === "bearer"
-                            ? html`<div class="auth-hint">
-                                  Send <code>Authorization</code> in <code>header</code> containing the word <code>Bearer</code> followed by
-                                  a space and token value
-                                </div>
-                                ${
-                                  allowTry === "true"
-                                    ? html`<div class="auth-controls">
-                                        <input
-                                          type="text"
-                                          value="${v.value}"
-                                          class="${v.type} ${v.securitySchemeId} api-key-input"
-                                          placeholder="api-token"
-                                          spellcheck="false"
-                                          id="${v.type}-${v.securitySchemeId}-api-key-input"
-                                        />
-                                        <button
-                                          class="btn btn-outline"
-                                          part="btn btn-outline"
-                                          @click="${() => {
-                                            onApiKeyChange.call(this, v.securitySchemeId);
-                                          }}"
-                                        >
-                                          ${v.finalKeyValue ? "UPDATE" : "SET"}
-                                        </button>
-                                      </div>`
-                                    : ""
-                                }`
-                            : ""
-                        }
-                      </div>
-                      ${
-                        !folded && v.type.toLowerCase() === "oauth2"
-                          ? html`<div class="auth-flows" part="auth-flows">
-                              ${Object.keys(v.flows).map((f) =>
-                                oAuthFlowTemplate.call(
-                                  this,
-                                  f,
-                                  v.flows[f]["x-client-id"] || v["x-client-id"] || "",
-                                  v.flows[f]["x-client-secret"] || v["x-client-secret"] || "",
-                                  v.securitySchemeId,
-                                  v.flows[f],
-                                  v.flows[f]["x-default-scopes"] || v["x-default-scopes"],
-                                  v.flows[f]["x-receive-token-in"] || v["x-receive-token-in"],
-                                  v.flows[f]["x-receive-token-in-options"] ||
-                                    v["x-receive-token-in-options"],
-                                  allowTry,
-                                  v.flows[f]["x-authorize-params"] ||
-                                    v["x-authorize-params"] ||
-                                    null,
-                                  v.flows[f]["x-token-params"] || v["x-token-params"] || null,
-                                ),
-                              )}
-                            </div>`
-                          : ""
-                      }
-                    </li>
-                  `;
-                })}
+                .map((v) => securitySchemeItemTemplate.call(this, v, allowTry))}
             </ul>`
           : ""
       }
@@ -1084,10 +916,200 @@ export default function securitySchemeTemplate(allowTry = "true") {
   `;
 }
 
+/**
+ * One security scheme: its title, description and the inputs that set it (an API key, Basic
+ * credentials, a Bearer token, OAuth flows). Rendered by the Authentication section, and by the
+ * Authorize modal of try-style="dialog" (`inModal`), whose copy has no element id of its own.
+ */
+export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = false } = {}) {
+  const idSuffix = inModal ? "-modal" : "";
+  // A key the host page applied with a note (e.g. the reader's sign-in): the note replaces the
+  // scheme's form, which stays one click away
+  const hostNote = allowTry === "true" && v.finalKeyValue ? v.hostNote : "";
+  const folded = hostNote && !v.hostFormOpen;
+  return html`
+    <li
+      id="${ifDefined(inModal ? undefined : `security-scheme-${v.securitySchemeId}`)}"
+      class="auth-scheme ${v.type.toLowerCase()}" part="auth-scheme">
+      <div class="auth-scheme-body">
+        <div class="auth-scheme-header">
+          <span class="auth-scheme-title">${v.typeDisplay}</span>
+          ${v.deprecated ? html`<span class="badge badge-destructive" title="This authentication method is deprecated">Deprecated</span>` : ""}
+          ${
+            v.finalKeyValue
+              ? html`<span class="blue-text">Key Applied</span>
+                  <button
+                    class="btn btn-outline btn-sm"
+                    part="btn btn-outline"
+                    @click=${() => {
+                      removeApiKey.call(this, v.securitySchemeId);
+                    }}
+                  >
+                    REMOVE
+                  </button>`
+              : ""
+          }
+        </div>
+        ${v.description ? html`<div class="m-markdown">${unsafeHTML(sanitizeHTML(marked(v.description || "")))}</div>` : ""}
+        ${
+          hostNote
+            ? html`<div class="auth-host-note" part="auth-host-note">${hostNote}</div>
+                <button
+                  class="btn btn-link auth-host-toggle"
+                  part="btn btn-link"
+                  aria-expanded="${folded ? "false" : "true"}"
+                  @click=${() => {
+                    v.hostFormOpen = !v.hostFormOpen;
+                    this.requestUpdate();
+                  }}
+                >
+                  ${folded ? "Use a different token" : "Hide token form"}
+                </button>`
+            : ""
+        }
+        ${
+          !folded && v.type.toLowerCase() === "apikey"
+            ? html`<div class="auth-hint">Send <code>${v.name}</code> in <code>${v.in}</code></div>
+                ${
+                  allowTry === "true"
+                    ? v.in !== "cookie"
+                      ? html`<div class="auth-controls">
+                          <input
+                            type="text"
+                            value="${v.value}"
+                            class="${v.type} ${v.securitySchemeId} api-key-input"
+                            placeholder="api-token"
+                            spellcheck="false"
+                            id="${v.type}-${v.securitySchemeId}-api-key-input${idSuffix}"
+                          />
+                          <button
+                            class="btn btn-outline"
+                            part="btn btn-outline"
+                            @click="${(e) => {
+                              onApiKeyChange.call(
+                                this,
+                                v.securitySchemeId,
+                                e.target.closest(".auth-scheme"),
+                              );
+                            }}"
+                          >
+                            ${v.finalKeyValue ? "UPDATE" : "SET"}
+                          </button>
+                        </div>`
+                      : html`<div class="auth-hint gray-text">Cookies cannot be set from here</div>`
+                    : ""
+                }`
+            : ""
+        }
+        ${
+          !folded && v.type.toLowerCase() === "http" && v.scheme?.toLowerCase() === "basic"
+            ? html`<div class="auth-hint">
+                  Send <code>Authorization</code> in <code>header</code> containing the word <code>Basic</code> followed by
+                  a space and a base64 encoded string of <code>username:password</code>.
+                </div>
+                ${
+                  allowTry === "true"
+                    ? html`<div class="auth-controls">
+                        <input
+                          type="text"
+                          value="${v.user}"
+                          placeholder="username"
+                          spellcheck="false"
+                          class="${v.type} ${v.securitySchemeId} api-key-user"
+                          id="input-${v.type}-${v.securitySchemeId}-api-key-user${idSuffix}"
+                        />
+                        <input
+                          type="password"
+                          value="${v.password}"
+                          placeholder="password"
+                          spellcheck="false"
+                          class="${v.type} ${v.securitySchemeId} api-key-password"
+                          id="input-${v.type}-${v.securitySchemeId}-api-key-password${idSuffix}"
+                        />
+                        <button
+                          class="btn btn-outline"
+                          @click="${(e) => {
+                            onApiKeyChange.call(
+                              this,
+                              v.securitySchemeId,
+                              e.target.closest(".auth-scheme"),
+                            );
+                          }}"
+                          part="btn btn-outline"
+                        >
+                          ${v.finalKeyValue ? "UPDATE" : "SET"}
+                        </button>
+                      </div>`
+                    : ""
+                }`
+            : ""
+        }
+        ${
+          !folded && v.type.toLowerCase() === "http" && v.scheme?.toLowerCase() === "bearer"
+            ? html`<div class="auth-hint">
+                  Send <code>Authorization</code> in <code>header</code> containing the word <code>Bearer</code> followed by
+                  a space and token value
+                </div>
+                ${
+                  allowTry === "true"
+                    ? html`<div class="auth-controls">
+                        <input
+                          type="text"
+                          value="${v.value}"
+                          class="${v.type} ${v.securitySchemeId} api-key-input"
+                          placeholder="api-token"
+                          spellcheck="false"
+                          id="${v.type}-${v.securitySchemeId}-api-key-input${idSuffix}"
+                        />
+                        <button
+                          class="btn btn-outline"
+                          part="btn btn-outline"
+                          @click="${(e) => {
+                            onApiKeyChange.call(
+                              this,
+                              v.securitySchemeId,
+                              e.target.closest(".auth-scheme"),
+                            );
+                          }}"
+                        >
+                          ${v.finalKeyValue ? "UPDATE" : "SET"}
+                        </button>
+                      </div>`
+                    : ""
+                }`
+            : ""
+        }
+      </div>
+      ${
+        !folded && v.type.toLowerCase() === "oauth2"
+          ? html`<div class="auth-flows" part="auth-flows">
+              ${Object.keys(v.flows).map((f) =>
+                oAuthFlowTemplate.call(
+                  this,
+                  f,
+                  v.flows[f]["x-client-id"] || v["x-client-id"] || "",
+                  v.flows[f]["x-client-secret"] || v["x-client-secret"] || "",
+                  v.securitySchemeId,
+                  v.flows[f],
+                  v.flows[f]["x-default-scopes"] || v["x-default-scopes"],
+                  v.flows[f]["x-receive-token-in"] || v["x-receive-token-in"],
+                  v.flows[f]["x-receive-token-in-options"] || v["x-receive-token-in-options"],
+                  allowTry,
+                  v.flows[f]["x-authorize-params"] || v["x-authorize-params"] || null,
+                  v.flows[f]["x-token-params"] || v["x-token-params"] || null,
+                ),
+              )}
+            </div>`
+          : ""
+      }
+    </li>
+  `;
+}
+
 function renderSecuritySchemeDetail(andSecurityItem, isMultiple, j) {
   // OpenAPI 3.2: a security scheme can be deprecated
   const deprecatedHtml = andSecurityItem.deprecated
-    ? html` <span class="badge badge-destructive">Deprecated</span>`
+    ? html`&nbsp;<span class="badge badge-destructive">Deprecated</span>`
     : "";
   const scopeHtml = andSecurityItem.scopes
     ? html` <div>

@@ -315,4 +315,54 @@ export default css`
     overflow-wrap: anywhere;
     cursor: auto;
   }
+
+  /* try-style="dialog": the Authorize modal over the Try dialog */
+  .try-auth-dialog {
+    width: min(640px, calc(100vw - 32px));
+    max-height: calc(100vh - 64px);
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--card-foreground);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+  }
+  .try-auth-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .try-auth-head {
+    display: flex;
+    align-items: center;
+    padding: 16px 20px 0;
+  }
+  .try-auth-title {
+    margin: 0;
+    font-size: var(--font-size-regular);
+    font-weight: 600;
+  }
+  .try-auth-x {
+    margin-left: auto;
+    border: none;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .try-auth-x:hover {
+    color: var(--foreground);
+  }
+  .try-auth-note {
+    margin: 6px 20px 12px;
+    font-size: var(--font-size-small);
+    color: var(--muted-foreground);
+  }
+  .try-auth-dialog .auth-list {
+    margin: 0 20px;
+  }
+  .try-auth-foot {
+    display: flex;
+    justify-content: flex-end;
+    padding: 16px 20px;
+  }
 `;

@@ -15,7 +15,19 @@ fetch helpers (`../utils/`). Callers: `../rapidoc.ts`, `../templates/*` and
 ## Interface
 
 - `<api-request>` [api-request.ts:ApiRequest] — request panel; the only component that calls
-  `fetch`. Dispatches `before-try`, `after-try` and `request-aborted`.
+  `fetch`. Dispatches `before-try`, `after-try` and `request-aborted`, with `source: "inline"`
+  (or `"dialog"`). With `try-style="dialog"` its fields are read-only documentation and its TRY
+  button dispatches `try-dialog-open` (the operation's parameters, body, security and servers).
+- `<api-try-dialog>` [api-try-dialog.ts:ApiTryDialog] — the Try dialog of `try-style="dialog"`;
+  `<rapi-doc>` renders one and calls `openFor(op)`. It extends `ApiRequest` and overrides
+  `buildFetchURL`, `buildFetchHeaders`, `buildFetchBodyOptions` and `generateCURLSyntax` to read
+  its draft (`../utils/try-draft.js`) in place of input fields, so sending, streaming, the mock
+  server and the Try events are the inline console's. Dispatches `try-dialog-close` with
+  `{ key, method, path, draft, result }` when it closes, and `try-dialog-setup-auth` with
+  `{ securitySchemeId }` from a scheme's "Set up": `<rapi-doc>` opens its Authorize modal over the
+  dialog, and the dialog reads keys from the page's `securitySchemes`, so it sees what was set
+  (`<rapi-doc>` updates the open dialog on each of its own updates). It lists only the schemes the
+  operation's `security` names, like the inline console sends.
 - `<api-response>` [api-response.ts:ApiResponse] — status buttons, MIME dropdown, Example/Schema
   tabs, response headers. `resetSelection()` is called by `<rapi-doc>` when focused mode reuses one
   instance. Dispatches no events.
@@ -28,13 +40,21 @@ fetch helpers (`../utils/`). Callers: `../rapidoc.ts`, `../templates/*` and
 - `<tag-input>` [tag-input.ts:TagInput] — tag editor for array-valued parameters; dispatches
   `change` then `input` with `detail: { value }`.
 
-The `before-try`, `after-try`, `request-aborted`, `change` and `input` events are all
+The `before-try`, `after-try`, `request-aborted`, `try-dialog-open`, `try-dialog-close`,
+`try-dialog-setup-auth`, `change` and `input` events are all
 `bubbles: true, composed: true`. Property lists, CSS parts and event detail fields are in the code.
 
 ## Invariants
 
 - Flags passed from `<rapi-doc>` are strings, compared with `=== "true"` / `=== "false"`, not
   booleans (`allowTry`, `showCurlBeforeTry`, `webhook`, `callback`, the `schema*` flags).
+- `<api-request>` takes input only while `tryInputsOn(this)` (`allowTry === "true"` and
+  `tryStyle !== "dialog"`, `../templates/request-params-template.js`); in dialog mode its body
+  textarea is read-only and it shows `lastTryResult` (set by `<rapi-doc>` when the dialog closes)
+  beside its TRY button.
+- `<api-try-dialog>` keeps nothing between operations itself: `<rapi-doc>` holds each operation's
+  draft and last result by `"METHOD path"` while the page is open
+  [rapidoc.ts:RapiDoc.onTryDialogClose].
 - `<api-request>` omits the Try bar only when `allowTry === "false"`, and sets
   `allowTry = "false"` after every update while `webhook === "true"`
   [api-request.ts:ApiRequest.updated].
