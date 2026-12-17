@@ -49,6 +49,12 @@ examples:
       description: Call and test live API endpoints directly within the documentation, with support for negative and edge-case testing.
       category: Console & Interactive
 
+  - Try in a Dialog:
+      img: /assets/images/terminal.png
+      href: /examples/try-dialog
+      description: try-style="dialog" opens a request dialog from TRY. Add headers and query parameters the spec doesn't list, and see the response beside the request.
+      category: Console & Interactive
+
   - In-Browser Mock Server:
       img: /assets/images/terminal.png
       href: /examples/mock-server

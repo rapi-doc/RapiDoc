@@ -48,6 +48,10 @@ export default class ApiRequest extends LitElement {
   @property({ type: String, attribute: "fill-request-fields-with-example" })
   fillRequestFieldsWithExample = "";
   @property({ type: String, attribute: "allow-try" }) allowTry = "true";
+  // "dialog": the fields are documentation and TRY opens <rapi-doc>'s Try dialog (api-try-dialog.ts)
+  @property({ type: String, attribute: "try-style" }) tryStyle = "inline";
+  // The dialog's last response for this operation: { status, statusText, ms }
+  @property({ type: Object }) lastTryResult: any = null;
   // Why Try is off for this operation (allow-try="disabled"): shown next to TRY DISABLED
   @property({ type: String, attribute: "try-disabled-reason" }) tryDisabledReason = "";
   @property({ type: String, attribute: "show-curl-before-try" }) showCurlBeforeTry = "false";
@@ -373,6 +377,26 @@ export default class ApiRequest extends LitElement {
           max-width: 100%;
           margin-left: auto;
         }
+        /* try-style="dialog": the dialog's last response, a click reopens it */
+        .try-last-result {
+          border: 1px solid var(--border);
+          border-radius: 999px;
+          background: transparent;
+          color: var(--muted-foreground);
+          font-size: var(--font-size-small);
+          padding: 0.3em 0.9em;
+          cursor: pointer;
+
+          &.success strong {
+            color: var(--green);
+          }
+          &.error strong {
+            color: var(--destructive);
+          }
+          &:hover {
+            border-color: var(--primary);
+          }
+        }
         /* Very narrow: each label above its value */
         @container (max-width: 20rem) {
           .try-info {
@@ -389,6 +413,33 @@ export default class ApiRequest extends LitElement {
     ];
   }
 
+  /** `detail.source` of the try events: where the request was sent from */
+  get trySource() {
+    return "inline";
+  }
+
+  /** TRY in try-style="dialog": asks <rapi-doc> to open its Try dialog for this operation */
+  openTryDialog() {
+    this.dispatchEvent(
+      new CustomEvent("try-dialog-open", {
+        bubbles: true,
+        composed: true,
+        detail: {
+          method: this.method,
+          path: this.path,
+          webhook: this.webhook === "true",
+          parameters: this.parameters,
+          requestBody: this.request_body,
+          security: this.security,
+          apiKeys: this.api_keys,
+          servers: this.servers,
+          serverUrl: this.serverUrl,
+          accept: this.accept,
+        },
+      }),
+    );
+  }
+
   /** Shared schema & display configurations that affect both parameters and request body */
   get commonConfigDeps() {
     return [
@@ -401,6 +452,7 @@ export default class ApiRequest extends LitElement {
       this.fillRequestFieldsWithExample,
       this.renderStyle,
       this.allowTry,
+      this.tryStyle,
       this.callback,
       this.webhook,
     ];
@@ -768,6 +820,7 @@ export default class ApiRequest extends LitElement {
         detail: {
           request: tempRequest,
           controller,
+          source: this.trySource,
         },
       }),
     );
@@ -865,6 +918,7 @@ export default class ApiRequest extends LitElement {
             responseHeaders: respHeadersObj,
             responseBody: processed.respJson || processed.respText || processed.respBlob,
             responseStatus: responseClone.ok,
+            source: this.trySource,
           },
         }),
       );
@@ -877,6 +931,7 @@ export default class ApiRequest extends LitElement {
             detail: {
               err,
               request: fetchRequest,
+              source: this.trySource,
             },
           }),
         );
@@ -892,6 +947,7 @@ export default class ApiRequest extends LitElement {
             detail: {
               err,
               request: fetchRequest,
+              source: this.trySource,
             },
           }),
         );
@@ -1042,6 +1098,7 @@ export default class ApiRequest extends LitElement {
       // applies to a request rendered without one
       if (this.config.allowTry !== undefined && !this.hasAttribute("allow-try"))
         this.allowTry = this.config.allowTry === "false" ? "false" : "true";
+      if (this.config.tryStyle !== undefined) this.tryStyle = this.config.tryStyle;
       if (this.config.showCurlBeforeTry !== undefined)
         this.showCurlBeforeTry = this.config.showCurlBeforeTry;
       if (this.config.fetchCredentials !== undefined)

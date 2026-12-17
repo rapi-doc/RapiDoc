@@ -191,6 +191,40 @@ export function reasonLines(reason) {
   return html`<span>${reason.slice(0, at + 4)}</span><span>${detail}</span>`;
 }
 
+/**
+ * The try bar's actions in try-style="dialog": the last response the dialog got for this operation
+ * (a click reopens it) and TRY, which opens the dialog.
+ */
+function tryDialogActionsTemplate() {
+  const last = this.lastTryResult;
+  const tone = !last?.status
+    ? "error"
+    : last.status >= 200 && last.status < 400
+      ? "success"
+      : "error";
+  return html`${
+    last
+      ? html`<button
+          type="button"
+          class="try-last-result ${tone}"
+          part="try-last-result"
+          title="Reopens the Try dialog with this response"
+          @click="${this.openTryDialog}"
+        >
+          Last: <strong>${last.status ? `${last.status} ${last.statusText || ""}` : last.statusText}</strong>${last.ms ? ` · ${last.ms} ms` : ""}
+        </button>`
+      : ""
+  }<button
+      class="btn btn-primary"
+      part="btn btn-try"
+      aria-haspopup="dialog"
+      title="${this.mockServer === "true" ? "Opens the Try dialog; the in-browser mock answers" : "Opens the Try dialog for this operation"}"
+      @click="${this.openTryDialog}"
+    >
+      ${this.mockServer === "true" ? "TRY (Mock) ↗" : "TRY ↗"}
+    </button>`;
+}
+
 export function apiCallTemplate() {
   let authHtml;
   if (this.security?.length > 0 && !this.security.every((s) => !s || Object.keys(s).length === 0)) {
@@ -235,7 +269,9 @@ export function apiCallTemplate() {
                 >
                   TRY DISABLED
                 </button>`
-              : html`
+              : this.tryStyle === "dialog"
+                ? tryDialogActionsTemplate.call(this)
+                : html`
           ${
             this.parameters.length > 0 || this.request_body
               ? html`${
@@ -288,10 +324,14 @@ export function apiCallTemplate() {
         </div>
       </div>
     </div>
-    <div class="row" style="font-size:var(--font-size-small); margin:5px 0">
-      ${this.showCurlBeforeTry === "true" ? curlSyntaxTemplate.call(this) : ""}
-    </div>
-    ${!this.requestPhase || this.requestPhase === "idle" ? "" : apiResponseTabTemplate.call(this)} `;
+    ${
+      this.tryStyle === "dialog"
+        ? ""
+        : html`<div class="row" style="font-size:var(--font-size-small); margin:5px 0">
+              ${this.showCurlBeforeTry === "true" ? curlSyntaxTemplate.call(this) : ""}
+            </div>
+            ${!this.requestPhase || this.requestPhase === "idle" ? "" : apiResponseTabTemplate.call(this)}`
+    } `;
 }
 
 export default apiCallTemplate;

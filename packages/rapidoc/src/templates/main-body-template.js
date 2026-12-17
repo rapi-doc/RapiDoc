@@ -9,13 +9,16 @@ import focusedEndpointTemplate from "~/templates/focused-endpoint-template";
 import overviewTemplate from "~/templates/overview-template";
 import endpointTemplate from "~/templates/endpoint-template";
 import serverTemplate from "~/templates/server-template";
-import securitySchemeTemplate from "~/templates/security-scheme-template";
+import securitySchemeTemplate, {
+  securitySchemeItemTemplate,
+} from "~/templates/security-scheme-template";
 import headerTemplate from "~/templates/header-template";
 import { tryAnywhere } from "~/utils/try-filter";
 import navbarTemplate from "~/templates/navbar-template";
 import advancedSearchDialogTemplate from "~/templates/advanced-search-dialog-template";
 import componentsTemplate from "~/templates/components-template";
 import downloadsTemplate from "~/templates/downloads-template";
+import "~/components/api-try-dialog";
 
 export default function mainBodyTemplate(isMini = false, pathsExpanded = false) {
   if (!this.resolvedSpec) {
@@ -48,6 +51,22 @@ export default function mainBodyTemplate(isMini = false, pathsExpanded = false) 
     <!-- Advanced Search -->
     ${this.allowAdvancedSearch === "false" ? "" : advancedSearchDialogTemplate.call(this)}
 
+    <!-- try-style="dialog": one Try dialog, opened by the operations' TRY buttons -->
+    ${
+      this.tryStyle === "dialog" && tryAnywhere(this.allowTry) === "true"
+        ? html`<api-try-dialog
+            .config="${this.config}"
+            fetch-credentials="${this.fetchCredentials}"
+            fill-request-fields-with-example="${this.fillRequestFieldsWithExample}"
+            @try-dialog-close="${(e) => this.onTryDialogClose(e)}"
+            @try-dialog-setup-auth="${(e) => this.onTryDialogSetupAuth(e)}"
+            exportparts="try-dialog:try-dialog, try-dialog-header:try-dialog-header, try-dialog-request:try-dialog-request,
+              try-dialog-response:try-dialog-response, btn:btn, btn-try:btn-try, btn-try-send:btn-try-send, btn-stop:btn-stop"
+          ></api-try-dialog>
+          ${tryAuthDialogTemplate.call(this)}`
+        : ""
+    }
+
     <div id="the-main-body" class="body ${this.showSideNav === "floating" ? "nav-floating" : ""} ${this.cssClasses}" dir="${this.pageDirection}">
       <!-- Side Nav -->
       ${
@@ -74,6 +93,7 @@ export default function mainBodyTemplate(isMini = false, pathsExpanded = false) 
                           @click="${(e) => {
                             this.handleHref(e);
                           }}"
+                          @try-dialog-open="${(e) => this.onTryDialogOpen(e)}"
                         >
                           ${
                             this.renderStyle === "focused"
@@ -101,4 +121,37 @@ export default function mainBodyTemplate(isMini = false, pathsExpanded = false) 
         <slot name="footer"></slot>
       </main>
     </div>`;
+}
+
+/**
+ * try-style="dialog": the Authorize modal a scheme's "Set up" opens over the Try dialog. It shows
+ * the scheme as the Authentication section does, so what is set here applies to every operation.
+ */
+function tryAuthDialogTemplate() {
+  const scheme = this.tryAuthSchemeId
+    ? this.resolvedSpec?.securitySchemes?.find((v) => v.securitySchemeId === this.tryAuthSchemeId)
+    : null;
+  const close = (e) => e.target.closest("dialog")?.close();
+  return html`<dialog
+    id="try-auth-dialog"
+    class="try-auth-dialog"
+    part="try-auth-dialog"
+    aria-labelledby="try-auth-title"
+    @close="${() => this.onTryAuthClose()}"
+    @click="${(e) => {
+      if (e.target === e.currentTarget) e.currentTarget.close();
+    }}"
+  >
+    <div class="try-auth-head">
+      <h2 id="try-auth-title" class="try-auth-title">Authorize</h2>
+      <button type="button" class="try-auth-x" aria-label="Close" @click="${close}">×</button>
+    </div>
+    <p class="try-auth-note">
+      Applies to every operation on this page${this.persistAuth === "true" ? ", and is remembered in this browser" : ""}.
+    </p>
+    ${scheme ? html`<ul class="auth-list" role="list">${securitySchemeItemTemplate.call(this, scheme, "true", { inModal: true })}</ul>` : ""}
+    <div class="try-auth-foot">
+      <button type="button" class="btn btn-primary" part="btn btn-primary" @click="${close}">Done</button>
+    </div>
+  </dialog>`;
 }
