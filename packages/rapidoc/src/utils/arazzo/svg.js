@@ -687,7 +687,10 @@ function headerWidth(step) {
  * @param {string} [options.idPrefix='rf'] prefix for marker ids, unique per page
  * @param {boolean} [options.interactive=false] make operation steps focusable buttons
  * @param {Record<string, string[]>} [options.stepClasses] more classes on a step's box, by step
- *   id (`<rapi-flow>`: `rf-selected`, `rf-running`)
+ *   id (`<rapi-flow>`: `rf-selected`, `rf-running`, and after a run `rf-passed`, `rf-failed`,
+ *   `rf-skipped`)
+ * @param {Record<string, string>} [options.stepBadges] a short note at the top right of a step's
+ *   box, by step id (`<rapi-flow>`: "3 attempts" after a run)
  * @param {number} [options.minScale=0] how far the diagram may shrink to fit a narrower
  *   container (the flow CSS sets max-width: 100%), 0.85 for 85%; below that, the container
  *   scrolls. 0 lets it shrink to any size.
@@ -699,7 +702,13 @@ function headerWidth(step) {
  */
 export function renderFlowDiagram(graph, options = {}) {
   if (!graph) return { svg: "", legend: [] };
-  const { idPrefix = "rf", interactive = false, stepClasses = {}, minScale = 0 } = options;
+  const {
+    idPrefix = "rf",
+    interactive = false,
+    stepClasses = {},
+    stepBadges = {},
+    minScale = 0,
+  } = options;
   const expanded = options.view !== "compact";
   const drawn = new Set();
 
@@ -932,15 +941,22 @@ export function renderFlowDiagram(graph, options = {}) {
       .join("\n");
     const label = op ? `${s.stepId}: ${op.method.toUpperCase()} ${op.path}` : s.stepId;
     const kindCls = s.external ? "rf-step-external" : "";
+    // Top right: the number of checks (compact view), and a note such as "3 attempts" after a run
+    const badge = stepBadges[s.stepId] || "";
+    const checks =
+      s.successCriteria && !expanded
+        ? `${s.successCriteria} check${s.successCriteria > 1 ? "s" : ""}`
+        : "";
+    const corner = [checks, badge].filter(Boolean).join(" · ");
     const attrs = clickable ? ` tabindex="0" role="button" aria-label="${escapeXml(label)}"` : "";
     out.push(
       `<g class="${["rf-node rf-step", kindCls, clickable ? "rf-clickable" : "", ...(stepClasses[s.stepId] || [])].filter(Boolean).join(" ")}" data-step-id="${escapeXml(s.stepId)}"${attrs}>`,
       tip ? `<title>${escapeXml(tip)}</title>` : "",
       `<rect x="${boxX}" y="${n.y}" width="${boxW}" height="${n.h}" rx="8"/>`,
-      `<text class="rf-title" x="${boxX + PAD}" y="${n.y + 24}">${escapeXml(truncate(s.stepId, boxChars - 10))}</text>`,
+      `<text class="rf-title" x="${boxX + PAD}" y="${n.y + 24}">${escapeXml(truncate(s.stepId, boxChars - 10 - (badge ? badge.length + 3 : 0)))}</text>`,
       sub,
-      s.successCriteria && !expanded
-        ? `<text class="rf-criteria" x="${boxR - 12}" y="${n.y + 24}" text-anchor="end">${s.successCriteria} check${s.successCriteria > 1 ? "s" : ""}</text>`
+      corner
+        ? `<text class="rf-criteria" x="${boxR - 12}" y="${n.y + 24}" text-anchor="end">${escapeXml(corner)}</text>`
         : "",
       ...(n.separators || []).map(
         (sy) => `<path class="rf-sep" d="M${boxX} ${n.y + sy}H${boxR}"/>`,

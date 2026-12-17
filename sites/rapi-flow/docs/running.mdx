@@ -5,7 +5,9 @@ description: Run an Arazzo workflow from the page with <rapi-flow>, against the 
 
 ## Running a workflow
 
-The run panel under the diagram has the workflow's inputs (filled with their defaults), the credentials fields when the element is standalone, and **Run workflow**. While it runs, the step whose request is in flight is highlighted; each finished step adds a row to the **Execution Log**: its number, step, method and URL, HTTP status and ✓ or ✗, and it opens to show the failed check, the request and the response. **Single line** keeps each row on one line with the URL shortened; **Multiline** lets rows wrap. The workflow's outputs appear as a table at the end.
+The run panel under the diagram has the workflow's inputs (filled with their defaults), the credentials fields when the element is standalone, and **Run workflow**. While it runs, the step whose request is in flight is highlighted; each finished step adds a row to the **Execution Log**: its number, step, method and URL, HTTP status, how long it took and ✓ or ✗, and it opens to show the whole URL, the failed check, the request and the response. A row opens by itself when its step failed or when you click the step in the diagram; **Expand all** and **Collapse all** open or close every row. The workflow's outputs appear as a table at the end.
+
+Above **Run workflow**, the panel says where the run's requests go, for each API the workflow calls: the in-browser mock of a paired element, the server selected in a paired element, `server-url`, or else the first server in the spec.
 
 Runs call the API from the reader's browser, as **Try** does, so a real API must allow cross-origin requests from the docs site.
 
@@ -45,6 +47,31 @@ To run against a mock that behaves more like the real API (request validation, g
 Or list the mock as a server in the OpenAPI spec and pick it in the paired element's server list. With OAuth, sign in through **Authorize** in `<rapi-doc>`, or paste a token into the standalone credentials field; the mock checks it like the real API would.
 
 With `server-is-mock="true"`, the same **Mock Response Status** table works here: each step's codes are sent as `Prefer: code=<status>`, which `rapidoc mock` honors. Without it, and with no paired element mocking, the table is not shown, since a real API ignores the header.
+
+## Viewing a recorded run
+
+A run of [`rapidoc flow run`](/docs/ci/) in CI can be looked at in any page with `<rapi-flow>`. Set `report-url` to the run's `report.json` or `run.har`:
+
+```html
+<rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml"
+           report-url="/ci/flow-results/report.json"></rapi-flow>
+```
+
+The run panel is then the **Recorded run**: how the workflow ended, when, and every attempt's request and response. The diagram shows each step passed (green), failed (red) or not reached (faded), and its number of attempts. Clicking a step opens its entries in the log. The inputs form is hidden, since the recorded run used the inputs shown in it.
+
+**Run live** sets the recorded run aside: the panel is the **Live run**, with the inputs form, and runs in the browser as usual. Switching workflows stays live. **Show recorded run** brings the recording back. The two never mix: the diagram's colors always belong to the run the panel shows.
+
+| | Recorded run | Live run |
+| :--- | :--- | :--- |
+| Ran in | `rapidoc flow run`, in CI or on your machine | This page |
+| Requests went to | `--server`, `--mock` or the specs' servers, from that machine | The paired element's server or mock, `server-url`, or the spec's server, from the browser |
+| Kept in | `report.json`, `run.har`, `report.html` | The run panel, until the page reloads |
+
+A report holds every workflow of a run: the element shows the run of the workflow it shows, matched by workflow id and, when several files have one of that id, by the Arazzo file's path. `report.json` has more than `run.har`: the inputs, the outputs and the steps a run never reached. `junit.xml` isn't read: it holds no requests or responses.
+
+The dropdown above the diagram, labelled **Workflow**, picks one of the document's workflows. With a report, the workflow picker marks each workflow with how its run ended: ✓ passed, ✗ failed (the API's answer broke a check), ⚠ could not run (missing inputs, a server it can't reach, something in the file that can't run: it never got to test the API), – not reached, ○ not in the report (a run of some of the file's workflows, such as `flow run -w`), and they are counted: in the list, under **Workflow run report**, the report's file name and when the run started, a row per result (✓ 1 passed, ✗ 1 failed, ○ 14 not in the report); after the dropdown, on one line with the file name and the time. A workflow the report has no run of says so above its diagram, so a report of a few workflows doesn't read as the rest failing. To keep every workflow in sight, set `workflow-list="side"`: the workflows are listed, numbered in the document's order, in a column headed **Workflows** beside the diagram, each with its summary and its mark, and the dropdown goes away. The heading and the report's count stay at the top of the column while its rows scroll. Where the element is narrower than 720px, the dropdown comes back in its place. The column takes some 15rem from the diagram, so the default dropdown suits an element paired side by side with `<rapi-doc>`; the list suits a page of its own about one Arazzo file. Picking a workflow either way fires `workflow-change`. A page that offers the workflows itself, as `report.html` does with its cards, sets `workflow-list="none"`: the element shows no picker, only the workflow's id, and the page sets `workflow-id`.
+
+With `allow-report-drop="true"`, a report file dropped on the element is shown the same way. A page that has the report already, as text or parsed, calls `showReport(report, name)`. With `allow-run="false"`, the panel shows only the recorded run, as `report.html` does.
 
 ## What runs
 

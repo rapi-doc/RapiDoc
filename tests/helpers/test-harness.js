@@ -87,6 +87,25 @@ export async function createTestServer() {
       }
     }
 
+    // <rapi-flow>'s bundle, and the Arazzo files, specs and run reports its tests load
+    if (url === "/rapidoc-flow-min.js") {
+      const flowBundle = path.join(rootDir, "packages/rapidoc/dist/rapidoc-flow-min.js");
+      if (!fs.existsSync(flowBundle)) {
+        res.writeHead(500);
+        return res.end("Bundle not found at " + flowBundle);
+      }
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8" });
+      return res.end(fs.readFileSync(flowBundle));
+    }
+    if (/^\/flow\/[\w.-]+$/.test(url)) {
+      const flowFile = path.join(rootDir, "tests/fixtures/flow", url.slice("/flow/".length));
+      if (fs.existsSync(flowFile)) {
+        const type = flowFile.endsWith(".json") ? "application/json" : "text/yaml";
+        res.writeHead(200, { "Content-Type": `${type}; charset=utf-8` });
+        return res.end(fs.readFileSync(flowFile));
+      }
+    }
+
     // Serve fixture specs
     if (url.startsWith("/specs/")) {
       const specFilename = url.replace("/specs/", "");

@@ -501,6 +501,13 @@ export function evaluateExpression(expr: string, ctx: object): unknown;
 export function resolveValue(value: unknown, ctx: object): unknown;
 /** A simple Arazzo condition; throws when it cannot be parsed. */
 export function evaluateCondition(condition: string, ctx: object): boolean;
+/** A failed criterion as a sentence: "expected <condition>, got <found>" (a step result's `got`), or the criterion alone. */
+export function describeFailure(failedCriterion: string, got?: string): string;
+/** What a step found where a success criterion failed: a comparison's value (`'placed'`), else `HTTP <status>`. */
+export function describeFound(
+  criterion: { condition: string; type?: string; context?: string },
+  ctx: object,
+): string;
 
 /** Operation indexes for compileWorkflows' `sources`, from a raw OpenAPI document or <rapi-doc>'s processed one. */
 export function indexOperations(openapi: object): {

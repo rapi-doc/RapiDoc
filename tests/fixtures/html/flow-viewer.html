@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>rapi-flow recorded run</title>
+  <script type="module" src="/rapidoc-flow-min.js"></script>
+</head>
+<body style="margin: 0">
+  <rapi-flow id="flow" arazzo-url="/flow/shop.arazzo.yaml" report-url="/flow/report.json"></rapi-flow>
+  <script>
+    // ?list=side sets workflow-list before the element upgrades
+    const list = new URLSearchParams(location.search).get("list");
+    if (list) document.getElementById("flow").setAttribute("workflow-list", list);
+  </script>
+</body>
+</html>

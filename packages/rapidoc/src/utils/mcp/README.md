@@ -33,7 +33,9 @@ methods, and the network calls themselves (the runtime only builds and sends req
   http(s) addresses the documents were loaded from, for a relative server URL) and
   `toolNamePrefix`. It throws when two security schemes or two sources would read the same
   environment variable. `toJsonSchema(schema, root)` is the schema converter on its own;
-  `MANIFEST_VERSION` is `1` (defined in runtime.js, which checks it).
+  `MANIFEST_VERSION` is `1` (defined in runtime.js, which checks it). `baseUrlOf(spec, processed,
+  specUrl)` is the API's base URL a manifest source gets (its first server, resolved against
+  `specUrl` or the page), on its own: `<rapi-flow>` shows it as where a live run goes.
 - `createMcpRuntime(manifest, { fetch, credentials, baseUrls, runWorkflow })` [runtime.js]:
   `listTools()`, `listResources()`, `callTool(name, args, hooks) -> { content, structuredContent?,
   isError? }`, `execute(operation, args, { headers? })` (one request, for workflow runners; the
@@ -191,7 +193,15 @@ methods, and the network calls themselves (the runtime only builds and sends req
   retry's wait short. The result is the workflow's
   `outputs` as `structuredContent`; `onStepStart` gets `{ workflowId, stepId, attempt }` before
   each request and `onStep` gets `{ workflowId, stepId, attempt, outcome, request, response,
-  outputs, failedCriterion, action }` after it. `beforeRequest` gets `{ workflowId, stepId,
+  outputs, failedCriterion, got, action }` after it: `got`, when a success criterion failed, is
+  what the step found there (`describeFound`: the value of a simple comparison's one expression,
+  `'placed'`, else the status, `HTTP 503`), and the workflow's error reads "expected
+  <criterion>, got <found>" (`describeFailure`). A step without criteria fails a non-2xx status
+  as "expected a 2xx status (the step has no success criteria), got HTTP <status>"; a path
+  parameter with no value is traced to the step's expression; a called workflow's failure reads
+  "called workflow <id> failed at step …"; a fetch that throws reads "could not reach <host>:
+  <reason>" (`describeFetchError` in runtime.js, from the error's code); missing inputs read
+  "missing inputs a, b". `beforeRequest` gets `{ workflowId, stepId,
   attempt, operation, inputs, request }` (the request as sent, changeable in place) and
   `afterResponse` the same plus `response`, `outcome`, `failedCriterion` and `outputs`, as copies
   (it can't change the result); `afterResponse` runs before `onStep`. `beforeRequest` returning

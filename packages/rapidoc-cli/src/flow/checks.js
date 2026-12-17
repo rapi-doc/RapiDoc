@@ -106,15 +106,57 @@ function prepareDocument(doc, { allowAdditionalProperties, legacy }) {
   return { copy, schema };
 }
 
-/** "/pets/0/name must be string; / has a field \"extra\" the schema doesn't describe" */
-function describeErrors(errors) {
+/** The value at a JSON pointer of the body, or undefined. */
+function valueAt(body, pointer) {
+  let node = body;
+  for (const key of pointer.split("/").slice(1)) {
+    if (node === null || typeof node !== "object") return undefined;
+    node = node[key.replace(/~1/g, "/").replace(/~0/g, "~")];
+  }
+  return node;
+}
+
+/** A value found in a body, short: "abc" (quoted), 3, null, an object, an array of 2. */
+function shortValue(value) {
+  if (Array.isArray(value)) return `an array of ${value.length}`;
+  if (value !== null && typeof value === "object") return "an object";
+  const text = JSON.stringify(value);
+  return text.length > 40 ? `${text.slice(0, 39)}…"` : text;
+}
+
+/**
+ * Ajv's errors with what the body has: "/petId is \"abc\", expected integer; /status is \"lost\",
+ * expected one of \"placed\", \"approved\"; /name is missing (required)".
+ */
+function describeErrors(errors, body) {
   const lines = (errors || []).map((e) => {
     const where = e.instancePath || "/";
-    if (e.keyword === "unevaluatedProperties" || e.keyword === "additionalProperties") {
-      const field = e.params.unevaluatedProperty ?? e.params.additionalProperty;
-      return `${where} has a field "${field}" the schema doesn't describe`;
+    const value = valueAt(body, e.instancePath || "");
+    switch (e.keyword) {
+      case "unevaluatedProperties":
+      case "additionalProperties": {
+        const field = e.params.unevaluatedProperty ?? e.params.additionalProperty;
+        return `${where} has a field "${field}" the schema doesn't describe`;
+      }
+      case "required":
+        return `${e.instancePath}/${e.params.missingProperty} is missing (required)`;
+      case "type":
+        return `${where} is ${shortValue(value)}, expected ${[e.params.type].flat().join(" or ")}`;
+      case "enum": {
+        const allowed = e.params.allowedValues || [];
+        const list = allowed
+          .slice(0, 8)
+          .map((v) => JSON.stringify(v))
+          .join(", ");
+        return `${where} is ${shortValue(value)}, expected one of ${list}${allowed.length > 8 ? ", …" : ""}`;
+      }
+      case "const":
+        return `${where} is ${shortValue(value)}, expected ${JSON.stringify(e.params.allowedValue)}`;
+      case "format":
+        return `${where} is ${shortValue(value)}, expected format ${e.params.format}`;
+      default:
+        return `${where} is ${shortValue(value)}: ${e.message}`;
     }
-    return `${where} ${e.message}`;
   });
   const unique = [...new Set(lines)];
   const more = unique.length > MAX_ERRORS ? ` (and ${unique.length - MAX_ERRORS} more)` : "";
@@ -200,7 +242,7 @@ export function createResponseChecker({
     report(
       "STATUS_CODE_CHECK",
       Boolean(statusKey),
-      `HTTP ${status} is not a response ${name} documents (${documented.join(", ")})`,
+      `expected a status ${name} documents (${documented.join(", ")}), got HTTP ${status}`,
     );
     if (!statusKey) return results;
     const respPointer = `${op.pointer}/responses/${escapePointer(statusKey)}`;
@@ -217,7 +259,7 @@ export function createResponseChecker({
       report(
         "RESPONSE_HEADER_CHECK",
         !missing.length,
-        `HTTP ${status} of ${name} has no ${missing.join(", ")} header, which it documents as required`,
+        `expected the ${missing.join(", ")} header${missing.length > 1 ? "s" : ""} ${name} documents as required for HTTP ${status}, got none`,
       );
     }
 
@@ -232,7 +274,7 @@ export function createResponseChecker({
       report(
         "CONTENT_TYPE_CHECK",
         Boolean(match),
-        `HTTP ${status} of ${name} came as ${actual || "no content type"}, not ${types.join(", ")}`,
+        `expected ${types.join(" or ")} from ${name}, got ${actual || "no content type"}`,
       );
       if (!match || !resp.node.content[match]?.schema) return results;
       schemaPointer = `${resp.pointer}/content/${escapePointer(match)}/schema`;
@@ -242,7 +284,7 @@ export function createResponseChecker({
         report(
           "CONTENT_TYPE_CHECK",
           produces.some((t) => typeMatches(t, actual)),
-          `HTTP ${status} of ${name} came as ${actual || "no content type"}, not ${produces.join(", ")}`,
+          `expected ${produces.join(" or ")} from ${name}, got ${actual || "no content type"}`,
         );
       }
       schemaPointer = `${resp.pointer}/schema`;
@@ -256,7 +298,7 @@ export function createResponseChecker({
     report(
       "SCHEMA_CHECK",
       valid,
-      `HTTP ${status} of ${name} doesn't match its schema: ${describeErrors(validate.errors)}`,
+      `the HTTP ${status} body of ${name} doesn't match its schema: ${describeErrors(validate.errors, response.body)}`,
     );
     return results;
   };

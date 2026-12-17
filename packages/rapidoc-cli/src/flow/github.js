@@ -44,8 +44,13 @@ export function annotations(report, env = process.env, cwd = process.cwd()) {
       const failed = [...workflow.steps].reverse().find((s) => s.result === "failed");
       if (workflow.result === "failed" && failed) {
         const check = failed.checks.find((c) => !c.passed);
+        // "expected …, got HTTP 503" already says what came back
         const status =
-          failed.status === null || failed.status === undefined ? "" : ` (HTTP ${failed.status})`;
+          failed.status === null ||
+          failed.status === undefined ||
+          check?.message?.includes(", got ")
+            ? ""
+            : ` (HTTP ${failed.status})`;
         out.push(
           command(
             {

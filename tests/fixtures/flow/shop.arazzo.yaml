@@ -1,0 +1,42 @@
+arazzo: 1.0.1
+info:
+  title: Shop workflows
+  version: 1.0.0
+sourceDescriptions:
+  - name: shop
+    url: ./shop.yaml
+    type: openapi
+workflows:
+  - workflowId: browse
+    summary: List the items and read the first
+    steps:
+      - stepId: list
+        operationId: listItems
+        outputs:
+          id: $response.body#/0/id
+      - stepId: read
+        operationId: getItem
+        parameters:
+          - name: id
+            in: path
+            value: $steps.list.outputs.id
+        onFailure:
+          - name: again
+            type: retry
+            retryLimit: 2
+  - workflowId: checkout
+    summary: Read an item that is gone
+    steps:
+      - stepId: read
+        operationId: getItem
+        parameters:
+          - name: id
+            in: path
+            value: 404
+      - stepId: pay
+        operationId: listItems
+  - workflowId: audit
+    summary: Not in the report
+    steps:
+      - stepId: list
+        operationId: listItems

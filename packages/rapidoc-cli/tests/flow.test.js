@@ -9,6 +9,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { coerceInputs, parseInputs, parseServers, readRunOptions } from "../src/flow/options.js";
 import { createMasker, MASK } from "../src/flow/mask.js";
+import { toHtml } from "../src/flow/html.js";
 import Ajv from "ajv";
 import addFormats from "ajv-formats";
 
@@ -179,7 +180,10 @@ test("rapidoc flow run", async (t) => {
       { RAPIDOC_FLOW_SERVER: `shop=${api}`, RAPIDOC_FLOW_AUTH_BEARER_AUTH: TOKEN },
     );
     assert.equal(result.status, 1, result.stderr);
-    assert.match(result.stderr, /missingItem failed: at step getMissing: \$statusCode == 200/);
+    assert.match(
+      result.stderr,
+      /missingItem failed: at step getMissing: expected \$statusCode == 200, got HTTP 404/,
+    );
     assert.match(result.stderr, /afterMissing skipped: dependsOn missingItem/);
     const json = readCtrf(report);
     assert.deepEqual(
@@ -349,7 +353,7 @@ test("rapidoc flow run: outputs and hooks", async (t) => {
     assert.match(junit, /<testcase name="getItem" classname="[^"]*#readItem"/);
     assert.match(
       junit,
-      /<testcase name="getMissing"[^>]*>\s*<failure message="\$statusCode == 200"/,
+      /<testcase name="getMissing"[^>]*>\s*<failure message="expected \$statusCode == 200, got HTTP 404"/,
     );
     assert.match(
       junit,
@@ -370,7 +374,7 @@ test("rapidoc flow run: outputs and hooks", async (t) => {
       assert.equal(result.status, 1, result.stderr);
       assert.match(
         result.stdout,
-        /^::error file=tests\/fixtures\/flow\/shop\.arazzo\.yaml,line=35,title=missingItem › getMissing failed::\$statusCode == 200 \(HTTP 404\)$/m,
+        /^::error file=tests\/fixtures\/flow\/shop\.arazzo\.yaml,line=35,title=missingItem › getMissing failed::expected \$statusCode == 200, got HTTP 404$/m,
       );
       assert.equal(
         result.stdout.match(/^::error/gm).length,
@@ -568,7 +572,7 @@ test("rapidoc flow run: Respect parity", async (t) => {
       assert.equal(strict.status, 1, strict.stderr);
       assert.match(
         strict.stdout,
-        /HTTP 200 of getBroken doesn't match its schema: \/id must be integer; \/ has a field "extra" the schema doesn't describe/,
+        /the HTTP 200 body of getBroken doesn't match its schema: \/id is "x", expected integer; \/ has a field "extra" the schema doesn't describe/,
       );
       const tests = new Map(readCtrf(report).results.tests.map((x) => [x.name, x]));
       // An allOf schema with nullable fields and a required header: all match
@@ -594,15 +598,18 @@ test("rapidoc flow run: Respect parity", async (t) => {
 
       const loose = await run([...args, "-w", "broken", "--allow-additional-properties"]);
       assert.equal(loose.status, 1);
-      assert.match(loose.stdout, /\/id must be integer\n/);
+      assert.match(loose.stdout, /\/id is "x", expected integer\n/);
 
       const warned = await run([...args, "-w", "broken", "--severity", '{"SCHEMA_CHECK":"warn"}']);
       assert.equal(warned.status, 0, warned.stderr);
-      assert.match(warned.stderr, /SCHEMA_CHECK: HTTP 200 of getBroken doesn't match its schema/);
+      assert.match(
+        warned.stderr,
+        /SCHEMA_CHECK: the HTTP 200 body of getBroken doesn't match its schema/,
+      );
 
       const teapot = await run([...args, "-w", "teapot"]);
       assert.equal(teapot.status, 1);
-      assert.match(teapot.stdout, /HTTP 418 is not a response teapot documents \(200\)/);
+      assert.match(teapot.stdout, /expected a status teapot documents \(200\), got HTTP 418/);
       const off = await run([...args, "-w", "teapot"], {
         RAPIDOC_FLOW_SEVERITY: "STATUS_CODE_CHECK=off",
       });
@@ -743,6 +750,64 @@ test("rapidoc flow run: mock and replay", async (t) => {
       assert.equal(teapot.status, "failed");
     },
   );
+
+  await t.test(
+    "report.html holds the run, its documents and <rapi-flow>, failed workflows first",
+    () => {
+      const page = fs.readFileSync(path.join(out, "report.html"), "utf8");
+      const script = (id) => {
+        const match = new RegExp(`<script type="[^"]+" id="${id}">([\\s\\S]*?)</script>`).exec(
+          page,
+        );
+        assert.ok(match, `no ${id} in report.html`);
+        return match[1];
+      };
+      // the report as report.json has it
+      assert.deepEqual(
+        JSON.parse(script("rapiflow-report")),
+        JSON.parse(fs.readFileSync(path.join(out, "report.json"), "utf8")),
+      );
+      // the Arazzo file by its path in the report, and its source by its url, as the run read them
+      const [doc] = JSON.parse(script("rapiflow-documents"));
+      assert.match(doc.path, /mock\.arazzo\.yaml$/);
+      assert.equal(JSON.parse(doc.text).info.title, "Mock and replay");
+      assert.equal(JSON.parse(doc.sources["./parity-api.yaml"]).info.title, "Parity API");
+      // the bundle and its license notices are in the page: it needs no other file
+      assert.match(page, /<script type="module">\n\/\*!\n \* @license\n \* rapidoc v/);
+      assert.match(script("rapidoc-flow-licenses"), /lit/i);
+      assert.ok(!/src="[^"]+\.js"/.test(page));
+      // the cards are the only picker, and a report is always read expanded
+      assert.match(
+        page,
+        /<rapi-flow allow-run="false" workflow-list="none" show-view-toggle="false">/,
+      );
+      // the workflows in a column beside the viewer, which a pick brings into view
+      assert.match(page, /<nav aria-label="Workflows">\s*<ul class="workflows">/);
+      assert.match(page, /<\/nav>\s*<main>\s*<rapi-flow/);
+      assert.match(page, /flow\.scrollIntoView\(/);
+      // the overview: failed first, and the page title says how the run ended
+      const order = [...page.matchAll(/data-workflow="([^"]+)"/g)].map((m) => m[1]);
+      assert.deepEqual(order, ["teapot", "listItems", "retried"]);
+      assert.match(page, /<title>RapiFlow report: Failed<\/title>/);
+    },
+  );
+
+  await t.test("--html-output writes the page without the other files", async () => {
+    const html = path.join(dir, "only", "run.html");
+    const result = await run([
+      "flow",
+      "run",
+      MOCK_ARAZZO,
+      "--mock",
+      "-w",
+      "listItems",
+      "--html-output",
+      html,
+    ]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.ok(fs.statSync(html).size > 100_000);
+    assert.deepEqual(fs.readdirSync(path.dirname(html)), ["run.html"]);
+  });
 
   await t.test("the HAR names each request's source and each source's server", () => {
     const har = JSON.parse(fs.readFileSync(path.join(out, "run.har"), "utf8"));
@@ -1054,5 +1119,78 @@ test("flow options", async (t) => {
       assert.equal(request.headers.Accept, "*/*");
       assert.deepEqual(request.body, { note: `${MASK} inside` });
     },
+  );
+});
+
+test("report.html groups the workflows by Arazzo file when there are several", () => {
+  const t = (name, filePath, status) => ({ name, filePath, status, duration: 5, steps: [] });
+  const report = (tests) => ({
+    results: {
+      tool: { name: "rapidoc flow run", version: "1.1.0" },
+      summary: { start: 0, stop: 10, passed: 0, failed: 0, other: 0, skipped: 0 },
+      tests,
+    },
+  });
+  const page = toHtml(
+    report([
+      t("a", "one.arazzo.yaml", "passed"),
+      t("b", "two.arazzo.yaml", "failed"),
+      t("c", "two.arazzo.yaml", "passed"),
+    ]),
+    [],
+    { code: "", license: "" },
+  );
+  // the file with a failure first, its failed workflow first, each file under its heading
+  const headings = [
+    ...page.matchAll(/<h2 class="file-heading"[^>]*><code>([^<]+)<\/code> <span>([^<]+)<\/span>/g),
+  ];
+  assert.deepEqual(
+    headings.map((m) => [m[1], m[2]]),
+    [
+      ["two.arazzo.yaml", "1 passed, 1 failed"],
+      ["one.arazzo.yaml", "1 passed"],
+    ],
+  );
+  assert.deepEqual(
+    [...page.matchAll(/<span class="name">([^<]+)</g)].map((m) => m[1]),
+    ["b", "c", "a"],
+  );
+  assert.match(page, / · 2 Arazzo files · /);
+  // one file: no headings and no count
+  const single = toHtml(report([t("a", "one.arazzo.yaml", "passed")]), [], {
+    code: "",
+    license: "",
+  });
+  assert.ok(!single.includes('file-heading"'));
+  assert.doesNotMatch(single, / · \d+ Arazzo files · /);
+});
+
+test("a workflow missing a required input says which --input to pass", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-flow-inputs-"));
+  fs.copyFileSync(path.join(FIXTURES, "api.yaml"), path.join(dir, "api.yaml"));
+  const file = path.join(dir, "pin.arazzo.yaml");
+  fs.writeFileSync(
+    file,
+    `arazzo: 1.0.1
+info: { title: Inputs, version: "1" }
+sourceDescriptions:
+  - { name: shop, url: ./api.yaml, type: openapi }
+workflows:
+  - workflowId: needsPin
+    inputs:
+      type: object
+      required: [pin, code]
+      properties: { pin: { type: string }, code: { type: string } }
+    steps:
+      - stepId: getItem
+        operationId: getItem
+        parameters: [{ name: id, in: path, value: 1 }]
+`,
+  );
+  const result = await run(["flow", "run", file, "--server", "shop=http://127.0.0.1:9"]);
+  assert.equal(result.status, 3, result.stderr);
+  assert.match(
+    result.stderr,
+    /needsPin could not run: missing inputs pin, code: pass --input pin=… --input code=…/,
   );
 });

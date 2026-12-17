@@ -776,6 +776,19 @@ describe("arazzo: SVG rendering", () => {
       marked.includes('class="rf-node rf-step rf-selected rf-running" data-step-id="placeOrder"'),
     );
     assert.equal((marked.match(/rf-selected/g) || []).length, 1);
+    // and a note at the top right of a box (<rapi-flow>: a step's attempts after a run)
+    const badged = renderArazzoWorkflow(arazzoText, {
+      workflowId: "orderOrReserve",
+      stepBadges: { placeOrder: "3 attempts" },
+    }).svg;
+    const placeOrder = badged.slice(badged.indexOf('data-step-id="placeOrder"'));
+    assert.ok(placeOrder.includes('text-anchor="end">3 attempts</text>'));
+    const badgedCompact = renderArazzoWorkflow(arazzoText, {
+      workflowId: "orderOrReserve",
+      view: "compact",
+      stepBadges: { placeOrder: "3 attempts" },
+    }).svg;
+    assert.match(badgedCompact, /text-anchor="end">\d+ checks? · 3 attempts<\/text>/);
     // an end on success is a green END pill
     assert.ok(svg.includes('<rect class="rf-end-pill rf-success"'));
     assert.ok(svg.includes('<tspan class="rf-end rf-success" x="'));

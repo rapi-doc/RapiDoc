@@ -395,7 +395,15 @@ describe("rapidoc metadata", () => {
     assert.equal(flow.tagName, "rapi-flow");
     assert.deepEqual(
       flow.events.map((event) => event.name),
-      ["flow-loaded", "step-click", "view-change", "before-step", "step-end", "workflow-run"],
+      [
+        "flow-loaded",
+        "step-click",
+        "workflow-change",
+        "view-change",
+        "before-step",
+        "step-end",
+        "workflow-run",
+      ],
     );
     assert.deepEqual(cem.modules[1].exports[0].declaration, {
       name: "RapiFlow",
