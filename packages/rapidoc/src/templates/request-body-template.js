@@ -348,9 +348,7 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                                 this.liveCURLSyntaxUpdate(requestPanelEl);
                               }
                             }}"
-                          >
-                            ${v}
-                          </button>`,
+                          >${v}</button>`,
                       ),
                   inlineExamples &&
                     example.exampleList.map((x) =>
