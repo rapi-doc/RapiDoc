@@ -70,7 +70,7 @@ function endpointHeadTemplate(path, pathsExpanded = false) {
       </div>
       ${
         path.deprecated
-          ? html` <span
+          ? html`<span
               style="font-size:var(--font-size-small); text-transform:uppercase; font-weight:bold; color:var(--destructive); margin:2px 0 0 5px;"
             >
               deprecated

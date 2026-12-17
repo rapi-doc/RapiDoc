@@ -114,9 +114,7 @@ export function renderExample(example, paramType, paramName) {
               : e.target.dataset.example;
         }
       }}"
-    >
-      ${example.printableValue || example.value}
-    </button>
+    >${example.printableValue || example.value}</button>
     ${paramType === "array" ? "] " : ""}
   `;
 }
@@ -454,9 +452,7 @@ export function inputParametersTemplate(paramType) {
                               }
                             }
                           }}"
-                        >
-                          ${v}
-                        </button>`,
+                        >${v}</button>`,
                     ),
                 inlineExamples &&
                   example.exampleList.map((x) =>

@@ -2759,7 +2759,7 @@ export default class RapiFlow extends LitElement {
       ${
         this.trace.length
           ? html`<div class="run-log-head">
-                <h4>Execution Log${allMocked ? html` <span class="run-log-note">(mocked responses)</span>` : nothing}</h4>
+                <h4>Execution Log${allMocked ? html`&nbsp;<span class="run-log-note">(mocked responses)</span>` : nothing}</h4>
                 <button type="button" class="btn btn-outline log-toggle" part="log-toggle" @click=${() => this.openAllEntries(!allOpen)}>
                   ${allOpen ? "Collapse all" : "Expand all"}
                 </button>
@@ -2910,7 +2910,7 @@ export default class RapiFlow extends LitElement {
                       ${
                         // Only a type other than openapi (another Arazzo spec) is worth saying
                         s.type && s.type !== "openapi"
-                          ? html`<span class="flow-src-type">${s.type}</span> `
+                          ? html`<span class="flow-src-type">${s.type}</span>`
                           : nothing
                       }${s.url}
                     </dd>`,
@@ -3081,7 +3081,7 @@ export default class RapiFlow extends LitElement {
           ? html`<ul class="flow-problems" part="problems">
             ${shown.map(
               (p) =>
-                html`<li class=${p.level}>${p.path ? html`<code>${p.path}</code> ` : nothing}${p.message}</li>`,
+                html`<li class=${p.level}>${p.path ? html`<code>${p.path}</code>&nbsp;` : nothing}${p.message}</li>`,
             )}
           </ul>`
           : nothing

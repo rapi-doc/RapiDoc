@@ -727,7 +727,7 @@ function oAuthFlowTemplate(
                       <span
                         ><span class="oauth-scope-name mono-font">${scope}</span>${
                           scope !== scopeDescr && scopeDescr
-                            ? html` <span class="oauth-scope-descr">${scopeDescr}</span>`
+                            ? html`&nbsp;<span class="oauth-scope-descr">${scopeDescr}</span>`
                             : ""
                         }</span
                       >
@@ -1087,7 +1087,7 @@ export default function securitySchemeTemplate(allowTry = "true") {
 function renderSecuritySchemeDetail(andSecurityItem, isMultiple, j) {
   // OpenAPI 3.2: a security scheme can be deprecated
   const deprecatedHtml = andSecurityItem.deprecated
-    ? html` <span class="badge badge-destructive">Deprecated</span>`
+    ? html`&nbsp;<span class="badge badge-destructive">Deprecated</span>`
     : "";
   const scopeHtml = andSecurityItem.scopes
     ? html` <div>
