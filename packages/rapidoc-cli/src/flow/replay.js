@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { ProblemError } from "../lib/errors.js";
+import { CouldNotRunError } from "../lib/errors.js";
+import { MASK } from "./mask.js";
 
 /*
  * `flow run --from-report report.json`: runs again what a report ran. The report (CTRF, written by
@@ -11,14 +12,8 @@ import { ProblemError } from "../lib/errors.js";
  * run against a live server.
  */
 
-const MASK = "********";
-
 /** Exit code 3: a report that can't be read is a broken test setup. */
-function couldNotRun(message) {
-  const err = new ProblemError(message);
-  err.exitCode = 3;
-  return err;
-}
+const couldNotRun = (message) => new CouldNotRunError(message);
 
 /**
  * @param {string} file the report

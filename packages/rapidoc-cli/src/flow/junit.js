@@ -1,16 +1,21 @@
+import { clipBody, seconds, statusText } from "./model.js";
+
 /*
  * JUnit XML from the `flow run` report, for CI systems that show test results from it (GitLab's
  * artifacts:reports:junit, Jenkins, Azure Pipelines, GitHub through a reporter action).
  *
- * One <testsuite> per workflow (name `file#workflowId`), one <testcase> per step (name the stepId,
- * time in seconds). A step's attempts are one test case: its time summed, the attempts listed in
- * <system-out>, and it fails when its last attempt failed. A step the run never reached is
- * <skipped/>. A workflow that was skipped or couldn't run is one test case with <skipped/> or
- * <error>, and a file that couldn't load is a suite of its own with one <error>. Built from the
- * report, so everything in it is already masked.
+ * One <testsuite> per workflow (name `file#workflowId`, `file` its Arazzo file), one <testcase> per
+ * step (name the stepId, time in seconds). A step's attempts are one test case: its time summed,
+ * the attempts listed in <system-out>, and it fails when its last attempt failed, with the check
+ * that failed it as the failure's type. A step the run never reached is <skipped/>. A workflow that
+ * was skipped or couldn't run is one test case with <skipped/> or <error>; one that failed with no
+ * failed step (stopped by --max-steps) is one more test case with a <failure>; and a file that
+ * couldn't load is a suite of its own with one <error>. Built from the summary of model.js over
+ * the report, so everything in it is already masked.
  */
 
 const OUTPUT_LIMIT = 4000;
+const DEFAULT_CHECK = "SUCCESS_CRITERIA_CHECK";
 
 /** Text for XML; characters XML 1.0 doesn't allow are dropped. */
 function escape(value) {
@@ -25,41 +30,30 @@ function escape(value) {
   );
 }
 
-const seconds = (ms) => (Math.max(0, ms || 0) / 1000).toFixed(3);
+const time = (ms) => seconds(ms, 3);
 
-function bodyText(body) {
-  if (body === undefined || body === null || body === "") return "";
-  const text = typeof body === "string" ? body : JSON.stringify(body, null, 2);
-  return text.length > OUTPUT_LIMIT
-    ? `${text.slice(0, OUTPUT_LIMIT)}… (${text.length} characters)`
-    : text;
+function attemptLine(attempt) {
+  // Any check that missed, one that only warns included: a passed attempt's line names it too
+  const missed = attempt.checks.find((c) => !c.passed);
+  return `attempt ${attempt.attempt}: ${attempt.result}, ${statusText(attempt)}, ${attempt.durationMs} ms${missed ? ` (${missed.message})` : ""}`;
 }
 
-function attemptLine(step) {
-  const status =
-    step.status === null || step.status === undefined ? "no response" : `HTTP ${step.status}`;
-  const failed = step.checks.find((c) => !c.passed);
-  return `attempt ${step.attempt}: ${step.result}, ${status}, ${step.durationMs} ms${failed ? ` (${failed.message})` : ""}`;
-}
-
-function stepCase(classname, stepId, attempts) {
-  const last = attempts.at(-1);
-  const time = attempts.reduce((sum, s) => sum + (s.durationMs || 0), 0);
+function stepCase(classname, step) {
+  const { last, attempts } = step;
   const lines = [
-    `<testcase name="${escape(stepId)}" classname="${escape(classname)}" time="${seconds(time)}">`,
+    `<testcase name="${escape(step.stepId)}" classname="${escape(classname)}" time="${time(step.durationMs)}">`,
   ];
-  if (last.result !== "passed") {
-    const failed = last.checks.find((c) => !c.passed);
-    const message = failed?.message || "failed";
+  if (step.status === "failed") {
+    const message = step.failedCheck?.message || "failed";
     const detail = [
       `${last.request?.method || ""} ${last.request?.url || ""}`.trim(),
-      last.status === null || last.status === undefined ? "no response" : `HTTP ${last.status}`,
-      bodyText(last.response?.body),
+      statusText(last),
+      clipBody(last.response?.body, OUTPUT_LIMIT),
     ]
       .filter(Boolean)
       .join("\n");
     lines.push(
-      `  <failure message="${escape(message)}" type="SUCCESS_CRITERIA_CHECK">${escape(detail)}</failure>`,
+      `  <failure message="${escape(message)}" type="${escape(step.failedCheck?.check || DEFAULT_CHECK)}">${escape(detail)}</failure>`,
     );
   }
   if (attempts.length > 1) {
@@ -70,77 +64,75 @@ function stepCase(classname, stepId, attempts) {
   return lines.map((l) => `    ${l}`).join("\n");
 }
 
-function workflowSuite(file, workflow) {
+/** A test case that says one thing about the whole workflow, or about a step that never ran. */
+const noteCase = (name, classname, tag) =>
+  `    <testcase name="${escape(name)}" classname="${escape(classname)}" time="0.000">\n      ${tag}\n    </testcase>`;
+
+/** @returns {{ xml: string, counts: { tests: number, failures: number, errors: number, skipped: number } }} */
+function workflowSuite(file, entry) {
+  const { workflow, steps } = entry;
   const name = `${file.file}#${workflow.workflowId}`;
   const cases = [];
-  let failures = 0;
-  let errors = 0;
-  let skipped = 0;
-  if (workflow.result === "skipped" || (workflow.result === "error" && !workflow.steps.length)) {
-    const tag =
-      workflow.result === "skipped"
-        ? `<skipped message="${escape(workflow.error)}"/>`
-        : `<error message="${escape(workflow.error)}"/>`;
-    if (workflow.result === "skipped") skipped++;
-    else errors++;
-    cases.push(
-      `    <testcase name="${escape(workflow.workflowId)}" classname="${escape(name)}" time="0.000">\n      ${tag}\n    </testcase>`,
-    );
+  const counts = { tests: 0, failures: 0, errors: 0, skipped: 0 };
+  const message = `message="${escape(workflow.error)}"`;
+  if (workflow.result === "skipped") {
+    counts.skipped++;
+    cases.push(noteCase(workflow.workflowId, name, `<skipped ${message}/>`));
+  } else if (workflow.result === "error" && !steps.length) {
+    counts.errors++;
+    cases.push(noteCase(workflow.workflowId, name, `<error ${message}/>`));
   } else {
-    const byStep = new Map();
-    for (const step of workflow.steps) {
-      if (!byStep.has(step.stepId)) byStep.set(step.stepId, []);
-      byStep.get(step.stepId).push(step);
-    }
-    for (const [stepId, attempts] of byStep) {
-      if (attempts.at(-1).result !== "passed") failures++;
-      cases.push(stepCase(name, stepId, attempts));
+    for (const step of steps) {
+      if (step.status === "failed") counts.failures++;
+      cases.push(stepCase(name, step));
     }
     // A run stopped by the run timeout: the workflow is an error, on top of its steps
     if (workflow.result === "error") {
-      errors++;
-      cases.push(
-        `    <testcase name="${escape(workflow.workflowId)}" classname="${escape(name)}" time="0.000">\n      <error message="${escape(workflow.error)}"/>\n    </testcase>`,
-      );
+      counts.errors++;
+      cases.push(noteCase(workflow.workflowId, name, `<error ${message}/>`));
     }
-    for (const stepId of workflow.stepsNotRun || []) {
-      skipped++;
-      cases.push(
-        `    <testcase name="${escape(stepId)}" classname="${escape(name)}" time="0.000">\n      <skipped/>\n    </testcase>`,
-      );
+    // Failed with every step passed (stopped by --max-steps): the workflow itself is the failure
+    if (workflow.result === "failed" && !entry.failedStep) {
+      counts.failures++;
+      cases.push(noteCase(workflow.workflowId, name, `<failure ${message}/>`));
+    }
+    for (const stepId of entry.stepsNotRun) {
+      counts.skipped++;
+      cases.push(noteCase(stepId, name, "<skipped/>"));
     }
   }
-  const tests = cases.length;
-  return [
-    `  <testsuite name="${escape(name)}" tests="${tests}" failures="${failures}" errors="${errors}" skipped="${skipped}" time="${seconds(workflow.durationMs)}" timestamp="${escape(workflow.startedAt)}"${workflow.line ? ` file="${escape(file.file)}"` : ""}>`,
+  counts.tests = cases.length;
+  const xml = [
+    `  <testsuite name="${escape(name)}" tests="${counts.tests}" failures="${counts.failures}" errors="${counts.errors}" skipped="${counts.skipped}" time="${time(workflow.durationMs)}" timestamp="${escape(workflow.startedAt)}" file="${escape(file.file)}">`,
     ...cases,
     "  </testsuite>",
   ].join("\n");
+  return { xml, counts };
 }
 
 function fileErrorSuite(file) {
-  return [
+  const xml = [
     `  <testsuite name="${escape(file.file)}" tests="1" failures="0" errors="1" skipped="0" time="0.000">`,
     `    <testcase name="${escape(file.file)}" classname="${escape(file.file)}" time="0.000">`,
     `      <error message="${escape(file.error)}"/>`,
     "    </testcase>",
     "  </testsuite>",
   ].join("\n");
+  return { xml, counts: { tests: 1, failures: 0, errors: 1, skipped: 0 } };
 }
 
-/** @param {object} report the `flow run` report */
-export function toJunit(report) {
+/** @param {object} summary summarize() of the `flow run` report */
+export function toJunit(summary) {
   const suites = [];
-  for (const file of report.files) {
+  for (const file of summary.files) {
     if (file.error) suites.push(fileErrorSuite(file));
-    for (const workflow of file.workflows) suites.push(workflowSuite(file, workflow));
+    for (const entry of file.workflows) suites.push(workflowSuite(file, entry));
   }
-  const count = (attr) =>
-    suites.reduce((sum, s) => sum + Number(new RegExp(` ${attr}="(\\d+)"`).exec(s)[1]), 0);
+  const count = (key) => suites.reduce((sum, s) => sum + s.counts[key], 0);
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<testsuites name="rapidoc flow run" tests="${count("tests")}" failures="${count("failures")}" errors="${count("errors")}" skipped="${count("skipped")}" time="${seconds(report.durationMs)}">`,
-    ...suites,
+    `<testsuites name="rapidoc flow run" tests="${count("tests")}" failures="${count("failures")}" errors="${count("errors")}" skipped="${count("skipped")}" time="${time(summary.durationMs)}">`,
+    ...suites.map((s) => s.xml),
     "</testsuites>",
     "",
   ].join("\n");

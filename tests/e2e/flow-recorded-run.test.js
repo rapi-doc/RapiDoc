@@ -137,12 +137,158 @@ describe("E2E: <rapi-flow> recorded runs", () => {
     assert.equal(flow.log.length, 3);
   });
 
+  it("clears the recorded log when the report goes: report-url removed, or a file it can't read", async () => {
+    const reportProblem = () =>
+      page.evaluate(
+        () =>
+          document
+            .getElementById("flow")
+            .shadowRoot.querySelector('.run-problem[role="alert"]')
+            ?.textContent.trim() || "",
+      );
+    await open();
+    await page.evaluate(() => document.getElementById("flow").removeAttribute("report-url"));
+    await settle();
+    let flow = await page.evaluate(readFlow);
+    assert.match(flow.runTitle, /^Run$/);
+    assert.deepEqual(flow.log, [], "the recorded log is not left as a live run's");
+    assert.equal(flow.steps.read, "", "no marks without a run");
+    assert.equal(flow.inputsForm, true);
+    assert.deepEqual(flow.options, ["1. browse", "2. checkout", "3. audit"]);
+
+    await open();
+    const read = await page.evaluate(() =>
+      document.getElementById("flow").showReport("not json", "notes.txt"),
+    );
+    await settle();
+    assert.equal(read, false);
+    flow = await page.evaluate(readFlow);
+    assert.deepEqual(flow.log, []);
+    assert.equal(flow.steps.read, "");
+    assert.equal(flow.inputsForm, true);
+    assert.match(await reportProblem(), /^Could not read notes\.txt: not JSON/);
+
+    // a report-url that can't be fetched, after one that could
+    await open();
+    await page.evaluate(() =>
+      document.getElementById("flow").setAttribute("report-url", "/flow/missing.json"),
+    );
+    await page.waitForFunction(
+      () => document.getElementById("flow").shadowRoot.querySelector('.run-problem[role="alert"]'),
+      null,
+      { timeout: 10000 },
+    );
+    flow = await page.evaluate(readFlow);
+    assert.deepEqual(flow.log, []);
+    assert.match(await reportProblem(), /^Could not load \/flow\/missing\.json/);
+  });
+
+  it("shows a run from a HAR file, and says so for a HAR that is not flow run's", async () => {
+    await open();
+    const entry = (stepId, attempt, result, status) => ({
+      pageref: "shop.arazzo.yaml#browse",
+      time: 40,
+      request: { method: "GET", url: `http://127.0.0.1:9/shop/${stepId}`, headers: [] },
+      response: { status, headers: [], content: { mimeType: "application/json", text: "{}" } },
+      _workflowId: "browse",
+      _stepId: stepId,
+      _attempt: attempt,
+      _result: result,
+      _checks: [],
+    });
+    const shown = await page.evaluate(
+      (entries) =>
+        document
+          .getElementById("flow")
+          .showReport({ log: { creator: { name: "@rapidoc/cli" }, entries } }, "run.har"),
+      [
+        // sent again after a 401: one attempt
+        entry("list", 1, "failed", 401),
+        entry("list", 1, "passed", 200),
+        entry("read", 1, "passed", 200),
+      ],
+    );
+    await settle();
+    assert.equal(shown, true);
+    let flow = await page.evaluate(readFlow);
+    assert.match(flow.runTitle, /Recorded run/);
+    assert.deepEqual(flow.log, [
+      "1. list GET http://127.0.0.1:9/shop/list HTTP 200 40 ms ✓",
+      "2. read GET http://127.0.0.1:9/shop/read HTTP 200 40 ms ✓",
+    ]);
+    assert.equal(flow.steps.list, "rf-passed");
+    // the HAR has a run of browse only
+    assert.deepEqual(flow.options, ["1. ✓ browse", "2. ○ checkout", "3. ○ audit"]);
+
+    const browserHar = {
+      log: {
+        entries: [{ request: { method: "GET", url: "http://x/" }, response: { status: 200 } }],
+      },
+    };
+    assert.equal(
+      await page.evaluate(
+        (har) => document.getElementById("flow").showReport(har, "page.har"),
+        browserHar,
+      ),
+      false,
+    );
+    await settle();
+    flow = await page.evaluate(readFlow);
+    assert.deepEqual(flow.log, []);
+    const problem = await page.evaluate(() =>
+      document
+        .getElementById("flow")
+        .shadowRoot.querySelector('.run-problem[role="alert"]')
+        .textContent.trim(),
+    );
+    assert.match(
+      problem,
+      /^Could not read page\.har: this HAR was not written by rapidoc flow run/,
+    );
+  });
+
+  it("keeps a live run's result when a report arrives meanwhile, until Show recorded run", async () => {
+    await open();
+    await click('[part~="run-live"]');
+    await settle();
+    // A live run in progress (its requests have nowhere to go here, so the state is set by hand),
+    // a report read while it runs, then the run's end
+    await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const report = await (await fetch("/flow/report.json")).json();
+      flow.runState = "running";
+      flow.showReport(report, "report.json");
+      await flow.updateComplete;
+      flow.runState = "done";
+      await flow.updateComplete;
+    });
+    let flow = await page.evaluate(readFlow);
+    assert.match(flow.runTitle, /Live run/, "the live run stays in the panel");
+    assert.deepEqual(flow.log, []);
+    await click('[part~="run-recorded"]');
+    await settle();
+    flow = await page.evaluate(readFlow);
+    assert.match(flow.runTitle, /Recorded run/);
+    assert.equal(flow.log.length, 3);
+  });
+
   it("marks each workflow's result in the dropdown", async () => {
     await open();
     const flow = await page.evaluate(readFlow);
     // a workflow the report has no run of is marked too, hollow: not run, rather than no mark
     assert.deepEqual(flow.options, ["1. ✓ browse", "2. ✗ checkout", "3. ○ audit"]);
     assert.equal(flow.selectShown, true);
+    // the marks are glyphs: each option says its result in words to a screen reader
+    const spoken = await page.evaluate(() =>
+      [
+        ...document.getElementById("flow").shadowRoot.querySelectorAll('[part~="select"] option'),
+      ].map((o) => o.getAttribute("aria-label")),
+    );
+    assert.deepEqual(spoken, [
+      "1. browse, Passed",
+      "2. checkout, Failed",
+      "3. audit, Not in the report",
+    ]);
     assert.deepEqual(flow.list, [], "no side list by default");
     // labelled Workflow: the label names the dropdown for screen readers
     const label = await page.evaluate(
@@ -204,7 +350,7 @@ describe("E2E: <rapi-flow> recorded runs", () => {
     await settle();
     assert.match(
       await notRun(),
-      /^Not in the run report\.json, .+, has no run of this workflow\.$/,
+      /^Not in the report report\.json, .+, has no run of this workflow\.$/,
     );
     const changed = page.evaluate(
       () =>

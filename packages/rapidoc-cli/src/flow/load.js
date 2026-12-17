@@ -23,7 +23,9 @@ import { isUrl } from "../validate/bundle.js";
  * @property {string} location its absolute path or address
  * @property {object} [arazzo] the parsed document
  * @property {LoadedSource[]} [sources] OpenAPI sources in the document's order, then those of its
- *   Arazzo sources that are not the same files, under a name no other source has
+ *   Arazzo sources that are not the same files, under a name no other source of the run has
+ * @property {Record<string, string>} [sourceNames] the document's name for each of its OpenAPI
+ *   sources → its name in the run (they differ when another file took the name first)
  * @property {Record<string, LoadedArazzoSource>} [arazzoSources] its `type: arazzo` sources, whose
  *   workflows its steps can call
  * @property {string} [error] why it can't run
@@ -44,7 +46,7 @@ async function readText(location) {
  * The line each workflow and step starts on, for annotations that point at the Arazzo file. Read
  * with `yaml` (JSON is YAML); a file it can't read gets no lines, which only costs the annotations.
  */
-export async function arazzoLines(text) {
+async function arazzoLines(text) {
   const { LineCounter, parseDocument } = await import("yaml");
   const counter = new LineCounter();
   const lines = {};
@@ -75,99 +77,77 @@ function sourceLocation(url, arazzoLocation) {
   return path.resolve(path.dirname(arazzoLocation), url);
 }
 
-/** Arazzo files can load each other this deep, as workflows call each other. */
-const MAX_ARAZZO_DEPTH = 16;
-
 /**
- * The OpenAPI sources of every file in a run share one list: a file already loaded (the same
- * location) keeps its first name; another under a taken name is renamed `<arazzo source>_<name>`.
+ * How @rapidoc/mcp's source loader reads this run's files: from disk or an address, OpenAPI
+ * documents bundled (other-file $refs inlined).
  */
-function sourceRegistry() {
-  const byLocation = new Map();
-  const names = new Set();
-  const sources = [];
+async function sourceIo() {
+  const { parseArazzo } = await import("@rapidoc/mcp");
+  const { bundleSpec } = await import("../validate/bundle.js");
   return {
-    sources,
-    has: (location) => byLocation.has(location),
-    nameOf: (location) => byLocation.get(location),
-    add(name, location, spec, prefix) {
-      let unique = name;
-      if (names.has(unique)) unique = `${prefix}_${name}`;
-      for (let n = 2; names.has(unique); n++) unique = `${prefix}_${name}_${n}`;
-      names.add(unique);
-      byLocation.set(location, unique);
-      sources.push({ name: unique, location, spec });
-      return unique;
+    resolve: sourceLocation,
+    async readSpec(location) {
+      if (!isUrl(location) && !fs.existsSync(location))
+        throw new Error(`${shown(location)} not found`);
+      try {
+        return (await bundleSpec(location)).value;
+      } catch (err) {
+        throw new Error(`can't read ${shown(location)}: ${err.message}`);
+      }
+    },
+    async readArazzo(location) {
+      if (!isUrl(location) && !fs.existsSync(location))
+        throw new Error(`${shown(location)} not found`);
+      try {
+        return parseArazzo(await readText(location));
+      } catch (err) {
+        throw new Error(`can't read ${shown(location)}: ${err.message}`);
+      }
     },
   };
 }
 
-/** Loads the OpenAPI sources a document describes into the registry; their names in the run. */
-async function loadOpenApiSources(arazzo, location, registry, prefix, sourceFiles = {}) {
-  const { bundleSpec } = await import("../validate/bundle.js");
-  const names = {};
-  const descriptions = (arazzo.sourceDescriptions || []).filter(
-    (s) => s?.name && (!s.type || s.type === "openapi"),
-  );
-  for (const description of descriptions) {
-    const specLocation =
-      sourceFiles[description.name] || sourceLocation(String(description.url || ""), location);
-    if (registry.has(specLocation)) {
-      names[description.name] = registry.nameOf(specLocation);
-      continue;
+/** As @rapidoc/mcp's MAX_ARAZZO_DEPTH, for the message. */
+const MAX_ARAZZO_DEPTH = 16;
+
+/** A source that could not load, in this command's words. */
+function sourceError(err) {
+  if (!err?.kind) return err;
+  if (err.kind === "openapi")
+    return new Error(`source "${err.description.name}": ${err.cause.message}`);
+  const at = `Arazzo source "${err.description.name}"`;
+  if (err.kind === "cycle")
+    return new Error(`${at}: ${shown(err.location)} loads ${shown(err.from)}, which loads it`);
+  if (err.kind === "depth")
+    return new Error(`${at}: Arazzo files load each other more than ${MAX_ARAZZO_DEPTH} deep`);
+  return new Error(`${at}: ${err.cause.message}`);
+}
+
+/** "shop" of /work/flows/shop.arazzo.yaml: what a source is renamed after when its name is taken. */
+function fileStem(location) {
+  const name = location.split(/[?#]/)[0].split(/[\\/]/).pop() || "file";
+  return name.replace(/(\.arazzo)?\.(ya?ml|json)$/i, "").replace(/[^A-Za-z0-9_-]/g, "_") || "file";
+}
+
+/** The run's names of the sources one file uses: its own, then those of its Arazzo sources. */
+function usedNames(names, arazzoSources) {
+  const used = new Set(Object.values(names));
+  const visit = (loaded) => {
+    for (const source of Object.values(loaded || {})) {
+      for (const name of Object.values(source.sourceNames || {})) used.add(name);
+      visit(source.arazzoSources);
     }
-    if (!isUrl(specLocation) && !fs.existsSync(specLocation))
-      throw new Error(`source "${description.name}": ${shown(specLocation)} not found`);
-    let value;
-    try {
-      ({ value } = await bundleSpec(specLocation));
-    } catch (err) {
-      throw new Error(
-        `source "${description.name}": can't read ${shown(specLocation)}: ${err.message}`,
-      );
-    }
-    names[description.name] = registry.add(description.name, specLocation, value, prefix);
-  }
-  return names;
+  };
+  visit(arazzoSources);
+  return used;
 }
 
 /**
- * Loads the `type: arazzo` sources of a document, each with its OpenAPI sources and its own
- * Arazzo sources. A file that loads a file loading it back, or a chain deeper than
- * MAX_ARAZZO_DEPTH, is an error.
- * @param {string[]} chain the locations of the documents loading this one, outermost first
+ * The OpenAPI sources of a run: pass one to every loadTarget, so a name means one document across
+ * the files (a second file's source under a taken name becomes `<file>_<name>`).
  */
-async function loadArazzoSources(arazzo, location, registry, chain, prefix = "") {
-  const { parseArazzo } = await import("@rapidoc/mcp");
-  const loaded = {};
-  for (const description of arazzo.sourceDescriptions || []) {
-    if (!description?.name || description.type !== "arazzo") continue;
-    const at = `Arazzo source "${description.name}"`;
-    const fileLocation = sourceLocation(String(description.url || ""), location);
-    if (chain.includes(fileLocation) || fileLocation === location)
-      throw new Error(`${at}: ${shown(fileLocation)} loads ${shown(location)}, which loads it`);
-    if (chain.length >= MAX_ARAZZO_DEPTH)
-      throw new Error(`${at}: Arazzo files load each other more than ${MAX_ARAZZO_DEPTH} deep`);
-    if (!isUrl(fileLocation) && !fs.existsSync(fileLocation))
-      throw new Error(`${at}: ${shown(fileLocation)} not found`);
-    let doc;
-    try {
-      doc = parseArazzo(await readText(fileLocation));
-    } catch (err) {
-      throw new Error(`${at}: can't read ${shown(fileLocation)}: ${err.message}`);
-    }
-    const name = prefix ? `${prefix}_${description.name}` : description.name;
-    const sourceNames = await loadOpenApiSources(doc, fileLocation, registry, name);
-    const arazzoSources = await loadArazzoSources(
-      doc,
-      fileLocation,
-      registry,
-      [...chain, location],
-      name,
-    );
-    loaded[description.name] = { arazzo: doc, location: fileLocation, sourceNames, arazzoSources };
-  }
-  return loaded;
+export async function createRunSources() {
+  return (await import("@rapidoc/mcp")).createSourceRegistry();
 }
 
 /**
@@ -175,10 +155,11 @@ async function loadArazzoSources(arazzo, location, registry, chain, prefix = "")
  * @param {string} location absolute path or address
  * @param {Record<string, string>} [sourceFiles] source name → spec location, replacing the `url` the
  *   document gives (a portal config maps sources to its APIs)
+ * @param {object} [registry] createRunSources(), shared by the files of a run
  * @returns {Promise<FlowTarget>}
  */
-export async function loadTarget(location, sourceFiles = {}) {
-  const { parseArazzo } = await import("@rapidoc/mcp");
+export async function loadTarget(location, sourceFiles = {}, registry) {
+  const mcp = await import("@rapidoc/mcp");
   const target = { file: shown(location), location };
   if (!isUrl(location) && !fs.existsSync(location))
     return { ...target, error: `${target.file}: file not found` };
@@ -186,25 +167,39 @@ export async function loadTarget(location, sourceFiles = {}) {
   let text;
   try {
     text = await readText(location);
-    arazzo = parseArazzo(text);
+    arazzo = mcp.parseArazzo(text);
   } catch (err) {
     return { ...target, error: `can't read ${target.file}: ${err.message}` };
   }
   target.lines = await arazzoLines(text);
   if (!Array.isArray(arazzo.workflows) || !arazzo.workflows.length)
     return { ...target, arazzo, error: `${target.file} has no workflows` };
-  const registry = sourceRegistry();
+  // The sources of every file of the run share one list (createRunSources), so a name means one
+  // OpenAPI document in the report, the HAR and --server
+  const sources = registry || mcp.createSourceRegistry();
+  const io = await sourceIo();
+  let names;
   let arazzoSources;
   try {
-    await loadOpenApiSources(arazzo, location, registry, "", sourceFiles);
-    arazzoSources = await loadArazzoSources(arazzo, location, registry, []);
+    names = await mcp.loadOpenApiSources(arazzo, location, sources, io, {
+      prefix: fileStem(location),
+      overrides: sourceFiles,
+    });
+    arazzoSources = await mcp.loadArazzoSources(arazzo, location, sources, io);
   } catch (err) {
-    return { ...target, arazzo, error: err.message };
+    return { ...target, arazzo, error: sourceError(err).message };
   }
+  const used = usedNames(names, arazzoSources);
   // A file whose workflows only call those of other files still needs their APIs
-  if (!registry.sources.length)
+  if (!used.size)
     return { ...target, arazzo, error: `${target.file} names no OpenAPI source description` };
-  return { ...target, arazzo, sources: registry.sources, arazzoSources };
+  return {
+    ...target,
+    arazzo,
+    sourceNames: names,
+    sources: [...used].map((name) => sources.sources.find((s) => s.name === name)),
+    arazzoSources,
+  };
 }
 
 /** The Arazzo files given on the command line, as absolute paths or addresses. */

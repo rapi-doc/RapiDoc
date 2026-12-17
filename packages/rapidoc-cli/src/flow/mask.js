@@ -1,7 +1,8 @@
 /*
  * Secrets never reach the terminal or a report unless --no-secrets-masking: credential headers, the
  * headers and query parameters of apiKey schemes, credential values wherever they appear (a token
- * echoed in a body, say), and inputs marked `format: password` or `writeOnly`.
+ * echoed in a body, say), and inputs marked `format: password` or `writeOnly`. A value is also
+ * found as it is written in a URL, a form body or a JSON string.
  */
 
 export const MASK = "********";
@@ -28,9 +29,22 @@ export function createMasker({ manifests = [], credentials = {}, enabled = true 
     }
   }
   const secrets = new Set();
-  const addSecret = (value) => {
+  // Longest first, so a secret that is part of a longer one doesn't leave the rest showing
+  let ordered = [];
+  const addSecret = (given) => {
+    const value = typeof given === "number" ? String(given) : given;
     // Short values (a "1", "true") would mask ordinary text everywhere
-    if (typeof value === "string" && value.length >= 4) secrets.add(value);
+    if (typeof value !== "string" || value.length < 4) return;
+    const inUrl = encodeURIComponent(value);
+    for (const form of [
+      value,
+      inUrl,
+      inUrl.replace(/%20/g, "+"),
+      new URLSearchParams({ v: value }).toString().slice(2),
+      JSON.stringify(value).slice(1, -1),
+    ])
+      secrets.add(form);
+    ordered = [...secrets].sort((a, b) => b.length - a.length);
   };
   for (const value of Object.values(credentials)) {
     if (value && typeof value === "object") {
@@ -43,7 +57,7 @@ export function createMasker({ manifests = [], credentials = {}, enabled = true 
   const text = (value) => {
     if (!enabled || typeof value !== "string") return value;
     let out = value;
-    for (const secret of secrets) out = out.split(secret).join(MASK);
+    for (const secret of ordered) out = out.split(secret).join(MASK);
     return out;
   };
 

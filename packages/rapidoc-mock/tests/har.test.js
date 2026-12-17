@@ -87,3 +87,22 @@ test("HAR playback", async (t) => {
     },
   );
 });
+
+test("HAR playback leaves out a response whose status can't be played back", () => {
+  // A browser's HAR: a WebSocket upgrade (101) recorded at a path that is also fetched
+  const playback = createHarPlayback({
+    log: {
+      entries: [
+        entry("GET", "https://app.example.com/live", 101, ""),
+        entry("GET", "https://app.example.com/live", 200, '{"ok":true}'),
+      ],
+    },
+  });
+  assert.equal(playback.entries, 1);
+  assert.match(
+    playback.notes.join("\n"),
+    /1 response\(s\) have a status that can't be played back/,
+  );
+  const { response } = playback.handle("GET", new URL("http://localhost/live"));
+  assert.equal(response.status, 200);
+});

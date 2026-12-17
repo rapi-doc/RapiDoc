@@ -467,6 +467,7 @@ export function buildMcpManifest(spec, options = {}) {
         Object.entries(sources).map(([name, s]) => [name, s.securitySchemes]),
       ),
       arazzoSources: options.arazzoSources,
+      sourceNames: options.sourceNames,
       onProblem: options.onProblem,
     });
     for (const { name, ...tool } of compiled.tools) {

@@ -17,8 +17,18 @@ function serialize(value) {
   return String(value);
 }
 
-function errorResult(text) {
-  return { isError: true, content: [{ type: "text", text }] };
+/**
+ * An MCP error result. `failure` says the same as data, for a caller in the same process that
+ * words it its own way (`rapidoc flow run`, <rapi-flow>, a workflow that called this one): it is
+ * not enumerable, so it never goes out with the MCP result.
+ * @param {string} text
+ * @param {{ kind: "not-found" | "depth" | "missing-inputs" | "stopped" | "step-limit" | "step",
+ *   stepId?: string, reason?: string, missingInputs?: string[], halted?: boolean }} [failure]
+ */
+function errorResult(text, failure) {
+  const result = { isError: true, content: [{ type: "text", text }] };
+  if (failure) Object.defineProperty(result, "failure", { value: failure, enumerable: false });
+  return result;
 }
 
 // ---- Arazzo runtime expressions ----
@@ -517,16 +527,12 @@ export function describeFound(criterion, ctx) {
 }
 
 /**
- * "Missing path parameter {petId}" from the runtime, traced to the step: "path parameter petId has
- * no value: the step sets it from $inputs.petId, which was not given". Other text is kept.
+ * The path parameters the runtime found no value for, traced to the step: "path parameter petId
+ * has no value: the step sets it from $inputs.petId, which was not given".
  */
-function missingParameters(text, step, ctx) {
-  const m = /^Missing path parameter (.+)$/.exec(text);
-  if (!m) return text;
-  return m[1]
-    .split(", ")
-    .map((raw) => {
-      const name = raw.replace(/^\{|\}$/g, "");
+function missingParameters(names, step, ctx) {
+  return names
+    .map((name) => {
       const p = (step.parameters || []).find((x) => x.name === name && x.in !== "query");
       const head = `path parameter ${name} has no value`;
       if (!p) return `${head}: the step does not set it`;
@@ -540,6 +546,27 @@ function missingParameters(text, step, ctx) {
       return `${head}: the step sets it from ${p.value}, which has no value`;
     })
     .join("; ");
+}
+
+/**
+ * The workflows a step reads with `$workflows.<id>` that have not run: their values would be sent
+ * empty. `rapidoc flow run` runs a workflow's dependsOn first; an MCP agent or <rapi-flow> runs one
+ * workflow at a time.
+ */
+const workflowRefsCache = new WeakMap();
+function workflowsNotRun(step, workflowsCtx) {
+  let ids = workflowRefsCache.get(step);
+  if (!ids) {
+    const text = JSON.stringify([
+      step.parameters,
+      step.requestBody,
+      step.operation?.url,
+      step.security,
+    ]);
+    ids = [...new Set([...text.matchAll(/\$workflows\.([A-Za-z0-9_-]+)/g)].map((m) => m[1]))];
+    workflowRefsCache.set(step, ids);
+  }
+  return ids.filter((id) => !workflowsCtx[id]);
 }
 
 /** A failed criterion as a sentence: "expected <condition>, got <found>", or the criterion alone. */
@@ -696,17 +723,20 @@ function schemeIdsOf(operation) {
  */
 export async function runWorkflow(runtime, tool, args, hooks = {}) {
   const workflow = runtime.manifest.workflows?.[tool.workflow];
-  if (!workflow) return errorResult(`Workflow "${tool.workflow}" is not in the manifest`);
+  if (!workflow)
+    return errorResult(`Workflow "${tool.workflow}" is not in the manifest`, { kind: "not-found" });
   const depth = hooks.depth || 0;
   if (depth > MAX_WORKFLOW_DEPTH) {
     return errorResult(
       `Workflow ${workflow.workflowId} is called ${MAX_WORKFLOW_DEPTH} workflows deep: a workflow that calls itself?`,
+      { kind: "depth" },
     );
   }
   const sleep = hooks.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const maxRuns = hooks.maxStepRuns || MAX_STEP_RUNS;
   const { signal } = hooks;
-  const stopped = signal && new Promise((resolve) => signal.addEventListener("abort", resolve));
+  const stopped =
+    signal && new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
   const workflowsCtx = hooks.workflows || {};
   const authCache = hooks.authCache || new Map();
   // A caller (an AI agent, say) may leave out inputs that have a default: fill those in, as a
@@ -720,7 +750,10 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
   }
   const required = (workflow.inputs?.required || []).filter((name) => inputs[name] === undefined);
   if (required.length)
-    return errorResult(`missing input${required.length > 1 ? "s" : ""} ${required.join(", ")}`);
+    return errorResult(`missing input${required.length > 1 ? "s" : ""} ${required.join(", ")}`, {
+      kind: "missing-inputs",
+      missingInputs: required,
+    });
 
   const steps = workflow.steps;
   const indexOf = (stepId) => steps.findIndex((s) => s.stepId === stepId);
@@ -759,13 +792,17 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
     if (signal?.aborted) {
       return errorResult(
         `Workflow ${workflow.workflowId} was stopped before step ${steps[index].stepId}`,
+        { kind: "stopped", stepId: steps[index].stepId, halted: true },
       );
     }
     if (++runs > maxRuns) {
       const loop = jumpBack
         ? `: it kept going back from ${jumpBack.from} to ${jumpBack.to}${jumpBack.name ? ` (${jumpBack.name})` : ""}`
         : "";
-      return errorResult(`Workflow ${workflow.workflowId} stopped after ${maxRuns} steps${loop}`);
+      return errorResult(`Workflow ${workflow.workflowId} stopped after ${maxRuns} steps${loop}`, {
+        kind: "step-limit",
+        halted: true,
+      });
     }
     const step = steps[index];
     const goto = (action) => {
@@ -797,10 +834,20 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
     let failedCriterion = "";
     // What the step found, when a success criterion failed: "HTTP 503", "'placed'"
     let got = "";
+    // What failed the step: "request" (not sent, or no response), "criteria", "check" (a
+    // checkResponse check), "hook" (one stopped the workflow), "workflow" (the one it called) or
+    // "reference" (a $workflows value of a workflow that has not run)
+    let failedBy = "";
     let stepCtx;
     let checks = [];
 
-    if (step.workflow) {
+    const notRun = workflowsNotRun(step, workflowsCtx);
+    if (notRun.length) {
+      halt = `workflow ${notRun.join(", ")} has not run, and this step reads $workflows.${notRun[0]}: run it first`;
+      failedCriterion = halt;
+      failedBy = "reference";
+      stepCtx = { ...ctx };
+    } else if (step.workflow) {
       // A step that calls another workflow: its parameters are that workflow's inputs
       const called = await runWorkflow(runtime, { workflow: step.workflow }, stepArgs, {
         ...hooks,
@@ -811,12 +858,15 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
       });
       stepCtx = { ...ctx, outputs: called.isError ? undefined : called.structuredContent };
       if (called.isError) {
-        // "Workflow child failed at step getPet: …" → "called workflow child failed at step getPet: …"
-        const text = called.content[0].text.split("\n")[0];
-        const prefix = `Workflow ${step.workflow} failed `;
-        failedCriterion = text.startsWith(prefix)
-          ? `called workflow ${step.workflow} failed ${text.slice(prefix.length)}`
-          : `called workflow ${step.workflow} could not run: ${text}`;
+        const failed = called.failure || {};
+        failedCriterion =
+          failed.kind === "step"
+            ? `called workflow ${step.workflow} failed at step ${failed.stepId}: ${failed.reason}`
+            : `called workflow ${step.workflow} could not run: ${called.content[0].text.split("\n")[0]}`;
+        failedBy = "workflow";
+        // A hook, the step limit or the run's signal stopped it: that stops this workflow too,
+        // without its failure actions (a retry would only call it again)
+        if (failed.halted) halt = failedCriterion;
       }
     } else {
       const headers = hooks.requestHeaders?.({ ...event, operation: step.operation });
@@ -885,12 +935,20 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
           body: sent.data === undefined ? sent.text : sent.data,
         },
       };
+      if (halt) failedBy = "hook";
+      else if (sent?.error) failedBy = "request";
       failedCriterion =
-        halt || (sent?.error ? missingParameters(sent.error.content[0].text, step, ctx) : "");
+        halt ||
+        (sent?.missingPathParams
+          ? missingParameters(sent.missingPathParams, step, ctx)
+          : sent?.error
+            ? sent.error.content[0].text
+            : "");
       // Without criteria of its own, a step succeeds on a 2xx response
       if (!failedCriterion && !(step.successCriteria || []).length && !sent.response.ok) {
         failedCriterion = "a 2xx status (the step has no success criteria)";
         got = `HTTP ${sent.response.status}`;
+        failedBy = "criteria";
       }
     }
     if (!failedCriterion) {
@@ -907,6 +965,7 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
             failedCriterion = c.condition;
             got = describeFound(c, stepCtx);
           }
+          failedBy = "criteria";
           break;
         }
       }
@@ -923,9 +982,13 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
       } catch (err) {
         halt = hookError("checkResponse", err);
         failedCriterion = halt;
+        failedBy = "hook";
       }
       const blocking = checks.find((c) => !c.passed && c.severity === "error");
-      if (blocking && !failedCriterion) failedCriterion = blocking.message || blocking.check;
+      if (blocking && !failedCriterion) {
+        failedCriterion = blocking.message || blocking.check;
+        failedBy = "check";
+      }
     }
     let outcome = failedCriterion ? "failure" : "success";
     let outputs;
@@ -951,6 +1014,7 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
       } catch (err) {
         halt = hookError("afterResponse", err);
         failedCriterion = halt;
+        failedBy = "hook";
         outcome = "failure";
         outputs = undefined;
       }
@@ -968,19 +1032,21 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
       response: stepCtx.response,
       outputs,
       failedCriterion: failedCriterion || undefined,
+      ...(failedCriterion && { failedBy }),
       ...(got && failedCriterion && !halt && { got }),
       action: action ? { type: action.type, name: action.name, stepId: action.stepId } : null,
       checks,
     });
 
-    const failure = (why) =>
+    const failure = (why, halted = false) =>
       errorResult(
         `Workflow ${workflow.workflowId} failed at step ${step.stepId}: ${why}` +
           (stepCtx.response
             ? `\nHTTP ${stepCtx.response.status}\n${serialize(stepCtx.response.body)}`
             : ""),
+        { kind: "step", stepId: step.stepId, reason: why, failedBy, ...(halted && { halted }) },
       );
-    if (halt) return failure(halt);
+    if (halt) return failure(halt, true);
     if (outcome === "success") {
       if (!action) index++;
       else if (action.type === "end") break;

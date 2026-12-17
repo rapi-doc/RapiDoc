@@ -25,6 +25,13 @@ import { generateMcpServer } from "~/utils/mcp-generator.js";
 import { createZip } from "~/utils/mcp/zip.js";
 import { createMcpWorkflowRuntime, describeFailure } from "~/utils/mcp/workflow-runtime.js";
 import { readRunReport, findRecordedRun } from "~/utils/arazzo/run-report.js";
+import { parseWorkflowRef } from "~/utils/arazzo/refs.js";
+import { coerceInput } from "~/utils/arazzo/inputs.js";
+import {
+  MAX_ARAZZO_DEPTH,
+  createSourceRegistry,
+  loadArazzoSources,
+} from "~/utils/arazzo/sources.js";
 
 let instanceCount = 0;
 
@@ -47,79 +54,22 @@ const FILE_ICON = html`<svg class="flow-tally-icon" viewBox="0 0 24 24" aria-hid
   <path d="M14 2v6h6" />
 </svg>`;
 
-/** Arazzo documents can load each other this deep, as workflows call each other. */
-const MAX_ARAZZO_DEPTH = 16;
-
 /**
- * The `type: arazzo` sources of a document, loaded for runs: each document, the run's name for
- * each of its OpenAPI sources and its own Arazzo sources (what buildMcpManifest's `arazzoSources`
- * takes), plus its `url`. An OpenAPI document already loaded (the same URL) keeps its name; another
- * under a taken name becomes `<arazzo source>_<name>`. A source that can't load is a problem.
- * @param ctx `{ fetchText, byUrl: Map<url, name>, names: Set, specs: Map<name, spec>, problems }`
+ * How a workflow ended in a recorded run, in the order the tally lists them: its mark (the
+ * dropdown, the side list, the tally) and its label (the run panel, and what a screen reader says
+ * for the mark); the tally's word is the label in lower case ("2 could not run"). A log entry uses
+ * the first two for its step.
  */
-async function loadArazzoSources(doc, docUrl: string, ctx, chain: string[], prefix = "") {
-  const loaded = {};
-  for (const s of doc?.sourceDescriptions || []) {
-    if (!s?.name || s.type !== "arazzo" || !s.url) continue;
-    const url = new URL(s.url, docUrl).href;
-    const name = prefix ? `${prefix}_${s.name}` : s.name;
-    try {
-      if (url === docUrl || chain.includes(url))
-        throw new Error(`it loads ${docUrl}, which loads it`);
-      if (chain.length >= MAX_ARAZZO_DEPTH)
-        throw new Error(`Arazzo documents load each other more than ${MAX_ARAZZO_DEPTH} deep`);
-      const sub = parseDocument(await ctx.fetchText(url));
-      const sourceNames = {};
-      for (const o of openapiSources(sub)) {
-        const specUrl = new URL(o.url, url).href;
-        let runName = ctx.byUrl.get(specUrl);
-        if (!runName) {
-          const spec = parseDocument(await ctx.fetchText(specUrl));
-          runName = o.name;
-          if (ctx.names.has(runName)) runName = `${name}_${o.name}`;
-          for (let n = 2; ctx.names.has(runName); n++) runName = `${name}_${o.name}_${n}`;
-          ctx.byUrl.set(specUrl, runName);
-          ctx.names.add(runName);
-          ctx.specs.set(runName, spec);
-        }
-        sourceNames[o.name] = runName;
-      }
-      const arazzoSources = await loadArazzoSources(sub, url, ctx, [...chain, docUrl], name);
-      loaded[s.name] = { arazzo: sub, url, sourceNames, arazzoSources };
-    } catch (err) {
-      ctx.problems.push({
-        level: "warning",
-        path: `sourceDescriptions.${s.name}`,
-        message: `could not load ${s.url}: ${err.message}`,
-      });
-    }
-  }
-  return loaded;
-}
-
-/** `$sourceDescriptions.<source>.<workflowId>`: a step's call to a workflow of another document. */
-const otherWorkflow = (ref: string) => {
-  const m = /^\$sourceDescriptions\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(ref || "");
-  return m ? { source: m[1], workflowId: m[2] } : null;
-};
-
-/** A workflow's result in a recorded run, as a mark in the dropdown and the side list. */
-const RESULT_MARKS: Record<string, string> = {
-  passed: "✓",
-  failed: "✗",
+const RESULTS: Record<string, { mark: string; label: string }> = {
+  passed: { mark: "✓", label: "Passed" },
+  failed: { mark: "✗", label: "Failed" },
   // a warning sign, not ✗: the workflow never got to test the API (inputs, server, the file);
   // U+FE0E keeps it a text glyph in the theme's color instead of an emoji
-  error: "⚠\uFE0E",
-  skipped: "–",
-  // in a loaded report that has no run of it: hollow, so it reads as neither passed nor failed
-  notrun: "○",
-};
-const RESULT_LABELS: Record<string, string> = {
-  passed: "Passed",
-  failed: "Failed",
-  error: "Could not run",
-  skipped: "Not run",
-  notrun: "Not in the recorded run",
+  error: { mark: "⚠\uFE0E", label: "Could not run" },
+  // in the report, not run: a workflow it depends on failed
+  skipped: { mark: "–", label: "Skipped" },
+  // the loaded report has no run of it: hollow, so it reads as neither passed nor failed
+  notrun: { mark: "○", label: "Not in the report" },
 };
 
 /** A log entry's duration: "87 ms", "1.4 s"; nothing when it wasn't measured. */
@@ -148,8 +98,11 @@ const formatDuration = (ms?: number) =>
  * yellow">request</span> (url, headers, body) changes what is sent, and <span class="mono
  * yellow">e.preventDefault()</span> stops the run there.
  * @fires step-end - After each response of a run and its success criteria. <span class="mono
- * yellow">e.detail</span> is <span class="mono yellow">{ workflowId, stepId, attempt, request,
- * response, outcome, failedCriterion, outputs }</span>, copies the run doesn't read back.
+ * yellow">e.detail</span> is <span class="mono yellow">{ workflowId, stepId, attempt, operation,
+ * inputs, request, response, outcome, failedCriterion, outputs, checks }</span>, copies the run
+ * doesn't read back: <span class="mono yellow">outcome</span> is <span class="mono
+ * yellow">success</span> or <span class="mono yellow">failure</span>, and <span class="mono
+ * yellow">checks</span> lists every check made on the response, passed or not.
  * @fires workflow-run - A run finished. <span class="mono yellow">e.detail</span> is <span
  * class="mono yellow">{ workflowId, inputs, result, trace }</span>: <span class="mono
  * yellow">result</span> is the MCP tool result, and <span class="mono yellow">trace</span> has one
@@ -236,7 +189,7 @@ export default class RapiFlow extends LitElement {
    * <span class="mono yellow">side</span>: a list of every workflow in a column beside the
    * diagram, with its summary and, with a recorded run, its result; where the element is narrower
    * than 720px, the dropdown instead. Either way, with a recorded run each workflow is marked
-   * passed, failed or not run.
+   * with its result: ✓ passed, ✗ failed, ⚠ could not run, – skipped, ○ not in the report.
    * <span class="mono yellow">none</span>: no picker; the page chooses the workflow with
    * <span class="mono yellow">workflow-id</span>, and the element shows its id.
    * @group Workflow
@@ -384,14 +337,19 @@ export default class RapiFlow extends LitElement {
   @state() private runProblem = "";
   /** A run report read from `report-url`, a dropped file or showReport(); null for none. */
   @state() private report: any = null;
-  /** Run live or Clear logs set the report aside: the panel shows live runs until Show recorded run. */
+  /**
+   * Run live sets the report aside: the panel shows the inputs form and live runs, of every
+   * workflow, until Show recorded run. Clear logs leaves it as it is.
+   */
   @state() private reportAside = false;
   /** The report's file name, for the note above the log. */
   private reportName = "";
   /** The shown workflow's run in the report, while its log is the one shown. */
   @state() private reportRun: any = null;
-  /** Why the report could not be read. */
+  /** Why the report could not be read; set only while there is no report. */
   @state() private reportError = "";
+  /** Each workflow's run in the report, as looked up for the shown document (see recordedRunOf). */
+  private recordedRuns: { report: any; arazzoUrl: string; byId: Map<string, any> } | null = null;
 
   private loadId = 0;
   /** The next load comes from the URL box: the paired elements follow their sources. */
@@ -1304,8 +1262,8 @@ export default class RapiFlow extends LitElement {
       this.reportAside = false;
       return true;
     } catch (err) {
+      // applyReport clears the log of the report shown until now
       this.report = null;
-      this.reportRun = null;
       this.reportError = `Could not read ${name}: ${err.message}`;
       return false;
     }
@@ -1314,7 +1272,6 @@ export default class RapiFlow extends LitElement {
   private async loadReport(url: string) {
     if (!url) {
       this.report = null;
-      this.reportRun = null;
       this.reportError = "";
       return;
     }
@@ -1325,7 +1282,6 @@ export default class RapiFlow extends LitElement {
     } catch (err) {
       if (this.reportUrl !== url) return;
       this.report = null;
-      this.reportRun = null;
       this.reportError = `Could not load ${url}: ${err.message}`;
     }
   }
@@ -1343,29 +1299,25 @@ export default class RapiFlow extends LitElement {
     }
   }
 
-  /** Puts the shown workflow's run from the report into the log, or clears a report's log. */
+  /**
+   * Puts the shown workflow's run from the report into the log, or clears a report's log when
+   * there is none to show any more (the report is gone or set aside, or has no run of this
+   * workflow). A live run in progress is left alone, and so is its result: the reader gets the
+   * recorded run with Show recorded run, or by picking a workflow.
+   */
   private applyReport() {
     const graph = this.report && !this.reportAside && this.graph;
-    const run = graph
-      ? findRecordedRun(
-          this.report,
-          graph.workflowId,
-          this.arazzoUrl ? new URL(this.arazzoUrl, document.baseURI).href : "",
-        )
-      : null;
+    const run = graph ? this.recordedRunOf(graph.workflowId) : null;
     if (!run) {
       if (this.reportRun) this.resetRun();
-      this.reportRun = null;
       return;
     }
     if (this.runState === "running") return;
     const mocked = new Set(this.report.mocked || []);
+    this.clearLog();
     this.reportRun = run;
     this.runState = "done";
-    this.runningStepId = "";
-    this.runProblem = "";
     this.runSentInputs = run.inputs || null;
-    this.entryOpen.clear();
     this.trace = run.log.map((e) => ({ ...e, mocked: mocked.has(e.source) }));
     this.runResult = run.outputs
       ? { isError: false, content: [{ text: JSON.stringify(run.outputs, null, 2) }] }
@@ -1458,7 +1410,7 @@ export default class RapiFlow extends LitElement {
     }
     this.followingStep = false;
     try {
-      const arazzoUrl = new URL(this.arazzoUrl, document.baseURI).href;
+      const arazzoUrl = this.arazzoHref;
       const doc = parseDocument(await this.fetchText(arazzoUrl));
       const problems = validateArazzo(doc);
       const sources = new Map();
@@ -1490,14 +1442,32 @@ export default class RapiFlow extends LitElement {
       );
       // The Arazzo sources, for steps that call their workflows; an OpenAPI document this one
       // names already (the same URL) keeps its name
-      const importCtx = {
-        fetchText: (url: string) => this.fetchText(url),
-        byUrl: new Map(openapiSources(doc).map((s) => [this.sourceUrl(doc, s, arazzoUrl), s.name])),
-        names: new Set(openapiSources(doc).map((s) => s.name)),
-        specs: new Map(),
-        problems,
-      };
-      const arazzoSources = await loadArazzoSources(doc, arazzoUrl, importCtx, []);
+      const registry = createSourceRegistry();
+      for (const s of openapiSources(doc))
+        registry.reserve(s.name, this.sourceUrl(doc, s, arazzoUrl));
+      const read = async (url: string) => parseDocument(await this.fetchText(url));
+      const arazzoSources = await loadArazzoSources(
+        doc,
+        arazzoUrl,
+        registry,
+        { resolve: (url, base) => new URL(url, base).href, readSpec: read, readArazzo: read },
+        {
+          // A source that can't load is a problem, and the steps calling it can't run
+          onError: (err) => {
+            const why =
+              err.kind === "cycle"
+                ? `it loads ${err.from}, which loads it`
+                : err.kind === "depth"
+                  ? `Arazzo documents load each other more than ${MAX_ARAZZO_DEPTH} deep`
+                  : err.message;
+            problems.push({
+              level: "warning",
+              path: `sourceDescriptions.${err.description.name}`,
+              message: `could not load ${err.description.url || err.description.name}: ${why}`,
+            });
+          },
+        },
+      );
       if (id !== this.loadId) return;
       this.boxError = "";
       this.boxValue = null;
@@ -1506,7 +1476,7 @@ export default class RapiFlow extends LitElement {
       this.sources = sources;
       this.specObjects = specObjects;
       this.arazzoSources = arazzoSources;
-      this.importedSpecs = importCtx.specs;
+      this.importedSpecs = new Map(registry.sources.map((o) => [o.name, o.spec]));
       this.problems = problems;
       // A link's workflow (update-route), unless this document came from the URL box: the link
       // was to the one before
@@ -1566,6 +1536,11 @@ export default class RapiFlow extends LitElement {
   /** The text of workflow-runtime.js, for the project a paired <rapi-doc> exports. */
   get workflowRuntimeSource(): string {
     return workflowRuntimeSource;
+  }
+
+  /** The Arazzo spec's address in full, as fetched; "" without one. */
+  private get arazzoHref(): string {
+    return this.arazzoUrl ? new URL(this.arazzoUrl, document.baseURI).href : "";
   }
 
   private get workflowIds(): string[] {
@@ -1695,7 +1670,7 @@ export default class RapiFlow extends LitElement {
   private async repair(following: boolean) {
     const doc = this.doc;
     if (!doc) return;
-    const arazzoUrl = new URL(this.arazzoUrl, document.baseURI).href;
+    const arazzoUrl = this.arazzoHref;
     this.pairUp(doc, arazzoUrl, following);
     this.useElementSpecs();
     this.applyFilters();
@@ -1888,14 +1863,14 @@ export default class RapiFlow extends LitElement {
       return;
     }
     // A workflow of another Arazzo document: open that document at it, with a way back
-    const other = step.kind === "workflow" && otherWorkflow(step.workflowId);
+    const other = step.kind === "workflow" && parseWorkflowRef(step.workflowId);
     const target = other && this.arazzoSources[other.source];
     if (target) {
       this.openedFrom = [
         ...this.openedFrom,
-        { url: new URL(this.arazzoUrl, document.baseURI).href, workflowId: graph.workflowId },
+        { url: this.arazzoHref, workflowId: graph.workflowId },
       ];
-      this.openDocument(target.url, other.workflowId);
+      this.openDocument(target.location, other.workflowId);
       return;
     }
     this.writeRoute();
@@ -2020,10 +1995,8 @@ export default class RapiFlow extends LitElement {
     this.emit("view-change", { view });
   }
 
-  /** Back to the form, with the shown workflow's input defaults filled in. */
-  private resetRun() {
-    this.runAbort?.abort();
-    this.runState = "idle";
+  /** Empties the log and what goes with it, of a live run or a recorded one. */
+  private clearLog() {
     this.reportRun = null;
     this.runningStepId = "";
     this.trace = [];
@@ -2031,6 +2004,17 @@ export default class RapiFlow extends LitElement {
     this.runResult = null;
     this.runSentInputs = null;
     this.runProblem = "";
+  }
+
+  /**
+   * Back to the form, with the shown workflow's input defaults filled in. A run in progress is
+   * stopped and forgotten: its result belongs to no log any more.
+   */
+  private resetRun() {
+    this.runAbort?.abort();
+    this.runAbort = null;
+    this.runState = "idle";
+    this.clearLog();
     const defaults = {};
     for (const i of this.graph?.inputDetails || []) {
       if (i.default !== undefined) {
@@ -2071,12 +2055,8 @@ export default class RapiFlow extends LitElement {
     });
     const tool = manifest.tools.find((t) => t.workflow === graph.workflowId);
     if (!tool) {
-      const why = problems.find((p) => p.message.includes(`workflow ${graph.workflowId} `));
-      return {
-        problem: why
-          ? why.message.replace(/^workflow \S+ is left out of the MCP export: /, "")
-          : "this workflow cannot be run",
-      };
+      const why = problems.find((p) => p.workflowId === graph.workflowId);
+      return { problem: why ? why.reasons.join("; ") : "this workflow cannot be run" };
     }
     const baseUrls = {};
     let credentials = this.typedCredentials();
@@ -2095,24 +2075,16 @@ export default class RapiFlow extends LitElement {
     return { runtime, tool };
   }
 
-  /** The form's values as the workflow's inputs, by each input's type. */
+  /**
+   * The form's values as the workflow's inputs, by each input's type, as `rapidoc flow run` reads
+   * `--input key=value`; a field left empty is no input.
+   */
   private coerceInputs(graph) {
     const inputs = {};
     for (const i of graph.inputDetails) {
       const raw = this.runInputs[i.name];
       if (raw === undefined || raw === "") continue;
-      const type = String(i.type || "string");
-      let value: any = raw;
-      if (/^(integer|number)/.test(type)) value = Number(raw);
-      else if (type.startsWith("boolean")) value = raw === "true";
-      else if (/^(object|array)/.test(type)) {
-        try {
-          value = JSON.parse(raw);
-        } catch {
-          value = raw;
-        }
-      }
-      inputs[i.name] = value;
+      inputs[i.name] = coerceInput(i.type, raw);
     }
     return inputs;
   }
@@ -2120,14 +2092,8 @@ export default class RapiFlow extends LitElement {
   /** Runs the shown workflow in the browser, logging each step, then fires `workflow-run`. */
   private async executeRun(graph) {
     const prepared = this.prepareRun(graph);
-    // A run here replaces the report's
-    this.reportRun = null;
-    this.runningStepId = "";
-    this.trace = [];
-    this.entryOpen.clear();
-    this.runResult = null;
-    this.runSentInputs = null;
-    this.runProblem = "";
+    // A run here replaces the last one's log, or the report's
+    this.clearLog();
     this.revealRunOutput = true;
     if (!prepared.runtime) {
       this.runProblem = prepared.problem;
@@ -2440,7 +2406,6 @@ export default class RapiFlow extends LitElement {
     target.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
   }
 
-  /** One log entry; `showMocked` tags a mocked response (when the heading does not say all are). */
   /** Whether a log entry is open: as the reader left it, else when its step failed or is selected. */
   private isEntryOpen(e, n: number) {
     return (
@@ -2463,7 +2428,9 @@ export default class RapiFlow extends LitElement {
     this.requestUpdate();
   }
 
+  /** One log entry; `showMocked` tags a mocked response (when the heading does not say all are). */
   private renderTraceEntry(e, n, showMocked = true) {
+    const result = RESULTS[e.outcome === "success" ? "passed" : "failed"];
     const pretty = (v) => {
       const text = typeof v === "string" ? v : JSON.stringify(v, null, 2);
       return text && text.length > 4000 ? `${text.slice(0, 4000)}…` : text;
@@ -2483,7 +2450,7 @@ export default class RapiFlow extends LitElement {
           <span class="trace-request" title=${request}>${request}</span>
           <span class="trace-status">${e.response ? `HTTP ${e.response.status}` : e.workflow ? "" : "no response"}</span>
           <span class="trace-time">${formatDuration(e.durationMs)}</span>
-          <span class="trace-outcome" aria-label=${e.outcome === "success" ? "Passed" : "Failed"}>${e.outcome === "success" ? "✓" : "✗"}</span>
+          <span class="trace-outcome" aria-label=${result.label}>${result.mark}</span>
           <span class="trace-expander" aria-hidden="true"></span>
         </summary>
         ${
@@ -2506,11 +2473,6 @@ export default class RapiFlow extends LitElement {
         ${e.outputs && Object.keys(e.outputs).length ? html`<h4>Outputs</h4><pre>${pretty(e.outputs)}</pre>` : nothing}
       </details>
     </li>`;
-  }
-
-  /** Whether the loaded report has a run of the shown workflow. */
-  private hasRecordedRun(graph) {
-    return !!(graph && this.workflowResult(graph.workflowId));
   }
 
   /**
@@ -2555,20 +2517,51 @@ export default class RapiFlow extends LitElement {
     </p>`;
   }
 
-  /** How a workflow ended in the loaded report: passed, failed, skipped or error; "" without one. */
-  private workflowResult(workflowId: string): string {
-    if (!this.report) return "";
-    const url = this.arazzoUrl ? new URL(this.arazzoUrl, document.baseURI).href : "";
-    return findRecordedRun(this.report, workflowId, url)?.status || "";
+  /**
+   * A workflow's run in the loaded report, for the shown document; null without one. Looked up
+   * once per workflow for a report and a document: the pickers ask for every workflow on each
+   * render, and a live run renders with every log entry.
+   */
+  private recordedRunOf(workflowId: string): any {
+    if (!this.report) return null;
+    let cache = this.recordedRuns;
+    if (cache?.report !== this.report || cache.arazzoUrl !== this.arazzoUrl)
+      cache = this.recordedRuns = {
+        report: this.report,
+        arazzoUrl: this.arazzoUrl,
+        byId: new Map(),
+      };
+    if (!cache.byId.has(workflowId)) {
+      let href = "";
+      try {
+        href = this.arazzoHref;
+      } catch {
+        // an address that can't be read names no file to match
+      }
+      cache.byId.set(workflowId, findRecordedRun(this.report, workflowId, href));
+    }
+    return cache.byId.get(workflowId);
   }
 
   /**
-   * A workflow's mark in the list and the dropdown: its result in the loaded report, `notrun` when
-   * the report has no run of it, "" without a report.
+   * A workflow's result in the loaded report, a key of RESULTS: how its run ended (passed, failed,
+   * error, skipped), `notrun` when the report has no run of it, "" without a report.
    */
   private workflowMark(workflowId: string): string {
-    if (!this.report || this.reportError) return "";
-    return this.workflowResult(workflowId) || "notrun";
+    if (!this.report) return "";
+    return this.recordedRunOf(workflowId)?.status || "notrun";
+  }
+
+  /** When the report's run started: for `datetime`, to the second, and short ("17 Dec 2026, 06:43"). */
+  private get reportStarted(): { iso: string; full: string; short: string } | null {
+    if (!this.report?.start) return null;
+    const start = new Date(this.report.start);
+    if (Number.isNaN(start.getTime())) return null;
+    return {
+      iso: start.toISOString(),
+      full: start.toLocaleString(),
+      short: start.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
+    };
   }
 
   /**
@@ -2578,27 +2571,24 @@ export default class RapiFlow extends LitElement {
    * dropdown, on one line: the file, then the counts.
    */
   private renderReportTally(ids: string[], stacked = false) {
-    if (!this.report || this.reportError) return nothing;
+    if (!this.report) return nothing;
     const counts: Record<string, number> = {};
     for (const id of ids) {
       const mark = this.workflowMark(id);
       counts[mark] = (counts[mark] || 0) + 1;
     }
-    const results = [
-      ["passed", "passed"],
-      ["failed", "failed"],
-      ["error", "could not run"],
-      ["skipped", "skipped"],
-      ["notrun", "not in the report"],
-    ].filter(([key]) => counts[key]);
-    const start = this.report.start ? new Date(this.report.start) : null;
-    // when the run started: short in sight ("17 Dec 2026, 06:43"), to the second on hover
+    const results = Object.entries(RESULTS)
+      .filter(([key]) => counts[key])
+      .map(([key, { mark, label }]) => ({
+        key,
+        mark,
+        text: `${counts[key]} ${label.toLowerCase()}`,
+      }));
+    const start = this.reportStarted;
+    // when the run started: short in sight, to the second on hover
     const when = start
-      ? html`<time
-          class="flow-tally-time"
-          datetime=${start.toISOString()}
-          title=${start.toLocaleString()}
-          >${start.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time
+      ? html`<time class="flow-tally-time" datetime=${start.iso} title=${start.full}
+          >${start.short}</time
         >`
       : nothing;
     // the icon, the name and (stacked) the time under the name: one grid, so the two line up
@@ -2608,7 +2598,7 @@ export default class RapiFlow extends LitElement {
       >`;
     if (!stacked) {
       return html`<span class="flow-tally" part="report-tally">${file()}${when}${results.map(
-        ([key, label]) => html`<span class="flow-tally-part ${key}">${counts[key]} ${label}</span>`,
+        (r) => html`<span class="flow-tally-part ${r.key}">${r.text}</span>`,
       )}</span
       >`;
     }
@@ -2617,9 +2607,9 @@ export default class RapiFlow extends LitElement {
       ${file(when)}
       <ul class="flow-tally-results">
         ${results.map(
-          ([key, label]) =>
-            html`<li class="flow-tally-part ${key}">
-              <span class="flow-tally-mark" aria-hidden="true">${RESULT_MARKS[key]}</span>${counts[key]} ${label}
+          (r) =>
+            html`<li class="flow-tally-part ${r.key}">
+              <span class="flow-tally-mark" aria-hidden="true">${r.mark}</span>${r.text}
             </li>`,
         )}
       </ul>
@@ -2670,8 +2660,8 @@ export default class RapiFlow extends LitElement {
             >
               ${
                 result
-                  ? html`<span class="flow-list-result ${result}" aria-label=${RESULT_LABELS[result] || result}
-                      >${RESULT_MARKS[result] || ""}</span
+                  ? html`<span class="flow-list-result ${result}" aria-label=${RESULTS[result]?.label || result}
+                      >${RESULTS[result]?.mark || ""}</span
                     >`
                   : nothing
               }
@@ -2691,33 +2681,35 @@ export default class RapiFlow extends LitElement {
     this.resetRun();
   }
 
+  /**
+   * Brings the recorded run back, over the form or a live run's result. A live run in progress is
+   * stopped. Applied here, not left to willUpdate: the report may not be set aside at all (it
+   * came while a live run was going, whose result stayed), and then nothing changes.
+   */
+  private showRecorded() {
+    this.resetRun();
+    this.reportAside = false;
+    this.applyReport();
+  }
+
   /** Above the diagram, when the loaded report has no run of the shown workflow. */
   private renderNotRunNote(graph) {
     if (this.workflowMark(graph.workflowId) !== "notrun" || this.reportAside) return nothing;
-    const when = this.report.start ? new Date(this.report.start).toLocaleString() : "";
+    const when = this.reportStarted?.full;
     return html`<p class="flow-not-run" part="not-run">
-      <span class="run-report-status notrun">Not in the run</span>
+      <span class="run-report-status notrun">${RESULTS.notrun.label}</span>
       <span>${this.reportName}${when ? `, ${when}` : ""}, has no run of this workflow.</span>
     </p>`;
   }
 
   /** Above the log of a run from a report: where it comes from, when it ran and how it ended. */
   private renderReportNote() {
-    if (!this.report) return nothing;
     const run = this.reportRun;
-    if (!run) {
-      // a workflow the report has no run of says so above the diagram (renderNotRunNote)
-      return nothing;
-    }
-    const when = this.report.start ? new Date(this.report.start).toLocaleString() : "";
-    const label = {
-      passed: "Passed",
-      failed: "Failed",
-      skipped: "Skipped",
-      error: "Could not run",
-    }[run.status];
+    // a workflow the report has no run of says so above the diagram (renderNotRunNote)
+    if (!this.report || !run) return nothing;
+    const when = this.reportStarted?.full;
     return html`<p class="run-report-note" part="run-report">
-      <span class="run-report-status ${run.status}">${label || run.status}</span>
+      <span class="run-report-status ${run.status}">${RESULTS[run.status]?.label || run.status}</span>
       <span>Run from <strong>${this.reportName}</strong>${when ? `, ${when}` : ""}</span>
       ${this.report.tool ? html`<span class="muted">${this.report.tool}</span>` : nothing}
     </p>`;
@@ -2751,8 +2743,8 @@ export default class RapiFlow extends LitElement {
         ${
           recorded && canRun
             ? html`<button type="button" class="btn btn-primary run-live" part="run-live" title="Set the recorded run aside and run this workflow here" @click=${() => this.runLive()}>RUN LIVE</button>`
-            : !recorded && this.report && !this.reportError && this.hasRecordedRun(graph)
-              ? html`<button type="button" class="btn btn-outline run-recorded" part="run-recorded" @click=${() => (this.reportAside = false)}>SHOW RECORDED RUN</button>`
+            : !recorded && this.recordedRunOf(graph.workflowId)
+              ? html`<button type="button" class="btn btn-outline run-recorded" part="run-recorded" @click=${() => this.showRecorded()}>SHOW RECORDED RUN</button>`
               : nothing
         }
       </div>
@@ -3036,8 +3028,9 @@ export default class RapiFlow extends LitElement {
                       @change=${(e) => this.pickWorkflow(e.target.value)}
                     >
                       ${ids.map((id, n) => {
-                        const mark = RESULT_MARKS[this.workflowMark(id)];
-                        return html`<option value=${id} ?selected=${id === graph.workflowId}>${n + 1}. ${mark ? `${mark} ${id}` : id}</option>`;
+                        // the mark is a glyph: a screen reader gets the result in words
+                        const result = RESULTS[this.workflowMark(id)];
+                        return html`<option value=${id} ?selected=${id === graph.workflowId} aria-label=${result ? `${n + 1}. ${id}, ${result.label}` : nothing}>${n + 1}. ${result ? `${result.mark} ${id}` : id}</option>`;
                       })}
                     </select>
                     ${this.renderReportTally(ids)}

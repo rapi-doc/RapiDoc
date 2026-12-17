@@ -91,12 +91,39 @@ package) stays out of it.
   outputs (report only), each step's status and number of attempts, and a log of every attempt in
   the shape of a live run's `onStep` entries, in the order they ran, each with its `durationMs`
   (the report's attempt, the HAR entry's `time`). Steps of a called workflow
-  (`callingStep › step`) are in the log, not in `steps`; the calling step comes right after them,
-  as in a live run, whatever the timestamps say. Throws for anything else (a `junit.xml`
-  included). `findRecordedRun(report, workflowId, arazzoUrl)`: the run of a workflow, the one
-  whose file path ends like the shown document's when several files have that id. No imports, and
-  not exported from `index.js`: only `<rapi-flow>` reads reports. The format it reads is the CLI's
+  (`callingStep › step`) are in the log, not in `steps`. From a report, each attempt of the
+  calling step comes right after the sub-steps that attempt ran, as in a live run, whatever the
+  timestamps say; a HAR has no entry for a calling step (it sends no request), only its `steps`
+  record, taken from the last attempt of its sub-steps. A HAR attempt sent twice (a 401, then
+  again with new credentials) is one log entry, the last exchange. Throws an `Error` worded for
+  the reader: for anything else (a `junit.xml` included), a CTRF report without the
+  `rapidoc.flow` fields (another tool's), one whose `formatVersion` is newer than this reads, and
+  a HAR whose entries name no workflow (a browser's).
+- `findRecordedRun(report, workflowId, arazzoUrl)` [run-report.js]: the run of a workflow for the
+  shown document, or null. A run's file must have the shown document's file name (the last path
+  segment), and of several the path that ends most like it wins; a run that names no file matches
+  any document; without `arazzoUrl`, the first run of that id. So a report of another Arazzo file
+  with a workflow of the same id is not drawn on this one. No imports, and not exported from
+  `index.js`: only `<rapi-flow>` reads reports. The format it reads is the CLI's
   (`packages/rapidoc-cli/src/flow/ctrf.js`, `har.js`): change them together.
+- `coerceInput(schemaType, raw)` [inputs.js]: a workflow input given as text, as the value its
+  schema `type` asks for (the first of several types; `"integer | null"` as the graph's
+  `inputDetails` word it): a finite number, `true` / `false`, JSON for an object or array. Text
+  that is not a value of that type is returned as it is (never NaN), and so is a value that is not
+  a string. `<rapi-flow>`'s inputs form uses it, so a workflow gets the same inputs in the page as
+  from `rapidoc flow run --input key=value`. No imports.
+- `createSourceRegistry()`, `loadOpenApiSources(doc, location, registry, io, options)`,
+  `loadArazzoSources(doc, location, registry, io, options)`, `SourceLoadError`,
+  `MAX_ARAZZO_DEPTH` [sources.js]: loads what a document's source descriptions name, its OpenAPI
+  documents and its `type: arazzo` sources with theirs, as `buildMcpManifest`'s `arazzoSources`
+  takes them. The registry gives each OpenAPI document one name in a run (a document loaded
+  twice keeps its first name; a taken name gets the Arazzo source's as a prefix). Headless: the
+  caller injects `resolve`, `readSpec` and `readArazzo`, so `<rapi-flow>` (fetch) and
+  `rapidoc flow run` (files or addresses, through `@rapidoc/mcp`) name a run's sources the same
+  way. A source that cannot load is a `SourceLoadError` with a `kind` (`cycle`, `depth`,
+  `arazzo`, `openapi`) the caller words.
+- `parseWorkflowRef(ref)` [refs.js]: a step's `$sourceDescriptions.<name>.<workflowId>` as
+  `{ source, workflowId }`, or null for a workflow of the same document.
 
 ## Invariants
 
@@ -192,6 +219,8 @@ package) stays out of it.
 
 - `npm run test:unit` from the repo root; `tests/unit/arazzo-flow.test.js` covers parsing,
   validation, lookup, the graph and the SVG, using `sites/rapidoc/public/specs/petstore.arazzo.yaml`;
-  `tests/unit/flow-run-report.test.js` covers `readRunReport` and `findRecordedRun`.
+  `tests/unit/flow-run-report.test.js` covers `readRunReport` and `findRecordedRun`,
+  `tests/unit/arazzo-inputs.test.js` covers `coerceInput`; `tests/e2e/flow-recorded-run.test.js`
+  shows a report and a HAR in `<rapi-flow>`.
 - The docs page `/examples/arazzo-flow` shows `<rapi-flow>` tied to a `<rapi-doc>`.
 - After editing, `npm run lint` and `npm run format-fix`.

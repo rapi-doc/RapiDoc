@@ -3,10 +3,14 @@
  * (report.json, RapiDoc's fields under extra["rapidoc.flow"]) or the HAR file (run.har, with its
  * `_workflowId`, `_stepId`, `_attempt`, `_result` and `_checks` fields). Both give, per workflow
  * run, a log in the shape of a live run's (one entry per attempt) and each step's result; only the
- * report has the inputs, the outputs and the steps the run never reached. No DOM, no imports.
+ * report has the inputs, the outputs, the steps the run never reached and a log entry for a step
+ * that calls a workflow (the HAR, a list of requests, only says how such a step ended). No DOM, no
+ * imports.
  */
 
 const NS = "rapidoc.flow";
+/** The version of the fields under extra["rapidoc.flow"] this reads (the CLI's FLOW_FORMAT_VERSION). */
+const FORMAT_VERSION = 1;
 
 /** A step of a called workflow is named `callingStep › step`: its own steps are not this diagram's. */
 const SUB_STEP = " › ";
@@ -48,7 +52,8 @@ const SUB_STEP = " › ";
 /**
  * A report.json or run.har of `rapidoc flow run`, as text or parsed.
  * @returns {RunReport}
- * @throws {Error} when it is neither
+ * @throws {Error} worded for the reader, when it is neither, when another tool wrote it (a CTRF
+ *   report without RapiDoc's fields, a browser's HAR) or when a newer `rapidoc` did
  */
 export function readRunReport(input) {
   let data = input;
@@ -65,8 +70,10 @@ export function readRunReport(input) {
 }
 
 /**
- * The run of a workflow in a report: the one whose file is the shown Arazzo document when several
- * files have a workflow of that id (matched on the end of its path), else the first.
+ * The run of a workflow in a report, for the Arazzo document shown. A run's file must be that
+ * document: at least its file name (the last path segment) is the shown one's, and of several such
+ * runs the one whose path ends most like it. A run that names no file matches any document, after
+ * those; without a document to compare with, the first run of that id.
  * @param {RunReport} report
  * @param {string} workflowId
  * @param {string} [arazzoUrl] the document shown
@@ -74,19 +81,23 @@ export function readRunReport(input) {
  */
 export function findRecordedRun(report, workflowId, arazzoUrl = "") {
   const runs = (report?.runs || []).filter((r) => r.workflowId === workflowId);
-  if (runs.length < 2 || !arazzoUrl) return runs[0] || null;
-  const shown = pathSegments(arazzoUrl);
-  let best = runs[0];
+  const shown = arazzoUrl ? pathSegments(arazzoUrl) : [];
+  if (!shown.length) return runs[0] || null;
+  let best = null;
   let bestScore = -1;
   for (const run of runs) {
-    const file = pathSegments(run.file);
     let score = 0;
-    while (
-      score < file.length &&
-      score < shown.length &&
-      file[file.length - 1 - score] === shown[shown.length - 1 - score]
-    )
-      score++;
+    if (run.file) {
+      const file = pathSegments(run.file);
+      while (
+        score < file.length &&
+        score < shown.length &&
+        file[file.length - 1 - score] === shown[shown.length - 1 - score]
+      )
+        score++;
+      // another file's workflow of the same id
+      if (score < 1) continue;
+    }
     if (score > bestScore) [best, bestScore] = [run, score];
   }
   return best;
@@ -104,13 +115,24 @@ function pathSegments(location) {
 
 function fromCtrf(doc) {
   const results = doc.results;
-  const extra = results.extra?.[NS] || {};
+  const extra = results.extra?.[NS];
+  // Another tool's CTRF report has tests, not workflow runs: no attempts, requests or responses
+  if (!extra || typeof extra !== "object")
+    throw new Error(
+      `this CTRF report was not written by rapidoc flow run (it has no "${NS}" fields)`,
+    );
+  if (extra.formatVersion > FORMAT_VERSION)
+    throw new Error(
+      `this report was written by a newer rapidoc (format ${extra.formatVersion}, this one reads ${FORMAT_VERSION}): update rapidoc to show it`,
+    );
   const runs = results.tests.map((test) => {
     const steps = {};
     const log = [];
     for (const step of test.steps || []) {
+      // a step is known by its id
+      if (!step || typeof step.name !== "string" || !step.name) continue;
       const flow = step.extra?.[NS] || {};
-      const attempts = flow.attempts || [];
+      const attempts = Array.isArray(flow.attempts) ? flow.attempts : [];
       if (!step.name.includes(SUB_STEP))
         steps[step.name] = { status: step.status, attempts: attempts.length };
       for (const a of attempts) {
@@ -137,13 +159,23 @@ function fromCtrf(doc) {
       (x, y) => x.order[0] - y.order[0] || x.order[1] - y.order[1] || x.order[2] - y.order[2],
     );
     for (const entry of log) delete entry.order;
-    // A calling step is listed after its sub-steps, as a live run's log has it: it ends after them
-    for (let i = log.length - 1; i >= 0; i--) {
-      if (!log[i].workflow) continue;
-      const prefix = `${log[i].stepId}${SUB_STEP}`;
+    // A calling step is listed after its sub-steps, as a live run's log has it: it ends after them.
+    // Each attempt moves past its own sub-steps only: they end where the next entry of another
+    // step, or the calling step's next attempt, begins.
+    const moved = new Set();
+    for (let i = 0; i < log.length;) {
+      const entry = log[i];
+      const prefix = `${entry.stepId}${SUB_STEP}`;
       let end = i;
-      while (log[end + 1]?.stepId.startsWith(prefix)) end++;
-      if (end > i) log.splice(end, 0, ...log.splice(i, 1));
+      if (entry.workflow && !moved.has(entry))
+        while (log[end + 1]?.stepId.startsWith(prefix)) end++;
+      if (end === i) {
+        i++;
+        continue;
+      }
+      moved.add(entry);
+      // the entry now at i is its first sub-step, which may call a workflow itself: looked at next
+      log.splice(end, 0, ...log.splice(i, 1));
     }
     const testExtra = test.extra?.[NS] || {};
     return {
@@ -168,8 +200,13 @@ function fromCtrf(doc) {
 
 function fromHar(har) {
   const byPage = new Map();
+  // A browser's HAR has requests, but nothing says which step of which workflow sent them
+  if (har.log.entries.length && !har.log.entries.some((e) => e?._workflowId))
+    throw new Error(
+      "this HAR was not written by rapidoc flow run (its entries name no workflow or step)",
+    );
   for (const entry of har.log.entries) {
-    if (!entry._workflowId || !entry._stepId) continue;
+    if (!entry?._workflowId || typeof entry._stepId !== "string" || !entry._stepId) continue;
     const page = entry.pageref || entry._workflowId;
     if (!byPage.has(page)) byPage.set(page, []);
     byPage.get(page).push(entry);
@@ -177,14 +214,27 @@ function fromHar(har) {
   const runs = [...byPage].map(([page, entries]) => {
     const at = page.lastIndexOf("#");
     const steps = {};
-    const log = entries.map((entry) => {
+    // An attempt whose request got a 401 and was sent again with new credentials has two entries,
+    // one after the other with the same step and attempt: the last exchange is the attempt's
+    const exchanges = entries.filter((entry, i) => {
+      const next = entries[i + 1];
+      return !(
+        next &&
+        next._stepId === entry._stepId &&
+        (next._attempt || 1) === (entry._attempt || 1)
+      );
+    });
+    const log = exchanges.map((entry) => {
       const outcome = entry._result === "passed" ? "success" : "failure";
-      if (!entry._stepId.includes(SUB_STEP)) {
-        const attempts = (steps[entry._stepId]?.attempts || 0) + 1;
-        steps[entry._stepId] = {
-          status: entry._result === "passed" ? "passed" : "failed",
-          attempts,
-        };
+      const status = outcome === "success" ? "passed" : "failed";
+      const sub = entry._stepId.indexOf(SUB_STEP);
+      if (sub < 0) {
+        steps[entry._stepId] = { status, attempts: (steps[entry._stepId]?.attempts || 0) + 1 };
+      } else {
+        // A step that calls a workflow sends no request, so it has no entry of its own: it ended
+        // as the last attempt of the steps it ran did
+        const parent = entry._stepId.slice(0, sub);
+        steps[parent] = { status, attempts: 1 };
       }
       const failed = failedCheck(entry._checks);
       return {
@@ -220,7 +270,6 @@ function fromHar(har) {
       log,
     };
   });
-  const servers = har.log._servers || {};
   const start = Date.parse(har.log.pages?.[0]?.startedDateTime || "");
   return {
     format: "har",
@@ -228,7 +277,6 @@ function fromHar(har) {
     ...(Number.isFinite(start) && { start }),
     mocked: [],
     runs,
-    ...(Object.keys(servers).length && { servers }),
   };
 }
 

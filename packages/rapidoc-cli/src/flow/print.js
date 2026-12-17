@@ -1,9 +1,11 @@
 import { error, icon, info, warn } from "../lib/output.js";
+import { clipBody, failedCheck, groupSteps, seconds } from "./model.js";
 
 /*
  * The terminal side of `flow run`: one line per step as it finishes, the reason a workflow failed, and
  * a summary. Results go to stdout (hidden by --quiet); failures and errors to stderr, so --quiet still
- * shows them. Everything printed has been masked by run.js.
+ * shows them. The steps and workflows come from run.js as they finish, the summary from model.js;
+ * everything printed has been masked by run.js.
  */
 
 const BODY_LIMIT = 600;
@@ -21,13 +23,7 @@ const where = (step) => {
   return step.operation?.path || step.operation?.url || "";
 };
 
-const body = (value) => {
-  if (value === undefined || value === null || value === "") return "";
-  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
-  return text.length > BODY_LIMIT
-    ? `${text.slice(0, BODY_LIMIT)}… (${text.length} characters)`
-    : text;
-};
+const body = (value) => clipBody(value, BODY_LIMIT);
 
 const indent = (text, by) =>
   text
@@ -89,7 +85,7 @@ export function createPrinter({ verbose = false } = {}) {
           );
       }
       if (step.result === "failed") {
-        const why = step.checks.find((c) => !c.passed)?.message;
+        const why = failedCheck(step)?.message;
         if (why) info(`         ${why}`);
       }
       // Checks set to warn: reported, the step still passes
@@ -100,8 +96,10 @@ export function createPrinter({ verbose = false } = {}) {
     workflowEnd(entry, file) {
       header(file);
       if (entry.result === "passed") {
+        // Steps, not attempts: one that was retried counts once
+        const steps = groupSteps(entry.steps).length;
         info(
-          `   ${icon("✅")}${entry.workflowId} passed  ${plural(entry.steps.length, "step")}  ${entry.durationMs} ms`,
+          `   ${icon("✅")}${entry.workflowId} passed  ${plural(steps, "step")}  ${entry.durationMs} ms`,
         );
         return;
       }
@@ -121,8 +119,7 @@ export function createPrinter({ verbose = false } = {}) {
         );
       }
     },
-    summary(report) {
-      const { totals } = report;
+    summary({ report, totals, durationMs }) {
       const parts = [
         `${totals.passed} passed`,
         totals.failed && `${totals.failed} failed`,
@@ -142,9 +139,8 @@ export function createPrinter({ verbose = false } = {}) {
               );
         }
       }
-      info(
-        `\nWorkflows: ${parts.join(", ")} (${totals.workflows} run, ${(report.durationMs / 1000).toFixed(1)} s)`,
-      );
+      // "run": the workflows that started; skipped ones and those that could not start are left out
+      info(`\nWorkflows: ${parts.join(", ")} (${totals.ran} run, ${seconds(durationMs, 1)} s)`);
     },
   };
 }

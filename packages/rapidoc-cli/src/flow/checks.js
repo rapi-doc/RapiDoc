@@ -44,34 +44,48 @@ function typeMatches(pattern, actual) {
 const hasBody = (body) => body !== undefined && body !== null && body !== "";
 const isJsonType = (type) => type === "" || /[/+]json$/.test(type);
 
+/** Where a schema applies on top of the one around it: its fields count for that one. */
+const BRANCHES = ["allOf", "anyOf", "oneOf"];
+const CONDITIONS = ["not", "if", "then", "else"];
+
 /**
  * Brings a document's schemas to JSON Schema 2020-12, in place on a copy: `nullable` (3.0) and
- * `x-nullable` (Swagger) to a "null" type, boolean `exclusiveMinimum`/`exclusiveMaximum` to numbers,
- * and, unless additional properties are allowed, `unevaluatedProperties: false` on object schemas
- * that aren't themselves a branch of an `allOf` (the schema that combines them gets it instead, so
- * the fields of every branch count).
+ * `x-nullable` (Swagger) to a "null" type, boolean `exclusiveMinimum`/`exclusiveMaximum` to numbers.
+ *
+ * Unless additional properties are allowed, an object schema that describes properties rejects
+ * fields it doesn't describe: `unevaluatedProperties: false` goes where a schema is used for a value
+ * (the response body, a property, an array's items), beside its `$ref` when it has one, and never on
+ * a branch of allOf / anyOf / oneOf / if or on the schema a `$ref` points to. So the fields of every
+ * branch count, and a schema closed as a response body can still be a branch of another.
  */
 function prepareDocument(doc, { allowAdditionalProperties, legacy }) {
   const copy = structuredClone(doc);
-  const allOfBranches = new Set();
-  const visitAllOf = (node, seen) => {
-    if (!node || typeof node !== "object" || seen.has(node)) return;
-    seen.add(node);
-    if (Array.isArray(node.allOf))
-      for (const branch of node.allOf) allOfBranches.add(follow(copy, branch, "").node);
-    for (const value of Object.values(node)) visitAllOf(value, seen);
+
+  /** Whether a schema, its `$ref` followed, describes properties, itself or in a branch. */
+  const describes = (node, seen = new Set()) => {
+    const target = follow(copy, node, "").node;
+    if (!target || typeof target !== "object" || seen.has(target)) return false;
+    seen.add(target);
+    if (target.properties || target.patternProperties) return true;
+    return [...BRANCHES.flatMap((key) => target[key] || []), target.then, target.else].some(
+      (branch) => describes(branch, seen),
+    );
   };
-  visitAllOf(copy, new Set());
 
   const done = new Set();
-  const schema = (node) => {
+  /** @param {boolean} used whether the schema is used for a value (see above) */
+  const schema = (node, used = true) => {
     if (!node || typeof node !== "object" || Array.isArray(node)) return;
-    if (typeof node.$ref === "string") {
-      schema(follow(copy, node, "").node);
-      if (!legacy) return;
-    }
+    const open =
+      node.additionalProperties !== undefined || node.unevaluatedProperties !== undefined;
+    if (used && !allowAdditionalProperties && !open && describes(node))
+      node.unevaluatedProperties = false;
     if (done.has(node)) return;
     done.add(node);
+    if (typeof node.$ref === "string") {
+      schema(follow(copy, node, "").node, false);
+      if (!legacy) return;
+    }
     if (legacy) {
       if (node.nullable === true || node["x-nullable"] === true) {
         if (typeof node.type === "string") node.type = [node.type, "null"];
@@ -87,26 +101,22 @@ function prepareDocument(doc, { allowAdditionalProperties, legacy }) {
         } else if (node[flag] === false) delete node[flag];
       }
     }
-    const open =
-      node.additionalProperties !== undefined || node.unevaluatedProperties !== undefined;
-    if (
-      !allowAdditionalProperties &&
-      !open &&
-      !allOfBranches.has(node) &&
-      (node.properties || node.allOf)
-    )
-      node.unevaluatedProperties = false;
-    for (const key of ["properties", "patternProperties", "$defs", "definitions"])
+    for (const key of ["properties", "patternProperties"])
       for (const sub of Object.values(node[key] || {})) schema(sub);
-    for (const key of ["allOf", "anyOf", "oneOf", "prefixItems"])
-      for (const sub of Array.isArray(node[key]) ? node[key] : []) schema(sub);
-    for (const key of ["items", "additionalProperties", "not", "if", "then", "else", "contains"])
+    for (const key of ["$defs", "definitions"])
+      for (const sub of Object.values(node[key] || {})) schema(sub, false);
+    for (const sub of Array.isArray(node.prefixItems) ? node.prefixItems : []) schema(sub);
+    for (const key of BRANCHES)
+      for (const sub of Array.isArray(node[key]) ? node[key] : []) schema(sub, false);
+    for (const key of ["items", "additionalProperties", "contains"])
       if (node[key] && typeof node[key] === "object") schema(node[key]);
+    for (const key of CONDITIONS)
+      if (node[key] && typeof node[key] === "object") schema(node[key], false);
   };
   return { copy, schema };
 }
 
-/** The value at a JSON pointer of the body, or undefined. */
+/** The value at a JSON pointer of the body (an Ajv instancePath), or undefined. */
 function valueAt(body, pointer) {
   let node = body;
   for (const key of pointer.split("/").slice(1)) {
@@ -207,8 +217,9 @@ export function createResponseChecker({
     let validate;
     try {
       validate = state.ajv.compile({ $ref: `openapi#${ref}` });
-    } catch {
-      validate = null;
+    } catch (err) {
+      // A schema that can't be read (a $ref to nothing, a bad pattern): said, not passed over
+      validate = { error: err.message };
     }
     validators.set(key, validate);
     return validate;
@@ -293,7 +304,17 @@ export function createResponseChecker({
     // Only JSON bodies are checked against the schema
     if (!isJsonType(actual)) return results;
     const validate = validatorFor(operation.source, schemaPointer);
-    if (!validate) return results;
+    if (validate.error) {
+      const sev = level("SCHEMA_CHECK");
+      if (sev !== "off")
+        results.push({
+          check: "SCHEMA_CHECK",
+          passed: false,
+          severity: "warn",
+          message: `the schema ${name} documents for HTTP ${status} can't be read, so the body was not checked: ${validate.error}`,
+        });
+      return results;
+    }
     const valid = validate(response.body);
     report(
       "SCHEMA_CHECK",

@@ -2,17 +2,20 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadPortal } from "../lib/engines.js";
 import { UsageError } from "../lib/errors.js";
-import { info } from "../lib/output.js";
+import { error, info } from "../lib/output.js";
 import { hasPortalConfig } from "./mock.js";
 
 /*
  * rapidoc flow run [arazzo files]: runs Arazzo workflows against an API, as tests in CI. The runner is
  * @rapidoc/mcp's workflow runtime (the one behind <rapi-flow>'s run panel); src/flow/ loads the files
- * (load.js), reads options and their RAPIDOC_FLOW_* variables (options.js), runs and builds the report
- * (run.js), masks secrets (mask.js), prints (print.js) and writes the outputs: the JSON report, JUnit
- * XML (junit.js), the HAR file (har.js) and, in GitHub Actions, annotations and a step summary
- * (github.js). --mock runs against @rapidoc/mock (mock.js); --from-report runs a report's workflows
- * again (replay.js).
+ * (load.js), reads options and their RAPIDOC_FLOW_* variables (options.js), fills in what a step
+ * leaves out (fill.js, --fill-requests), runs and builds the run model (run.js) with the response
+ * checks (checks.js) and the operations called (coverage.js, --coverage), masks secrets (mask.js)
+ * and prints (print.js). model.js then summarizes the run model once (steps, the check that failed
+ * each, totals) for the outputs: the CTRF JSON report (ctrf.js), the page built from it (html.js),
+ * JUnit XML (junit.js), the HAR file (har.js) and, in GitHub Actions, annotations and a step
+ * summary (github.js). --mock runs against @rapidoc/mock (mock.js); --from-report runs a report's
+ * workflows again (replay.js).
  *
  * Exit codes: 0 every workflow passed, 1 a workflow failed, 2 a wrong command line, 3 something could
  * not run (a file or spec that can't be read, a workflow the runtime can't run, a missing input or
@@ -217,7 +220,7 @@ export default {
     }
     const { readRunOptions } = await import("../flow/options.js");
     const options = readRunOptions(values);
-    const { loadTarget } = await import("../flow/load.js");
+    const { createRunSources, loadTarget } = await import("../flow/load.js");
     const { runFlows } = await import("../flow/run.js");
     const { createPrinter } = await import("../flow/print.js");
 
@@ -225,56 +228,70 @@ export default {
     if (options.fromReport) {
       if (files.length)
         throw new UsageError("Give Arazzo files or --from-report, not both", { command: "flow" });
-      const { readReport, withRecorded } = await import("../flow/replay.js");
+      const { readReport } = await import("../flow/replay.js");
       const replay = readReport(options.fromReport);
       // --workflow picks among them; --skip leaves some out
       if (!options.workflows.length)
         options.workflows = replay.workflows.filter((id) => !options.skip.includes(id));
       options.skip = [];
       options.recordedInputs = replay.inputs;
-      options.withRecorded = withRecorded;
+      options.recordedWorkflows = new Set(replay.workflows);
       where = await replayTargets(replay.files);
     } else where = await targetsFor(files);
     const targets = [];
+    // One list of OpenAPI sources for the run: a name means one document in every output
+    const sources = await createRunSources();
     for (const { location, sourceFiles } of where)
-      targets.push(await loadTarget(location, sourceFiles));
+      targets.push(await loadTarget(location, sourceFiles, sources));
 
     const printer = createPrinter({ verbose: options.verbose });
     const { report, har } = await runFlows(targets, options, printer);
-    printer.summary(report);
+    const { summarize } = await import("../flow/model.js");
+    const summary = summarize(report);
+    printer.summary(summary);
+
+    // Before the files are written: an output that can't be written must not hide how the run went
+    if (report.result === "error") process.exitCode = EXIT_COULD_NOT_RUN;
+    else if (report.result === "failed") process.exitCode = EXIT_FAILED;
 
     const { toJunit } = await import("../flow/junit.js");
     const { writeGithub } = await import("../flow/github.js");
+    const { outputs } = options;
+    // Each output on its own: one that can't be written is reported, and the others still are
     const write = (location, label, text) => {
       if (!location) return;
       const file = path.resolve(location);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, text, "utf8");
-      info(`${label}: ${path.relative(process.cwd(), file)}`);
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, typeof text === "function" ? text() : text, "utf8");
+        info(`${label}: ${path.relative(process.cwd(), file)}`);
+      } catch (err) {
+        error(`${label} not written to ${location}: ${err.message}`);
+        process.exitCode ||= EXIT_FAILED;
+      }
     };
-    if (options.outputs.json || options.outputs.html) {
+    if (outputs.json || outputs.html) {
       const { toCtrf } = await import("../flow/ctrf.js");
-      // The HAR file as the report names it: relative to the report, as CTRF attachments are
+      // The HAR file as the report names it: relative to the report (the page, when only the page
+      // is written), as CTRF attachments are
       const harPath =
-        options.outputs.har &&
+        outputs.har &&
         path
           .relative(
-            path.dirname(path.resolve(options.outputs.json)),
-            path.resolve(options.outputs.har),
+            path.dirname(path.resolve(outputs.json || outputs.html)),
+            path.resolve(outputs.har),
           )
           .split(path.sep)
           .join("/");
-      const ctrf = toCtrf(report, { harPath });
-      write(options.outputs.json, "Report", `${JSON.stringify(ctrf, null, 2)}\n`);
-      if (options.outputs.html) {
+      const ctrf = toCtrf(summary, { harPath });
+      write(outputs.json, "Report", `${JSON.stringify(ctrf, null, 2)}\n`);
+      if (outputs.html) {
         const { toHtml, readFlowBundle } = await import("../flow/html.js");
-        write(options.outputs.html, "HTML", toHtml(ctrf, targets, readFlowBundle()));
+        write(outputs.html, "HTML", () => toHtml(ctrf, targets, readFlowBundle()));
       }
     }
-    write(options.outputs.junit, "JUnit", toJunit(report));
-    write(options.outputs.har, "HAR", `${JSON.stringify(har, null, 2)}\n`);
-    writeGithub(report);
-    if (report.result === "error") process.exitCode = EXIT_COULD_NOT_RUN;
-    else if (report.result === "failed") process.exitCode = EXIT_FAILED;
+    write(outputs.junit, "JUnit", toJunit(summary));
+    write(outputs.har, "HAR", `${JSON.stringify(har, null, 2)}\n`);
+    writeGithub(summary);
   },
 };

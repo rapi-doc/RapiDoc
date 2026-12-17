@@ -1,4 +1,5 @@
 import path from "node:path";
+import { coerceInput } from "@rapidoc/mcp";
 import { UsageError } from "../lib/errors.js";
 import { closest } from "../lib/suggest.js";
 
@@ -45,7 +46,10 @@ function splitList(text) {
     .filter(Boolean);
 }
 
-function positiveInt(values, name, env, fallback) {
+/** The longest a timer waits (2^31 - 1 ms, about 24 days): a longer one fires at once. */
+const MAX_TIMEOUT = 2_147_483_647;
+
+function positiveInt(values, name, env, fallback, max = Number.MAX_SAFE_INTEGER) {
   const value = fromEnv(values, name, env);
   if (value === undefined) return fallback;
   const number = Number(value);
@@ -53,6 +57,8 @@ function positiveInt(values, name, env, fallback) {
     throw new UsageError(`--${name} needs a whole number above 0, got "${value}"`, {
       command: COMMAND,
     });
+  if (number > max)
+    throw new UsageError(`--${name} can be ${max} at most, got "${value}"`, { command: COMMAND });
   return number;
 }
 
@@ -166,7 +172,8 @@ export function parseServers(entries) {
 
 /**
  * A workflow's inputs: the given values that it declares, converted to the types of its inputs
- * schema (a key=value value is a string: "3" for an integer input becomes 3).
+ * schema (a key=value value is a string: "3" for an integer input becomes 3), as <rapi-flow>'s
+ * form converts them (@rapidoc/mcp's coerceInput).
  */
 export function coerceInputs(schema, inputs) {
   const properties = schema?.properties || {};
@@ -177,27 +184,16 @@ export function coerceInputs(schema, inputs) {
       result[name] = raw;
       continue;
     }
-    const type = [properties[name]?.type].flat()[0];
-    if (type === "integer" || type === "number") {
-      const number = Number(raw);
-      result[name] = raw.trim() !== "" && Number.isFinite(number) ? number : raw;
-    } else if (type === "boolean") {
-      result[name] = raw === "true" ? true : raw === "false" ? false : raw;
-    } else if (type === "object" || type === "array") {
-      try {
-        result[name] = JSON.parse(raw);
-      } catch {
-        result[name] = raw;
-      }
-    } else result[name] = raw;
+    result[name] = coerceInput(properties[name]?.type, raw);
   }
   return result;
 }
 
 /**
- * Where each output file goes: --output-dir puts report.json, junit.xml and run.har in one folder;
- * --json-output, --junit-output and --har-output give one file a path of its own (and win).
- * @returns {{ json?: string, junit?: string, har?: string }}
+ * Where each output file goes: --output-dir puts report.json, junit.xml, run.har and report.html in
+ * one folder; --json-output, --junit-output, --har-output and --html-output give one file a path of
+ * its own (and win).
+ * @returns {{ json?: string, junit?: string, har?: string, html?: string }}
  */
 function outputPaths(values, env) {
   const dir = fromEnv(values, "output-dir", env);
@@ -213,8 +209,10 @@ function outputPaths(values, env) {
 
 /** Everything `flow run` needs from its options and the environment, checked. */
 export function readRunOptions(values, env = process.env) {
-  const workflows = list(values, "workflow", env);
-  const skip = list(values, "skip", env);
+  // An option given wins over the other one's variable: -w with RAPIDOC_FLOW_SKIP set runs -w
+  const given = (name) => values[name] !== undefined && [values[name]].flat().length > 0;
+  const workflows = given("skip") && !given("workflow") ? [] : list(values, "workflow", env);
+  const skip = given("workflow") && !given("skip") ? [] : list(values, "skip", env);
   if (workflows.length && skip.length)
     throw new UsageError("--workflow and --skip can't be used together", { command: COMMAND });
   return {
@@ -223,8 +221,8 @@ export function readRunOptions(values, env = process.env) {
     inputs: parseInputs(list(values, "input", env)),
     servers: parseServers(list(values, "server", env)),
     maxSteps: positiveInt(values, "max-steps", env, 2000),
-    requestTimeout: positiveInt(values, "request-timeout", env, 40_000),
-    runTimeout: positiveInt(values, "run-timeout", env, 3_600_000),
+    requestTimeout: positiveInt(values, "request-timeout", env, 40_000, MAX_TIMEOUT),
+    runTimeout: positiveInt(values, "run-timeout", env, 3_600_000, MAX_TIMEOUT),
     outputs: outputPaths(values, env),
     hooks: fromEnv(values, "hooks", env),
     severity: parseSeverity(fromEnv(values, "severity", env)),
@@ -238,8 +236,11 @@ export function readRunOptions(values, env = process.env) {
       clientKey: fromEnv(values, "client-key", env),
       caCert: fromEnv(values, "ca-cert", env),
     },
-    verbose: Boolean(values.verbose),
-    maskSecrets: values["secrets-masking"] !== false,
+    verbose: flag(values, "verbose", env),
+    // On unless --no-secrets-masking, or the variable says false / 0 / no
+    maskSecrets:
+      values["secrets-masking"] !== false &&
+      !/^(0|false|no)$/i.test(String(env.RAPIDOC_FLOW_SECRETS_MASKING ?? "").trim()),
   };
 }
 

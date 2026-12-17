@@ -46,6 +46,15 @@ export {
 } from "../../rapidoc/src/utils/arazzo/parse.js";
 export { indexOperations, indexResolvedSpec } from "../../rapidoc/src/utils/arazzo/operations.js";
 export {
+  MAX_ARAZZO_DEPTH,
+  SourceLoadError,
+  createSourceRegistry,
+  loadArazzoSources,
+  loadOpenApiSources,
+} from "../../rapidoc/src/utils/arazzo/sources.js";
+export { coerceInput } from "../../rapidoc/src/utils/arazzo/inputs.js";
+export { pickStatusCode } from "../../rapidoc/src/utils/status-codes.js";
+export {
   createMcpWorkflowRuntime as createMcpRuntime,
   runWorkflow,
   evaluateExpression,

@@ -54,12 +54,18 @@ export function createHarPlayback(har) {
 
   const recorded = [];
   let unanswered = 0;
+  let unplayable = 0;
   let truncated = 0;
   const sources = new Set();
   for (const [index, entry] of entries.entries()) {
     const status = entry?.response?.status;
     if (!status) {
       unanswered++;
+      continue;
+    }
+    // A status a Response can't have: a 101 (a WebSocket upgrade) in a browser's HAR, say
+    if (!Number.isInteger(status) || status < 200 || status > 599) {
+      unplayable++;
       continue;
     }
     let url;
@@ -92,6 +98,10 @@ export function createHarPlayback(har) {
   if (unanswered)
     notes.push(
       `${unanswered} request(s) got no response when recorded (a timeout or a refused connection) and are not played back`,
+    );
+  if (unplayable)
+    notes.push(
+      `${unplayable} response(s) have a status that can't be played back (1xx, a protocol upgrade) and are left out`,
     );
   if (truncated)
     notes.push(

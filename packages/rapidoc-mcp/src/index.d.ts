@@ -141,6 +141,19 @@ export interface McpProblem {
   level: "error" | "warning";
   path: string;
   message: string;
+  /** A workflow that is left out: its id, and each reason on its own. */
+  workflowId?: string;
+  reasons?: string[];
+}
+
+/** An Arazzo source description, loaded (see `loadArazzoSources`). */
+export interface LoadedArazzoSource {
+  arazzo: object;
+  /** Where the document is: a path or an address. */
+  location: string;
+  /** Its name for each of its OpenAPI sources → that source's name in the manifest. */
+  sourceNames: Record<string, string>;
+  arazzoSources: Record<string, LoadedArazzoSource>;
 }
 
 export interface BuildManifestOptions {
@@ -148,6 +161,16 @@ export interface BuildManifestOptions {
   arazzo?: object | string;
   /** The other OpenAPI documents those workflows use, by Arazzo source description name. */
   sources?: Record<string, object>;
+  /**
+   * The document's `type: arazzo` sources, loaded, by name: the workflows its steps call with
+   * `$sourceDescriptions.<name>.<workflowId>`. Their OpenAPI documents go in `sources`.
+   */
+  arazzoSources?: Record<string, LoadedArazzoSource>;
+  /**
+   * The Arazzo document's own name for each of its OpenAPI sources → its key in `sources`, when
+   * a caller keeps them under other names (several files sharing one list of sources).
+   */
+  sourceNames?: Record<string, string>;
   /** Receives one entry per workflow the runtime cannot run, which is left out. */
   onProblem?: (problem: McpProblem) => void;
   /** The MCP server's name; defaults to the API title. */
@@ -293,7 +316,8 @@ export interface McpBeforeRequestContext {
   request: BuiltRequest;
 }
 
-export interface McpAfterResponseContext extends McpBeforeRequestContext {
+export interface McpAfterResponseContext extends Omit<McpBeforeRequestContext, "request"> {
+  /** As the step gave it: `body` is not serialized. */
   request: { url: string; method: string; headers: Record<string, string>; body?: unknown };
   response: { status: number; headers: Record<string, string>; body: unknown };
   outcome: "success" | "failure";
@@ -308,16 +332,42 @@ export interface McpStepEvent {
   stepId: string;
   attempt: number;
   outcome: "success" | "failure";
+  /** Absent for a step that calls a workflow, and for a request that was not sent. */
   request?: { url: string; method: string; headers: Record<string, string>; body?: unknown };
   response?: { status: number; headers: Record<string, string>; body: unknown };
   outputs?: Record<string, unknown>;
   failedCriterion?: string;
+  /** What failed the step, when it failed. */
+  failedBy?: McpFailedBy;
+  /** What a failed criterion found: "HTTP 503", "'placed'". */
+  got?: string;
   action: { type: string; name: string; stepId?: string } | null;
   checks: McpCheck[];
   /** A step that calls another workflow: that workflow's id. */
   workflow?: string;
   /** A step of a workflow that a step called. */
   calledFrom?: { workflowId: string; stepId: string };
+}
+
+/**
+ * What failed a step: the request (not sent, or no response), a success criterion, a
+ * checkResponse check, a hook that stopped the workflow, the workflow it called, or a
+ * `$workflows` value of a workflow that has not run.
+ */
+export type McpFailedBy = "request" | "criteria" | "check" | "hook" | "workflow" | "reference";
+
+/** Why a workflow run failed, as data. */
+export interface McpWorkflowFailure {
+  kind: "not-found" | "depth" | "missing-inputs" | "stopped" | "step-limit" | "step";
+  /** kind "step" and "stopped": the step it failed at, or was stopped before. */
+  stepId?: string;
+  /** kind "step": the reason, as in the result's text after "failed at step <id>: ". */
+  reason?: string;
+  failedBy?: McpFailedBy;
+  /** kind "missing-inputs" */
+  missingInputs?: string[];
+  /** A hook, the step limit or the signal stopped it: no failure action ran. */
+  halted?: boolean;
 }
 
 export interface McpContent {
@@ -329,6 +379,11 @@ export interface McpToolResult {
   content: McpContent[];
   structuredContent?: Record<string, unknown>;
   isError?: boolean;
+  /**
+   * On a failed workflow run, in the same process only: the property is not enumerable, so it is
+   * not part of the result a server sends.
+   */
+  readonly failure?: McpWorkflowFailure;
 }
 
 export interface McpResourceResult {
@@ -348,6 +403,17 @@ export interface McpRuntime {
   execute(
     operation: McpOperation,
     args: Record<string, unknown>,
+    extra?: {
+      headers?: Record<string, string>;
+      /** A workflow step's `x-security`, its values filled in. */
+      security?: { scheme: object; values: Record<string, unknown> }[];
+      /** An `x-operation` URL, filled in. */
+      url?: string;
+      /** Sees the request as it will be sent; returning false keeps it from being sent. */
+      beforeSend?: (request: BuiltRequest) => unknown;
+      /** Credentials by scheme id, over the runtime's own. */
+      credentials?: Record<string, McpCredential>;
+    },
   ): Promise<
     | {
         request: BuiltRequest;
@@ -356,7 +422,7 @@ export interface McpRuntime {
         text: string;
         data: unknown;
       }
-    | { request?: BuiltRequest; error: McpToolResult }
+    | { request?: BuiltRequest; error: McpToolResult; missingPathParams?: string[] }
   >;
   readResource(uri: string): Promise<McpResourceResult>;
 }
@@ -375,6 +441,76 @@ export function runWorkflow(
   args: Record<string, unknown>,
   hooks?: McpRunHooks,
 ): Promise<McpToolResult>;
+
+/** Arazzo documents can load each other this deep. */
+export const MAX_ARAZZO_DEPTH: number;
+
+/** The OpenAPI documents of a run, each under one name (see `createSourceRegistry`). */
+export interface SourceRegistry {
+  sources: { name: string; location: string; spec: object }[];
+  has(location: string): boolean;
+  nameOf(location: string): string | undefined;
+  /** Keeps a name for a source the caller loads itself. */
+  reserve(name: string, location?: string): void;
+  /** Adds a document; under a taken name it becomes `<prefix>_<name>` (then `_2`, `_3`). */
+  add(name: string, location: string, spec: object, prefix?: string): string;
+}
+export function createSourceRegistry(): SourceRegistry;
+
+/** How the source loaders read: the caller's files or fetch. */
+export interface SourceIo {
+  resolve(url: string, base: string): string;
+  readSpec(location: string, description: object): Promise<object>;
+  readArazzo?(location: string, description: object): Promise<object>;
+}
+
+/** Why a source could not be loaded; `cause` is the read error of "arazzo" and "openapi". */
+export class SourceLoadError extends Error {
+  kind: "cycle" | "depth" | "arazzo" | "openapi";
+  description: { name: string; url?: string; type?: string };
+  location?: string;
+  /** kind "cycle": the document that names it. */
+  from?: string;
+  cause?: Error;
+}
+
+/** Loads an Arazzo document's OpenAPI sources into the registry; their names in the run. */
+export function loadOpenApiSources(
+  doc: object,
+  location: string,
+  registry: SourceRegistry,
+  io: SourceIo,
+  options?: { prefix?: string; overrides?: Record<string, string> },
+): Promise<Record<string, string>>;
+
+/**
+ * Loads an Arazzo document's `type: arazzo` sources, with their OpenAPI sources and their own
+ * Arazzo sources: what `buildMcpManifest`'s `arazzoSources` takes. With `onError`, a source that
+ * can't load is passed to it and left out; without, the SourceLoadError is thrown.
+ */
+export function loadArazzoSources(
+  doc: object,
+  location: string,
+  registry: SourceRegistry,
+  io: Required<SourceIo>,
+  options?: { chain?: string[]; prefix?: string; onError?: (err: SourceLoadError) => void },
+): Promise<Record<string, LoadedArazzoSource>>;
+
+/**
+ * A workflow input given as text, as the value its schema `type` asks for: a number, `true` or
+ * `false`, parsed JSON for an object or array. Text that is no value of that type stays text.
+ */
+export function coerceInput(schemaType: string | string[] | undefined, raw: unknown): unknown;
+
+/**
+ * The status code for one call of a step's `x-mock-server-status-code` ("503,200", "random:…",
+ * "first:…"): `index` counts the calls so far, 0 for the first. "" when there are none.
+ */
+export function pickStatusCode(
+  spec: string | number | Array<string | number>,
+  index: number,
+  defaultStrategy?: string,
+): string;
 
 /** The text of workflow-runtime.js, for a project writer of your own. */
 export const WORKFLOW_RUNTIME_SOURCE: string;
