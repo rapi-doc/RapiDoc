@@ -33,11 +33,11 @@
         "status": "failed",
         "duration": 90,
         "filePath": "shop.arazzo.yaml",
-        "message": "at step read: HTTP 404",
+        "message": "at step read: expected a 2xx status (the step has no success criteria), got HTTP 404",
         "steps": [
           { "name": "read", "status": "failed", "extra": { "rapidoc.flow": { "attempts": [
             { "attempt": 1, "result": "failed", "startedAt": "2025-12-16T16:00:00.700Z", "durationMs": 90, "status": 404,
-              "checks": [{ "check": "SUCCESS_CRITERIA_CHECK", "passed": false, "severity": "error", "message": "$statusCode is 2xx" }],
+              "checks": [{ "check": "SUCCESS_CRITERIA_CHECK", "passed": false, "severity": "error", "message": "expected a 2xx status (the step has no success criteria), got HTTP 404" }],
               "request": { "method": "GET", "url": "http://127.0.0.1:9/shop/items/404" },
               "response": { "status": 404, "body": { "error": "gone" } } }
           ] } } },

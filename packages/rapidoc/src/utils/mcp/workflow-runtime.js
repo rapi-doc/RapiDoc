@@ -516,6 +516,32 @@ export function describeFound(criterion, ctx) {
   }
 }
 
+/**
+ * "Missing path parameter {petId}" from the runtime, traced to the step: "path parameter petId has
+ * no value: the step sets it from $inputs.petId, which was not given". Other text is kept.
+ */
+function missingParameters(text, step, ctx) {
+  const m = /^Missing path parameter (.+)$/.exec(text);
+  if (!m) return text;
+  return m[1]
+    .split(", ")
+    .map((raw) => {
+      const name = raw.replace(/^\{|\}$/g, "");
+      const p = (step.parameters || []).find((x) => x.name === name && x.in !== "query");
+      const head = `path parameter ${name} has no value`;
+      if (!p) return `${head}: the step does not set it`;
+      if (typeof p.value !== "string" || !p.value.startsWith("$")) return head;
+      const input = /^\$inputs\.([^.#\s]+)$/.exec(p.value);
+      if (input && ctx.inputs?.[input[1]] === undefined)
+        return `${head}: the step sets it from ${p.value}, which was not given`;
+      const output = /^\$steps\.([^.]+)\.outputs\./.exec(p.value);
+      if (output)
+        return `${head}: the step sets it from ${p.value}, which step ${output[1]} did not give`;
+      return `${head}: the step sets it from ${p.value}, which has no value`;
+    })
+    .join("; ");
+}
+
 /** A failed criterion as a sentence: "expected <condition>, got <found>", or the criterion alone. */
 export function describeFailure(failedCriterion, got) {
   return got ? `expected ${failedCriterion}, got ${got}` : failedCriterion;
@@ -693,7 +719,8 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
     if (value !== undefined) inputs[name] = value;
   }
   const required = (workflow.inputs?.required || []).filter((name) => inputs[name] === undefined);
-  if (required.length) return errorResult(`Missing input ${required.join(", ")}`);
+  if (required.length)
+    return errorResult(`missing input${required.length > 1 ? "s" : ""} ${required.join(", ")}`);
 
   const steps = workflow.steps;
   const indexOf = (stepId) => steps.findIndex((s) => s.stepId === stepId);
@@ -784,7 +811,12 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
       });
       stepCtx = { ...ctx, outputs: called.isError ? undefined : called.structuredContent };
       if (called.isError) {
-        failedCriterion = `workflow ${step.workflow} failed: ${called.content[0].text.split("\n")[0]}`;
+        // "Workflow child failed at step getPet: …" → "called workflow child failed at step getPet: …"
+        const text = called.content[0].text.split("\n")[0];
+        const prefix = `Workflow ${step.workflow} failed `;
+        failedCriterion = text.startsWith(prefix)
+          ? `called workflow ${step.workflow} failed ${text.slice(prefix.length)}`
+          : `called workflow ${step.workflow} could not run: ${text}`;
       }
     } else {
       const headers = hooks.requestHeaders?.({ ...event, operation: step.operation });
@@ -853,10 +885,12 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
           body: sent.data === undefined ? sent.text : sent.data,
         },
       };
-      failedCriterion = halt || (sent?.error ? sent.error.content[0].text : "");
+      failedCriterion =
+        halt || (sent?.error ? missingParameters(sent.error.content[0].text, step, ctx) : "");
       // Without criteria of its own, a step succeeds on a 2xx response
       if (!failedCriterion && !(step.successCriteria || []).length && !sent.response.ok) {
-        failedCriterion = `HTTP ${sent.response.status}`;
+        failedCriterion = "a 2xx status (the step has no success criteria)";
+        got = `HTTP ${sent.response.status}`;
       }
     }
     if (!failedCriterion) {

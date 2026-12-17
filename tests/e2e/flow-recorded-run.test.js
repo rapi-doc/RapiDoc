@@ -37,6 +37,8 @@ function readFlow() {
     runTarget: t(root.querySelector('[part~="run-target"]')),
     listHeading: t(root.querySelector(".flow-list-heading")),
     runLivePrimary: !!root.querySelector('[part~="run-live"].btn-primary'),
+    runError: t(root.querySelector(".run-error")),
+    checkFailed: [...root.querySelectorAll(".run-trace code")].map((c) => t(c)),
   };
 }
 
@@ -181,6 +183,11 @@ describe("E2E: <rapi-flow> recorded runs", () => {
     assert.equal(flow.steps.read, "rf-failed");
     assert.equal(flow.steps.pay, "rf-skipped");
     assert.deepEqual(flow.log, ["1. read GET http://127.0.0.1:9/shop/items/404 HTTP 404 90 ms ✗"]);
+    // the step's entry says why; the run's error, the same words, isn't repeated under the log
+    assert.deepEqual(flow.checkFailed, [
+      "expected a 2xx status (the step has no success criteria), got HTTP 404",
+    ]);
+    assert.equal(flow.runError, "");
   });
 
   it("falls back to the dropdown where the element is narrow", async () => {

@@ -572,7 +572,7 @@ test("rapidoc flow run: Respect parity", async (t) => {
       assert.equal(strict.status, 1, strict.stderr);
       assert.match(
         strict.stdout,
-        /HTTP 200 of getBroken doesn't match its schema: \/id must be integer; \/ has a field "extra" the schema doesn't describe/,
+        /the HTTP 200 body of getBroken doesn't match its schema: \/id is "x", expected integer; \/ has a field "extra" the schema doesn't describe/,
       );
       const tests = new Map(readCtrf(report).results.tests.map((x) => [x.name, x]));
       // An allOf schema with nullable fields and a required header: all match
@@ -598,15 +598,18 @@ test("rapidoc flow run: Respect parity", async (t) => {
 
       const loose = await run([...args, "-w", "broken", "--allow-additional-properties"]);
       assert.equal(loose.status, 1);
-      assert.match(loose.stdout, /\/id must be integer\n/);
+      assert.match(loose.stdout, /\/id is "x", expected integer\n/);
 
       const warned = await run([...args, "-w", "broken", "--severity", '{"SCHEMA_CHECK":"warn"}']);
       assert.equal(warned.status, 0, warned.stderr);
-      assert.match(warned.stderr, /SCHEMA_CHECK: HTTP 200 of getBroken doesn't match its schema/);
+      assert.match(
+        warned.stderr,
+        /SCHEMA_CHECK: the HTTP 200 body of getBroken doesn't match its schema/,
+      );
 
       const teapot = await run([...args, "-w", "teapot"]);
       assert.equal(teapot.status, 1);
-      assert.match(teapot.stdout, /HTTP 418 is not a response teapot documents \(200\)/);
+      assert.match(teapot.stdout, /expected a status teapot documents \(200\), got HTTP 418/);
       const off = await run([...args, "-w", "teapot"], {
         RAPIDOC_FLOW_SEVERITY: "STATUS_CODE_CHECK=off",
       });
@@ -1160,4 +1163,34 @@ test("report.html groups the workflows by Arazzo file when there are several", (
   });
   assert.ok(!single.includes('file-heading"'));
   assert.doesNotMatch(single, / · \d+ Arazzo files · /);
+});
+
+test("a workflow missing a required input says which --input to pass", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-flow-inputs-"));
+  fs.copyFileSync(path.join(FIXTURES, "api.yaml"), path.join(dir, "api.yaml"));
+  const file = path.join(dir, "pin.arazzo.yaml");
+  fs.writeFileSync(
+    file,
+    `arazzo: 1.0.1
+info: { title: Inputs, version: "1" }
+sourceDescriptions:
+  - { name: shop, url: ./api.yaml, type: openapi }
+workflows:
+  - workflowId: needsPin
+    inputs:
+      type: object
+      required: [pin, code]
+      properties: { pin: { type: string }, code: { type: string } }
+    steps:
+      - stepId: getItem
+        operationId: getItem
+        parameters: [{ name: id, in: path, value: 1 }]
+`,
+  );
+  const result = await run(["flow", "run", file, "--server", "shop=http://127.0.0.1:9"]);
+  assert.equal(result.status, 3, result.stderr);
+  assert.match(
+    result.stderr,
+    /needsPin could not run: missing inputs pin, code: pass --input pin=… --input code=…/,
+  );
 });

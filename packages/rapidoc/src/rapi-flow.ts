@@ -2452,11 +2452,31 @@ export default class RapiFlow extends LitElement {
       ${
         this.runResult
           ? this.runResult.isError
-            ? html`<pre class="run-error">${this.runResult.content[0].text}</pre>`
+            ? this.errorShownInLog()
+              ? nothing
+              : html`<pre class="run-error">${this.runResult.content[0].text}</pre>`
             : html`<h4>Outputs</h4><pre class="run-outputs">${this.runResult.content[0].text}</pre>`
           : nothing
       }
     </section>`;
+  }
+
+  /**
+   * Whether the run's error only repeats a failed step's "Check Failed" line: its first line is
+   * "… at step <id>: <that message>", and the rest is the response the step's entry already has.
+   * An error no step shows (missing inputs, the loop limit, a timeout) stays under the log.
+   */
+  private errorShownInLog() {
+    // `flow run` adds the retries to a report's message; the entry shows its attempts
+    const first = String(this.runResult?.content?.[0]?.text || "")
+      .split("\n")[0]
+      .replace(/ \(after \d+ retr(?:y|ies)\)$/, "");
+    return this.trace.some(
+      (e) =>
+        e.outcome === "failure" &&
+        e.failedCriterion &&
+        first.endsWith(`at step ${e.stepId}: ${describeFailure(e.failedCriterion, e.got)}`),
+    );
   }
 
   private renderViewToggle() {

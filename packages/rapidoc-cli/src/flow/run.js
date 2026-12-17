@@ -582,7 +582,14 @@ async function runOne({
       .split("\n")[0]
       .replace(/^Workflow \S+ failed /, "");
     // Nothing was sent: an input is missing, or the run was stopped before the first step
-    return stop(entry.steps.length ? "failed" : "error", message);
+    const missing = /^missing inputs? (.+)$/.exec(message);
+    const hint = missing
+      ? `: pass ${missing[1]
+          .split(", ")
+          .map((name) => `--input ${name}=…`)
+          .join(" ")}`
+      : "";
+    return stop(entry.steps.length ? "failed" : "error", message + hint);
   }
   entry.outputs = masker.deep(result.structuredContent ?? null);
   return entry;

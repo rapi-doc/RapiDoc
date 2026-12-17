@@ -662,7 +662,67 @@ describe("mcp: the runtime runs workflows", () => {
       { petId: 4 },
     );
     assert.deepEqual(steps, ["checkInventory#1 success", "readPet#1 failure"]);
-    assert.match(result.content[0].text, /failed at step readPet: HTTP 404\nHTTP 404/);
+    assert.match(
+      result.content[0].text,
+      /failed at step readPet: expected a 2xx status \(the step has no success criteria\), got HTTP 404\nHTTP 404/,
+    );
+  });
+
+  it("traces a path parameter with no value to the step's expression", async () => {
+    // orderOrReserve's petId is optional, and readPet's path needs it
+    const { result } = await run(
+      { "GET /store/inventory": { available: 3 } },
+      "order_or_reserve",
+      {},
+    );
+    assert.match(
+      result.content[0].text,
+      /failed at step readPet: path parameter petId has no value: the step sets it from \$inputs\.petId, which was not given/,
+    );
+  });
+
+  it("says why a request could not be sent", async () => {
+    const refused = Object.assign(new TypeError("fetch failed"), {
+      cause: { code: "ECONNREFUSED" },
+    });
+    const down = await run(
+      {},
+      "order_or_reserve",
+      { petId: 4 },
+      {
+        fetch: async () => {
+          throw refused;
+        },
+      },
+    );
+    assert.match(
+      down.result.content[0].text,
+      /failed at step checkInventory: could not reach [^:]+: connection refused/,
+    );
+    // no code, but fetch's own reason (a port it won't call)
+    const blocked = await run(
+      {},
+      "order_or_reserve",
+      { petId: 4 },
+      {
+        fetch: async () => {
+          throw Object.assign(new TypeError("fetch failed"), { cause: new Error("bad port") });
+        },
+      },
+    );
+    assert.match(blocked.result.content[0].text, /could not reach [^:]+: bad port/);
+    // an error that says what happened keeps its words
+    const slow = await run(
+      {},
+      "order_or_reserve",
+      { petId: 4 },
+      {
+        fetch: async () => {
+          throw new Error("no response within 10 ms (--request-timeout)");
+        },
+      },
+    );
+    assert.match(slow.result.content[0].text, /checkInventory: no response within 10 ms/);
   });
 
   it("fills in inputs the caller left out from their defaults", async () => {
@@ -700,7 +760,7 @@ describe("mcp: the runtime runs workflows", () => {
     const runtime = createMcpRuntime(required, { fetch: apiStub({}).impl });
     assert.equal(
       (await runtime.callTool("adopt_pet", {})).content[0].text,
-      "Missing input quantity",
+      "missing input quantity",
     );
   });
 
@@ -1249,7 +1309,7 @@ describe("mcp: phase 3 runtime: criteria, workflow steps, authenticate, response
     );
     assert.match(
       failing.result.content[0].text,
-      /failed at step s: workflow child failed: Workflow child failed at step getPet: HTTP 404/,
+      /failed at step s: called workflow child failed at step getPet: expected a 2xx status \(the step has no success criteria\), got HTTP 404/,
     );
     const loop = await run(
       [{ workflowId: "self", steps: [{ stepId: "again", workflowId: "self" }] }],

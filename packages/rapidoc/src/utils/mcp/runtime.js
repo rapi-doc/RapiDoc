@@ -430,6 +430,44 @@ export function buildRequest(manifest, operation, args = {}, options = {}) {
   return request;
 }
 
+// Why a request could not be sent, from the error's code (Node puts it on err.cause)
+const NETWORK_REASONS = {
+  ECONNREFUSED: "connection refused",
+  ENOTFOUND: "host not found",
+  EAI_AGAIN: "host not found",
+  ECONNRESET: "the connection was reset",
+  ETIMEDOUT: "the connection timed out",
+  EHOSTUNREACH: "host unreachable",
+  ENETUNREACH: "network unreachable",
+};
+
+/**
+ * A failed fetch in words: "could not reach api.example.com: connection refused". An error with a
+ * message of its own (a timeout the caller's fetch set) keeps it.
+ */
+export function describeFetchError(err, url) {
+  const code = err?.cause?.code || err?.code;
+  let host = "";
+  try {
+    host = new URL(url).host;
+  } catch {
+    // a URL that can't be parsed: say so without a host
+  }
+  const reach = host ? `could not reach ${host}` : "could not send the request";
+  if (code && NETWORK_REASONS[code]) return `${reach}: ${NETWORK_REASONS[code]}`;
+  if (code && /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|TLS|SSL/i.test(code))
+    return `${reach}: its TLS certificate was not accepted (${code})`;
+  if (code) return `${reach}: ${code}`;
+  // No code, but a reason of fetch's own: a port it refuses to call ("bad port"), say
+  if (err?.cause?.message) return `${reach}: ${err.cause.message}`;
+  // fetch's own message says nothing ("fetch failed", "Failed to fetch"); a browser won't say more
+  if (err?.name === "TypeError" && /fetch|network|load failed/i.test(err.message || ""))
+    return "document" in globalThis
+      ? `${reach}: the server did not answer, or does not allow requests from this page (CORS)`
+      : reach;
+  return err?.message || String(err);
+}
+
 function errorResult(text) {
   return { isError: true, content: [{ type: "text", text }] };
 }
@@ -504,7 +542,7 @@ export function createMcpRuntime(manifest, options = {}) {
         body: request.body,
       });
     } catch (err) {
-      return { request, error: errorResult(`Request failed: ${err.message}`) };
+      return { request, error: errorResult(describeFetchError(err, request.url)) };
     }
     const text = await response.text();
     const headers = {};
