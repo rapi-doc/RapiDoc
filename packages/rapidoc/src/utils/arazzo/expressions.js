@@ -59,6 +59,22 @@ const meant = (word, names, prefix = "") => {
   return hit ? `: did you mean "${prefix}${hit}"?` : "";
 };
 
+/**
+ * The type of the source a step's operation is in ("openapi" or "asyncapi"), or null when the
+ * document does not say: an unqualified operationId with several sources.
+ */
+export function stepSourceType(doc, step) {
+  if (typeof step?.channelPath === "string") return "asyncapi";
+  const ref = step?.operationId ?? step?.operationPath;
+  if (typeof ref !== "string") return null;
+  const sources = (Array.isArray(doc?.sourceDescriptions) ? doc.sourceDescriptions : []).filter(
+    (s) => s?.name && (s.type || "openapi") !== "arazzo",
+  );
+  const named = /\$sourceDescriptions\.([A-Za-z0-9_-]+)\./.exec(ref)?.[1];
+  const source = named ? sources.find((s) => s.name === named) : sources.length === 1 && sources[0];
+  return source ? source.type || "openapi" : null;
+}
+
 /** Every string inside a JSON value, with its path. */
 function strings(value, path, out = []) {
   if (typeof value === "string") out.push({ text: value, path });
@@ -118,7 +134,21 @@ export function expressionProblems(doc) {
       case "response":
       case "message": {
         const parts = MESSAGE_PARTS[root];
-        if (a === "headers") {
+        const step = scope.step;
+        const hasResponse =
+          step &&
+          (step.workflowId || step["x-operation"] || stepSourceType(doc, step) === "openapi");
+        if (root === "message" && hasResponse) {
+          add(`"${expr}": $message is what an AsyncAPI step receives; this step has a $response`);
+        } else if (a === "payload" && b) {
+          add(`"${expr}": after $message.payload comes a JSON pointer ($message.payload#/${b})`);
+        } else if (a === "body" && b) {
+          // The runner reads it; the specification's grammar has only the pointer
+          add(
+            `"${expr}": the specification writes a JSON pointer after body ($${root}.body#/${segs.slice(1).join("/")})`,
+            "warning",
+          );
+        } else if (a === "headers") {
           add(`"${expr}": the specification writes $${root}.header.<name>`, "warning");
         } else if (!parts.includes(a)) {
           add(
@@ -156,6 +186,24 @@ export function expressionProblems(doc) {
         const workflow = workflowsById.get(a);
         if (!workflow)
           return add(`"${expr}": no workflow "${a}"${meant(a, [...workflowsById.keys()])}`);
+        // Arazzo 1.1: a step of another workflow, and its outputs
+        if (b === "steps" && minor >= 1) {
+          const others = (Array.isArray(workflow.steps) ? workflow.steps : []).filter(Boolean);
+          const step = others.find((s) => s.stepId === c);
+          if (!c) return add(`"${expr}": needs a step id after steps`);
+          if (!step) {
+            const ids = others.map((s) => s.stepId).filter(Boolean);
+            return add(`"${expr}": workflow "${a}" has no step "${c}"${meant(c, ids)}`);
+          }
+          if (segs.length > 3) {
+            const names = outputsOf(step);
+            if (segs[3] !== "outputs" || !segs[4])
+              return add(`"${expr}": after the step id comes "outputs" and the output's name`);
+            if (!names.includes(segs[4]))
+              add(`"${expr}": step "${c}" has no output "${segs[4]}"${meant(segs[4], names)}`);
+          }
+          break;
+        }
         if (b !== "outputs" && b !== "inputs")
           return add(`"${expr}": after the workflow id comes "inputs" or "outputs"`);
         if (!c) return add(`"${expr}": needs a name after ${b}`);
@@ -258,24 +306,29 @@ export function expressionProblems(doc) {
     (Array.isArray(w.steps) ? w.steps : []).forEach((s, si) => {
       if (!s || typeof s !== "object") return;
       const sp = `${wp}.steps[${si}]`;
+      // The workflow's scope, with the step the expressions are in
+      const inStep = { ...scope, step: s };
+      check(s.dependsOn, `${sp}.dependsOn`, inStep);
       parameterValues(s.parameters).forEach((v, i) =>
-        check(v, `${sp}.parameters[${i}].value`, scope, "value"),
+        check(v, `${sp}.parameters[${i}].value`, inStep, "value"),
       );
-      check(s.requestBody?.payload, `${sp}.requestBody.payload`, scope, "text");
+      check(s.requestBody?.payload, `${sp}.requestBody.payload`, inStep, "text");
       (Array.isArray(s.requestBody?.replacements) ? s.requestBody.replacements : []).forEach(
-        (r, i) => check(r?.value, `${sp}.requestBody.replacements[${i}].value`, scope, "value"),
+        (r, i) => check(r?.value, `${sp}.requestBody.replacements[${i}].value`, inStep, "value"),
       );
-      checkCriteria(s.successCriteria, `${sp}.successCriteria`, scope);
-      checkActions(s.onSuccess, "successActions", `${sp}.onSuccess`, scope);
-      checkActions(s.onFailure, "failureActions", `${sp}.onFailure`, scope);
-      check(s.outputs, `${sp}.outputs`, scope);
-      check(s["x-security"], `${sp}.x-security`, scope, "text");
-      check(s["x-operation"], `${sp}.x-operation`, scope, "value");
+      checkCriteria(s.successCriteria, `${sp}.successCriteria`, inStep);
+      checkActions(s.onSuccess, "successActions", `${sp}.onSuccess`, inStep);
+      checkActions(s.onFailure, "failureActions", `${sp}.onFailure`, inStep);
+      check(s.outputs, `${sp}.outputs`, inStep);
+      check(s["x-security"], `${sp}.x-security`, inStep, "text");
+      check(s["x-operation"], `${sp}.x-operation`, inStep, "value");
       if (typeof s.workflowId === "string" && s.workflowId.startsWith("$"))
-        check(s.workflowId, `${sp}.workflowId`, scope);
+        check(s.workflowId, `${sp}.workflowId`, inStep);
       if (typeof s.operationId === "string" && s.operationId.startsWith("$"))
-        check(s.operationId, `${sp}.operationId`, scope);
-      if (typeof s.operationPath === "string") check(s.operationPath, `${sp}.operationPath`, scope);
+        check(s.operationId, `${sp}.operationId`, inStep);
+      if (typeof s.operationPath === "string")
+        check(s.operationPath, `${sp}.operationPath`, inStep);
+      if (typeof s.channelPath === "string") check(s.channelPath, `${sp}.channelPath`, inStep);
     });
   });
   return problems;

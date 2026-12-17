@@ -144,6 +144,8 @@ export interface McpProblem {
   /** A workflow that is left out: its id, and each reason on its own. */
   workflowId?: string;
   reasons?: string[];
+  /** From validateArazzo: a mistake in the document that the runner does not trip over. */
+  runs?: boolean;
 }
 
 /** An Arazzo source description, loaded (see `loadArazzoSources`). */

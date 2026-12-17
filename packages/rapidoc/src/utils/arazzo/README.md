@@ -36,8 +36,17 @@ package) stays out of it.
 
 - `parseDocument(input)` [parse.js]: JSON or YAML text to an object; an object passes through.
   Throws on empty input or a non-object.
-- `validateArazzo(doc) -> { level, path, message }[]` [parse.js]: structural checks the diagram
-  relies on, then `expressionProblems(doc)`; an empty list means valid.
+- `validateArazzo(doc) -> { level, path, message, runs? }[]` [parse.js]: structural checks the
+  diagram relies on, then `expressionProblems(doc)` and `ruleProblems(doc)`; an empty list means
+  valid.
+- `ruleProblems(doc)` [rules.js]: rules the specification states in its text and its schema does
+  not check: parameters unique by name and `in`, references that resolve, a qualified
+  `operationId` with several sources, `operationPath` / `channelPath` as a source and a pointer,
+  no `requestBody` on a workflow step, `dependsOn` step ids, no `in` on an action's parameters, a
+  jsonpath condition that is a query, `action` / `correlationId` only on AsyncAPI steps. `runs:
+  true` marks a mistake the runner does not trip over (`rapidoc flow run` still runs the
+  workflow; `rapidoc validate` reports it). `stepSourceType(doc, step)` [expressions.js] says
+  whether a step's source is OpenAPI or AsyncAPI.
 - `expressionProblems(doc) -> { level, path, message }[]`, `closest(word, names)`
   [expressions.js]: the document's runtime expressions, checked for how they are written
   (`$steps.<id>.outputs.<name>`, the parts of `$request` / `$response`, nothing after

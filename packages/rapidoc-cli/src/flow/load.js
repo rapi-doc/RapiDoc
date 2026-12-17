@@ -235,7 +235,8 @@ export async function compileTarget(target) {
   });
   const invalid = new Map();
   for (const p of mcp.validateArazzo(target.arazzo)) {
-    const m = p.level === "error" && WORKFLOW_PATH.exec(p.path);
+    // `runs`: a mistake in the file that the runner does not trip over
+    const m = p.level === "error" && !p.runs && WORKFLOW_PATH.exec(p.path);
     const id = m && target.arazzo.workflows[Number(m[1])]?.workflowId;
     if (!id) continue;
     invalid.set(id, [...(invalid.get(id) || []), `${m[2] ? `${m[2]} ` : ""}${p.message}`]);

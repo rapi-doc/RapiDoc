@@ -25,6 +25,99 @@ async function validatorFor(version) {
   return validators.compiled[version];
 }
 
+// The versions the 1.0 text gives a Criterion Expression Type Object
+const EXPRESSION_VERSIONS = {
+  jsonpath: ["draft-goessner-dispatch-jsonpath-00"],
+  xpath: ["xpath-30", "xpath-20", "xpath-10"],
+};
+
+/**
+ * A copy of the document for the schema, changed where a published schema is stricter than the
+ * specification's text, so that what the text allows passes:
+ * - 1.0: a criterion's `type` as an object ({ type, version }). The 1.0 schema applies that
+ *   object's schema to the criterion itself, and so rejects every one. A well-formed one is
+ *   given to the schema as its plain type.
+ * - 1.1: a payload replacement's `value` of any JSON type. The schema of 2026-04-15 takes only a
+ *   string or a selector object; the specification's own tests replace with numbers, booleans,
+ *   arrays and null (fixed in its development schema).
+ */
+function asTheTextHasIt(doc, version) {
+  const copy = structuredClone(doc);
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== "object") return undefined;
+    const type = node.type;
+    if (
+      version === "1.0" &&
+      typeof node.condition === "string" &&
+      type &&
+      typeof type === "object" &&
+      EXPRESSION_VERSIONS[type.type]?.includes(type.version) &&
+      Object.keys(type).every((k) => k === "type" || k === "version" || k.startsWith("x-"))
+    )
+      node.type = type.type;
+    if (version === "1.1" && Array.isArray(node.replacements)) {
+      for (const r of node.replacements) {
+        const isSelector = r?.value && typeof r.value === "object" && "selector" in r.value;
+        if (
+          r &&
+          typeof r === "object" &&
+          "value" in r &&
+          typeof r.value !== "string" &&
+          !isSelector
+        )
+          r.value = "";
+      }
+    }
+    return Object.values(node).forEach(visit);
+  };
+  visit(copy);
+  return copy;
+}
+
+const STEP_PATH = /^\/workflows\/\d+\/steps\/\d+$/;
+
+/** The alternative of a 1.1 step the author meant, by the field only it has. */
+function stepAlternative(step) {
+  if (step?.workflowId !== undefined) return "workflow-step-object";
+  if (["channelPath", "action", "correlationId"].some((k) => step?.[k] !== undefined))
+    return "asyncapi-step-object";
+  return "openapi-step-object";
+}
+
+/**
+ * Ajv's errors for the document. A 1.1 step is one of three alternatives (an OpenAPI, AsyncAPI or
+ * workflow step), and a step that fails gets the errors of all three: they are replaced by the
+ * errors of the one alternative the step was written as.
+ */
+async function errorsOf(doc, version) {
+  const validate = await validatorFor(version);
+  if (validate(doc)) return [];
+  let errors = validate.errors;
+  // (Ajv gives the alternatives' schemaPath from the referenced schema: "#/oneOf")
+  const steps =
+    version === "1.1"
+      ? errors.filter((e) => e.keyword === "oneOf" && STEP_PATH.test(e.instancePath))
+      : [];
+  for (const { instancePath } of steps) {
+    const step = valueAt(doc, segmentsOf(instancePath));
+    const one = validators.ajv.getSchema(`${validate.schema.$id}#/$defs/${stepAlternative(step)}`);
+    if (!one) continue;
+    one(step);
+    const own = (one.errors || []).map((e) => ({
+      ...e,
+      instancePath: `${instancePath}${e.instancePath}`,
+    }));
+    errors = [
+      ...errors.filter(
+        (e) => e.instancePath !== instancePath && !e.instancePath.startsWith(`${instancePath}/`),
+      ),
+      ...own,
+    ];
+  }
+  return errors;
+}
+
 const decode = (segment) => segment.replace(/~1/g, "/").replace(/~0/g, "~");
 /** "/workflows/0/steps/1" as its keys, numbers for list items. */
 const segmentsOf = (instancePath) =>
@@ -138,20 +231,19 @@ function readable(errors, doc) {
  * @returns {Promise<{ version: string|null, problems: { path: (string|number)[], message: string }[] }>}
  *   `version` null: no schema for the document's version, so nothing was checked
  */
-export async function schemaProblems(doc) {
-  const version = String(doc?.arazzo ?? "").match(/^(\d+\.\d+)\./)?.[1];
+export async function schemaProblems(written) {
+  const version = String(written?.arazzo ?? "").match(/^(\d+\.\d+)\./)?.[1];
   if (!SCHEMA_FILES[version]) return { version: null, problems: [] };
-  const validate = await validatorFor(version);
-  if (validate(doc)) return { version, problems: [] };
-  const problems = readable(validate.errors, doc);
+  const doc = asTheTextHasIt(written, version);
+  const errors = await errorsOf(doc, version);
+  if (!errors.length) return { version, problems: [] };
+  const problems = readable(errors, doc);
 
   // What a 1.0 document may not have and a 1.1 document may is said so
   if (version === "1.0") {
-    const later = await validatorFor("1.1");
+    const as11 = asTheTextHasIt({ ...written, arazzo: "1.1.0" }, "1.1");
     const wrongIn11 = new Set(
-      later({ ...doc, arazzo: "1.1.0" })
-        ? []
-        : readable(later.errors, doc).map((p) => p.path.join("/")),
+      readable(await errorsOf(as11, "1.1"), as11).map((p) => p.path.join("/")),
     );
     for (const p of problems) {
       // A field 1.1 no longer requires here is still missing from a 1.0 document

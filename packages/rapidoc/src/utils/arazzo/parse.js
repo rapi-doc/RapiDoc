@@ -3,6 +3,7 @@
  */
 import { parseYaml } from "./yaml.js";
 import { expressionProblems } from "./expressions.js";
+import { ruleProblems } from "./rules.js";
 import { resolveComponentRef } from "./components.js";
 import { ACTION_TYPES } from "./actions.js";
 import { securityProblems } from "./security.js";
@@ -213,5 +214,5 @@ export function validateArazzo(doc) {
     }
   });
 
-  return [...problems, ...expressionProblems(doc)];
+  return [...problems, ...expressionProblems(doc), ...ruleProblems(doc)];
 }

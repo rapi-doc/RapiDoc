@@ -14,7 +14,7 @@ workflows:
   - workflowId: w
     steps:
       - stepId: a
-        operationId: placeOrder
+        operationId: $sourceDescriptions.shop.placeOrder
         parameters:
           - name: q
             in: querystring

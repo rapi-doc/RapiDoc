@@ -45,11 +45,11 @@ describe("spec checks (operation link stability)", () => {
           "workflows:",
           "  - workflowId: good",
           "    steps:",
-          "      - { stepId: a, operationId: getA }",
+          "      - { stepId: a, operationId: $sourceDescriptions.api.getA }",
           "  - workflowId: broken",
           "    steps:",
-          "      - { stepId: a, operationId: nope }",
-          "      - { stepId: b, operationId: getA, successCriteria: [{ condition: //x, type: xpath, context: $response.body }] }",
+          "      - { stepId: a, operationId: $sourceDescriptions.api.nope }",
+          "      - { stepId: b, operationId: $sourceDescriptions.api.getA, successCriteria: [{ condition: //x, type: xpath, context: $response.body }] }",
         ].join("\n"),
       );
       const warnings = checkWorkflow(
@@ -60,7 +60,7 @@ describe("spec checks (operation link stability)", () => {
       assert.match(warnings[0], /source "other" is not one of the portal's APIs/);
       assert.match(
         warnings[1],
-        /workflow broken is left out.*operation nope was not found in api.*xpath is not supported/,
+        /workflow broken is left out.*operation \$sourceDescriptions\.api\.nope was not found in api.*xpath is not supported/,
       );
       assert.deepEqual(
         checkWorkflow({ id: "gone", fullPath: path.join(dir, "missing.yaml"), sources: {} }),

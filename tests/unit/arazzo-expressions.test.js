@@ -168,6 +168,37 @@ describe("Arazzo runtime expressions", () => {
     assert.deepEqual(found(doc({ step })), [
       'error workflows[0].steps[0].outputs.orderId "$message" is an Arazzo 1.1 expression',
     ]);
-    assert.deepEqual(found(doc({ step, arazzo: "1.1.0" })), []);
+    assert.deepEqual(found(doc({ step, arazzo: "1.1.0" })), [
+      'error workflows[0].steps[0].outputs.orderId "$message.payload#/id": $message is what an AsyncAPI step receives; this step has a $response',
+    ]);
+    const receive = { ...step, operationId: undefined, channelPath: "x", action: "receive" };
+    assert.deepEqual(found(doc({ step: receive, arazzo: "1.1.0" })), []);
+    receive.outputs = { orderId: "$message.payload.id" };
+    assert.deepEqual(found(doc({ step: receive, arazzo: "1.1.0" })), [
+      'error workflows[0].steps[0].outputs.orderId "$message.payload.id": after $message.payload comes a JSON pointer ($message.payload#/id)',
+    ]);
+  });
+
+  it("takes a step of another workflow, and its outputs, in an Arazzo 1.1 document", () => {
+    const step = {
+      dependsOn: ["$workflows.checkout.steps.placeOrder", "$workflows.checkout.steps.placeOrdr"],
+      parameters: [
+        { name: "a", in: "query", value: "$workflows.checkout.steps.placeOrder.outputs.orderId" },
+        { name: "b", in: "query", value: "$workflows.checkout.steps.placeOrder.outputs.orderIdd" },
+      ],
+    };
+    const messages = found(doc({ step, arazzo: "1.1.0" })).map((line) =>
+      line.replace(/^error workflows\[0\]\.steps\[\d\]\.\S+ /, ""),
+    );
+    assert.equal(messages.length, 2, messages.join("\n"));
+    assert.match(
+      messages[0],
+      /workflow "checkout" has no step "placeOrdr": did you mean "placeOrder"\?/,
+    );
+    assert.match(messages[1], /step "placeOrder" has no output "orderIdd"/);
+    assert.match(
+      found(doc({ step: { dependsOn: ["$workflows.checkout.steps.placeOrder"] } }))[0],
+      /after the workflow id comes "inputs" or "outputs"/,
+    );
   });
 });

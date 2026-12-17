@@ -9,7 +9,7 @@ import { displayPath } from "./report.js";
  * validateArazzo (structure and runtime expressions, the checks <rapi-flow> and the portal build
  * run) with file:line:col for each problem, the specification's JSON Schema for the document's
  * version (arazzo-schema.js) for what those leave out, then each step's operation against the OpenAPI
- * documents the source descriptions name, then what `rapidoc flow run` could not run (warnings).
+ * (and, for its id and action, AsyncAPI) documents the source descriptions name, then what `rapidoc flow run` could not run (warnings).
  */
 
 const YAML_KEY = /^["']?arazzo["']?\s*:/m;
@@ -117,6 +117,8 @@ export async function checkArazzo(location, text, { remote = false } = {}) {
   // The OpenAPI documents (as operation indexes) and Arazzo documents (their workflow ids) named
   const sources = new Map();
   const arazzoSources = new Map();
+  // AsyncAPI documents (Arazzo 1.1): each operation's id and action, to check the steps' names
+  const asyncSources = new Map();
   let complete = true;
   const descriptions = Array.isArray(doc?.sourceDescriptions) ? doc.sourceDescriptions : [];
   for (const [i, source] of descriptions.entries()) {
@@ -124,8 +126,7 @@ export async function checkArazzo(location, text, { remote = false } = {}) {
     const type = source.type || "openapi";
     const at = sourceLocation(source.url, location);
     const where = `sourceDescriptions[${i}].url`;
-    // AsyncAPI (Arazzo 1.1): nothing of it is read
-    if (type !== "openapi" && type !== "arazzo") continue;
+    if (type !== "openapi" && type !== "arazzo" && type !== "asyncapi") continue;
     if (isUrl(at) && !remote) {
       complete = false;
       add("warning", "ref", where, `source "${source.name}" not read (remote; use --remote)`);
@@ -133,7 +134,9 @@ export async function checkArazzo(location, text, { remote = false } = {}) {
     }
     try {
       if (!isUrl(at) && !fs.existsSync(at)) throw new Error("file not found");
-      if (type === "openapi") {
+      if (type === "asyncapi") {
+        asyncSources.set(source.name, asyncOperations(parseDocument(await readText(at)).toJS()));
+      } else if (type === "openapi") {
         sources.set(source.name, mcp.indexOperations((await bundleSpec(at, { remote })).value));
       } else {
         const other = mcp.parseArazzo(await readText(at));
@@ -174,8 +177,30 @@ export async function checkArazzo(location, text, { remote = false } = {}) {
       const ref = step?.operationId ?? step?.operationPath;
       if (typeof ref !== "string" || mcp.resolveOperation(step, sources)) return;
       const named = /\$sourceDescriptions\.([A-Za-z0-9_-]+)\./.exec(ref)?.[1];
+      if (asyncSources.has(named) && step.operationId) {
+        const operations = asyncSources.get(named);
+        const id = ref.slice(ref.indexOf(named) + named.length + 1);
+        const action = operations.get(id);
+        if (!operations.has(id))
+          add(
+            "error",
+            "operation",
+            `${at}.operationId`,
+            `no operation "${id}" in "${named}"${hint(id, [...operations.keys()])}`,
+          );
+        else if (action && step.action && step.action !== action)
+          add(
+            "error",
+            "operation",
+            `${at}.action`,
+            `operation "${id}" of "${named}" is a ${action} operation`,
+          );
+        return;
+      }
       // A source that was not read says nothing about its operations
       if (named ? !sources.has(named) : !allOpenApi || !sources.size) return;
+      // (one not written as a source and a pointer is already reported)
+      if (step.operationPath && !named) return;
       if (step.operationPath) {
         add(
           "error",
@@ -219,6 +244,22 @@ export async function checkArazzo(location, text, { remote = false } = {}) {
   return problems.sort(
     (a, b) => (a.line ?? 0) - (b.line ?? 0) || (a.column ?? 0) - (b.column ?? 0),
   );
+}
+
+/** An AsyncAPI document's operations: id → action ("send", "receive"; unknown before AsyncAPI 3). */
+function asyncOperations(doc) {
+  const operations = new Map();
+  if (doc?.operations && typeof doc.operations === "object") {
+    for (const [id, op] of Object.entries(doc.operations)) operations.set(id, op?.action || null);
+  }
+  // AsyncAPI 2: publish and subscribe of each channel
+  for (const channel of Object.values(doc?.channels || {})) {
+    for (const key of ["publish", "subscribe"]) {
+      const id = channel?.[key]?.operationId;
+      if (typeof id === "string") operations.set(id, null);
+    }
+  }
+  return operations;
 }
 
 function hint(word, names) {
