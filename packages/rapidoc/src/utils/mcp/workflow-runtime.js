@@ -204,6 +204,20 @@ function replaceAt(payload, target, value) {
 
 const MAX_STEP_RUNS = 1000;
 
+/** A copy a hook can't change the run through; bodies are JSON or text. */
+function copy(value) {
+  if (value === undefined) return value;
+  try {
+    return structuredClone(value);
+  } catch {
+    return JSON.parse(JSON.stringify(value));
+  }
+}
+
+function hookError(name, err) {
+  return `${name} failed: ${err?.message ?? String(err)}`;
+}
+
 function evaluateAll(criteria, ctx) {
   return (criteria || []).every((c) => {
     try {
@@ -233,6 +247,15 @@ function evaluateAll(criteria, ctx) {
  *   that always answers the same, say). The error names the last jump back.
  * @param {AbortSignal} [hooks.signal] stops the run before its next step (or during a retry's
  *   wait); the request in flight finishes first
+ * @param {Function} [hooks.beforeRequest] gets `{ workflowId, stepId, attempt, operation, inputs,
+ *   request }` before each request, retries included, with the credentials applied; may change
+ *   `request` (`url`, `headers`, `body` as sent, a string) in place, for instance to sign it, and
+ *   may be async. Returning false stops the workflow: the step fails as "stopped by beforeRequest".
+ * @param {Function} [hooks.afterResponse] gets `{ workflowId, stepId, attempt, operation, inputs,
+ *   request, response, outcome, failedCriterion, outputs }` after each response and its success
+ *   criteria; may be async. It sees copies, so it can't change the response or the outcome.
+ *
+ * A hook that throws fails its step and stops the workflow, with the hook's error as the reason.
  * @returns {Promise<object>} the MCP result: the workflow's outputs as `structuredContent`, or an
  *   error result naming the step, the failed criterion and the response
  */
@@ -309,6 +332,24 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
         values: resolveValue(e.values, ctx),
       }));
     }
+    // Set when a hook stops the workflow at this step: the step fails, and no action runs
+    let halt = "";
+    if (hooks.beforeRequest) {
+      extra.beforeSend = async (request) => {
+        try {
+          const go = await hooks.beforeRequest({
+            ...event,
+            operation: step.operation,
+            inputs: copy(inputs),
+            request,
+          });
+          if (go === false) halt = "stopped by beforeRequest";
+        } catch (err) {
+          halt = hookError("beforeRequest", err);
+        }
+        return halt ? false : undefined;
+      };
+    }
     const sent = await runtime.execute(step.operation, stepArgs, extra);
     const stepCtx = {
       ...ctx,
@@ -324,7 +365,7 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
         body: sent.data === undefined ? sent.text : sent.data,
       },
     };
-    let failedCriterion = sent.error ? sent.error.content[0].text : "";
+    let failedCriterion = halt || (sent.error ? sent.error.content[0].text : "");
     // Without criteria of its own, a step succeeds on a 2xx response
     if (!failedCriterion && !(step.successCriteria || []).length && !sent.response.ok) {
       failedCriterion = `HTTP ${sent.response.status}`;
@@ -344,17 +385,38 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
         }
       }
     }
-    const outcome = failedCriterion ? "failure" : "success";
+    let outcome = failedCriterion ? "failure" : "success";
     let outputs;
     if (outcome === "success") {
       outputs = {};
       for (const [name, expr] of Object.entries(step.outputs || {})) {
         outputs[name] = resolveValue(expr, stepCtx);
       }
-      stepsCtx[step.stepId] = { outputs };
     }
+    if (hooks.afterResponse && stepCtx.response) {
+      try {
+        await hooks.afterResponse({
+          ...event,
+          operation: step.operation,
+          inputs: copy(inputs),
+          request: copy(stepCtx.request),
+          response: copy(stepCtx.response),
+          outcome,
+          failedCriterion: failedCriterion || undefined,
+          outputs: copy(outputs),
+        });
+      } catch (err) {
+        halt = hookError("afterResponse", err);
+        failedCriterion = halt;
+        outcome = "failure";
+        outputs = undefined;
+      }
+    }
+    if (outcome === "success") stepsCtx[step.stepId] = { outputs };
     const candidates = outcome === "success" ? step.onSuccess : step.onFailure;
-    const action = (candidates || []).find((a) => evaluateAll(a.criteria, stepCtx));
+    const action = halt
+      ? undefined
+      : (candidates || []).find((a) => evaluateAll(a.criteria, stepCtx));
     hooks.onStep?.({
       workflowId: workflow.workflowId,
       stepId: step.stepId,
@@ -374,6 +436,7 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
             ? `\nHTTP ${stepCtx.response.status}\n${serialize(stepCtx.response.body)}`
             : ""),
       );
+    if (halt) return failure(halt);
     if (outcome === "success") {
       if (!action) index++;
       else if (action.type === "end") break;

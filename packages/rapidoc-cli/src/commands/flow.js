@@ -9,7 +9,9 @@ import { hasPortalConfig } from "./mock.js";
  * rapidoc flow run [arazzo files]: runs Arazzo workflows against an API, as tests in CI. The runner is
  * @rapidoc/mcp's workflow runtime (the one behind <rapi-flow>'s run panel); src/flow/ loads the files
  * (load.js), reads options and their RAPIDOC_FLOW_* variables (options.js), runs and builds the report
- * (run.js), masks secrets (mask.js) and prints (print.js).
+ * (run.js), masks secrets (mask.js), prints (print.js) and writes the outputs: the JSON report, JUnit
+ * XML (junit.js), the HAR file (har.js) and, in GitHub Actions, annotations and a step summary
+ * (github.js).
  *
  * Exit codes: 0 every workflow passed, 1 a workflow failed, 2 a wrong command line, 3 something could
  * not run (a file or spec that can't be read, a workflow the runtime can't run, a missing input or
@@ -73,10 +75,30 @@ export default {
       value: "source=url",
       description: "Where a source description's API is (repeatable), instead of its spec's server",
     },
+    "output-dir": {
+      type: "string",
+      value: "dir",
+      description: "Write report.json, junit.xml and run.har in this folder",
+    },
     "json-output": {
       type: "string",
       value: "file",
-      description: "Write the JSON report to this file",
+      description: "Write the report to this file, as CTRF JSON",
+    },
+    "junit-output": {
+      type: "string",
+      value: "file",
+      description: "Write JUnit XML to this file",
+    },
+    "har-output": {
+      type: "string",
+      value: "file",
+      description: "Write every request and response as a HAR file",
+    },
+    hooks: {
+      type: "string",
+      value: "file",
+      description: "A JavaScript module with beforeRequest and afterResponse hooks",
     },
     "max-steps": {
       type: "string",
@@ -109,7 +131,8 @@ export default {
     "rapidoc flow run checkout.arazzo.yaml",
     "rapidoc flow run checkout.arazzo.yaml --server api=https://staging.example.com",
     "rapidoc flow run checkout.arazzo.yaml -w placeOrder --input sku=A-100 --json-output report.json",
-    "RAPIDOC_FLOW_AUTH_BEARERAUTH=$TOKEN rapidoc flow run",
+    "rapidoc flow run checkout.arazzo.yaml --output-dir flow-results --hooks ./flow-hooks.js",
+    "RAPIDOC_FLOW_AUTH_BEARER_AUTH=$TOKEN rapidoc flow run",
   ],
 
   async run({ values, positionals }) {
@@ -129,15 +152,39 @@ export default {
       targets.push(await loadTarget(location, sourceFiles));
 
     const printer = createPrinter({ verbose: options.verbose });
-    const report = await runFlows(targets, options, printer);
+    const { report, har } = await runFlows(targets, options, printer);
     printer.summary(report);
 
-    if (options.jsonOutput) {
-      const file = path.resolve(options.jsonOutput);
+    const { toJunit } = await import("../flow/junit.js");
+    const { writeGithub } = await import("../flow/github.js");
+    const write = (location, label, text) => {
+      if (!location) return;
+      const file = path.resolve(location);
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`, "utf8");
-      info(`Report: ${path.relative(process.cwd(), file)}`);
+      fs.writeFileSync(file, text, "utf8");
+      info(`${label}: ${path.relative(process.cwd(), file)}`);
+    };
+    if (options.outputs.json) {
+      const { toCtrf } = await import("../flow/ctrf.js");
+      // The HAR file as the report names it: relative to the report, as CTRF attachments are
+      const harPath =
+        options.outputs.har &&
+        path
+          .relative(
+            path.dirname(path.resolve(options.outputs.json)),
+            path.resolve(options.outputs.har),
+          )
+          .split(path.sep)
+          .join("/");
+      write(
+        options.outputs.json,
+        "Report",
+        `${JSON.stringify(toCtrf(report, { harPath }), null, 2)}\n`,
+      );
     }
+    write(options.outputs.junit, "JUnit", toJunit(report));
+    write(options.outputs.har, "HAR", `${JSON.stringify(har, null, 2)}\n`);
+    writeGithub(report);
     if (report.result === "error") process.exitCode = EXIT_COULD_NOT_RUN;
     else if (report.result === "failed") process.exitCode = EXIT_FAILED;
   },

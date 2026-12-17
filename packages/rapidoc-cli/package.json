@@ -51,6 +51,10 @@
     "rapidoc": "^15.0.0",
     "yaml": "^2.9.1"
   },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  },
   "peerDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@rapidoc/mock": "^1.0.0",

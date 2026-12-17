@@ -389,6 +389,84 @@ describe("mcp: the runtime runs workflows", () => {
     assert.ok(!stub.calls.find((c) => c.url.includes("findByStatus")).headers?.Prefer);
   });
 
+  const adoptAnswers = () => ({
+    "GET /pet/findByStatus": [{ id: 7, name: "Rex" }],
+    "GET /pet/7": { id: 7, name: "Rex" },
+    "POST /store/order": { id: 99 },
+    "GET /store/order/99": { id: 99, status: "placed" },
+  });
+
+  it("lets beforeRequest change the request as sent, and afterResponse read each response", async () => {
+    const stub = apiStub(adoptAnswers());
+    const runtime = createMcpRuntime(manifest, { fetch: stub.impl });
+    const seen = [];
+    const result = await runtime.callTool(
+      "adopt_pet",
+      {},
+      {
+        beforeRequest: async (ctx) => {
+          assert.equal(typeof ctx.request.url, "string");
+          ctx.request.headers["X-Signature"] = `sig-${ctx.stepId}`;
+        },
+        afterResponse: (ctx) => {
+          seen.push(`${ctx.stepId} ${ctx.response.status} ${ctx.outcome}`);
+          ctx.response.body = "changed";
+          if (ctx.outputs) ctx.outputs.orderId = "changed";
+        },
+      },
+    );
+    assert.ok(!result.isError);
+    assert.ok(stub.calls.every((c) => c.headers["X-Signature"]?.startsWith("sig-")));
+    assert.deepEqual(seen, [
+      "findAvailable 200 success",
+      "checkPet 200 success",
+      "placeOrder 200 success",
+      "confirmOrder 200 success",
+    ]);
+    // afterResponse got copies: the outputs passed on are the real ones
+    assert.notEqual(result.structuredContent.orderId, "changed");
+  });
+
+  it("stops the workflow when beforeRequest returns false, without sending or running actions", async () => {
+    const stub = apiStub(adoptAnswers());
+    const runtime = createMcpRuntime(manifest, { fetch: stub.impl });
+    const steps = [];
+    const result = await runtime.callTool(
+      "adopt_pet",
+      {},
+      {
+        beforeRequest: (ctx) => ctx.stepId !== "placeOrder",
+        onStep: (e) => steps.push(`${e.stepId} ${e.outcome} ${e.failedCriterion ?? ""}`.trim()),
+      },
+    );
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /failed at step placeOrder: stopped by beforeRequest/);
+    assert.ok(!stub.calls.some((c) => c.method === "POST"));
+    assert.equal(steps.at(-1), "placeOrder failure stopped by beforeRequest");
+  });
+
+  it("fails the step when a hook throws, with the hook's error", async () => {
+    for (const hooks of [
+      {
+        beforeRequest: (ctx) => {
+          if (ctx.stepId === "checkPet") throw new Error("no key");
+        },
+      },
+      {
+        afterResponse: (ctx) => {
+          if (ctx.stepId === "checkPet") throw new Error("no key");
+        },
+      },
+    ]) {
+      const stub = apiStub(adoptAnswers());
+      const runtime = createMcpRuntime(manifest, { fetch: stub.impl });
+      const result = await runtime.callTool("adopt_pet", {}, hooks);
+      const name = Object.keys(hooks)[0];
+      assert.match(result.content[0].text, new RegExp(`at step checkPet: ${name} failed: no key`));
+      assert.ok(!stub.calls.some((c) => c.method === "POST"));
+    }
+  });
+
   it("passes outputs between steps and returns the workflow outputs", async () => {
     const { result, steps, calls } = await run(
       {

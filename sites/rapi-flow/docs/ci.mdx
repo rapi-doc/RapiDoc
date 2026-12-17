@@ -36,7 +36,11 @@ A workflow can also log in in a step of its own and pass the token to later step
 | `-s, --skip <id>` | Don't run this workflow (repeatable). Not with `--workflow`. |
 | `--input <key=value>` | A workflow input (repeatable), converted to the input's type, or a JSON object of inputs. |
 | `--server <source=url>` | Where a source description's API is (repeatable). |
-| `--json-output <file>` | Write the JSON report to this file. |
+| `--output-dir <dir>` | Write `report.json`, `junit.xml` and `run.har` in this folder. |
+| `--json-output <file>` | Write the [report](#the-report) to this file, as CTRF JSON. |
+| `--junit-output <file>` | Write JUnit XML to this file. |
+| `--har-output <file>` | Write every request and response to this file, as HAR. |
+| `--hooks <file>` | A JavaScript module with `beforeRequest` and `afterResponse` [hooks](/docs/hooks/). |
 | `--max-steps <n>` | Steps a workflow may take, retries and gotos included. Default 2000. |
 | `--request-timeout <ms>` | How long one request may take. Default 40000. |
 | `--run-timeout <ms>` | How long the whole run may take. Default 3600000. |
@@ -58,45 +62,89 @@ Code 3 wins over 1, because a broken test setup says nothing about the API.
 
 ## Secrets in the output
 
-The terminal and the report never show `Authorization`, `Cookie` or `Set-Cookie` headers, the header or query parameter of an `apiKey` scheme, a credential value anywhere it appears (a token echoed in a response body, say), or inputs with `format: password` or `writeOnly: true`. Each is replaced with `********`.
+The terminal and the output files never show `Authorization`, `Cookie` or `Set-Cookie` headers, the header or query parameter of an `apiKey` scheme, a credential value anywhere it appears (a token echoed in a response body, say), or inputs with `format: password` or `writeOnly: true`. Each is replaced with `********`.
 
-## The JSON report
+## Output files
 
-`--json-output` writes one file per run. Its `reportVersion` is 1.
+`--output-dir flow-results` writes all three files there: `report.json`, `junit.xml` and `run.har`. `--json-output`, `--junit-output` and `--har-output` each write one file at a path of their own, and win over `--output-dir` for that file. All three come from the same run and are masked the same way.
+
+### The report
+
+`report.json` is a [CTRF](https://ctrf.io) report (Common Test Report Format, spec 0.3.0), an open JSON format for test results. Tools that read CTRF, such as GitHub's CTRF test reporter and the CTRF plugins for Slack and Jenkins, show a run without any setup.
+
+Each workflow is a CTRF test and each of its steps a CTRF step:
+
+| CTRF field | What it holds |
+| :--- | :--- |
+| `name`, `testId` | The workflow's id, and `file#workflowId` |
+| `status` | `passed`, `failed` or `skipped`; `other` for a workflow that couldn't run, with `rawStatus: "error"` |
+| `suite`, `filePath`, `line` | The Arazzo file, and the line the workflow starts on |
+| `message` | Why it failed, was skipped or couldn't run |
+| `parameters` | The workflow's inputs, masked |
+| `steps` | One per step: `passed`, `failed`, or `skipped` for a step never reached |
+| `attachments` | The HAR file, when one is written |
+| `results.errors` | Files that couldn't be loaded |
+
+What CTRF has no field for is in each object's `extra`, under `"rapidoc.flow"`. On a step that's its line, its operation and each attempt, with its checks, request, response and `harEntry`, the index of its request in the HAR file. On a test it's the workflow's outputs. On `results` it's the run's result, totals and servers, and `formatVersion`, the version of these fields, now 1.
 
 ```json
 {
-  "reportVersion": 1,
-  "result": "failed",
-  "totals": { "workflows": 2, "passed": 1, "failed": 1, "errors": 0, "skipped": 0 },
-  "servers": { "shipments": "http://localhost:4010/shipments" },
-  "files": [{
-    "file": "workflows/ship-a-parcel.arazzo.yaml",
-    "workflows": [{
-      "workflowId": "shipParcel",
-      "result": "failed",
-      "error": "at step book: $statusCode == 201",
-      "inputs": { "weight": 2 },
-      "outputs": null,
+  "reportFormat": "CTRF",
+  "specVersion": "0.3.0",
+  "results": {
+    "tool": { "name": "rapidoc flow run", "version": "1.1.0" },
+    "summary": { "tests": 2, "passed": 1, "failed": 1, "skipped": 0, "pending": 0, "other": 0, "start": 1765900000000, "stop": 1765900000120 },
+    "tests": [{
+      "testId": "workflows/ship-a-parcel.arazzo.yaml#shipParcel",
+      "name": "shipParcel",
+      "status": "failed",
+      "duration": 11,
+      "suite": ["workflows/ship-a-parcel.arazzo.yaml"],
+      "filePath": "workflows/ship-a-parcel.arazzo.yaml",
+      "line": 12,
+      "message": "at step book: $statusCode == 201",
+      "parameters": { "weight": 2 },
       "steps": [{
-        "stepId": "book", "attempt": 1, "result": "failed",
-        "operation": { "source": "shipments", "operationId": "createShipment", "method": "POST", "path": "/shipments" },
-        "durationMs": 11, "status": 401,
-        "checks": [{ "check": "SUCCESS_CRITERIA_CHECK", "passed": false, "severity": "error", "message": "$statusCode == 201" }],
-        "request": { "method": "POST", "url": "…", "headers": { "Authorization": "********" } },
-        "response": { "status": 401, "headers": { }, "body": { } }
-      }]
-    }]
-  }]
+        "name": "book",
+        "status": "failed",
+        "extra": { "rapidoc.flow": {
+          "line": 30,
+          "operation": { "source": "shipments", "operationId": "createShipment", "method": "POST", "path": "/shipments" },
+          "attempts": [{
+            "attempt": 1, "result": "failed", "durationMs": 11, "status": 401, "harEntry": 3,
+            "checks": [{ "check": "SUCCESS_CRITERIA_CHECK", "passed": false, "severity": "error", "message": "$statusCode == 201" }],
+            "request": { "method": "POST", "url": "…", "headers": { "Authorization": "********" } },
+            "response": { "status": 401, "headers": { }, "body": { } }
+          }]
+        } }
+      }],
+      "attachments": [{ "name": "run.har", "contentType": "application/json", "path": "run.har" }],
+      "extra": { "rapidoc.flow": { "outputs": null } }
+    }],
+    "extra": { "rapidoc.flow": { "formatVersion": 1, "result": "failed", "servers": { "shipments": "http://localhost:4010/shipments" } } }
+  }
 }
 ```
 
-There is one step entry for each attempt, so retries show. A workflow's `result` is `passed`, `failed`, `skipped` or `error`.
+A step lists every attempt, so retries show.
+
+### JUnit XML
+
+CI systems that read JUnit XML show the run as tests: GitLab (`artifacts:reports:junit`), Jenkins, Azure Pipelines, and GitHub through a test reporter action. Each workflow is a `<testsuite>` named `file#workflowId`, and each step is a `<testcase>`. A failed step has a `<failure>` with its criterion, the response status and the body. A step the run never reached is `<skipped/>`. A step's retries are one test case, with each attempt listed in `<system-out>`.
+
+### HAR file
+
+`run.har` is HAR 1.2, readable by browser developer tools and HAR viewers: one entry per request, retries included, in the order sent, and one page per workflow run. It holds the request as it was sent, after the `beforeRequest` hook. Each entry also has `_workflowId`, `_stepId`, `_attempt`, `_result` and `_checks`. Bodies longer than 1 MB are cut, with `_truncated: true`.
 
 ## GitHub Actions
 
+In GitHub Actions (`GITHUB_ACTIONS=true`), with no option to set:
+
+- Each failed workflow gets an error annotation on the line of its failed step in the Arazzo file, shown on the pull request's changed files.
+- A table of the workflows and their results goes to the job's summary page (`$GITHUB_STEP_SUMMARY`).
+
 ```yaml
-- run: npx @rapidoc/cli flow run --server api=${{ vars.STAGING_URL }} --json-output flow-results/report.json
+- run: npx @rapidoc/cli flow run --server api=${{ vars.STAGING_URL }} --output-dir flow-results
   env:
     RAPIDOC_FLOW_AUTH_BEARER_AUTH: ${{ secrets.STAGING_TOKEN }}
 - uses: actions/upload-artifact@v4

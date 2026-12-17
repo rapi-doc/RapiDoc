@@ -229,6 +229,32 @@ export interface McpRunHooks {
   maxStepRuns?: number;
   /** Stops the run before its next step, or during a retry's wait; the request in flight finishes. */
   signal?: AbortSignal;
+  /**
+   * Before each request, retries included, credentials applied. May change `ctx.request` in place
+   * (sign it, say); returning false stops the workflow, the step failing as "stopped by
+   * beforeRequest". A hook that throws fails its step and stops the workflow.
+   */
+  beforeRequest?: (ctx: McpBeforeRequestContext) => void | boolean | Promise<void | boolean>;
+  /** After each response and its success criteria. Gets copies: it can't change the result. */
+  afterResponse?: (ctx: McpAfterResponseContext) => void | Promise<void>;
+}
+
+export interface McpBeforeRequestContext {
+  workflowId: string;
+  stepId: string;
+  attempt: number;
+  operation: McpOperation;
+  inputs: Record<string, unknown>;
+  /** As it will be sent: `body` is the serialized text. */
+  request: BuiltRequest;
+}
+
+export interface McpAfterResponseContext extends McpBeforeRequestContext {
+  request: { url: string; method: string; headers: Record<string, string>; body?: unknown };
+  response: { status: number; headers: Record<string, string>; body: unknown };
+  outcome: "success" | "failure";
+  failedCriterion?: string;
+  outputs?: Record<string, unknown>;
 }
 
 /** What a workflow run reports after each step. */

@@ -449,7 +449,8 @@ function errorResult(text) {
  * @returns {{ manifest: object, listTools(): object[], listResources(): object[],
  *   callTool(name: string, args?: object, hooks?: object): Promise<object>,
  *   readResource(uri: string): Promise<object>, execute(operation: object, args: object,
- *   extra?: { headers?: object, security?: object[], url?: string }): Promise<object> }} MCP results: `callTool` returns `{ content, structuredContent?,
+ *   extra?: { headers?: object, security?: object[], url?: string, beforeSend?: Function }):
+ *   Promise<object> }} MCP results: `callTool` returns `{ content, structuredContent?,
  *   isError? }`, `readResource` returns `{ contents }`. `execute` sends one operation and returns
  *   `{ request, response, headers, text, data }` or `{ request?, error }`, for workflow runners.
  */
@@ -484,6 +485,11 @@ export function createMcpRuntime(manifest, options = {}) {
       if (extra.headers) request.headers = { ...request.headers, ...extra.headers };
     } catch (err) {
       return { error: errorResult(err.message) };
+    }
+    // A workflow's beforeRequest hook: sees the request as it will be sent, credentials applied, and
+    // may change it in place (sign it, say) or keep it from being sent
+    if (extra.beforeSend && (await extra.beforeSend(request)) === false) {
+      return { request, error: errorResult("The request was not sent") };
     }
     let response;
     try {

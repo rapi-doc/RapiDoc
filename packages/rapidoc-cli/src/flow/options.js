@@ -1,3 +1,4 @@
+import path from "node:path";
 import { UsageError } from "../lib/errors.js";
 
 /*
@@ -130,6 +131,22 @@ export function coerceInputs(schema, inputs) {
   return result;
 }
 
+/**
+ * Where each output file goes: --output-dir puts report.json, junit.xml and run.har in one folder;
+ * --json-output, --junit-output and --har-output give one file a path of its own (and win).
+ * @returns {{ json?: string, junit?: string, har?: string }}
+ */
+function outputPaths(values, env) {
+  const dir = fromEnv(values, "output-dir", env);
+  const pick = (option, name) =>
+    fromEnv(values, option, env) || (dir ? path.join(dir, name) : undefined);
+  return {
+    json: pick("json-output", "report.json"),
+    junit: pick("junit-output", "junit.xml"),
+    har: pick("har-output", "run.har"),
+  };
+}
+
 /** Everything `flow run` needs from its options and the environment, checked. */
 export function readRunOptions(values, env = process.env) {
   const workflows = list(values, "workflow", env);
@@ -144,7 +161,8 @@ export function readRunOptions(values, env = process.env) {
     maxSteps: positiveInt(values, "max-steps", env, 2000),
     requestTimeout: positiveInt(values, "request-timeout", env, 40_000),
     runTimeout: positiveInt(values, "run-timeout", env, 3_600_000),
-    jsonOutput: fromEnv(values, "json-output", env),
+    outputs: outputPaths(values, env),
+    hooks: fromEnv(values, "hooks", env),
     verbose: Boolean(values.verbose),
     maskSecrets: values["secrets-masking"] !== false,
   };

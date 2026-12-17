@@ -8,6 +8,8 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { coerceInputs, parseInputs, parseServers, readRunOptions } from "../src/flow/options.js";
 import { createMasker, MASK } from "../src/flow/mask.js";
+import Ajv from "ajv";
+import addFormats from "ajv-formats";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLI_PATH = path.resolve(here, "../src/index.js");
@@ -15,11 +17,28 @@ const FIXTURES = path.join(here, "fixtures/flow");
 const ARAZZO = path.join(FIXTURES, "shop.arazzo.yaml");
 const TOKEN = "secret-token-42";
 
+const ajv = new Ajv({ allErrors: true, strict: false });
+addFormats(ajv);
+const validateCtrf = ajv.compile(
+  JSON.parse(fs.readFileSync(path.join(FIXTURES, "ctrf/ctrf.schema.json"), "utf8")),
+);
+
+/** report.json, checked against CTRF's JSON Schema. */
+function readCtrf(file) {
+  const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.ok(validateCtrf(doc), ajv.errorsText(validateCtrf.errors));
+  return doc;
+}
+
+/** RapiDoc's fields in a CTRF object's extra. */
+const flowExtra = (node) => node.extra?.["rapidoc.flow"];
+
 /** Runs the CLI without blocking, so the test's own API server can answer it. */
 function run(args, env = {}) {
   return new Promise((resolve) => {
     const child = spawn("node", [CLI_PATH, ...args], {
-      env: { ...process.env, NO_COLOR: "1", ...env },
+      // GITHUB_ACTIONS cleared: a run in CI would otherwise print annotations into every test's stdout
+      env: { ...process.env, NO_COLOR: "1", GITHUB_ACTIONS: "", ...env },
     });
     let stdout = "";
     let stderr = "";
@@ -40,7 +59,12 @@ async function startApi(t) {
     if (match && match[1] !== "404") {
       res.setHeader("Content-Type", "application/json");
       res.end(
-        JSON.stringify({ id: Number(match[1]), name: "Widget", auth: req.headers.authorization }),
+        JSON.stringify({
+          id: Number(match[1]),
+          name: "Widget",
+          auth: req.headers.authorization,
+          hook: req.headers["x-hook"],
+        }),
       );
       return;
     }
@@ -90,21 +114,39 @@ test("rapidoc flow run", async (t) => {
     const text = fs.readFileSync(report, "utf8");
     assert.ok(!text.includes(TOKEN), "the token is in no part of the report");
     assert.ok(!text.includes("12345678"), "a format: password input is masked");
-    const json = JSON.parse(text);
-    assert.equal(json.reportVersion, 1);
-    assert.equal(json.result, "passed");
-    assert.deepEqual(json.totals, { workflows: 1, passed: 1, failed: 0, errors: 0, skipped: 0 });
-    assert.equal(json.servers.shop, api);
-    const workflow = json.files[0].workflows[0];
-    assert.equal(workflow.workflowId, "readItem");
-    assert.deepEqual(workflow.inputs, { id: 7, pin: MASK }, "id=7 became the integer 7");
-    assert.deepEqual(workflow.outputs, { name: "Widget" });
-    const [step] = workflow.steps;
-    assert.equal(step.status, 200);
-    assert.equal(step.operation.operationId, "getItem");
-    assert.equal(step.request.headers.Authorization, MASK);
-    assert.equal(step.response.body.auth, `Bearer ${MASK}`, "a token echoed in a body is masked");
-    assert.equal(typeof step.durationMs, "number");
+    const json = readCtrf(report);
+    assert.equal(json.reportFormat, "CTRF");
+    assert.equal(json.results.tool.name, "rapidoc flow run");
+    const { summary } = json.results;
+    assert.deepEqual(
+      [summary.tests, summary.passed, summary.failed, summary.skipped, summary.other],
+      [1, 1, 0, 0, 0],
+    );
+    const runExtra = flowExtra(json.results);
+    assert.equal(runExtra.formatVersion, 1);
+    assert.equal(runExtra.result, "passed");
+    assert.equal(runExtra.servers.shop, api);
+    const [test] = json.results.tests;
+    assert.equal(test.name, "readItem");
+    assert.equal(test.status, "passed");
+    assert.equal(test.line, 10);
+    assert.match(test.filePath, /shop\.arazzo\.yaml$/);
+    assert.deepEqual(test.parameters, { id: 7, pin: MASK }, "id=7 became the integer 7");
+    assert.deepEqual(flowExtra(test).outputs, { name: "Widget" });
+    const [step] = test.steps;
+    assert.equal(step.name, "getItem");
+    assert.equal(step.status, "passed");
+    assert.equal(flowExtra(step).line, 21);
+    assert.equal(flowExtra(step).operation.operationId, "getItem");
+    const [attempt] = flowExtra(step).attempts;
+    assert.equal(attempt.status, 200);
+    assert.equal(attempt.request.headers.Authorization, MASK);
+    assert.equal(
+      attempt.response.body.auth,
+      `Bearer ${MASK}`,
+      "a token echoed in a body is masked",
+    );
+    assert.equal(typeof attempt.durationMs, "number");
   });
 
   await t.test("--no-secrets-masking shows the token", async (t) => {
@@ -138,14 +180,15 @@ test("rapidoc flow run", async (t) => {
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, /missingItem failed: at step getMissing: \$statusCode == 200/);
     assert.match(result.stderr, /afterMissing skipped: dependsOn missingItem/);
-    const json = JSON.parse(fs.readFileSync(report, "utf8"));
+    const json = readCtrf(report);
     assert.deepEqual(
-      json.files[0].workflows.map((w) => [w.workflowId, w.result]),
+      json.results.tests.map((w) => [w.name, w.status]),
       [
         ["missingItem", "failed"],
         ["afterMissing", "skipped"],
       ],
     );
+    assert.equal(json.results.tests[1].message, "dependsOn missingItem, which did not pass");
   });
 
   await t.test("--request-timeout fails the step that took too long", async (t) => {
@@ -170,12 +213,31 @@ test("rapidoc flow run", async (t) => {
 
   await t.test("--run-timeout: exit 3, the run could not finish", async (t) => {
     const api = await startApi(t);
+    const report = path.join(tempDir(t), "report.json");
     const result = await run(
-      ["flow", "run", ARAZZO, "-w", "slowCall", "--server", `shop=${api}`, "--run-timeout", "200"],
+      [
+        "flow",
+        "run",
+        ARAZZO,
+        "-w",
+        "slowCall",
+        "--server",
+        `shop=${api}`,
+        "--run-timeout",
+        "200",
+        "--json-output",
+        report,
+      ],
       { RAPIDOC_FLOW_AUTH_BEARER_AUTH: TOKEN },
     );
     assert.equal(result.status, 3, result.stderr);
     assert.match(result.stderr, /slowCall could not run: the run took longer than 200 ms/);
+    const json = readCtrf(report);
+    const [test] = json.results.tests;
+    assert.equal(test.status, "other", "CTRF has no error status");
+    assert.equal(test.rawStatus, "error");
+    assert.equal(json.results.summary.other, 1);
+    assert.equal(flowExtra(json.results).result, "error");
   });
 
   await t.test("exit 3 when a source has no server", async () => {
@@ -184,10 +246,14 @@ test("rapidoc flow run", async (t) => {
     assert.match(result.stderr, /no server for "shop".*--server shop=<url>/);
   });
 
-  await t.test("exit 3 for a file that isn't there", async () => {
-    const result = await run(["flow", "run", "missing.arazzo.yaml", "-q"]);
+  await t.test("exit 3 for a file that isn't there", async (t) => {
+    const report = path.join(tempDir(t), "report.json");
+    const result = await run(["flow", "run", "missing.arazzo.yaml", "-q", "--json-output", report]);
     assert.equal(result.status, 3);
     assert.match(result.stderr, /missing\.arazzo\.yaml: file not found/);
+    const json = readCtrf(report);
+    assert.deepEqual(json.results.tests, []);
+    assert.match(json.results.errors[0].message, /missing\.arazzo\.yaml: file not found/);
   });
 
   await t.test("exit 2 for an unknown workflow, with a suggestion", async () => {
@@ -213,6 +279,185 @@ test("rapidoc flow run", async (t) => {
     });
     assert.equal(result.status, 2);
     assert.match(result.stderr, /Give the Arazzo files to run/);
+  });
+});
+
+test("rapidoc flow run: outputs and hooks", async (t) => {
+  const failing = (api, extra = []) => [
+    "flow",
+    "run",
+    ARAZZO,
+    "-s",
+    "slowCall",
+    "--server",
+    `shop=${api}`,
+    "--input",
+    "id=7",
+    ...extra,
+  ];
+
+  await t.test("--output-dir writes the report, JUnit XML and a masked HAR file", async (t) => {
+    const api = await startApi(t);
+    const dir = path.join(tempDir(t), "flow-results");
+    const result = await run(failing(api, ["--output-dir", dir]), {
+      RAPIDOC_FLOW_AUTH_BEARER_AUTH: TOKEN,
+    });
+    assert.equal(result.status, 1, result.stderr);
+    for (const name of ["report.json", "junit.xml", "run.har"])
+      assert.ok(fs.existsSync(path.join(dir, name)), name);
+
+    const report = readCtrf(path.join(dir, "report.json"));
+    const [readItem, missingItem, afterMissing] = report.results.tests;
+    assert.equal(flowExtra(readItem.steps[0]).attempts[0].harEntry, 0);
+    assert.equal(flowExtra(missingItem.steps[0]).attempts[0].harEntry, 1);
+    assert.deepEqual(readItem.attachments, [
+      { name: "run.har", contentType: "application/json", path: "run.har" },
+    ]);
+    assert.equal(afterMissing.attachments, undefined, "a skipped workflow sent nothing");
+
+    const harText = fs.readFileSync(path.join(dir, "run.har"), "utf8");
+    assert.ok(!harText.includes(TOKEN), "the token is in no part of the HAR file");
+    const { log } = JSON.parse(harText);
+    assert.equal(log.version, "1.2");
+    const file = readItem.filePath;
+    assert.deepEqual(
+      log.pages.map((p) => p.id),
+      [`${file}#readItem`, `${file}#missingItem`],
+    );
+    assert.equal(log.entries.length, 2, "one entry per request; the skipped workflow sent none");
+    const [ok, missing] = log.entries;
+    assert.equal(ok._stepId, "getItem");
+    assert.equal(ok._result, "passed");
+    assert.equal(ok.pageref, log.pages[0].id);
+    assert.equal(ok.request.method, "GET");
+    assert.equal(ok.request.url, `${api}/items/7`);
+    assert.equal(ok.request.headers.find((h) => h.name === "Authorization").value, MASK);
+    assert.equal(ok.response.status, 200);
+    assert.match(ok.response.content.mimeType, /application\/json/);
+    assert.equal(JSON.parse(ok.response.content.text).auth, `Bearer ${MASK}`);
+    assert.equal(missing.response.status, 404);
+    assert.equal(missing._result, "failed");
+    assert.equal(missing._checks[0].passed, false);
+
+    const junit = fs.readFileSync(path.join(dir, "junit.xml"), "utf8");
+    assert.ok(!junit.includes(TOKEN));
+    assert.match(
+      junit,
+      /<testsuites name="rapidoc flow run" tests="3" failures="1" errors="0" skipped="1"/,
+    );
+    assert.match(junit, /<testcase name="getItem" classname="[^"]*#readItem"/);
+    assert.match(
+      junit,
+      /<testcase name="getMissing"[^>]*>\s*<failure message="\$statusCode == 200"/,
+    );
+    assert.match(
+      junit,
+      /<testcase name="afterMissing"[^>]*>\s*<skipped message="dependsOn missingItem, which did not pass"/,
+    );
+  });
+
+  await t.test(
+    "in GitHub Actions: an annotation on the failed step's line, and a step summary",
+    async (t) => {
+      const api = await startApi(t);
+      const summary = path.join(tempDir(t), "summary.md");
+      const result = await run(failing(api), {
+        GITHUB_ACTIONS: "true",
+        GITHUB_STEP_SUMMARY: summary,
+        GITHUB_WORKSPACE: path.resolve(here, ".."),
+      });
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(
+        result.stdout,
+        /^::error file=tests\/fixtures\/flow\/shop\.arazzo\.yaml,line=35,title=missingItem › getMissing failed::\$statusCode == 200 \(HTTP 404\)$/m,
+      );
+      assert.equal(
+        result.stdout.match(/^::error/gm).length,
+        1,
+        "one annotation: one workflow failed",
+      );
+      const text = fs.readFileSync(summary, "utf8");
+      assert.match(text, /### RapiFlow: ❌ failed/);
+      assert.match(text, /\| missingItem \| [^|]+ \| ❌ failed \| 1 \|/);
+      assert.match(text, /\| afterMissing \| [^|]+ \| ⏭️ skipped \|/);
+    },
+  );
+
+  await t.test(
+    "--hooks: beforeRequest changes the request, afterResponse sees each response",
+    async (t) => {
+      const api = await startApi(t);
+      const dir = tempDir(t);
+      const seen = path.join(dir, "seen.txt");
+      const hooks = path.join(dir, "flow-hooks.mjs");
+      fs.writeFileSync(
+        hooks,
+        `import fs from "node:fs";
+export default {
+  beforeRequest(ctx) {
+    ctx.request.headers["X-Hook"] = "signed-" + ctx.stepId;
+  },
+  async afterResponse(ctx) {
+    fs.appendFileSync(${JSON.stringify(seen)}, ctx.stepId + " " + ctx.response.status + " " + ctx.outcome + "\\n");
+  },
+};
+`,
+      );
+      const report = path.join(dir, "report.json");
+      const result = await run([
+        "flow",
+        "run",
+        ARAZZO,
+        "-w",
+        "readItem",
+        "--server",
+        `shop=${api}`,
+        "--input",
+        "id=7",
+        "--hooks",
+        hooks,
+        "--json-output",
+        report,
+      ]);
+      assert.equal(result.status, 0, result.stderr);
+      const [attempt] = flowExtra(readCtrf(report).results.tests[0].steps[0]).attempts;
+      assert.equal(attempt.request.headers["X-Hook"], "signed-getItem");
+      assert.equal(attempt.response.body.hook, "signed-getItem", "the API got the header");
+      assert.equal(fs.readFileSync(seen, "utf8"), "getItem 200 success\n");
+    },
+  );
+
+  await t.test("--hooks: beforeRequest returning false fails the step, exit 1", async (t) => {
+    const api = await startApi(t);
+    const hooks = path.join(tempDir(t), "stop.mjs");
+    fs.writeFileSync(hooks, "export const beforeRequest = () => false;\n");
+    const result = await run([
+      "flow",
+      "run",
+      ARAZZO,
+      "-w",
+      "readItem",
+      "--server",
+      `shop=${api}`,
+      "--input",
+      "id=7",
+      "--hooks",
+      hooks,
+    ]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /stopped by beforeRequest/);
+  });
+
+  await t.test("--hooks: a missing or empty module can't run, exit 3", async (t) => {
+    const dir = tempDir(t);
+    const missing = await run(["flow", "run", ARAZZO, "--hooks", path.join(dir, "nope.mjs")]);
+    assert.equal(missing.status, 3, missing.stderr);
+    assert.match(missing.stderr, /--hooks .*nope\.mjs: file not found/);
+    const empty = path.join(dir, "empty.mjs");
+    fs.writeFileSync(empty, "export const unrelated = 1;\n");
+    const none = await run(["flow", "run", ARAZZO, "--hooks", empty]);
+    assert.equal(none.status, 3, none.stderr);
+    assert.match(none.stderr, /exports neither beforeRequest nor afterResponse/);
   });
 });
 
