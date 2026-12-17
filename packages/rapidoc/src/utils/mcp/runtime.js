@@ -401,7 +401,12 @@ export function buildRequest(manifest, operation, args = {}, options = {}) {
     }
   }
   const missing = path.match(/\{[^}]+\}/g);
-  if (missing) throw new Error(`Missing path parameter ${missing.join(", ")}`);
+  if (missing) {
+    const err = new Error(`Missing path parameter ${missing.join(", ")}`);
+    // The names, for a caller that says where each should have come from (the workflow runtime)
+    err.missingPathParams = missing.map((name) => name.slice(1, -1));
+    throw err;
+  }
 
   const target = { headers, query, cookies };
   applySecurity(operation.security, source.securitySchemes, options.credentials || {}, target);
@@ -446,7 +451,11 @@ const NETWORK_REASONS = {
  * message of its own (a timeout the caller's fetch set) keeps it.
  */
 export function describeFetchError(err, url) {
-  const code = err?.cause?.code || err?.code;
+  // A timeout or an abort is a DOMException, whose `code` is a number (23, 20) that says nothing
+  if (err?.name === "TimeoutError") return "no response within the time allowed";
+  if (err?.name === "AbortError") return "the request was stopped";
+  const anyCode = err?.cause?.code || err?.code;
+  const code = typeof anyCode === "string" ? anyCode : "";
   let host = "";
   try {
     host = new URL(url).host;
@@ -527,7 +536,10 @@ export function createMcpRuntime(manifest, options = {}) {
       });
       if (extra.headers) request.headers = { ...request.headers, ...extra.headers };
     } catch (err) {
-      return { error: errorResult(err.message) };
+      return {
+        error: errorResult(err.message),
+        ...(err.missingPathParams && { missingPathParams: err.missingPathParams }),
+      };
     }
     // A workflow's beforeRequest hook: sees the request as it will be sent, credentials applied, and
     // may change it in place (sign it, say) or keep it from being sent
@@ -535,16 +547,18 @@ export function createMcpRuntime(manifest, options = {}) {
       return { request, error: errorResult("The request was not sent") };
     }
     let response;
+    let text;
     try {
       response = await fetchImpl(request.url, {
         method: request.method,
         headers: request.headers,
         body: request.body,
       });
+      // The body too: a connection that drops, or a timeout that passes, while it arrives
+      text = await response.text();
     } catch (err) {
       return { request, error: errorResult(describeFetchError(err, request.url)) };
     }
-    const text = await response.text();
     const headers = {};
     if (typeof response.headers?.forEach === "function") {
       response.headers.forEach((v, k) => (headers[k] = v));

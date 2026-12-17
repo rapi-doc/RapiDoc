@@ -2,7 +2,7 @@
  * Turns one Arazzo workflow into the graph the diagram draws: steps in order, the values passed
  * between them, and each step's success and failure actions.
  */
-import { collectRefs } from "./refs.js";
+import { collectRefs, parseWorkflowRef } from "./refs.js";
 import { resolveComponentRef } from "./components.js";
 import { mergeActions, readActions, readCriteria } from "./actions.js";
 import { resolveOperation } from "./operations.js";
@@ -218,11 +218,11 @@ export function buildFlowGraph(doc, workflowId, options = {}) {
 
   /** A call to `$sourceDescriptions.<name>.<workflowId>`: that source's file and the workflow. */
   const calledDocument = (ref) => {
-    const m = /^\$sourceDescriptions\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(ref);
-    if (!m) return null;
-    const url = (doc.sourceDescriptions || []).find((d) => d?.name === m[1])?.url;
+    const other = parseWorkflowRef(ref);
+    if (!other) return null;
+    const url = (doc.sourceDescriptions || []).find((d) => d?.name === other.source)?.url;
     const file = typeof url === "string" ? url.split(/[?#]/)[0].split("/").pop() : "";
-    return { source: m[1], file: file || m[1], workflowId: m[2] };
+    return { source: other.source, file: file || other.source, workflowId: other.workflowId };
   };
 
   const steps = rawSteps.map((s) => {

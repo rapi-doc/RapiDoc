@@ -22,7 +22,11 @@ methods, and the network calls themselves (the runtime only builds and sends req
 
 - `compileWorkflows(arazzo, { sources, onProblem }) -> { tools, workflows }` [workflows.js]:
   `sources` are operation indexes by Arazzo source name (`../arazzo/operations.js`). A workflow the
-  runtime cannot run is reported once through `onProblem` and left out. `buildMcpManifest` calls
+  runtime cannot run is reported once through `onProblem` (`{ level, path, message, workflowId,
+  reasons }`: callers that word it themselves read `workflowId` and `reasons`, never the
+  message) and left out. `options.arazzoSources` are the loaded `type: arazzo` sources
+  (`../arazzo/sources.js`), and `options.sourceNames` maps the document's own source names to the
+  keys of `sources` when a caller keeps them under other names. `buildMcpManifest` calls
   it for `options.arazzo`, naming the manifest's source after the Arazzo document's first OpenAPI
   source so steps resolve; `generateMcpServer` collects the problems into its result.
 
@@ -38,8 +42,9 @@ methods, and the network calls themselves (the runtime only builds and sends req
   `specUrl` or the page), on its own: `<rapi-flow>` shows it as where a live run goes.
 - `createMcpRuntime(manifest, { fetch, credentials, baseUrls, runWorkflow })` [runtime.js]:
   `listTools()`, `listResources()`, `callTool(name, args, hooks) -> { content, structuredContent?,
-  isError? }`, `execute(operation, args, { headers? })` (one request, for workflow runners; the
-  headers are added to the request). A workflow tool is handed to `runWorkflow`; without it the
+  isError? }`, `execute(operation, args, { headers?, security?, url?, beforeSend?, credentials? })`
+  (one request, for workflow runners; the headers are added to the request; a failed one comes
+  back as `{ request?, error, missingPathParams? }`, the response's body read included). A workflow tool is handed to `runWorkflow`; without it the
   call is an error result. `callTool`'s hooks reach the workflow runner: `onStepStart`, `onStep`,
   `sleep`, `maxStepRuns`, `signal` (an `AbortSignal`), and `requestHeaders({ workflowId, stepId, attempt, operation })`, whose result is sent
   with that step's request (how `<rapi-flow>` asks `rapidoc mock` for a status with
@@ -50,7 +55,8 @@ methods, and the network calls themselves (the runtime only builds and sends req
   (credentials applied) before `fetch`; it may change it in place, and `false` keeps it from being
   sent. What `authenticate` returns reaches it as `extra.credentials`, by scheme id, over the
   runtime's own.
-- `runWorkflow(runtime, tool, args, { onStepStart, onStep, sleep })` and
+- `runWorkflow(runtime, tool, args, hooks)` (the hooks above; `depth` and `calledFrom` are the
+  runner's own, set when a step calls a workflow) and
   `createMcpWorkflowRuntime(manifest, options)` (createMcpRuntime with `runWorkflow` plugged in;
   `options.sleep` waits between retries) [workflow-runtime.js], plus `evaluateExpression`,
   `resolveValue` and `evaluateCondition`. `@rapidoc/mcp` exports `createMcpWorkflowRuntime` as its
@@ -168,7 +174,8 @@ methods, and the network calls themselves (the runtime only builds and sends req
   own Arazzo sources): that document's workflows are compiled under `<name>.` (nested sources add
   theirs), against its own sources, and kept in `workflows` for calling, never as tools; a
   failing one is reported through the workflow that calls it, with its reasons. `$workflows` in
-  such a workflow is reported (the run keeps one `$workflows`, by manifest id). An Arazzo source
+  such a workflow is reported (the run keeps one `$workflows`, by manifest id). `$workflows.<id>`
+  of the same document compiles when `<id>` exists; whether it has run is checked at run time. An Arazzo source
   that was not loaded, actions that go to a workflow, and a workflow that calls one left out are
   reported. An `x-operation`
   step compiles to an operation with `url` (as written) and `source: ""` instead of a path; a
@@ -208,9 +215,15 @@ methods, and the network calls themselves (the runtime only builds and sends req
   parameter with no value is traced to the step's expression; a called workflow's failure reads
   "called workflow <id> failed at step …"; a fetch that throws reads "could not reach <host>:
   <reason>" (`describeFetchError` in runtime.js, from the error's code); missing inputs read
-  "missing inputs a, b". `beforeRequest` gets `{ workflowId, stepId,
+  "missing inputs a, b"; a timeout or an abort of the caller's fetch, while waiting or while the
+  body arrives, reads "no response within the time allowed" or "the request was stopped" unless
+  the fetch threw a message of its own. The same is given as data, so no caller parses these
+  sentences: a failed result has `failure` (`{ kind: "not-found" | "depth" | "missing-inputs" |
+  "stopped" | "step-limit" | "step", stepId, reason, failedBy, missingInputs, halted }`, not
+  enumerable, so it stays out of the MCP result a server sends), and `onStep` has `failedBy`
+  (`"request"`, `"criteria"`, `"check"`, `"hook"`, `"workflow"` or `"reference"`). `beforeRequest` gets `{ workflowId, stepId,
   attempt, operation, inputs, request }` (the request as sent, changeable in place) and
-  `afterResponse` the same plus `response`, `outcome`, `failedCriterion` and `outputs`, as copies
+  `afterResponse` the same plus `response`, `outcome`, `failedCriterion`, `outputs` and `checks`, as copies
   (it can't change the result); `afterResponse` runs before `onStep`. `beforeRequest` returning
   `false`, or either hook throwing, fails the step and ends the workflow without running its
   actions.
@@ -226,8 +239,13 @@ methods, and the network calls themselves (the runtime only builds and sends req
   `$outputs.x` in its criteria and outputs is that workflow's output. The called workflow's steps
   reach `onStepStart` and `onStep` with `calledFrom: { workflowId, stepId }`; the step itself then
   reaches `onStep` with `workflow` and no request. Calls nest at most 16 deep (a workflow that calls
-  itself). A finished workflow adds `{ inputs, outputs }` to `hooks.workflows`, for
-  `$workflows.<id>.outputs.x`.
+  itself); the step limit counts each called workflow's steps on their own. A called workflow
+  that a hook, the step limit or the signal stopped stops the calling one too, without its failure
+  actions. A finished workflow adds `{ inputs, outputs }` to `hooks.workflows`, for
+  `$workflows.<id>.outputs.x`; without `hooks.workflows` (an MCP server, `<rapi-flow>`) each run
+  starts with none. A step that reads `$workflows.<id>` of a workflow that has not run fails
+  ("workflow <id> has not run, and this step reads $workflows.<id>: run it first") and ends the
+  workflow, rather than sending an empty value.
 - **authenticate**: for a step of a source with security and no `x-security`, the schemes of its
   first non-empty requirement are asked for once (`reason: "start"`), the answers kept in
   `authCache` (nothing returned: the runtime's own credential). A 401 on a request that used them

@@ -38,3 +38,13 @@ export function collectRefs(value) {
   scan(value, out, new Set());
   return out;
 }
+
+/**
+ * A step's call to a workflow of another Arazzo document, `$sourceDescriptions.<name>.<workflowId>`.
+ * @param {string} ref a step's `workflowId`
+ * @returns {{ source: string, workflowId: string } | null} null for a workflow of the same document
+ */
+export function parseWorkflowRef(ref) {
+  const m = /^\$sourceDescriptions\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(ref || "");
+  return m ? { source: m[1], workflowId: m[2] } : null;
+}

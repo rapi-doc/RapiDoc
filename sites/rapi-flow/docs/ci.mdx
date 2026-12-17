@@ -20,7 +20,9 @@ rapidoc mock &
 rapidoc flow run --server shipments=http://localhost:4010/shipments
 ```
 
-A spec with no absolute server URL needs `--server` for its source. Without it, the run stops with exit code 3 and names the option to pass.
+A spec with no absolute server URL needs `--server` for its source. Without it, the run stops with exit code 3 and names the option to pass. A `--server` name that is no source description of the files run is a wrong command line (exit code 2, with the name it may have meant), so a typo can't send the run to the spec's own server.
+
+A source name means one OpenAPI document across the files of a run. When two files give different documents the same name, the second file's source goes by `<file>_<name>` in `--server`, the reports and the HAR file: with `users.arazzo.yaml` and `orders.arazzo.yaml` both naming a source `api`, the second is `orders_api`.
 
 A step can call a workflow of another Arazzo file (a `type: arazzo` source description). That file's OpenAPI sources join the run: one that is the same file as a source of the calling file keeps the calling file's name, so the same `--server` covers it; another whose name is taken becomes `<arazzo source>_<name>` (`--server auth_users=…`). The workflows of a called file run only when a step calls them: they are not tests of their own in the reports.
 
@@ -68,7 +70,7 @@ A workflow can also log in in a step of its own and pass the token to later step
 | `--no-secrets-masking` | Show credentials and secret inputs in the output and the report. |
 | `-v, --verbose` | Print every request and response. |
 
-Every option can also be set as an environment variable: `RAPIDOC_FLOW_SERVER`, `RAPIDOC_FLOW_INPUT`, `RAPIDOC_FLOW_WORKFLOW` and so on. Lists are comma-separated, and a switch such as `RAPIDOC_FLOW_COVERAGE` takes `true`. `RAPIDOC_FLOW_SEVERITY` also takes `SCHEMA_CHECK=warn,STATUS_CODE_CHECK=off`. An option given on the command line wins.
+Every option can also be set as an environment variable: `RAPIDOC_FLOW_SERVER`, `RAPIDOC_FLOW_INPUT`, `RAPIDOC_FLOW_WORKFLOW` and so on. Lists are comma-separated, and a switch such as `RAPIDOC_FLOW_COVERAGE` takes `true`. `RAPIDOC_FLOW_SEVERITY` also takes `SCHEMA_CHECK=warn,STATUS_CODE_CHECK=off`. `RAPIDOC_FLOW_SECRETS_MASKING=false` is `--no-secrets-masking`. An option given on the command line wins.
 
 The options have Redocly Respect's names where the meaning is the same, and its spellings `--max-fetch-timeout` and `--execution-timeout` work too, so a Respect command line mostly needs only the command renamed. Respect's `REDOCLY_CLI_RESPECT_*` variables are not read: rename them to `RAPIDOC_FLOW_*`.
 
@@ -89,7 +91,7 @@ Every check is an error by default, so a response the OpenAPI document doesn't d
 rapidoc flow run checkout.arazzo.yaml --severity '{"SCHEMA_CHECK":"warn","RESPONSE_HEADER_CHECK":"off"}'
 ```
 
-The schema check uses JSON Schema 2020-12, with OpenAPI 3.0's `nullable` and Swagger 2.0 schemas brought to it. An object schema with `properties` rejects fields it doesn't describe, as Respect does; `--allow-additional-properties` lets them pass. A schema that says `additionalProperties` keeps its own rule. A check with nothing to compare against, such as a response with no body or a step with `x-operation`, is not reported. Each check is in the report, with the step's attempts.
+The schema check uses JSON Schema 2020-12, with OpenAPI 3.0's `nullable` and Swagger 2.0 schemas brought to it. An object schema with `properties` rejects fields it doesn't describe, as Respect does; `--allow-additional-properties` lets them pass. A schema that says `additionalProperties` keeps its own rule. In a schema combined with `allOf`, `oneOf` or `anyOf`, the fields of the schema and of the branches that match all count as described. A schema that can't be read, such as one with a `$ref` to nothing, is reported as a `SCHEMA_CHECK` warning and the body is not checked. A check with nothing to compare against, such as a response with no body or a step with `x-operation`, is not reported. Each check is in the report, with the step's attempts.
 
 ### How a failure reads
 
@@ -104,6 +106,8 @@ Each failure says what was expected and what came back, in the terminal, the rep
 | `RESPONSE_HEADER_CHECK` | `expected the X-Rate-Limit header login documents as required for HTTP 200, got none` |
 | `SCHEMA_CHECK` | `the HTTP 200 body of getOrderById doesn't match its schema: /petId is "abc", expected integer; /status is "lost", expected one of "placed", "approved", "delivered"; /name is missing (required)` (the first three problems, and how many more) |
 | The server can't be reached | `could not reach api.example.com: connection refused` (or host not found, the connection was reset, its TLS certificate was not accepted) |
+| A response takes too long | `no response within 40000 ms (--request-timeout)` |
+| A step reads `$workflows.<id>` of a workflow that has not run | `workflow login has not run, and this step reads $workflows.login: run it first` (list it in the workflow's `dependsOn`) |
 | A path parameter has no value | `path parameter petId has no value: the step sets it from $inputs.petId, which was not given` |
 | A called workflow fails | `called workflow login failed at step getToken: expected $statusCode == 200, got HTTP 401` |
 | A required input is missing | `missing inputs username, password: pass --input username=… --input password=…` |

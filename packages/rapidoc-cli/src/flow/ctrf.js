@@ -10,11 +10,13 @@ import { randomUUID } from "node:crypto";
  * couldn't load is an entry of results.errors.
  *
  * What CTRF has no field for is under `extra["rapidoc.flow"]` (CTRF allows unknown fields only inside
- * `extra`, under a namespace): on results the format version, result, servers and coverage (with
- * --coverage); on a test its outputs;
- * on a step its line, operation and attempts, each with checks, request, response and harEntry (the
- * index of its request in the HAR file, which each test lists as an attachment). Built from the run
- * model of run.js, which is already masked.
+ * `extra`, under a namespace): on results the format version, result, totals (workflows by result,
+ * the files that couldn't load counted in `errors`), servers, the sources that were mocked (with
+ * --mock) and coverage (with --coverage); on a test its outputs; on a step its line, its operation
+ * or the workflow it calls (`calls`), `workflowId` for a step of a called workflow, what
+ * --fill-requests filled in (`filled`) and its attempts, each with checks, request, response and
+ * harEntry (the index of its request in the HAR file, which each test lists as an attachment).
+ * Built from the summary of model.js over the run model of run.js, which is already masked.
  */
 
 export const CTRF_SPEC_VERSION = "0.3.0";
@@ -41,31 +43,24 @@ function attemptOf(attempt) {
   return out;
 }
 
-function stepsOf(workflow) {
-  const byStep = new Map();
-  for (const attempt of workflow.steps) {
-    if (!byStep.has(attempt.stepId)) byStep.set(attempt.stepId, []);
-    byStep.get(attempt.stepId).push(attempt);
-  }
-  const steps = [...byStep].map(([stepId, attempts]) => {
-    const first = attempts[0];
-    return {
-      name: stepId,
-      status: attempts.at(-1).result === "passed" ? "passed" : "failed",
-      extra: ns({
-        ...(first.line && { line: first.line }),
-        ...(first.calls ? { calls: first.calls } : { operation: first.operation }),
-        ...(first.workflowId && { workflowId: first.workflowId }),
-        ...(first.filled && { filled: first.filled }),
-        attempts: attempts.map(attemptOf),
-      }),
-    };
-  });
-  for (const stepId of workflow.stepsNotRun || []) steps.push({ name: stepId, status: "skipped" });
-  return steps;
+function stepsOf({ steps, stepsNotRun }) {
+  const out = steps.map(({ stepId, status, first, attempts }) => ({
+    name: stepId,
+    status,
+    extra: ns({
+      ...(first.line && { line: first.line }),
+      ...(first.calls ? { calls: first.calls } : { operation: first.operation }),
+      ...(first.workflowId && { workflowId: first.workflowId }),
+      ...(first.filled && { filled: first.filled }),
+      attempts: attempts.map(attemptOf),
+    }),
+  }));
+  for (const stepId of stepsNotRun) out.push({ name: stepId, status: "skipped" });
+  return out;
 }
 
-function testOf(file, workflow, attachments) {
+function testOf(file, entry, attachments) {
+  const { workflow } = entry;
   const start = ms(workflow.startedAt);
   const test = {
     testId: `${file.file}#${workflow.workflowId}`,
@@ -82,7 +77,7 @@ function testOf(file, workflow, attachments) {
     ...(workflow.error && { message: workflow.error }),
     parameters: workflow.inputs || {},
   };
-  const steps = stepsOf(workflow);
+  const steps = stepsOf(entry);
   if (steps.length) test.steps = steps;
   if (attachments.length && workflow.steps.length) test.attachments = attachments;
   test.extra = ns({ outputs: workflow.outputs ?? null });
@@ -90,21 +85,21 @@ function testOf(file, workflow, attachments) {
 }
 
 /**
- * @param {object} run the run model from runFlows
+ * @param {object} summary summarize() of the run model from runFlows
  * @param {{ harPath?: string }} [options] the HAR file as the report should name it (relative to
  *   the report), when one is written
  * @returns {object} the CTRF document
  */
-export function toCtrf(run, { harPath } = {}) {
+export function toCtrf(summary, { harPath } = {}) {
+  const { report: run, totals } = summary;
   const attachments = harPath
     ? [{ name: "run.har", contentType: "application/json", path: harPath }]
     : [];
-  const tests = run.files.flatMap((file) =>
-    file.workflows.map((workflow) => testOf(file, workflow, attachments)),
+  const tests = summary.files.flatMap((file) =>
+    file.workflows.map((entry) => testOf(file, entry, attachments)),
   );
-  const count = (status) => tests.filter((t) => t.status === status).length;
   const start = ms(run.startedAt);
-  const errors = run.files
+  const errors = summary.files
     .filter((f) => f.error)
     .map((f) => ({ message: f.error, extra: ns({ file: f.file }) }));
   return {
@@ -117,11 +112,12 @@ export function toCtrf(run, { harPath } = {}) {
       tool: { name: "rapidoc flow run", version: run.tool.version },
       summary: {
         tests: tests.length,
-        passed: count("passed"),
-        failed: count("failed"),
-        skipped: count("skipped"),
+        passed: totals.passed,
+        failed: totals.failed,
+        skipped: totals.skipped,
         pending: 0,
-        other: count("other"),
+        // a file that couldn't load is no test: it is in results.errors
+        other: totals.couldNotRun,
         suites: run.files.length,
         start,
         stop: start + whole(run.durationMs),

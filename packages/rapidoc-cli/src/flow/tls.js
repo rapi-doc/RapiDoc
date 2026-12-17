@@ -13,6 +13,8 @@ import { UsageError } from "../lib/errors.js";
 const NULL_BODY = new Set([101, 103, 204, 205, 304]);
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const MAX_REDIRECTS = 20;
+/** Not sent on to another origin a redirect names, as fetch does. */
+const CREDENTIAL_HEADERS = /^(authorization|proxy-authorization|cookie)$/i;
 
 function readFile(option, file) {
   if (!file) return undefined;
@@ -80,7 +82,8 @@ function send(url, { method, headers, bytes, signal }, tls) {
 export function tlsFetch(tls) {
   return async (url, init = {}) => {
     let method = (init.method || "GET").toUpperCase();
-    const headers = { ...init.headers };
+    const headers =
+      init.headers instanceof Headers ? Object.fromEntries(init.headers) : { ...init.headers };
     let { bytes, contentType } = await bodyBytes(init.body, method);
     if (contentType && !Object.keys(headers).some((h) => h.toLowerCase() === "content-type"))
       headers["content-type"] = contentType;
@@ -93,7 +96,10 @@ export function tlsFetch(tls) {
       );
       const status = response.statusCode;
       if (REDIRECTS.has(status) && response.headers.location && hops < MAX_REDIRECTS) {
-        location = new URL(response.headers.location, location).href;
+        const next = new URL(response.headers.location, location);
+        if (next.origin !== new URL(location).origin)
+          for (const h of Object.keys(headers)) if (CREDENTIAL_HEADERS.test(h)) delete headers[h];
+        location = next.href;
         if (status === 303 || ((status === 301 || status === 302) && method === "POST")) {
           method = method === "HEAD" ? "HEAD" : "GET";
           bytes = undefined;

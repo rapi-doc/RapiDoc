@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { NAMESPACE } from "./ctrf.js";
 
 /*
  * report.html: one page that shows a run with no server and no network. It holds the CTRF report,
@@ -26,8 +27,15 @@ const escapeHtml = (text) =>
 /** JSON inside a script element: `<` written as <, so no `</script>` or `<!--` can end it. */
 const scriptJson = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
 
-/** Text inside a script element, which a `</script` would end. */
-const scriptText = (text) => String(text).replace(/<\/(script)/gi, "<\\/$1");
+/**
+ * Text inside a script element: a `</script` would end it, and a `<!--` would start a state in
+ * which a later `<script` keeps the element open past its end tag. Both escapes read the same in
+ * JavaScript; the license text, which is only read by people, shows the backslash.
+ */
+const scriptText = (text) =>
+  String(text)
+    .replace(/<\/(script)/gi, "<\\/$1")
+    .replace(/<!--/g, "<\\!--");
 
 /** The `<rapi-flow>` bundle and its license notices, from the installed `rapidoc` package. */
 export function readFlowBundle() {
@@ -42,6 +50,13 @@ export function readFlowBundle() {
 const LABEL = { passed: "Passed", failed: "Failed", skipped: "Skipped", other: "Could not run" };
 
 const duration = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
+
+/** Counts by CTRF status as words: "2 passed, 1 could not run". */
+const totalsText = (counts) =>
+  ["passed", "failed", "other", "skipped"]
+    .map((status) => counts[status] && `${counts[status]} ${LABEL[status].toLowerCase()}`)
+    .filter(Boolean)
+    .join(", ");
 
 /**
  * An Arazzo document as the page holds it: its text, its OpenAPI sources' texts by `url` (`names`
@@ -74,7 +89,7 @@ function documentOf(arazzo, names, arazzoSources, specs) {
  */
 export function toHtml(ctrf, targets, bundle) {
   const results = ctrf.results;
-  const extra = results.extra?.["rapidoc.flow"] || {};
+  const extra = results.extra?.[NAMESPACE] || {};
 
   // The documents the page holds: each Arazzo file by its path, its OpenAPI sources by their
   // `url`, and the Arazzo files it calls (`imports`, by their `url`), each with theirs
@@ -110,7 +125,7 @@ export function toHtml(ctrf, targets, bundle) {
     .sort((a, b) => rank[a.tests[0].status] - rank[b.tests[0].status] || a.index - b.index);
   const fileCount = new Set([
     ...groups.keys(),
-    ...(results.errors || []).map((e) => e.extra?.["rapidoc.flow"]?.file).filter(Boolean),
+    ...(results.errors || []).map((e) => e.extra?.[NAMESPACE]?.file).filter(Boolean),
   ]).size;
   // With one file the viewer's card names it; with several each group has a heading
   const grouped = files.length > 1;
@@ -127,14 +142,11 @@ export function toHtml(ctrf, targets, bundle) {
   ${test.message ? `<span class="message">${escapeHtml(test.message)}</span>` : ""}
 </button></li>`;
   };
-  const groupTotals = (list) =>
-    ["passed", "failed", "other", "skipped"]
-      .map((status) => {
-        const n = list.filter((t) => t.status === status).length;
-        return n && `${n} ${status === "other" ? "could not run" : status}`;
-      })
-      .filter(Boolean)
-      .join(", ");
+  const groupTotals = (list) => {
+    const counts = {};
+    for (const test of list) counts[test.status] = (counts[test.status] || 0) + 1;
+    return totalsText(counts);
+  };
   const rows = files
     .map(({ file, tests }, i) => {
       const list = `    <ul class="workflows">\n${tests.map(card).join("\n")}\n    </ul>`;
@@ -152,14 +164,12 @@ ${list}
   const summary = results.summary;
   const result = extra.result || (summary.failed ? "failed" : "passed");
   const when = new Date(summary.start).toISOString().replace("T", " ").slice(0, 19);
-  const totals = [
-    summary.passed && `${summary.passed} passed`,
-    summary.failed && `${summary.failed} failed`,
-    summary.other && `${summary.other} could not run`,
-    summary.skipped && `${summary.skipped} skipped`,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  // The run's totals as run.js counted them: a file that could not load is one of `errors`, and
+  // no CTRF test, so summary alone would say "3 passed" under a "Could not run" badge. A report
+  // from before extra.totals has only the summary.
+  const totals = totalsText(
+    extra.totals ? { ...extra.totals, other: extra.totals.errors } : { ...summary },
+  );
   const servers = Object.entries(extra.servers || {})
     .map(([name, url]) => `<code>${escapeHtml(name)}</code> ${escapeHtml(url)}`)
     .join(" · ");

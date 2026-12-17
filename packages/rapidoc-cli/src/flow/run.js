@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { ProblemError, UsageError } from "../lib/errors.js";
+import { CouldNotRunError, UsageError } from "../lib/errors.js";
 import { closest } from "../lib/suggest.js";
+import { isUrl } from "../validate/bundle.js";
 import { createHarRecorder } from "./har.js";
 import { createMasker } from "./mask.js";
 import { coerceInputs, credentialEnv } from "./options.js";
+import { withRecorded } from "./replay.js";
 import { readTls, tlsFetch } from "./tls.js";
 
 /*
@@ -26,12 +28,6 @@ import { readTls, tlsFetch } from "./tls.js";
  * criteria), was "skipped" (a dependsOn workflow didn't pass), or is an "error": it couldn't run (the
  * runtime can't run it, an input is missing, the run timed out). A file that can't be loaded is an error.
  */
-
-/** "workflow X is left out of the MCP export: why" → [X, why] */
-function problemOf(message) {
-  const match = /^workflow (\S+) is left out of the MCP export: (.*)$/s.exec(message);
-  return match ? [match[1], match[2]] : null;
-}
 
 /** The dependsOn ids of a workflow; an entry that names another document can't run here. */
 function dependencies(workflow) {
@@ -78,6 +74,11 @@ function checkSelection(targets, options) {
   ]) {
     for (const id of list) {
       if (ids.has(id) || unreadable) continue;
+      if (flag === "--workflow" && options.recordedWorkflows?.has(id))
+        throw new UsageError(
+          `--from-report ${options.fromReport}: its workflow ${id} is no longer in the files it names`,
+          { command: "flow" },
+        );
       const suggestion = closest(id, [...ids]);
       throw new UsageError(
         `${flag} ${id}: no such workflow in the files run.${suggestion ? ` Did you mean ${suggestion}?` : ""}`,
@@ -87,28 +88,58 @@ function checkSelection(targets, options) {
   }
 }
 
-/** fetch with the request timeout, stopped with the whole run when the run timeout passes. */
+/**
+ * fetch with the request timeout, stopped with the whole run when the run timeout passes. The
+ * timeout covers the body too: it is read by whoever gets the response.
+ */
 function timedFetch(options, runSignal, fetchImpl = fetch) {
   return async (url, init = {}) => {
     const timeout = AbortSignal.timeout(options.requestTimeout);
     const signal = AbortSignal.any([timeout, runSignal]);
-    try {
-      return await fetchImpl(url, { ...init, signal });
-    } catch (err) {
+    const worded = (err) => {
       if (runSignal.aborted)
-        throw new Error(`the run took longer than ${options.runTimeout} ms (--run-timeout)`);
+        return new Error(`the run took longer than ${options.runTimeout} ms (--run-timeout)`);
       if (timeout.aborted || err?.name === "TimeoutError")
-        throw new Error(`no response within ${options.requestTimeout} ms (--request-timeout)`);
-      throw err;
+        return new Error(`no response within ${options.requestTimeout} ms (--request-timeout)`);
+      return err;
+    };
+    try {
+      const response = await fetchImpl(url, { ...init, signal });
+      const readText = response.text.bind(response);
+      response.text = () =>
+        readText().catch((err) => {
+          throw worded(err);
+        });
+      return response;
+    } catch (err) {
+      throw worded(err);
     }
   };
 }
 
 /** Exit code 3: the test setup is broken, not the API. */
-function couldNotRun(message) {
-  const err = new ProblemError(message);
-  err.exitCode = 3;
-  return err;
+const couldNotRun = (message) => new CouldNotRunError(message);
+
+/** --server names a source of the files run; --input, an input some workflow declares. */
+function checkNames(targets, options, reporter) {
+  if (targets.some((t) => !t.sources)) return;
+  const sources = [...new Set(targets.flatMap((t) => t.sources.map((s) => s.name)))];
+  for (const name of Object.keys(options.servers)) {
+    if (sources.includes(name)) continue;
+    const suggestion = closest(name, sources);
+    throw new UsageError(
+      `--server ${name}=…: no source description is named ${name} in the files run (${sources.join(", ")}).${suggestion ? ` Did you mean ${suggestion}?` : ""}`,
+      { command: "flow" },
+    );
+  }
+  const workflows = targets.flatMap((t) => t.arazzo.workflows || []);
+  // Inputs given by a $ref can't be listed here
+  if (workflows.some((w) => w?.inputs && !w.inputs.properties)) return;
+  const declared = new Set(workflows.flatMap((w) => Object.keys(w?.inputs?.properties || {})));
+  for (const name of Object.keys(options.inputs.values)) {
+    if (!declared.has(name))
+      reporter.warning?.(`--input ${name}: no workflow of the files run has an input ${name}`);
+  }
 }
 
 const HOOKS = ["beforeRequest", "afterResponse", "authenticate"];
@@ -119,7 +150,7 @@ const HOOKS = ["beforeRequest", "afterResponse", "authenticate"];
  * run (exit 3).
  * @returns {Promise<{ beforeRequest?: Function, afterResponse?: Function, authenticate?: Function }>}
  */
-export async function loadHooks(file) {
+async function loadHooks(file) {
   if (!file) return {};
   const location = path.resolve(file);
   if (!fs.existsSync(location)) throw couldNotRun(`--hooks ${file}: file not found`);
@@ -156,6 +187,8 @@ async function prepare(targets, options, env, flowMock) {
     }
     const [first, ...rest] = target.sources;
     const problems = new Map();
+    // A source another file of the run took the name of goes by its name in the run
+    const renamed = Object.entries(target.sourceNames || {}).some(([own, name]) => own !== name);
     let manifest;
     try {
       manifest = mcp.buildMcpManifest(first.spec, {
@@ -163,14 +196,14 @@ async function prepare(targets, options, env, flowMock) {
         arazzoSources: target.arazzoSources,
         sourceName: first.name,
         sources: Object.fromEntries(rest.map((s) => [s.name, s.spec])),
-        ...(/^https?:/i.test(first.location) && { specUrl: first.location }),
+        ...(isUrl(first.location) && { specUrl: first.location }),
         sourceUrls: Object.fromEntries(
-          rest.filter((s) => /^https?:/i.test(s.location)).map((s) => [s.name, s.location]),
+          rest.filter((s) => isUrl(s.location)).map((s) => [s.name, s.location]),
         ),
         includeOperations: false,
+        ...(renamed && { sourceNames: target.sourceNames }),
         onProblem: (p) => {
-          const parsed = problemOf(p.message);
-          if (parsed) problems.set(parsed[0], parsed[1]);
+          if (p.workflowId) problems.set(p.workflowId, p.reasons.join("; "));
         },
       });
     } catch (err) {
@@ -211,7 +244,7 @@ async function prepare(targets, options, env, flowMock) {
  * scheme id spelled as written rather than in UPPER_SNAKE), and files whose API has security schemes
  * when no variable gives them a credential.
  */
-function credentialWarnings(prepared, env, mcp) {
+function credentialWarnings(prepared, env, mcp, hasAuthenticate) {
   const warnings = [];
   const known = new Set();
   for (const p of prepared) {
@@ -220,7 +253,7 @@ function credentialWarnings(prepared, env, mcp) {
       .flat()
       .map((name) => name.replace(/^MCP_AUTH_/, "RAPIDOC_FLOW_AUTH_"));
     for (const name of names) known.add(name);
-    if (names.length && !Object.keys(p.credentials).length)
+    if (names.length && !Object.keys(p.credentials).length && !hasAuthenticate)
       warnings.push(`${p.target.file}: no credentials set; its API reads ${names.join(", ")}`);
   }
   for (const key of Object.keys(env)) {
@@ -242,6 +275,7 @@ function credentialWarnings(prepared, env, mcp) {
  */
 export async function runFlows(targets, options, reporter = {}, env = process.env) {
   checkSelection(targets, options);
+  checkNames(targets, options, reporter);
   const mcp = await import("@rapidoc/mcp");
   const pkg = (await import("../../package.json", { with: { type: "json" } })).default;
   const userHooks = await loadHooks(options.hooks);
@@ -281,7 +315,8 @@ async function runPrepared(targets, options, reporter, env, context) {
   const { createMcpRuntime } = mcp;
   const prepared = await prepare(targets, options, env, flowMock);
 
-  for (const text of credentialWarnings(prepared, env, mcp)) reporter.warning?.(text);
+  for (const text of credentialWarnings(prepared, env, mcp, Boolean(userHooks.authenticate)))
+    reporter.warning?.(text);
 
   const masker = createMasker({
     manifests: prepared.filter((p) => p.manifest).map((p) => p.manifest),
@@ -308,8 +343,17 @@ async function runPrepared(targets, options, reporter, env, context) {
       return result;
     };
   }
-  // Asked once per run, for every workflow of every file
-  const authCache = new Map();
+  // Asked once per run for the files of the same APIs; a file of other APIs asks again, since a
+  // scheme of the same name there is another credential
+  const authCaches = new Map();
+  const authCacheFor = (sources) => {
+    const key = sources
+      .map((s) => s.name)
+      .sort()
+      .join("\n");
+    if (!authCaches.has(key)) authCaches.set(key, new Map());
+    return authCaches.get(key);
+  };
 
   const files = [];
   try {
@@ -335,8 +379,9 @@ async function runPrepared(targets, options, reporter, env, context) {
       });
       // The workflows of this file that finished, for $workflows.<id> expressions
       const workflowsCtx = {};
+      const authCache = authCacheFor(p.target.sources);
       // A mocked step's x-mock-server-status-code, asked of the mock with Prefer: code=
-      const mockHeaders = p.mocked.size ? await mockStatusHeaders(p) : {};
+      const mockHeaders = p.mocked.size ? mockStatusHeaders(p, mcp.pickStatusCode) : {};
       for (const workflow of selectWorkflows(p.target.arazzo, options)) {
         const entry = await runOne({
           workflow,
@@ -391,23 +436,39 @@ async function runPrepared(targets, options, reporter, env, context) {
 }
 
 /** The requestHeaders hook that sends a mocked step's x-mock-server-status-code as Prefer: code=. */
-async function mockStatusHeaders(prepared) {
-  const { mockStatusCode } = await import("./mock.js");
+function mockStatusHeaders(prepared, pickStatusCode) {
   const steps = new Map();
-  for (const workflow of prepared.target.arazzo.workflows || []) {
-    for (const step of workflow?.steps || []) {
-      if (step?.["x-mock-server-status-code"] !== undefined)
-        steps.set(`${workflow.workflowId}#${step.stepId}`, step["x-mock-server-status-code"]);
-    }
+  for (const [key, step] of rawStepsOf(prepared.target)) {
+    if (step["x-mock-server-status-code"] !== undefined)
+      steps.set(key, step["x-mock-server-status-code"]);
   }
   if (!steps.size) return {};
   return {
     requestHeaders: ({ workflowId, stepId, attempt, operation }) => {
       if (!prepared.mocked.has(operation?.source)) return undefined;
-      const code = mockStatusCode(steps.get(`${workflowId}#${stepId}`), attempt);
+      const code = pickStatusCode(steps.get(`${workflowId}#${stepId}`) ?? "", attempt - 1);
       return code ? { Prefer: `code=${code}` } : undefined;
     },
   };
+}
+
+/**
+ * A file's steps as written, by `workflowId#stepId`, with those of the Arazzo files it calls under
+ * the ids the manifest gives their workflows (`<source name>.<workflowId>`, nested sources adding
+ * theirs), which are the ids the runtime reports.
+ */
+function rawStepsOf(target) {
+  const steps = new Map();
+  const visit = (arazzo, arazzoSources, prefix) => {
+    for (const workflow of arazzo?.workflows || []) {
+      for (const step of workflow?.steps || [])
+        if (step?.stepId) steps.set(`${prefix}${workflow.workflowId}#${step.stepId}`, step);
+    }
+    for (const [name, source] of Object.entries(arazzoSources || {}))
+      visit(source.arazzo, source.arazzoSources, `${prefix}${name}.`);
+  };
+  visit(target.arazzo, target.arazzoSources, "");
+  return steps;
 }
 
 async function runOne({
@@ -430,12 +491,8 @@ async function runOne({
   const compiled = manifest.workflows?.[id];
   const schema = compiled?.inputs || {};
   // A replay (--from-report) starts from the inputs the report recorded
-  const recorded =
-    options.recordedInputs?.get(`${file.file}#${id}`) ?? options.recordedInputs?.get(id);
-  const inputs = coerceInputs(
-    schema,
-    recorded ? options.withRecorded(options.inputs, recorded) : options.inputs,
-  );
+  const recorded = options.recordedInputs?.get(`${file.file}#${id}`);
+  const inputs = coerceInputs(schema, withRecorded(options.inputs, recorded));
   masker.addSecretInputs(schema, inputs);
   const entry = {
     workflowId: id,
@@ -471,7 +528,7 @@ async function runOne({
   reporter.workflowStart?.(entry, file);
   const pageref = `${file.file}#${id}`;
   recorder.page(pageref, entry.startedAt);
-  const rawSteps = new Map((workflow.steps || []).map((s) => [s.stepId, s]));
+  const rawSteps = rawStepsOf(prepared.target);
   const began = Date.now();
   // When each step started: a step that calls a workflow is still running while that one's run
   const startedAt = new Map();
@@ -497,18 +554,13 @@ async function runOne({
         (s) => s.stepId === e.stepId,
       );
       const op = compiledStep?.operation;
-      const raw =
-        (e.workflowId === id
-          ? rawSteps.get(e.stepId)
-          : prepared.target.arazzo.workflows
-              ?.find((w) => w?.workflowId === e.workflowId)
-              ?.steps?.find((s) => s?.stepId === e.stepId)) || {};
+      const raw = rawSteps.get(`${e.workflowId}#${e.stepId}`) || {};
       const passed = e.outcome === "success";
       // The response checks, the one that failed the step first; then those that only warn
       const responseChecks = masker.deep(e.checks || []);
       const blocking = responseChecks.find((c) => !c.passed && c.severity === "error");
-      const criteriaPassed =
-        passed || Boolean(blocking && e.failedCriterion === (blocking.message || blocking.check));
+      // The runtime says what failed the step: a check, when the success criteria passed
+      const criteriaPassed = passed || e.failedBy === "check";
       const checks = [
         {
           check: "SUCCESS_CRITERIA_CHECK",
@@ -538,7 +590,11 @@ async function runOne({
           source: op?.source,
         });
       }
-      const line = prepared.target.lines?.[e.workflowId]?.steps?.[e.stepId];
+      // The step's line in the file run. A step of a workflow of another Arazzo file has none
+      // there: it gets the line of the step that called it, which is where to look in this file
+      let line;
+      for (let at = e; at && !line; at = calledFrom.get(`${at.workflowId}#${at.stepId}`))
+        line = prepared.target.lines?.[at.workflowId]?.steps?.[at.stepId];
       const step = {
         stepId,
         attempt: e.attempt,
@@ -578,17 +634,15 @@ async function runOne({
   if (signal.aborted)
     return stop("error", `the run took longer than ${options.runTimeout} ms (--run-timeout)`);
   if (result.isError) {
-    const message = masker
-      .text(result.content?.[0]?.text || "failed")
-      .split("\n")[0]
-      .replace(/^Workflow \S+ failed /, "");
+    const failure = result.failure || {};
+    const message = masker.text(
+      failure.kind === "step"
+        ? `at step ${failure.stepId}: ${failure.reason}`
+        : (result.content?.[0]?.text || "failed").split("\n")[0],
+    );
     // Nothing was sent: an input is missing, or the run was stopped before the first step
-    const missing = /^missing inputs? (.+)$/.exec(message);
-    const hint = missing
-      ? `: pass ${missing[1]
-          .split(", ")
-          .map((name) => `--input ${name}=…`)
-          .join(" ")}`
+    const hint = failure.missingInputs
+      ? `: pass ${failure.missingInputs.map((name) => `--input ${name}=…`).join(" ")}`
       : "";
     return stop(entry.steps.length ? "failed" : "error", message + hint);
   }

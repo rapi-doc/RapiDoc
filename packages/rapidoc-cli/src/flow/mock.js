@@ -1,6 +1,7 @@
 import path from "node:path";
 import { loadMock } from "../lib/engines.js";
 import { readMockConfig } from "../lib/mock-config.js";
+import { isUrl } from "../validate/bundle.js";
 
 /*
  * `flow run --mock`: @rapidoc/mock, started in this process on a free port, answers every source
@@ -11,8 +12,6 @@ import { readMockConfig } from "../lib/mock-config.js";
  * `Prefer: code=`, as the run panel of <rapi-flow> does: codes used in turn per attempt, or at random
  * with `random:`.
  */
-
-const isUrl = (text) => /^https?:\/\//i.test(text);
 
 const slug = (text) =>
   String(text)
@@ -75,19 +74,4 @@ export async function startFlowMock(targets, servers, reporter = {}) {
     mocked: [...names],
     close: server.close,
   };
-}
-
-/** A step's `x-mock-server-status-code` for one attempt (1-based), or "" for none. */
-export function mockStatusCode(value, attempt) {
-  const text = Array.isArray(value) ? value.join(",") : String(value ?? "").trim();
-  const prefixed = /^(cycle|random|first)\s*:\s*(.*)$/i.exec(text);
-  const strategy = prefixed ? prefixed[1].toLowerCase() : "cycle";
-  const codes = (prefixed ? prefixed[2] : text)
-    .split(",")
-    .map((code) => code.trim())
-    .filter(Boolean);
-  if (!codes.length) return "";
-  if (strategy === "random") return codes[Math.floor(Math.random() * codes.length)];
-  if (strategy === "first") return codes[0];
-  return codes[(attempt - 1) % codes.length];
 }

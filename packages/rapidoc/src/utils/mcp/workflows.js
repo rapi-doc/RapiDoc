@@ -17,7 +17,7 @@ import { destructiveHintFor, sanitizeDescription, toSnakeCase } from "./common.j
 import { toJsonSchema } from "./schema.js";
 import { resolveComponentRef } from "../arazzo/components.js";
 import { resolveOperation } from "../arazzo/operations.js";
-import { collectRefs } from "../arazzo/refs.js";
+import { collectRefs, parseWorkflowRef } from "../arazzo/refs.js";
 import { mergeActions, readActions, readCriteria } from "../arazzo/actions.js";
 import { SECURITY_VALUES, securityKind, securityLabel, stepSecurity } from "../arazzo/security.js";
 import {
@@ -164,13 +164,13 @@ function compileSecurity(doc, workflow, step, op, schemes, where, problems) {
  * loaded (`<prefix><name>.<workflowId>`). Null, with the reason in `problems`, otherwise.
  */
 function calledWorkflowId(doc, scope, id, where, problems) {
-  const other = id.match(/^\$sourceDescriptions\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/);
+  const other = parseWorkflowRef(id);
   if (!other) {
     if (workflowIdsOf(doc).has(id)) return `${scope.prefix}${id}`;
     problems.push(`${where}: calls workflow "${id}", which is not in this document`);
     return null;
   }
-  const [, name, workflowId] = other;
+  const { source: name, workflowId } = other;
   const imported = scope.imports?.[name];
   if (!imported) {
     const described = (doc?.sourceDescriptions || []).find((s) => s?.name === name);
@@ -422,7 +422,7 @@ function compileDocument(doc, scope, allSources, schemes, drafts) {
  * @param {Map<string, {byId: Map, byPath: Map}>} options.sources operation indexes by Arazzo
  *   source description name (`indexOperations` / `indexResolvedSpec`); a step resolves against
  *   them and its `operation.source` is the index's name
- * @param {(problem: { level: string, path: string, message: string }) => void} [options.onProblem]
+ * @param {(problem: { level: string, path: string, message: string, workflowId?: string, reasons?: string[] }) => void} [options.onProblem]
  *   called once per workflow that is left out, with every reason joined
  * @param {Record<string, Record<string, object>>} [options.schemes] the security schemes of each
  *   source by scheme id (the manifest's `sources.<name>.securitySchemes`), for `x-security`
@@ -431,6 +431,9 @@ function compileDocument(doc, scope, allSources, schemes, drafts) {
  *   the Arazzo source descriptions loaded, by name: each document, the manifest name of each of
  *   its OpenAPI sources (the operation indexes in `options.sources` are by manifest name), and
  *   its own Arazzo sources, the same way
+ * @param {Record<string, string>} [options.sourceNames] the document's own name for each of its
+ *   OpenAPI sources → its name in `options.sources`, when a caller keeps them under other names
+ *   (`rapidoc flow run`, where the files of a run share one list of sources)
  * @returns {{ tools: object[], workflows: Record<string, object> }} a tool is
  *   `{ name, description, inputSchema, annotations, workflow }`; a workflow is
  *   `{ workflowId, summary, description, inputs, steps, outputs }`
@@ -442,7 +445,12 @@ export function compileWorkflows(arazzo, options = {}) {
   const drafts = [];
   compileDocument(
     arazzo,
-    { prefix: "", names: null, imports: options.arazzoSources || {}, chain: new Set() },
+    {
+      prefix: "",
+      names: options.sourceNames || null,
+      imports: options.arazzoSources || {},
+      chain: new Set(),
+    },
     sources,
     options.schemes,
     drafts,
@@ -487,6 +495,9 @@ export function compileWorkflows(arazzo, options = {}) {
         level: "error",
         path: `workflows[${wi}]`,
         message: `workflow ${w.workflowId} is left out of the MCP export: ${problems.join("; ")}`,
+        // The same as data, for a caller with wording of its own (`rapidoc flow run`, <rapi-flow>)
+        workflowId: w.workflowId,
+        reasons: problems,
       });
       continue;
     }

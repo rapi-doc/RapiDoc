@@ -46,7 +46,7 @@ function typeOf(schema) {
 }
 
 /** A value for a schema: its example, default, const or first enum value, else one of its type. */
-export function sampleOf(doc, raw, depth = 0) {
+function sampleOf(doc, raw, depth = 0) {
   const schema = follow(doc, raw).node;
   if (!schema || typeof schema !== "object" || depth > MAX_DEPTH) return null;
   if (schema.example !== undefined) return schema.example;

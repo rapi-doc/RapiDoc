@@ -1529,4 +1529,124 @@ describe("mcp: phase 3 runtime: criteria, workflow steps, authenticate, response
     assert.match(failed.result.content[0].text, /failed at step getPet: schema: Rex/);
     assert.deepEqual(seen, [["warn"], ["error"]]);
   });
+
+  it("says what failed as data: the result's failure, each step's failedBy", async () => {
+    const steps = [];
+    const onStep = (e) => steps.push([e.stepId, e.failedBy]);
+    const criteria = await run(
+      [{ workflowId: "w", inputs: idInput, steps: [getPet()] }],
+      "w",
+      { onStep },
+      { "GET /pet/1": fail(404, {}) },
+    );
+    assert.deepEqual(criteria.result.failure, {
+      kind: "step",
+      stepId: "getPet",
+      reason: "expected a 2xx status (the step has no success criteria), got HTTP 404",
+      failedBy: "criteria",
+    });
+    // Not part of the MCP result an agent gets
+    assert.deepEqual(Object.keys(criteria.result), ["isError", "content"]);
+    assert.equal(JSON.stringify(criteria.result).includes("failure"), false);
+
+    const checked = await run([{ workflowId: "w", inputs: idInput, steps: [getPet()] }], "w", {
+      onStep,
+      checkResponse: () => [{ check: "SCHEMA_CHECK", passed: false, severity: "error" }],
+    });
+    assert.equal(checked.result.failure.failedBy, "check");
+    assert.deepEqual(steps, [
+      ["getPet", "criteria"],
+      ["getPet", "check"],
+    ]);
+
+    const required = { type: "object", properties: { id: { type: "integer" } }, required: ["id"] };
+    const missing = await run([{ workflowId: "w", inputs: required, steps: [getPet()] }], "w");
+    assert.deepEqual(missing.result.failure, { kind: "missing-inputs", missingInputs: ["id"] });
+  });
+
+  it("stops the calling workflow when a hook stops the one it called, without its retry", async () => {
+    const { result, calls } = await run(
+      [
+        { workflowId: "child", inputs: idInput, steps: [getPet()] },
+        {
+          workflowId: "parent",
+          steps: [
+            {
+              stepId: "s",
+              workflowId: "child",
+              parameters: [{ name: "id", value: 1 }],
+              onFailure: [{ name: "again", type: "retry", retryLimit: 3 }],
+            },
+          ],
+        },
+      ],
+      "parent",
+      { beforeRequest: () => false, sleep: async () => {} },
+    );
+    assert.match(
+      result.content[0].text,
+      /failed at step s: called workflow child failed at step getPet: stopped by beforeRequest$/,
+    );
+    assert.equal(result.failure.halted, true);
+    assert.equal(calls.length, 0);
+  });
+
+  it("fails a step that reads $workflows of a workflow that has not run", async () => {
+    const workflows = [
+      {
+        workflowId: "first",
+        inputs: idInput,
+        steps: [getPet({ outputs: { id: "$response.body#/id" } })],
+        outputs: { id: "$steps.getPet.outputs.id" },
+      },
+      {
+        workflowId: "second",
+        steps: [
+          {
+            stepId: "getPet",
+            operationId: "getPetById",
+            parameters: [{ name: "petId", in: "path", value: "$workflows.first.outputs.id" }],
+          },
+        ],
+      },
+    ];
+    const alone = await run(workflows, "second");
+    assert.match(
+      alone.result.content[0].text,
+      /failed at step getPet: workflow first has not run, and this step reads \$workflows\.first: run it first/,
+    );
+    assert.equal(alone.calls.length, 0);
+    // With the workflows run so far handed over, as `rapidoc flow run` does for dependsOn
+    const shared = {};
+    await run(workflows, "first", { workflows: shared });
+    const after = await run(workflows, "second", { workflows: shared });
+    assert.equal(after.result.isError, undefined, after.result.content?.[0]?.text);
+  });
+
+  it("words a timeout while the response arrives, not as a network code", async () => {
+    const manifest = buildMcpManifest(petstore, {
+      arazzo: {
+        arazzo: "1.0.1",
+        info: { title: "t", version: "1" },
+        sourceDescriptions: source,
+        workflows: [{ workflowId: "w", inputs: idInput, steps: [getPet()] }],
+      },
+      includeOperations: false,
+    });
+    const runtime = createMcpRuntime(manifest, {
+      fetch: async () => ({
+        ok: true,
+        status: 200,
+        headers: new Map(),
+        text: async () => {
+          throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+        },
+      }),
+    });
+    const result = await runtime.callTool(manifest.tools[0].name, {});
+    assert.match(
+      result.content[0].text,
+      /failed at step getPet: no response within the time allowed$/,
+    );
+  });
 });

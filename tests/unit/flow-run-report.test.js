@@ -269,6 +269,131 @@ describe("readRunReport", () => {
     assert.equal(run.log[2].response, undefined);
   });
 
+  /** A HAR entry of flow run, cut down to what the viewer reads. */
+  const harEntry = (stepId, attempt, result, status) => ({
+    pageref: "shop.arazzo.yaml#checkout",
+    request: { method: "GET", url: `http://api/${status}`, headers: [] },
+    response: { status, headers: [], content: {} },
+    _workflowId: "checkout",
+    _stepId: stepId,
+    _attempt: attempt,
+    _result: result,
+    _checks: [],
+  });
+  const harOf = (entries) => ({ log: { entries } });
+
+  it("reads a request sent again after a 401 as one attempt: the last exchange", () => {
+    const [run] = readRunReport(
+      harOf([
+        // the same attempt twice: answered 401, then sent again with new credentials
+        harEntry("pay", 1, "failed", 401),
+        harEntry("pay", 1, "passed", 201),
+        harEntry("ship", 1, "failed", 503),
+        harEntry("ship", 2, "passed", 200),
+        // a goto back to a step runs it again from attempt 1: another entry, not the same attempt
+        harEntry("pay", 1, "passed", 200),
+      ]),
+    ).runs;
+    assert.deepEqual(
+      run.log.map((e) => `${e.stepId}#${e.attempt} ${e.response.status} ${e.outcome}`),
+      ["pay#1 201 success", "ship#1 503 failure", "ship#2 200 success", "pay#1 200 success"],
+    );
+    assert.deepEqual(run.steps, {
+      pay: { status: "passed", attempts: 2 },
+      ship: { status: "passed", attempts: 2 },
+    });
+    assert.equal(run.status, "passed");
+  });
+
+  it("gives a step that calls a workflow its result from the steps it ran (HAR)", () => {
+    const [run] = readRunReport(
+      harOf([
+        harEntry("lookup › find", 1, "passed", 200),
+        harEntry("lookup › read", 1, "failed", 503),
+        harEntry("lookup › read", 2, "passed", 200),
+        harEntry("pay", 1, "passed", 201),
+        harEntry("audit › list", 1, "passed", 200),
+        harEntry("audit › check › read", 1, "failed", 500),
+      ]),
+    ).runs;
+    // the calling steps sent no request: no log entry, but the diagram draws them as they ended
+    assert.deepEqual(run.steps, {
+      lookup: { status: "passed", attempts: 1 },
+      pay: { status: "passed", attempts: 1 },
+      audit: { status: "failed", attempts: 1 },
+    });
+    assert.equal(run.log.length, 6);
+    assert.equal(run.status, "failed");
+  });
+
+  it("says so when a HAR is not flow run's, or a report is another tool's or a newer one", () => {
+    const browserHar = harOf([
+      { request: { method: "GET", url: "http://x/" }, response: { status: 200 } },
+    ]);
+    assert.throws(() => readRunReport(browserHar), /not written by rapidoc flow run/);
+    // a run of nothing is still a run
+    assert.deepEqual(readRunReport(harOf([])).runs, []);
+    assert.equal(readRunReport(harOf([])).servers, undefined);
+    const other = { reportFormat: "CTRF", results: { tool: { name: "jest" }, tests: [] } };
+    assert.throws(() => readRunReport(other), /not written by rapidoc flow run/);
+    const newer = structuredClone(ctrf);
+    newer.results.extra[NS].formatVersion = 2;
+    assert.throws(() => readRunReport(newer), /written by a newer rapidoc/);
+  });
+
+  it("keeps each attempt of a calling step after its own sub-steps", () => {
+    const attempt = (n, result, startedAt, more = {}) => ({
+      attempt: n,
+      result,
+      startedAt: `2025-12-16T16:00:00.${startedAt}Z`,
+      ...more,
+    });
+    const step = (name, status, flow) => ({ name, status, extra: { [NS]: flow } });
+    const report = structuredClone(ctrf);
+    report.results.tests = [
+      {
+        name: "checkout",
+        status: "passed",
+        filePath: "shop.arazzo.yaml",
+        steps: [
+          // retried: its first attempt failed in the workflow it calls
+          step("lookup", "passed", {
+            calls: "findItem",
+            attempts: [attempt(1, "failed", "000"), attempt(2, "passed", "100")],
+          }),
+          step("lookup › get", "passed", {
+            attempts: [attempt(1, "failed", "010"), attempt(1, "passed", "110")],
+          }),
+          step("lookup › inner", "passed", {
+            calls: "deeper",
+            attempts: [attempt(1, "passed", "120")],
+          }),
+          step("lookup › inner › read", "passed", { attempts: [attempt(1, "passed", "130")] }),
+          step("pay", "passed", { attempts: [attempt(1, "passed", "200")] }),
+          // no name, no attempts: skipped over, not a TypeError
+          { status: "passed" },
+          { name: 7, status: "passed" },
+          { name: "odd", status: "passed", extra: { [NS]: { attempts: "none" } } },
+        ],
+      },
+    ];
+    const [run] = readRunReport(report).runs;
+    assert.deepEqual(
+      run.log.map((e) => `${e.stepId}#${e.attempt} ${e.outcome}`),
+      [
+        "lookup › get#1 failure",
+        "lookup#1 failure",
+        "lookup › get#1 success",
+        "lookup › inner › read#1 success",
+        "lookup › inner#1 success",
+        "lookup#2 success",
+        "pay#1 success",
+      ],
+    );
+    assert.deepEqual(Object.keys(run.steps), ["lookup", "pay", "odd"]);
+    assert.equal(run.steps.odd.attempts, 0);
+  });
+
   it("says what it expected for anything else", () => {
     assert.throws(() => readRunReport("<testsuites/>"), /not JSON/);
     assert.throws(() => readRunReport({ results: {} }), /report\.json \(CTRF\) or run\.har/);
@@ -289,5 +414,27 @@ describe("findRecordedRun", () => {
     // no document to match: the first
     assert.equal(findRecordedRun(report, "checkout").file, "workflows/shop.arazzo.yaml");
     assert.equal(findRecordedRun(report, "nope"), null);
+  });
+
+  it("shows no run of another file's workflow of the same id", () => {
+    const one = { runs: [{ workflowId: "checkout", file: "workflows/shop.arazzo.yaml" }] };
+    assert.equal(findRecordedRun(one, "checkout", "http://localhost/docs/other.arazzo.yaml"), null);
+    assert.equal(
+      findRecordedRun(one, "checkout", "http://localhost/docs/shop.arazzo.yaml?v=2#x"),
+      one.runs[0],
+    );
+    // as run from another folder: the file name is enough
+    assert.equal(findRecordedRun(one, "checkout", "shop.arazzo.yaml"), one.runs[0]);
+    // several runs, none of the shown file
+    assert.equal(findRecordedRun(report, "checkout", "http://localhost/other.arazzo.yaml"), null);
+    // a run that names no file (a HAR page without one) is shown for any document
+    const unnamed = { runs: [{ workflowId: "checkout", file: "" }] };
+    assert.equal(
+      findRecordedRun(unnamed, "checkout", "http://localhost/x.arazzo.yaml"),
+      unnamed.runs[0],
+    );
+    // ... after a run of the shown file
+    const both = { runs: [unnamed.runs[0], { workflowId: "checkout", file: "x.arazzo.yaml" }] };
+    assert.equal(findRecordedRun(both, "checkout", "http://localhost/x.arazzo.yaml"), both.runs[1]);
   });
 });
