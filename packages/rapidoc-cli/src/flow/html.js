@@ -167,7 +167,9 @@ ${list}
   h1 .accent { background: linear-gradient(135deg, #f8bd55 0%, #f6a821 50%, #e0950f 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
   .badge { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; padding: 0.1rem 0.5rem; border-radius: 4px; color: var(--bg); background: var(--muted); }
   .badge.passed { background: var(--green); }
-  .badge.failed, .badge.error { background: var(--red); }
+  .badge.failed { background: var(--red); }
+  /* could not run: the workflow never got to test the API, a warning rather than a failure */
+  .badge.error, .badge.other { background: var(--amber); }
   .muted, .run-meta { color: var(--muted); }
   .run-meta { margin: 0.25rem 0; }
   code { font-family: ui-monospace, Menlo, monospace; font-size: 0.85em; }
@@ -177,7 +179,8 @@ ${list}
   .workflow:disabled { cursor: default; opacity: 0.7; }
   .workflow .status { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--muted); }
   .workflow.passed .status { color: var(--green); }
-  .workflow.failed .status, .workflow.other .status { color: var(--red); }
+  .workflow.failed .status { color: var(--red); }
+  .workflow.other .status, .workflow.other .message { color: var(--amber); }
   .workflow .name { font-weight: 600; }
   /* With several Arazzo files: a heading per file over its cards */
   nav > * + * { margin-top: 1rem; }

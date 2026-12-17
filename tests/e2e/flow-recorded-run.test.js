@@ -140,7 +140,8 @@ describe("E2E: <rapi-flow> recorded runs", () => {
   it("marks each workflow's result in the dropdown", async () => {
     await open();
     const flow = await page.evaluate(readFlow);
-    assert.deepEqual(flow.options, ["1. ✓ browse", "2. ✗ checkout", "3. audit"]);
+    // a workflow the report has no run of is marked too, hollow: not run, rather than no mark
+    assert.deepEqual(flow.options, ["1. ✓ browse", "2. ✗ checkout", "3. ○ audit"]);
     assert.equal(flow.selectShown, true);
     assert.deepEqual(flow.list, [], "no side list by default");
     // labelled Workflow: the label names the dropdown for screen readers
@@ -163,8 +164,48 @@ describe("E2E: <rapi-flow> recorded runs", () => {
     assert.deepEqual(flow.list, [
       { text: "✓ 1. List the items and read the first browse", current: true },
       { text: "✗ 2. Read an item that is gone checkout", current: false },
-      { text: "3. Not in the report audit", current: false },
+      { text: "○ 3. Not in the report audit", current: false },
     ]);
+    // what the report holds of the list, so the unmarked rest doesn't read as failed
+    const tally = await page.evaluate(() =>
+      [...document.getElementById("flow").shadowRoot.querySelectorAll('[part~="report-tally"]')]
+        .filter((t) => t.offsetParent)
+        .map((t) =>
+          [...t.querySelectorAll(".flow-tally-label, .flow-tally-name, .flow-tally-time, li")].map(
+            (c) =>
+              c.tagName === "TIME"
+                ? c.getAttribute("datetime")
+                : c.textContent.replace(/\s+/g, " ").trim(),
+          ),
+        ),
+    );
+    assert.deepEqual(tally, [
+      [
+        "Workflow run report",
+        "report.json",
+        // when the run started, shown under the file name
+        "2025-12-16T15:46:40.000Z",
+        "✓1 passed",
+        "✗1 failed",
+        "○1 not in the report",
+      ],
+    ]);
+    const notRun = () =>
+      page.evaluate(
+        () =>
+          document
+            .getElementById("flow")
+            .shadowRoot.querySelector('[part~="not-run"]')
+            ?.textContent.replace(/\s+/g, " ")
+            .trim() || "",
+      );
+    assert.equal(await notRun(), "", "a workflow with a run has no note");
+    await click('[part~="workflow-list"] li:nth-child(3) button');
+    await settle();
+    assert.match(
+      await notRun(),
+      /^Not in the run report\.json, .+, has no run of this workflow\.$/,
+    );
     const changed = page.evaluate(
       () =>
         new Promise((resolve) =>
@@ -188,6 +229,51 @@ describe("E2E: <rapi-flow> recorded runs", () => {
       "expected a 2xx status (the step has no success criteria), got HTTP 404",
     ]);
     assert.equal(flow.runError, "");
+  });
+
+  it("marks a workflow that could not run apart from a failed one: an orange ⚠", async () => {
+    await open("?list=side");
+    const marks = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const report = await (await fetch("/flow/report.json")).json();
+      report.results.tests.push({
+        name: "audit",
+        status: "other",
+        rawStatus: "error",
+        duration: 0,
+        filePath: "shop.arazzo.yaml",
+        message: "missing input since: pass --input since=…",
+        steps: [],
+      });
+      flow.showReport(report, "report.json");
+      await flow.updateComplete;
+      const root = flow.shadowRoot;
+      const mark = (n) =>
+        root.querySelector(`[part~="workflow-list"] li:nth-child(${n}) .flow-list-result`);
+      return {
+        failed: [
+          mark(2).textContent,
+          mark(2).getAttribute("aria-label"),
+          getComputedStyle(mark(2)).color,
+        ],
+        error: [
+          mark(3).textContent,
+          mark(3).getAttribute("aria-label"),
+          getComputedStyle(mark(3)).color,
+        ],
+        orange: getComputedStyle(root.querySelector(".flow-list"))
+          .getPropertyValue("--orange")
+          .trim(),
+        tally: [...root.querySelectorAll(".flow-list .flow-tally li")].map((li) =>
+          li.textContent.replace(/\s+/g, " ").trim(),
+        ),
+      };
+    });
+    assert.deepEqual(marks.failed.slice(0, 2), ["✗", "Failed"]);
+    assert.deepEqual(marks.error.slice(0, 2), ["⚠\uFE0E", "Could not run"]);
+    assert.notEqual(marks.error[2], marks.failed[2], "not the failed color");
+    assert.ok(marks.orange, "the theme's --orange");
+    assert.deepEqual(marks.tally, ["✓1 passed", "✗1 failed", "⚠\uFE0E1 could not run"]);
   });
 
   it("falls back to the dropdown where the element is narrow", async () => {

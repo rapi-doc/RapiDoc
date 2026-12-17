@@ -41,18 +41,29 @@ const openapiSources = (doc): any[] =>
     (s) => s?.name && s?.url && (!s.type || s.type === "openapi"),
   );
 
+/** The report's file in the list's header: an outlined page with a folded corner. */
+const FILE_ICON = html`<svg class="flow-tally-icon" viewBox="0 0 24 24" aria-hidden="true">
+  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+  <path d="M14 2v6h6" />
+</svg>`;
+
 /** A workflow's result in a recorded run, as a mark in the dropdown and the side list. */
 const RESULT_MARKS: Record<string, string> = {
   passed: "✓",
   failed: "✗",
-  error: "✗",
+  // a warning sign, not ✗: the workflow never got to test the API (inputs, server, the file);
+  // U+FE0E keeps it a text glyph in the theme's color instead of an emoji
+  error: "⚠\uFE0E",
   skipped: "–",
+  // in a loaded report that has no run of it: hollow, so it reads as neither passed nor failed
+  notrun: "○",
 };
 const RESULT_LABELS: Record<string, string> = {
   passed: "Passed",
   failed: "Failed",
   error: "Could not run",
   skipped: "Not run",
+  notrun: "Not in the recorded run",
 };
 
 /** A log entry's duration: "87 ms", "1.4 s"; nothing when it wasn't measured. */
@@ -492,15 +503,29 @@ export default class RapiFlow extends LitElement {
         border-radius: var(--radius);
         background: var(--card);
       }
+      /* WORKFLOWS and the report's count stay in sight while the rows scroll under them */
+      .flow-list-head {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        /* frosted: the rows blur as they scroll under it */
+        background: color-mix(in srgb, var(--card) 72%, transparent);
+        -webkit-backdrop-filter: blur(10px) saturate(1.4);
+        backdrop-filter: blur(10px) saturate(1.4);
+        /* darker than the panel's border, so it reads as the header's edge */
+        border-bottom: 1px solid color-mix(in srgb, var(--foreground) 22%, var(--border));
+      }
       .flow-list ol {
         margin: 0;
-        padding: 0 0.25rem 0.25rem;
+        /* rows run edge to edge: the current one's bar is on the panel's inner edge */
+        padding: 0.25rem 0;
         list-style: none;
       }
       /* WORKFLOWS and how many, in the run panel's label style */
       .flow-list-heading {
         margin: 0;
-        padding: 0.625rem 0.75rem 0.375rem;
+        /* 2px for the rows' left border, so the heading lines up with their marks */
+        padding: 0.625rem 0.75rem 0.375rem calc(0.75rem + 2px);
         font-size: var(--font-size-xs);
         font-weight: 600;
         letter-spacing: 0.04em;
@@ -519,10 +544,11 @@ export default class RapiFlow extends LitElement {
         grid-template-columns: 1.1em auto minmax(0, 1fr);
         column-gap: 0.375rem;
         width: 100%;
-        padding: 0.375rem 0.5rem;
+        /* 0.75rem + the 2px bar: the marks line up with the header's text */
+        padding: 0.375rem 0.75rem;
         border: 0;
         border-left: 2px solid transparent;
-        border-radius: calc(var(--radius) / 2);
+        border-radius: 0;
         background: none;
         color: var(--foreground);
         font: inherit;
@@ -562,12 +588,101 @@ export default class RapiFlow extends LitElement {
         font-weight: 700;
         color: var(--muted-foreground);
       }
+      /* What the report holds, under WORKFLOWS and after the dropdown */
+      .flow-tally {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.625rem;
+        font-size: var(--font-size-small);
+        color: var(--muted-foreground);
+      }
+      /* in the list: label and file lined up with the heading, a row per result indented under them */
+      .flow-tally.stacked {
+        display: block;
+        padding: 0 0.75rem 0.5rem calc(0.75rem + 2px);
+      }
+      .flow-tally.stacked > span {
+        display: block;
+      }
+      .flow-tally-label {
+        font-weight: 600;
+      }
+      /* the file icon, then the name in mono; the time under the name, lined up with it */
+      .flow-tally-file {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.375rem;
+      }
+      .flow-tally-name {
+        font-family: var(--font-mono);
+        color: var(--foreground);
+        overflow-wrap: anywhere;
+      }
+      .flow-tally-icon {
+        flex: none;
+        align-self: center;
+        width: 1em;
+        height: 1em;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .flow-tally-time {
+        font-size: var(--font-size-xs);
+        font-variant-numeric: tabular-nums;
+      }
+      .flow-tally.stacked .flow-tally-file {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        column-gap: 0.375rem;
+        margin-top: 0.125rem;
+      }
+      .flow-tally.stacked .flow-tally-time {
+        grid-column: 2;
+      }
+      .flow-tally-results {
+        margin: 0.25rem 0 0;
+        padding: 0 0 0 1rem;
+        list-style: none;
+      }
+      .flow-tally-mark {
+        display: inline-block;
+        width: 1.25em;
+        font-weight: 700;
+      }
+      .flow-tally-part.passed {
+        color: var(--green);
+      }
+      .flow-tally-part.failed {
+        color: var(--destructive);
+      }
+      .flow-tally-part.error {
+        color: var(--orange);
+      }
+      .flow-not-run {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0.75rem 0;
+        color: var(--muted-foreground);
+      }
+      .run-report-status.notrun {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--muted-foreground);
+      }
       .flow-list-result.passed {
         color: var(--green);
       }
-      .flow-list-result.failed,
-      .flow-list-result.error {
+      .flow-list-result.failed {
         color: var(--destructive);
+      }
+      .flow-list-result.error {
+        color: var(--orange);
       }
       .flow-toolbar {
         display: flex;
@@ -851,9 +966,11 @@ export default class RapiFlow extends LitElement {
       .run-report-status.passed {
         background: var(--green);
       }
-      .run-report-status.failed,
-      .run-report-status.error {
+      .run-report-status.failed {
         background: var(--destructive);
+      }
+      .run-report-status.error {
+        background: var(--orange);
       }
       .run-mock > summary {
         display: flex;
@@ -2311,6 +2428,70 @@ export default class RapiFlow extends LitElement {
     return findRecordedRun(this.report, workflowId, url)?.status || "";
   }
 
+  /**
+   * A workflow's mark in the list and the dropdown: its result in the loaded report, `notrun` when
+   * the report has no run of it, "" without a report.
+   */
+  private workflowMark(workflowId: string): string {
+    if (!this.report || this.reportError) return "";
+    return this.workflowResult(workflowId) || "notrun";
+  }
+
+  /**
+   * What the loaded report holds of the listed workflows, so a report of a few of a file's
+   * workflows does not read as the rest failing. In the side list, under WORKFLOWS: "Workflow run
+   * report", the report's file, then a row per result with its mark ("✓ 4 passed"). After the
+   * dropdown, on one line: the file, then the counts.
+   */
+  private renderReportTally(ids: string[], stacked = false) {
+    if (!this.report || this.reportError) return nothing;
+    const counts: Record<string, number> = {};
+    for (const id of ids) {
+      const mark = this.workflowMark(id);
+      counts[mark] = (counts[mark] || 0) + 1;
+    }
+    const results = [
+      ["passed", "passed"],
+      ["failed", "failed"],
+      ["error", "could not run"],
+      ["skipped", "skipped"],
+      ["notrun", "not in the report"],
+    ].filter(([key]) => counts[key]);
+    const start = this.report.start ? new Date(this.report.start) : null;
+    // when the run started: short in sight ("17 Dec 2026, 06:43"), to the second on hover
+    const when = start
+      ? html`<time
+          class="flow-tally-time"
+          datetime=${start.toISOString()}
+          title=${start.toLocaleString()}
+          >${start.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time
+        >`
+      : nothing;
+    // the icon, the name and (stacked) the time under the name: one grid, so the two line up
+    const file = (time = nothing as unknown) =>
+      html`<span class="flow-tally-file"
+        >${FILE_ICON}<span class="flow-tally-name">${this.reportName}</span>${time}</span
+      >`;
+    if (!stacked) {
+      return html`<span class="flow-tally" part="report-tally">${file()}${when}${results.map(
+        ([key, label]) => html`<span class="flow-tally-part ${key}">${counts[key]} ${label}</span>`,
+      )}</span
+      >`;
+    }
+    return html`<div class="flow-tally stacked" part="report-tally">
+      <span class="flow-tally-label">Workflow run report</span>
+      ${file(when)}
+      <ul class="flow-tally-results">
+        ${results.map(
+          ([key, label]) =>
+            html`<li class="flow-tally-part ${key}">
+              <span class="flow-tally-mark" aria-hidden="true">${RESULT_MARKS[key]}</span>${counts[key]} ${label}
+            </li>`,
+        )}
+      </ul>
+    </div>`;
+  }
+
   /** Shows another workflow, from the dropdown or the side list. */
   private pickWorkflow(id: string) {
     if (id === this.graph?.workflowId) return;
@@ -2336,12 +2517,15 @@ export default class RapiFlow extends LitElement {
   /** The side list: every workflow, its summary, and its result in the loaded report. */
   private renderWorkflowList(graph, ids: string[]) {
     return html`<nav class="flow-list" part="workflow-list" aria-labelledby="flow-list-heading">
-      <h3 class="flow-list-heading" id="flow-list-heading">
-        Workflows <span class="flow-list-count">${ids.length}</span>
-      </h3>
+      <div class="flow-list-head">
+        <h3 class="flow-list-heading" id="flow-list-heading">
+          Workflows <span class="flow-list-count">${ids.length}</span>
+        </h3>
+        ${this.renderReportTally(ids, true)}
+      </div>
       <ol>
         ${ids.map((id, n) => {
-          const result = this.workflowResult(id);
+          const result = this.workflowMark(id);
           const summary = this.doc?.workflows?.find((w) => w?.workflowId === id)?.summary;
           return html`<li>
             <button
@@ -2373,14 +2557,23 @@ export default class RapiFlow extends LitElement {
     this.resetRun();
   }
 
+  /** Above the diagram, when the loaded report has no run of the shown workflow. */
+  private renderNotRunNote(graph) {
+    if (this.workflowMark(graph.workflowId) !== "notrun" || this.reportAside) return nothing;
+    const when = this.report.start ? new Date(this.report.start).toLocaleString() : "";
+    return html`<p class="flow-not-run" part="not-run">
+      <span class="run-report-status notrun">Not in the run</span>
+      <span>${this.reportName}${when ? `, ${when}` : ""}, has no run of this workflow.</span>
+    </p>`;
+  }
+
   /** Above the log of a run from a report: where it comes from, when it ran and how it ended. */
-  private renderReportNote(graph) {
+  private renderReportNote() {
     if (!this.report) return nothing;
     const run = this.reportRun;
     if (!run) {
-      return this.reportAside || this.hasRecordedRun(graph)
-        ? nothing
-        : html`<p class="run-report-note muted" part="run-report">${this.reportName} has no run of ${graph.workflowId}.</p>`;
+      // a workflow the report has no run of says so above the diagram (renderNotRunNote)
+      return nothing;
     }
     const when = this.report.start ? new Date(this.report.start).toLocaleString() : "";
     const label = {
@@ -2430,7 +2623,7 @@ export default class RapiFlow extends LitElement {
         }
       </div>
       ${this.reportError ? html`<p class="run-problem" role="alert">${this.reportError}</p>` : nothing}
-      ${this.renderReportNote(graph)}
+      ${this.renderReportNote()}
       ${canRun && !recorded ? this.renderInputsForm(graph) : nothing}
       ${
         this.runSentInputs
@@ -2707,10 +2900,11 @@ export default class RapiFlow extends LitElement {
                       @change=${(e) => this.pickWorkflow(e.target.value)}
                     >
                       ${ids.map((id, n) => {
-                        const mark = RESULT_MARKS[this.workflowResult(id)];
+                        const mark = RESULT_MARKS[this.workflowMark(id)];
                         return html`<option value=${id} ?selected=${id === graph.workflowId}>${n + 1}. ${mark ? `${mark} ${id}` : id}</option>`;
                       })}
                     </select>
+                    ${this.renderReportTally(ids)}
                   </label>`
                     : graph.summary
                       ? html`<span class="flow-id">${graph.workflowId}</span>`
@@ -2745,6 +2939,7 @@ export default class RapiFlow extends LitElement {
                   : nothing
               }
             </div>
+            ${this.renderNotRunNote(graph)}
             <div class="flow-diagram" part="diagram" @click=${this.onDiagramEvent} @keydown=${this.onDiagramEvent} @mouseover=${this.onDiagramHover} @mouseleave=${this.onDiagramHover}>
               ${unsafeSVG(diagram.svg)}
             </div>
