@@ -301,6 +301,9 @@ function bodyContent(requestBody) {
  *   server URL (or none) is resolved against it. Without it (a file, an object) such a document
  *   gives a source with no `baseUrl`, and the runtime needs one (`baseUrls`, `MCP_BASE_URL`)
  * @param {Record<string, string>} [options.sourceUrls] the same for `options.sources`, by name
+ * @param {Record<string, object>} [options.arazzoSources] the Arazzo source descriptions loaded,
+ *   so a step can call `$sourceDescriptions.<name>.<workflowId>`: see `compileWorkflows`. Their
+ *   OpenAPI documents go in `options.sources`, under the names `sourceNames` gives them
  * @param {string} [options.toolNamePrefix] put in front of every tool name (a portal's
  *   `<api id>_`), before names are cut to 64 characters and made unique
  * @param {boolean} [options.includeInternal] keep `x-internal` / `x-hidden` operations
@@ -463,6 +466,7 @@ export function buildMcpManifest(spec, options = {}) {
       schemes: Object.fromEntries(
         Object.entries(sources).map(([name, s]) => [name, s.securitySchemes]),
       ),
+      arazzoSources: options.arazzoSources,
       onProblem: options.onProblem,
     });
     for (const { name, ...tool } of compiled.tools) {

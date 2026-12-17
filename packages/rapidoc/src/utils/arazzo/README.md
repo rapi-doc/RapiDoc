@@ -64,7 +64,9 @@ package) stays out of it.
   entry's `allowReserved` names its query parameters with `allowReserved: true`, for the MCP
   compiler.
 - `buildFlowGraph(doc, workflowId?, { sources })` [graph.js]: the graph the SVG draws; null when
-  the workflow does not exist.
+  the workflow does not exist. A step that calls a workflow has `workflowLabel`, the text the box
+  shows: the id, or `<file> › <workflowId>` for a workflow of another Arazzo document, whose
+  source, file and workflow are in `calledDocument`.
 - `renderFlowDiagram(graph, { view, idPrefix, interactive, stepClasses, stepBadges }) -> { svg, legend }` [svg.js]:
   `minScale` (0.85 for 85%) sets the SVG's `min-width`, so with the flow CSS's `max-width: 100%`
   it shrinks to fit a narrower container only that far and the container scrolls past it
@@ -89,7 +91,8 @@ package) stays out of it.
   outputs (report only), each step's status and number of attempts, and a log of every attempt in
   the shape of a live run's `onStep` entries, in the order they ran, each with its `durationMs`
   (the report's attempt, the HAR entry's `time`). Steps of a called workflow
-  (`callingStep › step`) are in the log, not in `steps`. Throws for anything else (a `junit.xml`
+  (`callingStep › step`) are in the log, not in `steps`; the calling step comes right after them,
+  as in a live run, whatever the timestamps say. Throws for anything else (a `junit.xml`
   included). `findRecordedRun(report, workflowId, arazzoUrl)`: the run of a workflow, the one
   whose file path ends like the shown document's when several files have that id. No imports, and
   not exported from `index.js`: only `<rapi-flow>` reads reports. The format it reads is the CLI's

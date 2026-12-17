@@ -1194,3 +1194,61 @@ workflows:
     /needsPin could not run: missing inputs pin, code: pass --input pin=… --input code=…/,
   );
 });
+
+test("a step calls a workflow of another Arazzo file", async (t) => {
+  const api = await startApi(t);
+  const dir = tempDir(t);
+  const report = path.join(dir, "report.json");
+  const result = await run(
+    [
+      "flow",
+      "run",
+      path.join(FIXTURES, "checkout.arazzo.yaml"),
+      "--server",
+      `store=${api}`,
+      "--json-output",
+      report,
+    ],
+    { RAPIDOC_FLOW_AUTH_BEARER_AUTH: TOKEN },
+  );
+  assert.equal(result.status, 1, result.stderr);
+  // shop.arazzo.yaml's API is the same file as checkout's "store": one --server covers both
+  assert.match(result.stdout, /lookUp › getItem +GET \/items\/7 +200/);
+  assert.match(result.stdout, /buyItem passed/);
+  assert.match(
+    result.stderr,
+    /buyMissing failed: at step lookUp: called workflow shop\.missingItem failed at step getMissing: expected \$statusCode == 200, got HTTP 404/,
+  );
+  const tests = readCtrf(report).results.tests;
+  // only checkout's own workflows are tests; shop's run only when called
+  assert.deepEqual(
+    tests.map((x) => `${x.name} ${x.status}`),
+    ["buyItem passed", "buyMissing failed"],
+  );
+  assert.deepEqual(
+    tests[0].steps.map((s) => `${s.name} ${s.status}`),
+    ["lookUp › getItem passed", "lookUp passed", "readAgain passed"],
+  );
+
+  // a file that loads itself can't run
+  const loop = path.join(dir, "loop.arazzo.yaml");
+  fs.copyFileSync(path.join(FIXTURES, "api.yaml"), path.join(dir, "api.yaml"));
+  fs.writeFileSync(
+    loop,
+    `arazzo: 1.0.1
+info: { title: Loop, version: "1" }
+sourceDescriptions:
+  - { name: shop, url: ./api.yaml, type: openapi }
+  - { name: self, url: ./loop.arazzo.yaml, type: arazzo }
+workflows:
+  - workflowId: w
+    steps: [{ stepId: s, workflowId: $sourceDescriptions.self.w }]
+`,
+  );
+  const looped = await run(["flow", "run", loop, "--server", `shop=${api}`]);
+  assert.equal(looped.status, 3, looped.stderr);
+  assert.match(
+    looped.stderr,
+    /Arazzo source "self": .*loop\.arazzo\.yaml loads .*loop\.arazzo\.yaml, which loads it/,
+  );
+});

@@ -106,12 +106,13 @@ const ctrf = {
               [NS]: {
                 calls: "findItem",
                 attempts: [
-                  // starts a moment before its sub-step and ends after it
+                  // starts a moment before its sub-step and ends after it, in the millisecond the
+                  // next step (find) starts
                   {
                     attempt: 1,
                     result: "passed",
                     startedAt: "2025-12-16T15:59:59.999Z",
-                    durationMs: 4,
+                    durationMs: 11,
                     status: null,
                   },
                 ],
@@ -191,7 +192,7 @@ describe("readRunReport", () => {
     );
     assert.equal(checkout.log[1].workflow, "findItem");
     // a calling step lasts as long as the steps it ran
-    assert.equal(checkout.log[1].durationMs, 4);
+    assert.equal(checkout.log[1].durationMs, 11);
     const [find, pay1, pay2] = checkout.log.slice(2);
     // the first check that failed at error level; warnings don't fail a step
     assert.equal(pay1.failedCriterion, "$statusCode == 201");

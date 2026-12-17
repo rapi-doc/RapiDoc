@@ -160,6 +160,7 @@ async function prepare(targets, options, env, flowMock) {
     try {
       manifest = mcp.buildMcpManifest(first.spec, {
         arazzo: target.arazzo,
+        arazzoSources: target.arazzoSources,
         sourceName: first.name,
         sources: Object.fromEntries(rest.map((s) => [s.name, s.spec])),
         ...(/^https?:/i.test(first.location) && { specUrl: first.location }),

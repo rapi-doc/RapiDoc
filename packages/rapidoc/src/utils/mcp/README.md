@@ -162,8 +162,15 @@ methods, and the network calls themselves (the runtime only builds and sends req
   `jsonpath` with their `type` and `context`; `xpath` is reported), actions `end`, `goto` to a step
   and `retry` (`retryLimit` default 1, `retryAfter` seconds), steps that call another workflow of
   the document (`workflow` instead of `operation`, parameters as its inputs), and `$inputs`,
-  `$steps` and `$workflows` expressions. A workflow of another document, actions that go to a
-  workflow, and a workflow that calls one left out are reported. An `x-operation`
+  `$steps` and `$workflows` expressions. A step that calls
+  `$sourceDescriptions.<name>.<workflowId>` runs that workflow of the Arazzo source `<name>`
+  (`options.arazzoSources`: each document, the manifest name of each of its OpenAPI sources, its
+  own Arazzo sources): that document's workflows are compiled under `<name>.` (nested sources add
+  theirs), against its own sources, and kept in `workflows` for calling, never as tools; a
+  failing one is reported through the workflow that calls it, with its reasons. `$workflows` in
+  such a workflow is reported (the run keeps one `$workflows`, by manifest id). An Arazzo source
+  that was not loaded, actions that go to a workflow, and a workflow that calls one left out are
+  reported. An `x-operation`
   step compiles to an operation with `url` (as written) and `source: ""` instead of a path; a
   relative URL, an unknown method, a path parameter without its `{name}` in the URL and an
   `x-security` `schemeName` are reported.

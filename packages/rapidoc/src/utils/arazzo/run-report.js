@@ -127,13 +127,8 @@ function fromCtrf(doc) {
           // A step that calls a workflow, as a live run's event names it
           ...(flow.calls && { workflow: flow.calls }),
           ...(typeof a.durationMs === "number" && { durationMs: a.durationMs }),
-          // A calling step starts before its sub-steps and ends after them: placed by when it
-          // ended, after them
-          order: [
-            (Date.parse(a.startedAt) || 0) + (flow.calls ? a.durationMs || 0 : 0),
-            flow.calls ? 1 : 0,
-            a.harEntry ?? log.length,
-          ],
+          // By when it started; a calling step starts before its sub-steps (moved after them below)
+          order: [Date.parse(a.startedAt) || 0, flow.calls ? 0 : 1, a.harEntry ?? log.length],
         });
       }
     }
@@ -142,6 +137,14 @@ function fromCtrf(doc) {
       (x, y) => x.order[0] - y.order[0] || x.order[1] - y.order[1] || x.order[2] - y.order[2],
     );
     for (const entry of log) delete entry.order;
+    // A calling step is listed after its sub-steps, as a live run's log has it: it ends after them
+    for (let i = log.length - 1; i >= 0; i--) {
+      if (!log[i].workflow) continue;
+      const prefix = `${log[i].stepId}${SUB_STEP}`;
+      let end = i;
+      while (log[end + 1]?.stepId.startsWith(prefix)) end++;
+      if (end > i) log.splice(end, 0, ...log.splice(i, 1));
+    }
     const testExtra = test.extra?.[NS] || {};
     return {
       file: test.filePath || test.suite?.[0] || "",

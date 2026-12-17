@@ -22,6 +22,8 @@ rapidoc flow run --server shipments=http://localhost:4010/shipments
 
 A spec with no absolute server URL needs `--server` for its source. Without it, the run stops with exit code 3 and names the option to pass.
 
+A step can call a workflow of another Arazzo file (a `type: arazzo` source description). That file's OpenAPI sources join the run: one that is the same file as a source of the calling file keeps the calling file's name, so the same `--server` covers it; another whose name is taken becomes `<arazzo source>_<name>` (`--server auth_users=…`). The workflows of a called file run only when a step calls them: they are not tests of their own in the reports.
+
 ### Against the mock, with no server
 
 `--mock` starts [RapiMock](https://mock.rapidocui.com/) in the same process, on a free port, for every source without `--server`, and runs against it. The workflows then run on every pull request, before the API is deployed, and a step's request or criteria that no longer fit the OpenAPI document fail:

@@ -89,6 +89,9 @@ With `allow-report-drop="true"`, a report file dropped on the element is shown t
 | `x-allowReserved` on a step's query parameter, and the OpenAPI parameter's `allowReserved` | Yes |
 | [`x-operation`](/docs/extensions/#calls-outside-the-api-sources-x-operation): a step that calls a URL outside the sources | Yes |
 | A step that calls another workflow of the same document (`workflowId`), its parameters as that workflow's inputs and its outputs as `$outputs.<name>` | Yes |
-| Steps that call a workflow of another document, actions that go to another workflow, AsyncAPI sources | Not yet |
+| A step that calls a workflow of another Arazzo document (`$sourceDescriptions.<name>.<workflowId>`, where `<name>` is a `type: arazzo` source), shared between files like a login | Yes |
+| Actions that go to another workflow, AsyncAPI sources | Not yet |
+
+A `type: arazzo` source is loaded relative to the file that names it, with its own OpenAPI sources and its own Arazzo sources, up to 16 files deep; a file that loads a file that loads it back is reported. Its workflow runs as a call within one file does, its steps resolved against its own file's sources. Its OpenAPI sources are the run's too: one that is the same file as a source already loaded shares that source's name and server, so a login file over the same API needs nothing more. The diagram labels the step with the other file and the workflow (`workflow ▸ auth.arazzo.yaml › login`); clicking it opens that file at that workflow, with a **Back to** button above the diagram that returns to the calling workflow.
 
 A `jsonpath` criterion holds when its query selects anything in the `context` value. A step that calls a workflow succeeds when that workflow does; its own steps show in the Execution Log only as the calling step. A step without `successCriteria` succeeds on a 2xx status; the first matching action runs; a run stops after 1,000 steps. A workflow that uses something not supported yet is still drawn, with a note that explains why it can't run.

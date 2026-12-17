@@ -182,7 +182,10 @@ function pushEdge(edges, from, to, label) {
  * Each step's `bindings` list the values it sends (`{ name, in, value, source, fromSteps }`, with
  * body fields named `body.<path>` and `x-security` values `in: "security"` with their `scheme`
  * label, and a URL computed from expressions `in: "url"`; `kind` is `operation`, `workflow` or
- * `external` (an `x-operation` step, its `{ method, url }` in `external`); `security` lists the step's `x-security` entries, the workflow's first; `fromOutputs` the `{ stepId, name }` step outputs they read);
+ * `external` (an `x-operation` step, its `{ method, url }` in `external`); a `workflow` step's
+ * `workflowLabel` is the workflow it calls, as `<file> › <workflowId>` for a workflow of another
+ * Arazzo document (`$sourceDescriptions.<name>.<workflowId>`), the source's file in `calledDocument`
+ * `{ source, file, workflowId }`; `security` lists the step's `x-security` entries, the workflow's first; `fromOutputs` the `{ stepId, name }` step outputs they read);
  * `usedOutputs` are the step's own outputs that a later step or the workflow reads; `source` is `{ kind: 'input'|'step'|'expression'|'value', text }`.
  *
  * @returns {object|null} `{ workflowId, summary, description, inputs, inputDetails, workflowActions,
@@ -213,6 +216,15 @@ export function buildFlowGraph(doc, workflowId, options = {}) {
   );
   const dataEdges = [];
 
+  /** A call to `$sourceDescriptions.<name>.<workflowId>`: that source's file and the workflow. */
+  const calledDocument = (ref) => {
+    const m = /^\$sourceDescriptions\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(ref);
+    if (!m) return null;
+    const url = (doc.sourceDescriptions || []).find((d) => d?.name === m[1])?.url;
+    const file = typeof url === "string" ? url.split(/[?#]/)[0].split("/").pop() : "";
+    return { source: m[1], file: file || m[1], workflowId: m[2] };
+  };
+
   const steps = rawSteps.map((s) => {
     const onSuccess = normalizeActions(doc, s.onSuccess, "successActions", "success", false);
     const onFailure = normalizeActions(doc, s.onFailure, "failureActions", "failure", false);
@@ -233,11 +245,14 @@ export function buildFlowGraph(doc, workflowId, options = {}) {
     const criteria = normalizeCriteria(s.successCriteria);
     const parameters = describeParameters(doc, s.parameters);
     const describedSecurity = describeSecurity(security);
+    const called = s.workflowId ? calledDocument(String(s.workflowId)) : null;
     return {
       stepId: s.stepId || "",
       description: s.description || "",
       kind: s.workflowId ? "workflow" : external ? "external" : "operation",
       workflowId: s.workflowId || "",
+      workflowLabel: called ? `${called.file} › ${called.workflowId}` : s.workflowId || "",
+      calledDocument: called,
       operationRef: s.operationId || s.operationPath || external?.url || "",
       operation,
       external,
