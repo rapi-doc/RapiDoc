@@ -50,6 +50,8 @@ export {
   runWorkflow,
   evaluateExpression,
   evaluateCondition,
+  describeFailure,
+  describeFound,
   resolveValue,
 } from "../../rapidoc/src/utils/mcp/workflow-runtime.js";
 

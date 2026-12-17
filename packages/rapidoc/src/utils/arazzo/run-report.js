@@ -19,6 +19,7 @@ const SUB_STEP = " › ";
  * @property {{ method: string, url: string, headers?: object, body?: unknown }} [request]
  * @property {{ status: number, headers?: object, body?: unknown }} [response]
  * @property {string} [failedCriterion] the first check that failed
+ * @property {string} [got] what a live run's step found where a success criterion failed
  * @property {{ type: string, stepId?: string, workflowId?: string } | null} [action]
  * @property {object} [outputs]
  * @property {string} [source] the step's source description

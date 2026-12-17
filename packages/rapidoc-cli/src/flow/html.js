@@ -69,26 +69,57 @@ export function toHtml(ctrf, targets, bundle) {
   }
   const shown = new Set(targets.filter((t) => t.arazzo).map((t) => t.file));
 
-  // The overview: failed and unrunnable workflows first, then the rest, in the order they ran
+  // The overview: the workflows by Arazzo file, failed and unrunnable ones first in each (and the
+  // files with any first), then the rest, in the order they ran
   const rank = { failed: 0, other: 1, passed: 2, skipped: 3 };
-  const tests = results.tests
-    .map((test, index) => ({ test, index }))
-    .sort((a, b) => rank[a.test.status] - rank[b.test.status] || a.index - b.index)
-    .map(({ test }) => test);
-  const rows = tests
-    .map((test) => {
-      const canShow = shown.has(test.filePath);
-      const attrs = canShow
-        ? ` data-url="${escapeHtml(test.filePath)}" data-workflow="${escapeHtml(test.name)}"`
-        : "";
-      const steps = (test.steps || []).filter((s) => !s.name.includes(" › ")).length;
-      return `<li><button type="button" class="workflow ${test.status}"${attrs}${canShow ? "" : " disabled"}>
+  const byRank = (list) =>
+    list
+      .map((test, index) => ({ test, index }))
+      .sort((a, b) => rank[a.test.status] - rank[b.test.status] || a.index - b.index)
+      .map(({ test }) => test);
+  const groups = new Map();
+  for (const test of results.tests) {
+    if (!groups.has(test.filePath)) groups.set(test.filePath, []);
+    groups.get(test.filePath).push(test);
+  }
+  const files = [...groups.entries()]
+    .map(([file, list], index) => ({ file, tests: byRank(list), index }))
+    .sort((a, b) => rank[a.tests[0].status] - rank[b.tests[0].status] || a.index - b.index);
+  const fileCount = new Set([
+    ...groups.keys(),
+    ...(results.errors || []).map((e) => e.extra?.["rapidoc.flow"]?.file).filter(Boolean),
+  ]).size;
+  // With one file the viewer's card names it; with several each group has a heading
+  const grouped = files.length > 1;
+  const card = (test) => {
+    const canShow = shown.has(test.filePath);
+    const attrs = canShow
+      ? ` data-url="${escapeHtml(test.filePath)}" data-workflow="${escapeHtml(test.name)}"`
+      : "";
+    const steps = (test.steps || []).filter((s) => !s.name.includes(" › ")).length;
+    return `<li><button type="button" class="workflow ${test.status}"${attrs}${canShow ? "" : " disabled"}>
   <span class="status">${LABEL[test.status] || test.status}</span>
   <span class="name">${escapeHtml(test.name)}</span>
-  <span class="file">${escapeHtml(test.filePath)}</span>
   <span class="meta">${steps} step${steps === 1 ? "" : "s"} · ${duration(test.duration || 0)}</span>
   ${test.message ? `<span class="message">${escapeHtml(test.message)}</span>` : ""}
 </button></li>`;
+  };
+  const groupTotals = (list) =>
+    ["passed", "failed", "other", "skipped"]
+      .map((status) => {
+        const n = list.filter((t) => t.status === status).length;
+        return n && `${n} ${status === "other" ? "could not run" : status}`;
+      })
+      .filter(Boolean)
+      .join(", ");
+  const rows = files
+    .map(({ file, tests }, i) => {
+      const list = `    <ul class="workflows">\n${tests.map(card).join("\n")}\n    </ul>`;
+      if (!grouped) return list;
+      return `    <section class="file-group" aria-labelledby="file-${i}">
+    <h2 class="file-heading" id="file-${i}"><code>${escapeHtml(file)}</code> <span>${escapeHtml(groupTotals(tests))}</span></h2>
+${list}
+    </section>`;
     })
     .join("\n");
   const errors = (results.errors || [])
@@ -132,6 +163,8 @@ export function toHtml(ctrf, targets, bundle) {
     ul.workflows { grid-template-columns: 1fr; }
   }
   h1 { font-size: 1.25rem; margin: 0 0 0.25rem; display: flex; gap: 0.75rem; align-items: center; }
+  /* "Flow" in the amber gradient of the RapiDoc sites' product names */
+  h1 .accent { background: linear-gradient(135deg, #f8bd55 0%, #f6a821 50%, #e0950f 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
   .badge { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; padding: 0.1rem 0.5rem; border-radius: 4px; color: var(--bg); background: var(--muted); }
   .badge.passed { background: var(--green); }
   .badge.failed, .badge.error { background: var(--red); }
@@ -139,16 +172,18 @@ export function toHtml(ctrf, targets, bundle) {
   .run-meta { margin: 0.25rem 0; }
   code { font-family: ui-monospace, Menlo, monospace; font-size: 0.85em; }
   ul.workflows { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.5rem; }
-  .workflow { width: 100%; text-align: left; display: grid; gap: 0.1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 6px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
-  .workflow.passed { border-left-color: var(--green); }
-  .workflow.failed, .workflow.other { border-left-color: var(--red); }
-  .workflow[aria-current="true"] { outline: 2px solid var(--amber); outline-offset: -1px; }
+  .workflow { width: 100%; text-align: left; display: grid; gap: 0.1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+  .workflow[aria-current="true"] { border-color: var(--amber); }
   .workflow:disabled { cursor: default; opacity: 0.7; }
   .workflow .status { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--muted); }
   .workflow.passed .status { color: var(--green); }
   .workflow.failed .status, .workflow.other .status { color: var(--red); }
   .workflow .name { font-weight: 600; }
-  .workflow .file, .workflow .meta { font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+  /* With several Arazzo files: a heading per file over its cards */
+  nav > * + * { margin-top: 1rem; }
+  .file-heading { margin: 0 0 0.375rem; font-size: 0.8rem; font-weight: 400; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: baseline; }
+  .file-heading code { color: var(--fg); overflow-wrap: anywhere; }
+  .workflow .meta { font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
   .workflow .message { font-size: 0.8rem; color: var(--red); overflow-wrap: anywhere; }
   .load-error { grid-column: 1 / -1; color: var(--red); padding: 0.5rem 0.75rem; border: 1px solid var(--red); border-radius: 6px; }
   rapi-flow { border-radius: 8px; scroll-margin-top: 12px; }
@@ -156,16 +191,14 @@ export function toHtml(ctrf, targets, bundle) {
 </head>
 <body>
 <header>
-  <h1><span class="badge ${escapeHtml(result)}">${escapeHtml(LABEL[result === "error" ? "other" : result] || result)}</span> RapiFlow report</h1>
-  <p class="run-meta">${escapeHtml(totals || "no workflows")} · ${escapeHtml(when)} UTC · ${duration(summary.stop - summary.start)} · ${escapeHtml(`${results.tool.name} ${results.tool.version || ""}`.trim())}</p>
+  <h1><span class="badge ${escapeHtml(result)}">${escapeHtml(LABEL[result === "error" ? "other" : result] || result)}</span> <span>Rapi<span class="accent">Flow</span> report</span></h1>
+  <p class="run-meta">${escapeHtml(totals || "no workflows")}${fileCount > 1 ? ` · ${fileCount} Arazzo files` : ""} · ${escapeHtml(when)} UTC · ${duration(summary.stop - summary.start)} · ${escapeHtml(`${results.tool.name} ${results.tool.version || ""}`.trim())}</p>
   ${servers ? `<p class="run-meta">Servers: ${servers}${mocked}</p>` : ""}
 </header>
 <div class="layout">
   <nav aria-label="Workflows">
-    <ul class="workflows">
-${errors}
+${errors ? `    <ul class="workflows">\n${errors}\n    </ul>` : ""}
 ${rows}
-    </ul>
   </nav>
   <main>
     <rapi-flow allow-run="false" workflow-list="none" show-view-toggle="false"></rapi-flow>

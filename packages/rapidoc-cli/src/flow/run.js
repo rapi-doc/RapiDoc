@@ -348,6 +348,7 @@ async function runPrepared(targets, options, reporter, env, context) {
           signal: run.signal,
           reporter,
           recorder,
+          describeFailure: mcp.describeFailure,
           hooks: { ...hooks, checkResponse, authCache, workflows: workflowsCtx, ...mockHeaders },
         });
         results.set(workflow.workflowId, entry.result);
@@ -419,6 +420,7 @@ async function runOne({
   signal,
   reporter,
   recorder,
+  describeFailure,
   hooks,
 }) {
   const { manifest, problems } = prepared;
@@ -511,7 +513,11 @@ async function runOne({
           check: "SUCCESS_CRITERIA_CHECK",
           passed: criteriaPassed,
           severity: "error",
-          ...(!criteriaPassed && { message: masker.text(e.failedCriterion || "failed") }),
+          ...(!criteriaPassed && {
+            message: masker.text(
+              e.failedCriterion ? describeFailure(e.failedCriterion, e.got) : "failed",
+            ),
+          }),
         },
         ...responseChecks.filter((c) => c === blocking),
         ...responseChecks.filter((c) => c !== blocking),

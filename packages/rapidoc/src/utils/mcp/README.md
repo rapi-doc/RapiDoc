@@ -193,7 +193,10 @@ methods, and the network calls themselves (the runtime only builds and sends req
   retry's wait short. The result is the workflow's
   `outputs` as `structuredContent`; `onStepStart` gets `{ workflowId, stepId, attempt }` before
   each request and `onStep` gets `{ workflowId, stepId, attempt, outcome, request, response,
-  outputs, failedCriterion, action }` after it. `beforeRequest` gets `{ workflowId, stepId,
+  outputs, failedCriterion, got, action }` after it: `got`, when a success criterion failed, is
+  what the step found there (`describeFound`: the value of a simple comparison's one expression,
+  `'placed'`, else the status, `HTTP 503`), and the workflow's error reads "expected
+  <criterion>, got <found>" (`describeFailure`). `beforeRequest` gets `{ workflowId, stepId,
   attempt, operation, inputs, request }` (the request as sent, changeable in place) and
   `afterResponse` the same plus `response`, `outcome`, `failedCriterion` and `outputs`, as copies
   (it can't change the result); `afterResponse` runs before `onStep`. `beforeRequest` returning

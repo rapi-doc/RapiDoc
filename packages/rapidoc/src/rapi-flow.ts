@@ -23,7 +23,7 @@ import {
 import { baseUrlOf, buildMcpManifest } from "~/utils/mcp/manifest.js";
 import { generateMcpServer } from "~/utils/mcp-generator.js";
 import { createZip } from "~/utils/mcp/zip.js";
-import { createMcpWorkflowRuntime } from "~/utils/mcp/workflow-runtime.js";
+import { createMcpWorkflowRuntime, describeFailure } from "~/utils/mcp/workflow-runtime.js";
 import { readRunReport, findRecordedRun } from "~/utils/arazzo/run-report.js";
 
 let instanceCount = 0;
@@ -2238,7 +2238,7 @@ export default class RapiFlow extends LitElement {
         ${
           hasDetail
             ? html`<p class="trace-detail">
-                ${e.failedCriterion ? html`<span class="trace-check-failed">Check Failed:</span><code>${e.failedCriterion}</code>` : nothing}
+                ${e.failedCriterion ? html`<span class="trace-check-failed">Check Failed:</span><code>${describeFailure(e.failedCriterion, e.got)}</code>` : nothing}
                 ${e.action ? html`<span class="muted">→ ${e.action.type}${e.action.stepId ? ` ${e.action.stepId}` : ""}</span>` : nothing}
                 ${e.attempt > 1 ? html`<span class="muted">attempt ${e.attempt}</span>` : nothing}
                 ${e.mocked && showMocked ? html`<span class="muted">mocked response</span>` : nothing}

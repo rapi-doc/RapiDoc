@@ -482,6 +482,45 @@ export function queryJsonPath(query, value) {
   return run(value);
 }
 
+const COMPARISONS = ["==", "!=", "<=", ">=", "<", ">"];
+
+/** A value found in a response, short enough for one line: `'placed'`, `42`, `nothing`. */
+function describeValue(value) {
+  if (value === undefined) return "nothing";
+  const text = typeof value === "string" ? `'${value}'` : JSON.stringify(value);
+  return text.length > 80 ? `${text.slice(0, 79)}…` : text;
+}
+
+/**
+ * What a step found where a success criterion failed, for "expected <condition>, got <found>":
+ * the value of the one expression a simple comparison checks (`$response.body#/status ==
+ * 'approved'` → `'placed'`), or the response's status (`HTTP 503`) for `$statusCode`, a condition
+ * that is not one comparison, and regex and jsonpath criteria. Empty without a response.
+ */
+export function describeFound(criterion, ctx) {
+  const status = ctx.response ? `HTTP ${ctx.response.status}` : "";
+  if ((criterion.type || "simple") !== "simple") return status;
+  let tokens;
+  try {
+    tokens = tokenize(criterion.condition);
+  } catch {
+    return status;
+  }
+  if (tokens.length !== 3 || !COMPARISONS.includes(tokens[1].op)) return status;
+  const exprs = [tokens[0], tokens[2]].filter((t) => t.expr !== undefined);
+  if (exprs.length !== 1 || exprs[0].expr === "$statusCode") return status;
+  try {
+    return describeValue(evaluateExpression(exprs[0].expr, ctx));
+  } catch {
+    return status;
+  }
+}
+
+/** A failed criterion as a sentence: "expected <condition>, got <found>", or the criterion alone. */
+export function describeFailure(failedCriterion, got) {
+  return got ? `expected ${failedCriterion}, got ${got}` : failedCriterion;
+}
+
 /**
  * One success criterion: `simple` (a condition), `regex` (the condition is a regular expression
  * the context's value must match) or `jsonpath` (the condition is a JSONPath query that must
@@ -729,6 +768,8 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
     // Set when a hook stops the workflow at this step: the step fails, and no action runs
     let halt = "";
     let failedCriterion = "";
+    // What the step found, when a success criterion failed: "HTTP 503", "'placed'"
+    let got = "";
     let stepCtx;
     let checks = [];
 
@@ -828,7 +869,10 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
           failedCriterion = err.message;
         }
         if (!ok) {
-          failedCriterion ||= c.condition;
+          if (!failedCriterion) {
+            failedCriterion = c.condition;
+            got = describeFound(c, stepCtx);
+          }
           break;
         }
       }
@@ -890,6 +934,7 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
       response: stepCtx.response,
       outputs,
       failedCriterion: failedCriterion || undefined,
+      ...(got && failedCriterion && !halt && { got }),
       action: action ? { type: action.type, name: action.name, stepId: action.stepId } : null,
       checks,
     });
@@ -909,7 +954,8 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
       else index++;
       continue;
     }
-    if (!action || action.type === "end") return failure(failedCriterion);
+    const why = describeFailure(failedCriterion, got);
+    if (!action || action.type === "end") return failure(why);
     if (action.type === "goto") {
       index = goto(action);
       continue;
@@ -920,7 +966,7 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
     const tried = (attempts.get(key) || 0) + 1;
     attempts.set(key, tried);
     if (tried > (action.retryLimit ?? 1)) {
-      return failure(`${failedCriterion} (after ${action.retryLimit ?? 1} retries)`);
+      return failure(`${why} (after ${action.retryLimit ?? 1} retries)`);
     }
     if (action.retryAfter) {
       const wait = sleep(action.retryAfter * 1000);

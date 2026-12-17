@@ -9,6 +9,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { coerceInputs, parseInputs, parseServers, readRunOptions } from "../src/flow/options.js";
 import { createMasker, MASK } from "../src/flow/mask.js";
+import { toHtml } from "../src/flow/html.js";
 import Ajv from "ajv";
 import addFormats from "ajv-formats";
 
@@ -179,7 +180,10 @@ test("rapidoc flow run", async (t) => {
       { RAPIDOC_FLOW_SERVER: `shop=${api}`, RAPIDOC_FLOW_AUTH_BEARER_AUTH: TOKEN },
     );
     assert.equal(result.status, 1, result.stderr);
-    assert.match(result.stderr, /missingItem failed: at step getMissing: \$statusCode == 200/);
+    assert.match(
+      result.stderr,
+      /missingItem failed: at step getMissing: expected \$statusCode == 200, got HTTP 404/,
+    );
     assert.match(result.stderr, /afterMissing skipped: dependsOn missingItem/);
     const json = readCtrf(report);
     assert.deepEqual(
@@ -349,7 +353,7 @@ test("rapidoc flow run: outputs and hooks", async (t) => {
     assert.match(junit, /<testcase name="getItem" classname="[^"]*#readItem"/);
     assert.match(
       junit,
-      /<testcase name="getMissing"[^>]*>\s*<failure message="\$statusCode == 200"/,
+      /<testcase name="getMissing"[^>]*>\s*<failure message="expected \$statusCode == 200, got HTTP 404"/,
     );
     assert.match(
       junit,
@@ -370,7 +374,7 @@ test("rapidoc flow run: outputs and hooks", async (t) => {
       assert.equal(result.status, 1, result.stderr);
       assert.match(
         result.stdout,
-        /^::error file=tests\/fixtures\/flow\/shop\.arazzo\.yaml,line=35,title=missingItem › getMissing failed::\$statusCode == 200 \(HTTP 404\)$/m,
+        /^::error file=tests\/fixtures\/flow\/shop\.arazzo\.yaml,line=35,title=missingItem › getMissing failed::expected \$statusCode == 200, got HTTP 404$/m,
       );
       assert.equal(
         result.stdout.match(/^::error/gm).length,
@@ -1113,4 +1117,47 @@ test("flow options", async (t) => {
       assert.deepEqual(request.body, { note: `${MASK} inside` });
     },
   );
+});
+
+test("report.html groups the workflows by Arazzo file when there are several", () => {
+  const t = (name, filePath, status) => ({ name, filePath, status, duration: 5, steps: [] });
+  const report = (tests) => ({
+    results: {
+      tool: { name: "rapidoc flow run", version: "1.1.0" },
+      summary: { start: 0, stop: 10, passed: 0, failed: 0, other: 0, skipped: 0 },
+      tests,
+    },
+  });
+  const page = toHtml(
+    report([
+      t("a", "one.arazzo.yaml", "passed"),
+      t("b", "two.arazzo.yaml", "failed"),
+      t("c", "two.arazzo.yaml", "passed"),
+    ]),
+    [],
+    { code: "", license: "" },
+  );
+  // the file with a failure first, its failed workflow first, each file under its heading
+  const headings = [
+    ...page.matchAll(/<h2 class="file-heading"[^>]*><code>([^<]+)<\/code> <span>([^<]+)<\/span>/g),
+  ];
+  assert.deepEqual(
+    headings.map((m) => [m[1], m[2]]),
+    [
+      ["two.arazzo.yaml", "1 passed, 1 failed"],
+      ["one.arazzo.yaml", "1 passed"],
+    ],
+  );
+  assert.deepEqual(
+    [...page.matchAll(/<span class="name">([^<]+)</g)].map((m) => m[1]),
+    ["b", "c", "a"],
+  );
+  assert.match(page, / · 2 Arazzo files · /);
+  // one file: no headings and no count
+  const single = toHtml(report([t("a", "one.arazzo.yaml", "passed")]), [], {
+    code: "",
+    license: "",
+  });
+  assert.ok(!single.includes('file-heading"'));
+  assert.doesNotMatch(single, / · \d+ Arazzo files · /);
 });

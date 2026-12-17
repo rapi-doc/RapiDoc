@@ -9,6 +9,8 @@ import {
   compileWorkflows,
   createMcpRuntime,
   evaluateCondition,
+  describeFailure,
+  describeFound,
   evaluateExpression,
   resolveValue,
   generateMcpServer,
@@ -368,6 +370,26 @@ describe("mcp: runtime expressions and conditions", () => {
     assert.equal(t("$response.body#/tags != null"), true);
     assert.throws(() => t("$statusCode === 200"), /Cannot parse|Unexpected/);
   });
+
+  it("says what a failed criterion found, for expected …, got …", () => {
+    const found = (condition, type) => describeFound({ condition, type }, ctx);
+    // the status for $statusCode, the value for one compared expression
+    assert.equal(found("$statusCode == 201"), "HTTP 200");
+    assert.equal(found("$response.body#/status == 'approved'"), "'placed'");
+    assert.equal(found("5 > $response.body#/id"), "7");
+    assert.equal(found("$response.body#/missing != null"), "nothing");
+    assert.equal(found("$response.body#/tags == null"), '[{"name":"a/b"}]');
+    // more than one comparison, regex and jsonpath: the status
+    assert.equal(found("$statusCode == 201 && $response.body#/id == 7"), "HTTP 200");
+    assert.equal(found("^x", "regex"), "HTTP 200");
+    // no response: nothing to say
+    assert.equal(describeFound({ condition: "$statusCode == 200" }, { inputs: {} }), "");
+    assert.equal(
+      describeFailure("$statusCode == 200", "HTTP 503"),
+      "expected $statusCode == 200, got HTTP 503",
+    );
+    assert.equal(describeFailure("HTTP 404", ""), "HTTP 404");
+  });
 });
 
 describe("mcp: the runtime runs workflows", () => {
@@ -550,7 +572,7 @@ describe("mcp: the runtime runs workflows", () => {
     assert.equal(failed.isError, true);
     assert.match(
       failed.content[0].text,
-      /failed at step placeOrder: \$statusCode == 200 \(after 3 retries\)\nHTTP 503/,
+      /failed at step placeOrder: expected \$statusCode == 200, got HTTP 503 \(after 3 retries\)\nHTTP 503/,
     );
   });
 
@@ -663,7 +685,7 @@ describe("mcp: the runtime runs workflows", () => {
     assert.deepEqual(steps, ["findAvailable#1 failure"]);
     assert.match(
       result.content[0].text,
-      /failed at step findAvailable: \$response.body#\/0 != null/,
+      /failed at step findAvailable: expected \$response.body#\/0 != null, got nothing/,
     );
     const required = {
       ...manifest,
@@ -1170,7 +1192,7 @@ describe("mcp: phase 3 runtime: criteria, workflow steps, authenticate, response
     );
     assert.match(
       bad.result.content[0].text,
-      /failed at step getPet: \$\.tags\[\?@\.name == 'bad'\]/,
+      /failed at step getPet: expected \$\.tags\[\?@\.name == 'bad'\], got HTTP 200/,
     );
   });
 
