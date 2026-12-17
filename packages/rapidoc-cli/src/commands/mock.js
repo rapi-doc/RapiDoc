@@ -71,6 +71,17 @@ export function mockApisFromFiles(files) {
   });
 }
 
+/** The HAR file of --har, parsed; one that can't be read is a problem in the input. */
+function readHar(file) {
+  const location = path.resolve(file);
+  if (!fs.existsSync(location)) throw new ProblemError(`--har ${file}: file not found`);
+  try {
+    return JSON.parse(fs.readFileSync(location, "utf8"));
+  } catch (err) {
+    throw new ProblemError(`--har ${file}: not JSON: ${err.message}`);
+  }
+}
+
 /** The local specs in a portal's apis:, every version: the default under /<id>, the others under /<id>/<version>. */
 async function apisFromPortal(folder) {
   const portal = await loadPortal("mock");
@@ -96,10 +107,10 @@ async function apisFromPortal(folder) {
 
 export default {
   name: "mock",
-  usage: "mock [dir|spec...]",
+  usage: "mock [dir|spec...] [--har file]",
   summary: "Mock server for a portal's APIs, a folder of specs or spec files, each under /<api id>",
   description:
-    "A portal folder mocks the local specs in its apis:. A folder without rapidoc.config.yaml is mocked\nfile by file (orders-api.yaml under /orders-api), as are spec files given by name. A spec can\nalso be an http(s) address (https://example.com/orders-api.yaml under /orders-api), read at start.",
+    "A portal folder mocks the local specs in its apis:. A folder without rapidoc.config.yaml is mocked\nfile by file (orders-api.yaml under /orders-api), as are spec files given by name. A spec can\nalso be an http(s) address (https://example.com/orders-api.yaml under /orders-api), read at start.\n--har plays back the responses a HAR file recorded (a rapidoc flow run's run.har: each source under\n/<source>), before any spec; with --har alone, no specs are looked for.",
   positionals: { name: "dir|spec", max: Infinity },
   options: {
     port: {
@@ -148,6 +159,12 @@ export default {
       description:
         "With --stateful: your corrections to what the mock worked out (default: mock.config.yaml beside the spec or in the folder)",
     },
+    har: {
+      type: "string",
+      value: "file",
+      description:
+        "Answer requests with the responses recorded in this HAR file (matched by method, path, then order)",
+    },
     delay: {
       type: "string",
       kind: "int",
@@ -168,13 +185,17 @@ export default {
     "rapidoc mock orders-api.yaml billing-api.yaml",
     "rapidoc mock orders-api.yaml --stateful",
     "rapidoc mock https://example.com/specs/orders-api.yaml --stateful",
+    "rapidoc mock --har flow-results/run.har",
     "rapidoc mock --issuer https://example.us.auth0.com/ --audience https://api.example.com",
   ],
 
   async run({ values, positionals }) {
     // files and folders resolved, http(s) addresses as given (the mock reads them at start), in the order given
     const targets = positionals.map((target) => (isUrl(target) ? target : path.resolve(target)));
-    if (!targets.length) targets.push(process.cwd());
+    const har = values.har ? readHar(values.har) : undefined;
+    // --har alone plays back the recording; nothing else is looked for
+    const harOnly = har && !targets.length;
+    if (!targets.length && !harOnly) targets.push(process.cwd());
     for (const target of targets) {
       if (!isUrl(target) && !fs.existsSync(target)) throw new ProblemError(`Not found: ${target}`);
     }
@@ -182,7 +203,9 @@ export default {
 
     let apis;
     const folder = targets.length === 1 && isDir(targets[0]) ? targets[0] : null;
-    if (folder && hasPortalConfig(folder)) {
+    if (harOnly) {
+      apis = [];
+    } else if (folder && hasPortalConfig(folder)) {
       apis = await apisFromPortal(folder);
     } else if (folder) {
       const { findOpenApiSpecs } = await import("create-rapidoc/scaffold");
@@ -256,6 +279,7 @@ export default {
               : undefined,
             delay: values.delay,
             streamInterval: values["stream-interval"],
+            har,
           }),
         values.port ?? DEFAULT_PORT ?? 4010,
         // the address the mock binds for `localhost` (startMockServer)
@@ -263,6 +287,8 @@ export default {
       );
     } catch (err) {
       if (err.exitCode) throw err; // a busy port without --port, or a cancelled question
+      if (har && err.message.startsWith("not a HAR file"))
+        throw new ProblemError(`--har ${values.har}: ${err.message}`);
       throw new ProblemError(`Mock server failed: ${err.message}`);
     }
 
@@ -277,6 +303,19 @@ export default {
       info(
         `   • ${server.url}/${api.id}  ${api.title ? `${api.title}, ` : ""}${api.operations} operation(s)  (${fileOf.get(api.id)})`,
       );
+    }
+    if (server.har) {
+      const { entries, sources, notes } = server.har;
+      info(
+        `   • Recorded: ${entries} response(s) from ${path.relative(process.cwd(), path.resolve(values.har))}`,
+      );
+      for (const source of sources)
+        info(`   • ${server.url}/${source}  recorded responses of ${source}`);
+      if (sources.length)
+        info(
+          `   • Replay:   rapidoc flow run ${sources.map((one) => `--server ${one}=${server.url}/${one}`).join(" ")}`,
+        );
+      for (const note of notes) warn(note, "   ");
     }
     for (const api of server.apis.filter((one) => one.stateful)) {
       const { resources, confident, needsReview, plainMock } = api.stateful;
@@ -297,7 +336,9 @@ export default {
     }
     for (const api of server.skipped)
       warn(`${api.id}: not served (${api.error.split("\n")[0]})`, "   ");
-    if (issuer) {
+    if (harOnly) {
+      // a recording has no tokens to check and no responses to pick
+    } else if (issuer) {
       info(
         `   • Tokens:   verified against ${issuer}${audience ? ` for ${audience}` : ""}; scopes from scope, scp or permissions`,
       );
@@ -311,9 +352,10 @@ export default {
         "   • Tokens:   not verified, any bearer token passes (set --issuer or RAPIDOC_MOCK_ISSUER to check them)",
       );
     }
-    info(
-      "   • Try:      Prefer: code=404 picks a documented response; Prefer: example=<name> an example\n",
-    );
+    if (!harOnly)
+      info(
+        "   • Try:      Prefer: code=404 picks a documented response; Prefer: example=<name> an example\n",
+      );
 
     const stop = async () => {
       await server.close();

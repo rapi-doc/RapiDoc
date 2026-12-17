@@ -48,10 +48,12 @@ flow/               # rapidoc flow run's engine (imported only by that command);
 ├── coverage.js     # --coverage: operations called per source, against every operation of its spec
 ├── tls.js          # mTLS (--client-cert/--client-key/--ca-cert): a fetch over node:https, since the global fetch takes a client certificate only through undici
 ├── pointer.js      # local JSON pointers and $ref following in the loaded specs (checks.js, fill.js)
+├── mock.js         # --mock: @rapidoc/mock (loadMock), stateful, on a free port in this process for the sources without --server; a step's x-mock-server-status-code sent as Prefer: code= (requestHeaders)
+├── replay.js       # --from-report: the files, workflows and inputs (masked ones left out) of a CTRF report.json; servers are not taken from it
 ├── mask.js         # secrets out of every output: credential headers, apiKey headers and query parameters, credential values anywhere, format: password / writeOnly inputs
 ├── print.js        # terminal output: a line per step, why a workflow failed, the summary
 ├── ctrf.js         # report.json: the run model as a CTRF 0.3.0 report (a test per workflow, its steps as CTRF steps), RapiDoc's fields under extra["rapidoc.flow"] (formatVersion 1); tests validate it against CTRF's schema (tests/fixtures/flow/ctrf/)
-├── har.js          # the HAR file: a fetch wrapper records each exchange as sent (after beforeRequest), one page per workflow run, _workflowId/_stepId/... fields
+├── har.js          # the HAR file: a fetch wrapper records each exchange as sent (after beforeRequest), one page per workflow run, _workflowId/_stepId/_source fields, log._servers (what `rapidoc mock --har` serves each source under /<source> by)
 ├── junit.js        # JUnit XML from the report: a testsuite per workflow, a testcase per step, retries in system-out
 └── github.js       # with GITHUB_ACTIONS=true: ::error annotations on the failed step's Arazzo line (load.js reads the lines with yaml), a summary in $GITHUB_STEP_SUMMARY
 lint/               # rapidoc lint's engine (imported only by that command, and by mock for for-mock.js)

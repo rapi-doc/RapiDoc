@@ -22,6 +22,16 @@ rapidoc flow run --server shipments=http://localhost:4010/shipments
 
 A spec with no absolute server URL needs `--server` for its source. Without it, the run stops with exit code 3 and names the option to pass.
 
+### Against the mock, with no server
+
+`--mock` starts [RapiMock](https://mock.rapidocui.com/) in the same process, on a free port, for every source without `--server`, and runs against it. The workflows then run on every pull request, before the API is deployed, and a step's request or criteria that no longer fit the OpenAPI document fail:
+
+```bash
+rapidoc flow run checkout.arazzo.yaml --mock --output-dir flow-results
+```
+
+The mock keeps state, so a step that creates something and a later step that reads it back work as against a real API; a `mock.config.yaml` beside a spec or in the current folder corrects what it worked out, as for `rapidoc mock --stateful`. A step's [`x-mock-server-status-code`](/docs/extensions/#mock-status-codes-x-mock-server-status-code) asks the mock for those statuses, one per attempt, so a retry runs as it does in the run panel. `--mock` needs `@rapidoc/mock` installed beside the CLI.
+
 ## Credentials
 
 Credentials come only from environment variables, so they stay out of CI logs and shell history. Each security scheme reads `RAPIDOC_FLOW_AUTH_<SCHEME>`, with the scheme's id in upper snake case. For example, `BearerAuth` reads `RAPIDOC_FLOW_AUTH_BEARER_AUTH`, and HTTP Basic reads `_USERNAME` and `_PASSWORD`. When no credential is set, the run names the variables its APIs read, and it points out a `RAPIDOC_FLOW_AUTH_` variable that no scheme reads.
@@ -36,6 +46,8 @@ A workflow can also log in in a step of its own and pass the token to later step
 | `-s, --skip <id>` | Don't run this workflow (repeatable). Not with `--workflow`. |
 | `--input <key=value>` | A workflow input (repeatable), converted to the input's type, or a JSON object of inputs. |
 | `--server <source=url>` | Where a source description's API is (repeatable). |
+| `--mock` | Run every source without `--server` against RapiMock, started from its spec. See [Against the mock](#against-the-mock-with-no-server). |
+| `--from-report <file>` | Run again the files, workflows and inputs of a `report.json`. See [Replaying a run](#replaying-a-run). |
 | `--output-dir <dir>` | Write `report.json`, `junit.xml` and `run.har` in this folder. |
 | `--json-output <file>` | Write the [report](#the-report) to this file, as CTRF JSON. |
 | `--junit-output <file>` | Write JUnit XML to this file. |
@@ -122,7 +134,7 @@ Each workflow is a CTRF test and each of its steps a CTRF step:
 | `attachments` | The HAR file, when one is written |
 | `results.errors` | Files that couldn't be loaded |
 
-What CTRF has no field for is in each object's `extra`, under `"rapidoc.flow"`. On a step that's its line, its operation (or `calls`, the workflow a step calls), what `--fill-requests` filled in, and each attempt, with its checks, request, response and `harEntry`, the index of its request in the HAR file. On a test it's the workflow's outputs. On `results` it's the run's result, totals, servers and, with `--coverage`, the coverage, and `formatVersion`, the version of these fields, now 1.
+What CTRF has no field for is in each object's `extra`, under `"rapidoc.flow"`. On a step that's its line, its operation (or `calls`, the workflow a step calls), what `--fill-requests` filled in, and each attempt, with its checks, request, response and `harEntry`, the index of its request in the HAR file. On a test it's the workflow's outputs. On `results` it's the run's result, totals, servers (and `mocked`, the sources `--mock` served) and, with `--coverage`, the coverage, and `formatVersion`, the version of these fields, now 1.
 
 The steps of a workflow that a step calls are listed under the calling workflow, named `callingStep › step`, before the calling step itself.
 
@@ -173,7 +185,29 @@ CI systems that read JUnit XML show the run as tests: GitLab (`artifacts:reports
 
 ### HAR file
 
-`run.har` is HAR 1.2, readable by browser developer tools and HAR viewers: one entry per request, retries included (and a request sent again after a 401 with fresh credentials from `authenticate`), in the order sent, and one page per workflow run. It holds the request as it was sent, after the `beforeRequest` hook. Each entry also has `_workflowId`, `_stepId`, `_attempt`, `_result` and `_checks`. Bodies longer than 1 MB are cut, with `_truncated: true`.
+`run.har` is HAR 1.2, readable by browser developer tools and HAR viewers: one entry per request, retries included (and a request sent again after a 401 with fresh credentials from `authenticate`), in the order sent, and one page per workflow run. It holds the request as it was sent, after the `beforeRequest` hook. Each entry also has `_workflowId`, `_stepId`, `_attempt`, `_result`, `_checks` and `_source`, its source description, and the log has `_servers`, each source's server. Bodies longer than 1 MB are cut, with `_truncated: true`.
+
+## Replaying a run
+
+A run can be run again from its output files, to retry it or to see a failure from CI on your machine.
+
+**The same test again**, against a live server or the mock: `--from-report` reads the Arazzo files, the workflows and their inputs from a `report.json`.
+
+```bash
+rapidoc flow run --from-report flow-results/report.json --server shipments=https://staging.example.com
+```
+
+`--workflow` picks some of the report's workflows and `--input` overrides a recorded input. Masked inputs (`format: password`, `writeOnly`) aren't in the report, so they come from `--input` again. The servers aren't taken from the report: requests go where `--server`, `--mock` or the specs say.
+
+**A failed CI run, exactly, offline**: `rapidoc mock --har` answers each request with the response recorded in `run.har`, matched by method, path and then order, so the same steps get the same responses and fail the same way. Each source is served under `/<source>`, and the mock prints the line that replays the run:
+
+```bash
+rapidoc mock --har flow-results/run.har
+#  • Replay:   rapidoc flow run --server shipments=http://localhost:4010/shipments
+rapidoc flow run checkout.arazzo.yaml --server shipments=http://localhost:4010/shipments
+```
+
+A request the recording doesn't have gets 404; one recorded several times gets the recorded responses in turn, then the last one again. A request that got no response when recorded (a timeout) isn't played back. Responses hold what the HAR file holds, masked values included.
 
 ## GitHub Actions
 

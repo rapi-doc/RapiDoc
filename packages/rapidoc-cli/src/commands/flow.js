@@ -11,7 +11,8 @@ import { hasPortalConfig } from "./mock.js";
  * (load.js), reads options and their RAPIDOC_FLOW_* variables (options.js), runs and builds the report
  * (run.js), masks secrets (mask.js), prints (print.js) and writes the outputs: the JSON report, JUnit
  * XML (junit.js), the HAR file (har.js) and, in GitHub Actions, annotations and a step summary
- * (github.js).
+ * (github.js). --mock runs against @rapidoc/mock (mock.js); --from-report runs a report's workflows
+ * again (replay.js).
  *
  * Exit codes: 0 every workflow passed, 1 a workflow failed, 2 a wrong command line, 3 something could
  * not run (a file or spec that can't be read, a workflow the runtime can't run, a missing input or
@@ -39,6 +40,24 @@ async function targetsFor(files) {
       { command: "flow" },
     );
   return targets;
+}
+
+/**
+ * The files a report ran, read as then: a file the portal config lists gets its sources from the
+ * portal's APIs again.
+ */
+async function replayTargets(reportFiles) {
+  const { targetsFromFiles } = await import("../flow/load.js");
+  const fromFiles = targetsFromFiles(reportFiles);
+  if (!hasPortalConfig(process.cwd())) return fromFiles;
+  let configured = [];
+  try {
+    configured = await targetsFor([]);
+  } catch {
+    // no portal engine, or no workflows: in it: the files as given
+  }
+  const byLocation = new Map(configured.map((t) => [t.location, t]));
+  return fromFiles.map((t) => byLocation.get(t.location) ?? t);
 }
 
 export default {
@@ -94,6 +113,17 @@ export default {
       type: "string",
       value: "file",
       description: "Write every request and response as a HAR file",
+    },
+    mock: {
+      type: "boolean",
+      description:
+        "Run against @rapidoc/mock, started for every source without --server, from its spec",
+    },
+    "from-report": {
+      type: "string",
+      value: "file",
+      description:
+        "Run again the files, workflows and inputs of a report.json (masked inputs come from --input again)",
     },
     hooks: {
       type: "string",
@@ -169,6 +199,8 @@ export default {
     "rapidoc flow run checkout.arazzo.yaml -w placeOrder --input sku=A-100 --json-output report.json",
     "rapidoc flow run checkout.arazzo.yaml --output-dir flow-results --hooks ./flow-hooks.js",
     `rapidoc flow run checkout.arazzo.yaml --severity '{"SCHEMA_CHECK":"warn"}' --coverage`,
+    "rapidoc flow run checkout.arazzo.yaml --mock --output-dir flow-results",
+    "rapidoc flow run --from-report flow-results/report.json --server api=https://staging.example.com",
     "RAPIDOC_FLOW_AUTH_BEARER_AUTH=$TOKEN rapidoc flow run",
   ],
 
@@ -184,8 +216,22 @@ export default {
     const { runFlows } = await import("../flow/run.js");
     const { createPrinter } = await import("../flow/print.js");
 
+    let where;
+    if (options.fromReport) {
+      if (files.length)
+        throw new UsageError("Give Arazzo files or --from-report, not both", { command: "flow" });
+      const { readReport, withRecorded } = await import("../flow/replay.js");
+      const replay = readReport(options.fromReport);
+      // --workflow picks among them; --skip leaves some out
+      if (!options.workflows.length)
+        options.workflows = replay.workflows.filter((id) => !options.skip.includes(id));
+      options.skip = [];
+      options.recordedInputs = replay.inputs;
+      options.withRecorded = withRecorded;
+      where = await replayTargets(replay.files);
+    } else where = await targetsFor(files);
     const targets = [];
-    for (const { location, sourceFiles } of await targetsFor(files))
+    for (const { location, sourceFiles } of where)
       targets.push(await loadTarget(location, sourceFiles));
 
     const printer = createPrinter({ verbose: options.verbose });

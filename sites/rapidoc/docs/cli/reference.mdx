@@ -49,6 +49,7 @@ Options and arguments can come in any order (`rapidoc build --out-dir site ./por
 | `--mock-config <file>` | mock, lint | With `--stateful`: your corrections to what the mock worked out. Default: `mock.config.yaml` beside the spec. |
 | `--delay <ms>` | mock | Wait this long before every API response, to see loading states in a client. Default `0`. |
 | `--stream-interval <ms>` | mock | Gap between the items of a streamed response (OpenAPI 3.2 `itemSchema`). Default `300`. |
+| `--har <file>` | mock | Answer requests with the responses recorded in a HAR file (a `flow run`'s `run.har`: each source under `/<source>`). |
 | `--stateful` | mock | Keep state: creates, updates and deletes change stored records that reads and lists return, seeded from the spec. |
 | `--rows <number>` | mock | With `--stateful`: seed records per resource. Default `10`. |
 | `--debug` | dev, build | Keep the temporary build workspace and print its path. |
