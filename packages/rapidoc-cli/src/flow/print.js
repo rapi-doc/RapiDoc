@@ -17,7 +17,8 @@ const where = (step) => {
       return step.request.url;
     }
   }
-  return step.operation.path || step.operation.url || "";
+  if (step.calls) return `→ workflow ${step.calls}`;
+  return step.operation?.path || step.operation?.url || "";
 };
 
 const body = (value) => {
@@ -61,7 +62,7 @@ export function createPrinter({ verbose = false } = {}) {
       const attempt = step.attempt > 1 ? `  (attempt ${step.attempt})` : "";
       const status = step.status ?? "---";
       info(
-        `     ${mark}${step.stepId}  ${step.operation.method || ""} ${where(step)}  ${status}  ${step.durationMs} ms${attempt}`,
+        `     ${mark}${step.stepId}  ${step.operation?.method || ""} ${where(step)}  ${status}  ${step.durationMs} ms${attempt}`,
       );
       if (verbose) {
         if (step.request)
@@ -91,6 +92,10 @@ export function createPrinter({ verbose = false } = {}) {
         const why = step.checks.find((c) => !c.passed)?.message;
         if (why) info(`         ${why}`);
       }
+      // Checks set to warn: reported, the step still passes
+      for (const check of step.checks)
+        if (!check.passed && check.severity === "warn")
+          warn(`${check.check}: ${check.message}`, "         ");
     },
     workflowEnd(entry, file) {
       header(file);
@@ -124,6 +129,19 @@ export function createPrinter({ verbose = false } = {}) {
         totals.errors && `${plural(totals.errors, "error")}`,
         totals.skipped && `${totals.skipped} skipped`,
       ].filter(Boolean);
+      if (report.coverage) {
+        info("\nCoverage:");
+        for (const [name, c] of Object.entries(report.coverage)) {
+          info(
+            `   ${name}  ${c.called} of ${plural(c.operations, "operation")} called (${c.percent}%)`,
+          );
+          if (verbose)
+            for (const op of c.notCalled)
+              info(
+                `     not called  ${op.method} ${op.path}${op.operationId ? `  ${op.operationId}` : ""}`,
+              );
+        }
+      }
       info(
         `\nWorkflows: ${parts.join(", ")} (${totals.workflows} run, ${(report.durationMs / 1000).toFixed(1)} s)`,
       );

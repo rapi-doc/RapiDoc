@@ -10,7 +10,8 @@ import { randomUUID } from "node:crypto";
  * couldn't load is an entry of results.errors.
  *
  * What CTRF has no field for is under `extra["rapidoc.flow"]` (CTRF allows unknown fields only inside
- * `extra`, under a namespace): on results the format version, result and servers; on a test its outputs;
+ * `extra`, under a namespace): on results the format version, result, servers and coverage (with
+ * --coverage); on a test its outputs;
  * on a step its line, operation and attempts, each with checks, request, response and harEntry (the
  * index of its request in the HAR file, which each test lists as an attachment). Built from the run
  * model of run.js, which is already masked.
@@ -34,6 +35,9 @@ function attemptOf(attempt) {
   delete out.stepId;
   delete out.line;
   delete out.operation;
+  delete out.calls;
+  delete out.workflowId;
+  delete out.filled;
   return out;
 }
 
@@ -50,7 +54,9 @@ function stepsOf(workflow) {
       status: attempts.at(-1).result === "passed" ? "passed" : "failed",
       extra: ns({
         ...(first.line && { line: first.line }),
-        operation: first.operation,
+        ...(first.calls ? { calls: first.calls } : { operation: first.operation }),
+        ...(first.workflowId && { workflowId: first.workflowId }),
+        ...(first.filled && { filled: first.filled }),
         attempts: attempts.map(attemptOf),
       }),
     };
@@ -128,6 +134,7 @@ export function toCtrf(run, { harPath } = {}) {
         result: run.result,
         totals: run.totals,
         servers: run.servers,
+        ...(run.coverage && { coverage: run.coverage }),
       }),
     },
   };

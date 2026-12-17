@@ -1,0 +1,103 @@
+openapi: 3.0.3
+info:
+  title: Parity API
+  version: 1.0.0
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - name: limit
+          in: query
+          required: true
+          schema:
+            type: integer
+            example: 2
+      responses:
+        "200":
+          description: Items
+          headers:
+            X-Total:
+              required: true
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Item"
+    post:
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewItem"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+  /broken:
+    get:
+      operationId: getBroken
+      responses:
+        "200":
+          description: An item that isn't one
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+  /teapot:
+    get:
+      operationId: teapot
+      responses:
+        "200":
+          description: Tea
+  /secure:
+    get:
+      operationId: getSecure
+      security:
+        - apiKey: []
+      responses:
+        "200":
+          description: Allowed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+  schemas:
+    NewItem:
+      type: object
+      required: [name, price]
+      properties:
+        name:
+          type: string
+          example: Widget
+        price:
+          type: number
+          minimum: 1
+    Item:
+      allOf:
+        - $ref: "#/components/schemas/NewItem"
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: integer
+            note:
+              type: string
+              nullable: true

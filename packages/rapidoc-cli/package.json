@@ -47,13 +47,11 @@
     "@clack/prompts": "^1.8.1",
     "@rapidoc/mcp": "^1.0.0",
     "@scalar/openapi-validator": "^0.1.18",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "create-rapidoc": "^1.0.0",
     "rapidoc": "^15.0.0",
     "yaml": "^2.9.1"
-  },
-  "devDependencies": {
-    "ajv": "^8.20.0",
-    "ajv-formats": "^3.0.1"
   },
   "peerDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

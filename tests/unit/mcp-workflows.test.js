@@ -57,14 +57,13 @@ describe("mcp: workflows compiled into the manifest", () => {
     const wf = manifest.tools.filter((t) => t.workflow);
     assert.deepEqual(
       wf.map((t) => t.name),
-      ["adopt_pet", "order_or_reserve", "authenticate_and_order_pet"],
+      ["adopt_pet", "order_or_reserve", "register_user", "authenticate_and_order_pet"],
     );
-    assert.equal(problems.length, 1);
-    assert.equal(problems[0].path, "workflows[2]");
-    assert.match(problems[0].message, /registerUser.*jsonpath is not supported/);
+    assert.deepEqual(problems, []);
     assert.deepEqual(Object.keys(manifest.workflows), [
       "adoptPet",
       "orderOrReserve",
+      "registerUser",
       "authenticateAndOrderPet",
     ]);
     // the manifest's source is named after the Arazzo source, so steps resolve
@@ -161,6 +160,23 @@ describe("mcp: workflows compiled into the manifest", () => {
           workflowId: "ok",
           steps: [{ stepId: "a", operationId: "getA", outputs: { x: "$workflows.w.outputs.y" } }],
         },
+        {
+          workflowId: "odd",
+          steps: [
+            {
+              stepId: "a",
+              operationId: "getA",
+              outputs: { x: "$workflows.nope.outputs.y" },
+              successCriteria: [
+                { condition: "//id", context: "$response.body", type: "xpath" },
+                { condition: "^2", type: "regex" },
+                { condition: "(", context: "$statusCode", type: "regex" },
+              ],
+            },
+            { stepId: "b", workflowId: "$sourceDescriptions.other.w" },
+            { stepId: "c", workflowId: "missing" },
+          ],
+        },
       ],
     };
     const sources = new Map([
@@ -171,14 +187,25 @@ describe("mcp: workflows compiled into the manifest", () => {
       sources,
       onProblem: (p) => problems.push(p),
     });
-    assert.deepEqual(tools, []);
-    assert.deepEqual(workflows, {});
+    // ok reads the outputs of w, a workflow of the document (which can't run itself)
+    assert.deepEqual(
+      tools.map((t) => t.name),
+      ["ok"],
+    );
+    assert.deepEqual(Object.keys(workflows), ["ok"]);
     assert.deepEqual(
       problems.map((p) => p.message.replace(/^workflow \w+ is left out of the MCP export: /, "")),
       [
         "steps.b: operation missing was not found in api",
-        'steps.s: calls workflow "w", which is not supported; has no runnable step',
-        "steps.a.outputs.x: $workflows.w.outputs.y refers to another workflow, which is not supported",
+        `steps.s: calls workflow "w", which can't run`,
+        [
+          "steps.a.outputs.x: $workflows.nope.outputs.y names no workflow of this document",
+          "steps.a.successCriteria[0]: criterion type xpath is not supported, only simple, regex and jsonpath",
+          "steps.a.successCriteria[1]: a regex criterion needs a context",
+          "steps.a.successCriteria[2]: Invalid regular expression: /(/: Unterminated group",
+          "steps.b: calls $sourceDescriptions.other.w, a workflow of another document, which is not supported",
+          'steps.c: calls workflow "missing", which is not in this document',
+        ].join("; "),
       ],
     );
     // with the broken step removed, a's own retry comes first and the workflow's end after it
@@ -661,10 +688,11 @@ describe("mcp: the runtime runs workflows", () => {
     assert.deepEqual(Object.keys(written.workflows), [
       "adoptPet",
       "orderOrReserve",
+      "registerUser",
       "authenticateAndOrderPet",
     ]);
-    assert.ok(files["README.md"].includes("22 tools (3 of them workflows)"));
-    assert.equal(problems.length, 1);
+    assert.ok(files["README.md"].includes("23 tools (4 of them workflows)"));
+    assert.equal(problems.length, 0);
   });
 });
 
@@ -1079,5 +1107,197 @@ describe("mcp: MCP_EXTERNAL_HOSTS", () => {
     );
     assert.deepEqual(externalHostsFromEnv({ MCP_EXTERNAL_HOSTS: "*" }), ["*"]);
     assert.deepEqual(externalHostsFromEnv({ EXTERNAL_HOSTS: "*" }), []);
+  });
+});
+
+describe("mcp: phase 3 runtime: criteria, workflow steps, authenticate, response checks", () => {
+  const source = [{ name: "petstore", url: "./petstore.yaml", type: "openapi" }];
+  const getPet = (extra = {}) => ({
+    stepId: "getPet",
+    operationId: "getPetById",
+    parameters: [{ name: "petId", in: "path", value: "$inputs.id" }],
+    ...extra,
+  });
+  const idInput = { type: "object", properties: { id: { type: "integer", default: 1 } } };
+  /** Compiles `workflows` against the petstore and runs `id` with the hooks. */
+  const run = async (workflows, id, hooks = {}, answers = {}, args = {}) => {
+    const problems = [];
+    const manifest = buildMcpManifest(petstore, {
+      arazzo: {
+        arazzo: "1.0.1",
+        info: { title: "t", version: "1" },
+        sourceDescriptions: source,
+        workflows,
+      },
+      includeOperations: false,
+      onProblem: (p) => problems.push(p.message),
+    });
+    assert.deepEqual(problems, []);
+    const stub = apiStub({
+      "GET /pet/1": { id: 1, name: "Rex", tags: [{ name: "good" }] },
+      ...answers,
+    });
+    const runtime = createMcpRuntime(manifest, {
+      fetch: stub.impl,
+      credentials: { api_key: "env" },
+    });
+    const tool = manifest.tools.find((t) => t.workflow === id);
+    return { result: await runtime.callTool(tool.name, args, hooks), calls: stub.calls, manifest };
+  };
+
+  it("passes and fails regex and jsonpath criteria", async () => {
+    const criteria = (list) => [
+      { workflowId: "w", inputs: idInput, steps: [getPet({ successCriteria: list })] },
+    ];
+    const ok = await run(
+      criteria([
+        { context: "$statusCode", condition: "^2\\d\\d$", type: "regex" },
+        { context: "$response.body", condition: "$.tags[?@.name == 'good']", type: "jsonpath" },
+        {
+          context: "$response.body",
+          condition: "$.name",
+          type: { type: "jsonpath", version: "draft-goessner-dispatch-jsonpath-00" },
+        },
+      ]),
+      "w",
+    );
+    assert.equal(ok.result.isError, undefined, ok.result.content[0].text);
+    const bad = await run(
+      criteria([
+        { context: "$response.body", condition: "$.tags[?@.name == 'bad']", type: "jsonpath" },
+      ]),
+      "w",
+    );
+    assert.match(
+      bad.result.content[0].text,
+      /failed at step getPet: \$\.tags\[\?@\.name == 'bad'\]/,
+    );
+  });
+
+  it("runs a step that calls another workflow, its outputs as $outputs and $workflows", async () => {
+    const steps = [];
+    const { result } = await run(
+      [
+        {
+          workflowId: "child",
+          inputs: idInput,
+          steps: [getPet({ outputs: { name: "$response.body#/name" } })],
+          outputs: { name: "$steps.getPet.outputs.name" },
+        },
+        {
+          workflowId: "parent",
+          steps: [
+            {
+              stepId: "callChild",
+              workflowId: "child",
+              parameters: [{ name: "id", value: 1 }],
+              successCriteria: [{ condition: "$outputs.name == 'Rex'" }],
+              outputs: { name: "$outputs.name" },
+            },
+          ],
+          outputs: {
+            mine: "$steps.callChild.outputs.name",
+            theirs: "$workflows.child.outputs.name",
+          },
+        },
+      ],
+      "parent",
+      { onStep: (e) => steps.push([e.workflowId, e.stepId, e.calledFrom?.stepId, e.workflow]) },
+    );
+    assert.equal(result.isError, undefined, result.content[0].text);
+    assert.deepEqual(result.structuredContent, { mine: "Rex", theirs: "Rex" });
+    assert.deepEqual(steps, [
+      ["child", "getPet", "callChild", undefined],
+      ["parent", "callChild", undefined, "child"],
+    ]);
+  });
+
+  it("fails a step whose workflow fails, and stops a workflow that calls itself", async () => {
+    const failing = await run(
+      [
+        { workflowId: "child", inputs: idInput, steps: [getPet()] },
+        {
+          workflowId: "parent",
+          steps: [{ stepId: "s", workflowId: "child", parameters: [{ name: "id", value: 1 }] }],
+        },
+      ],
+      "parent",
+      {},
+      { "GET /pet/1": fail(404, {}) },
+    );
+    assert.match(
+      failing.result.content[0].text,
+      /failed at step s: workflow child failed: Workflow child failed at step getPet: HTTP 404/,
+    );
+    const loop = await run(
+      [{ workflowId: "self", steps: [{ stepId: "again", workflowId: "self" }] }],
+      "self",
+    );
+    assert.match(loop.result.content[0].text, /called 16 workflows deep/);
+  });
+
+  it("asks authenticate once per scheme, over the runtime's credentials, and again after a 401", async () => {
+    const asked = [];
+    const authCache = new Map();
+    const hooks = {
+      authCache,
+      authenticate: ({ schemeId, reason, source, scheme }) => {
+        asked.push([schemeId, reason, source, scheme.type]);
+        return { apiKey: reason === "start" ? "old" : "new" };
+      },
+    };
+    const workflows = [
+      { workflowId: "w", inputs: idInput, steps: [getPet(), getPet({ stepId: "again" })] },
+    ];
+    let n = 0;
+    const answers = { "GET /pet/1": () => (++n === 2 ? fail(401, {}) : { id: 1 }) };
+    const { result, calls } = await run(workflows, "w", hooks, answers);
+    assert.equal(result.isError, undefined, result.content[0].text);
+    assert.deepEqual(
+      calls.map((c) => c.headers.api_key),
+      ["old", "old", "new"],
+    );
+    assert.deepEqual(asked, [
+      ["api_key", "start", "petstore", "apiKey"],
+      ["api_key", "unauthorized", "petstore", "apiKey"],
+    ]);
+    assert.equal(authCache.get("api_key"), "new");
+    // Nothing returned: the runtime's own credential, and no second question
+    const none = await run(workflows, "w", { authenticate: () => undefined });
+    assert.deepEqual(
+      none.calls.map((c) => c.headers.api_key),
+      ["env", "env"],
+    );
+    const broken = await run(workflows, "w", {
+      authenticate: () => {
+        throw new Error("vault is down");
+      },
+    });
+    assert.match(
+      broken.result.content[0].text,
+      /failed at step getPet: authenticate failed: vault is down/,
+    );
+    assert.equal(broken.calls.length, 0);
+  });
+
+  it("fails a step on a response check with severity error, not on a warning", async () => {
+    const workflows = [{ workflowId: "w", inputs: idInput, steps: [getPet()] }];
+    const seen = [];
+    const check = (severity) => ({
+      checkResponse: (ctx) => [
+        {
+          check: "SCHEMA_CHECK",
+          passed: false,
+          severity,
+          message: `schema: ${ctx.response.body.name}`,
+        },
+      ],
+      onStep: (e) => seen.push(e.checks.map((c) => c.severity)),
+    });
+    const warned = await run(workflows, "w", check("warn"));
+    assert.equal(warned.result.isError, undefined);
+    const failed = await run(workflows, "w", check("error"));
+    assert.match(failed.result.content[0].text, /failed at step getPet: schema: Rex/);
+    assert.deepEqual(seen, [["warn"], ["error"]]);
   });
 });

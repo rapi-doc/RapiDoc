@@ -41,10 +41,13 @@ methods, and the network calls themselves (the runtime only builds and sends req
   call is an error result. `callTool`'s hooks reach the workflow runner: `onStepStart`, `onStep`,
   `sleep`, `maxStepRuns`, `signal` (an `AbortSignal`), and `requestHeaders({ workflowId, stepId, attempt, operation })`, whose result is sent
   with that step's request (how `<rapi-flow>` asks `rapidoc mock` for a status with
-  `Prefer: code=`), and the user's hooks `beforeRequest(ctx)` and `afterResponse(ctx)`.
+  `Prefer: code=`), the user's hooks `beforeRequest(ctx)`, `afterResponse(ctx)` and
+  `authenticate(info)` (with `authCache`, a Map shared across a run's workflows), `checkResponse(ctx)`
+  (the response checks of `rapidoc flow run`) and `workflows` (the outputs `$workflows.<id>` reads).
   `beforeRequest` reaches `execute` as `extra.beforeSend(request)`, called on the built request
   (credentials applied) before `fetch`; it may change it in place, and `false` keeps it from being
-  sent.
+  sent. What `authenticate` returns reaches it as `extra.credentials`, by scheme id, over the
+  runtime's own.
 - `runWorkflow(runtime, tool, args, { onStepStart, onStep, sleep })` and
   `createMcpWorkflowRuntime(manifest, options)` (createMcpRuntime with `runWorkflow` plugged in;
   `options.sleep` waits between retries) [workflow-runtime.js], plus `evaluateExpression`,
@@ -153,10 +156,12 @@ methods, and the network calls themselves (the runtime only builds and sends req
   plus the body). JSON responses are pretty-printed and, for objects, also `structuredContent`.
 - **Workflows the runtime runs** (`[workflows.js:compileWorkflows]`): steps that name an
   operation found in the sources, parameters in path, query, header or cookie, a request body
-  with `payload` and `replacements`, simple criteria only (`regex`, `jsonpath` and `xpath` are
-  reported), actions `end`, `goto` to a step and `retry` (`retryLimit` default 1, `retryAfter`
-  seconds) with simple criteria, and `$inputs` / `$steps` expressions. Steps that call another
-  workflow, actions that go to one, and `$workflows` expressions are reported. An `x-operation`
+  with `payload` and `replacements`, `simple`, `regex` and `jsonpath` criteria (`regex` and
+  `jsonpath` with their `type` and `context`; `xpath` is reported), actions `end`, `goto` to a step
+  and `retry` (`retryLimit` default 1, `retryAfter` seconds), steps that call another workflow of
+  the document (`workflow` instead of `operation`, parameters as its inputs), and `$inputs`,
+  `$steps` and `$workflows` expressions. A workflow of another document, actions that go to a
+  workflow, and a workflow that calls one left out are reported. An `x-operation`
   step compiles to an operation with `url` (as written) and `source: ""` instead of a path; a
   relative URL, an unknown method, a path parameter without its `{name}` in the URL and an
   `x-security` `schemeName` are reported.
@@ -192,6 +197,29 @@ methods, and the network calls themselves (the runtime only builds and sends req
   (it can't change the result); `afterResponse` runs before `onStep`. `beforeRequest` returning
   `false`, or either hook throwing, fails the step and ends the workflow without running its
   actions.
+- **Criteria** (`[workflow-runtime.js:evaluateCriterion]`): `regex` tests the condition (an
+  ECMAScript regular expression) against the context's value as text; `jsonpath` runs the
+  condition, an RFC 9535 query (`[workflow-runtime.js:queryJsonPath]`: names, wildcards, indexes,
+  slices, descendants, filters with comparisons and `length`, `count`, `match`, `search`,
+  `value`), against the context's value and holds when it selects anything. A `$[?…]` filter that
+  selects nothing in an object is tried on `[object]` too, so Arazzo's own example
+  (`$[?count(@.pets) > 0]` on a body) tests the body.
+- **Workflow steps**: a step with `workflow` runs that workflow (`runWorkflow` again, the same
+  hooks) with its parameters as inputs. It succeeds when that workflow does and its criteria hold;
+  `$outputs.x` in its criteria and outputs is that workflow's output. The called workflow's steps
+  reach `onStepStart` and `onStep` with `calledFrom: { workflowId, stepId }`; the step itself then
+  reaches `onStep` with `workflow` and no request. Calls nest at most 16 deep (a workflow that calls
+  itself). A finished workflow adds `{ inputs, outputs }` to `hooks.workflows`, for
+  `$workflows.<id>.outputs.x`.
+- **authenticate**: for a step of a source with security and no `x-security`, the schemes of its
+  first non-empty requirement are asked for once (`reason: "start"`), the answers kept in
+  `authCache` (nothing returned: the runtime's own credential). A 401 on a request that used them
+  asks again (`reason: "unauthorized"`) and sends the request once more, outside `retryLimit`.
+  It throwing fails the step.
+- **checkResponse**: called after the criteria with copies of the request and response; returns
+  `{ check, passed, severity, message }` entries. One with `severity: "error"` that didn't pass
+  fails a step whose criteria held (its message is the reason); all go to `afterResponse` and
+  `onStep` as `checks`. Without the hook no check runs: `<rapi-flow>` and exported servers run none.
 - **Environment.** One rule for the exported `server.ts`, `rapidoc mcp serve` and
   `@rapidoc/server`'s `/mcp`: every variable has the `MCP_` prefix, and no other variable is read
   (`tests/unit/mcp-generator.test.js` reads through a recording environment). A scheme's

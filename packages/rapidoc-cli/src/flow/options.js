@@ -1,5 +1,6 @@
 import path from "node:path";
 import { UsageError } from "../lib/errors.js";
+import { closest } from "../lib/suggest.js";
 
 /*
  * The command line of `rapidoc flow run` and its environment variables: each option can also come from
@@ -8,6 +9,15 @@ import { UsageError } from "../lib/errors.js";
  */
 
 const COMMAND = "flow";
+
+/** The response checks (checks.js) and the levels --severity gives them. */
+export const RESPONSE_CHECKS = [
+  "STATUS_CODE_CHECK",
+  "CONTENT_TYPE_CHECK",
+  "RESPONSE_HEADER_CHECK",
+  "SCHEMA_CHECK",
+];
+export const SEVERITIES = ["error", "warn", "off"];
 
 /** The value of an option, else its environment variable, else undefined. */
 function fromEnv(values, name, env) {
@@ -44,6 +54,59 @@ function positiveInt(values, name, env, fallback) {
       command: COMMAND,
     });
   return number;
+}
+
+/** A switch: the option, else its variable as true / 1 / yes (anything else is off). */
+function flag(values, name, env) {
+  const value = fromEnv(values, name, env);
+  if (typeof value === "boolean") return value;
+  return value !== undefined && /^(1|true|yes)$/i.test(String(value).trim());
+}
+
+/**
+ * --severity '{"SCHEMA_CHECK":"warn"}': the level of each response check (error, warn, off), or
+ * `SCHEMA_CHECK=warn,STATUS_CODE_CHECK=off`. Names and levels are checked.
+ */
+export function parseSeverity(text) {
+  if (text === undefined) return {};
+  const raw = String(text).trim();
+  let entries;
+  if (raw.startsWith("{")) {
+    let object;
+    try {
+      object = JSON.parse(raw);
+    } catch (err) {
+      throw new UsageError(`--severity: not valid JSON: ${err.message}`, { command: COMMAND });
+    }
+    if (!object || typeof object !== "object" || Array.isArray(object))
+      throw new UsageError("--severity: JSON must be an object of check names", {
+        command: COMMAND,
+      });
+    entries = Object.entries(object);
+  } else {
+    entries = splitList(raw).map((part) => {
+      const at = part.indexOf("=");
+      return at > 0 ? [part.slice(0, at).trim(), part.slice(at + 1).trim()] : [part, ""];
+    });
+  }
+  const severity = {};
+  for (const [check, level] of entries) {
+    const name = String(check).toUpperCase();
+    if (!RESPONSE_CHECKS.includes(name)) {
+      const suggestion = closest(name, RESPONSE_CHECKS);
+      throw new UsageError(
+        `--severity: no check ${check}; the checks are ${RESPONSE_CHECKS.join(", ")}.${suggestion ? ` Did you mean ${suggestion}?` : ""}`,
+        { command: COMMAND },
+      );
+    }
+    const value = String(level).toLowerCase();
+    if (!SEVERITIES.includes(value))
+      throw new UsageError(`--severity: ${name} must be ${SEVERITIES.join(", ")}, got "${level}"`, {
+        command: COMMAND,
+      });
+    severity[name] = value;
+  }
+  return severity;
 }
 
 /**
@@ -163,6 +226,15 @@ export function readRunOptions(values, env = process.env) {
     runTimeout: positiveInt(values, "run-timeout", env, 3_600_000),
     outputs: outputPaths(values, env),
     hooks: fromEnv(values, "hooks", env),
+    severity: parseSeverity(fromEnv(values, "severity", env)),
+    allowAdditionalProperties: flag(values, "allow-additional-properties", env),
+    fillRequests: flag(values, "fill-requests", env),
+    coverage: flag(values, "coverage", env),
+    tls: {
+      clientCert: fromEnv(values, "client-cert", env),
+      clientKey: fromEnv(values, "client-key", env),
+      caCert: fromEnv(values, "ca-cert", env),
+    },
     verbose: Boolean(values.verbose),
     maskSecrets: values["secrets-masking"] !== false,
   };

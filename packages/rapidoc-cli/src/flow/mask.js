@@ -77,6 +77,14 @@ export function createMasker({ manifests = [], credentials = {}, enabled = true 
 
   return {
     enabled,
+    /** Adds a credential found during the run: what an authenticate hook returned. */
+    addCredential(value) {
+      if (value && typeof value === "object") {
+        for (const key of ["token", "accessToken", "apiKey", "password"]) addSecret(value[key]);
+        if (value.username && value.password)
+          addSecret(Buffer.from(`${value.username}:${value.password}`).toString("base64"));
+      } else addSecret(value);
+    },
     /** Adds the values of inputs that are secret by their schema. */
     addSecretInputs(schema, inputs) {
       for (const [name, prop] of Object.entries(schema?.properties || {})) {

@@ -449,7 +449,8 @@ function errorResult(text) {
  * @returns {{ manifest: object, listTools(): object[], listResources(): object[],
  *   callTool(name: string, args?: object, hooks?: object): Promise<object>,
  *   readResource(uri: string): Promise<object>, execute(operation: object, args: object,
- *   extra?: { headers?: object, security?: object[], url?: string, beforeSend?: Function }):
+ *   extra?: { headers?: object, security?: object[], url?: string, beforeSend?: Function,
+ *   credentials?: object }):
  *   Promise<object> }} MCP results: `callTool` returns `{ content, structuredContent?,
  *   isError? }`, `readResource` returns `{ contents }`. `execute` sends one operation and returns
  *   `{ request, response, headers, text, data }` or `{ request?, error }`, for workflow runners.
@@ -479,6 +480,10 @@ export function createMcpRuntime(manifest, options = {}) {
     try {
       request = buildRequest(manifest, operation, args, {
         ...requestOptions,
+        // A workflow's authenticate hook: its credentials, by scheme id, over the runtime's own
+        ...(extra.credentials && {
+          credentials: { ...requestOptions.credentials, ...extra.credentials },
+        }),
         security: extra.security,
         url: extra.url,
       });

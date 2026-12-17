@@ -98,7 +98,41 @@ export default {
     hooks: {
       type: "string",
       value: "file",
-      description: "A JavaScript module with beforeRequest and afterResponse hooks",
+      description: "A JavaScript module with beforeRequest, afterResponse and authenticate hooks",
+    },
+    severity: {
+      type: "string",
+      value: "json",
+      description:
+        'Level of each response check: error, warn or off, as {"SCHEMA_CHECK":"warn"} (STATUS_CODE_CHECK, CONTENT_TYPE_CHECK, RESPONSE_HEADER_CHECK, SCHEMA_CHECK; all error by default)',
+    },
+    "allow-additional-properties": {
+      type: "boolean",
+      description: "Let response fields the schema doesn't describe pass the schema check",
+    },
+    "fill-requests": {
+      type: "boolean",
+      description:
+        "Fill in a required parameter or request body a step leaves out, from the OpenAPI example or schema",
+    },
+    coverage: {
+      type: "boolean",
+      description: "Print which operations of each API the run called; also in the report",
+    },
+    "client-cert": {
+      type: "string",
+      value: "file",
+      description: "Client certificate for mTLS (PEM), with --client-key",
+    },
+    "client-key": {
+      type: "string",
+      value: "file",
+      description: "Private key of the client certificate (PEM)",
+    },
+    "ca-cert": {
+      type: "string",
+      value: "file",
+      description: "CA certificate to trust for the API's server (PEM)",
     },
     "max-steps": {
       type: "string",
@@ -108,11 +142,13 @@ export default {
     "request-timeout": {
       type: "string",
       value: "ms",
+      aliases: ["max-fetch-timeout"],
       description: "How long one request may take (default 40000)",
     },
     "run-timeout": {
       type: "string",
       value: "ms",
+      aliases: ["execution-timeout"],
       description: "How long the whole run may take (default 3600000)",
     },
     "secrets-masking": {
@@ -132,6 +168,7 @@ export default {
     "rapidoc flow run checkout.arazzo.yaml --server api=https://staging.example.com",
     "rapidoc flow run checkout.arazzo.yaml -w placeOrder --input sku=A-100 --json-output report.json",
     "rapidoc flow run checkout.arazzo.yaml --output-dir flow-results --hooks ./flow-hooks.js",
+    `rapidoc flow run checkout.arazzo.yaml --severity '{"SCHEMA_CHECK":"warn"}' --coverage`,
     "RAPIDOC_FLOW_AUTH_BEARER_AUTH=$TOKEN rapidoc flow run",
   ],
 

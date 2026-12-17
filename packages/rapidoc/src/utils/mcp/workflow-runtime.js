@@ -1,7 +1,8 @@
 /**
  * RapiDoc MCP workflow runtime: runs the compiled Arazzo workflows of a manifest (see
- * workflows.js) on top of runtime.js: runtime expressions, success criteria, success and failure
- * actions (end, goto, retry), `x-security` credentials, `x-operation` URLs and outputs. Kept apart from runtime.js so dist/rapidoc-min.js,
+ * workflows.js) on top of runtime.js: runtime expressions, success criteria (simple, regex and
+ * jsonpath), success and failure actions (end, goto, retry), steps that call another workflow,
+ * `x-security` credentials, `x-operation` URLs and outputs. Kept apart from runtime.js so dist/rapidoc-min.js,
  * which exports operation tools only, carries no Arazzo code; dist/rapidoc-flow-min.js and
  * @rapidoc/mcp include it.
  *
@@ -45,7 +46,7 @@ function walk(value, keys) {
 
 /**
  * One Arazzo runtime expression against the step context: `$inputs.x`, `$steps.id.outputs.x`,
- * `$statusCode`, `$response.body` (`#/pointer`), `$response.header.Name`, `$request.body`,
+ * `$workflows.id.outputs.x`, `$outputs.x` (a workflow step's called workflow), `$statusCode`, `$response.body` (`#/pointer`), `$response.header.Name`, `$request.body`,
  * `$request.header.Name`, `$url`, `$method`.
  */
 export function evaluateExpression(expr, ctx) {
@@ -58,6 +59,12 @@ export function evaluateExpression(expr, ctx) {
       return walk(ctx.inputs || {}, keys);
     case "steps":
       return walk(ctx.steps || {}, keys);
+    // The workflows run so far ($workflows.<id>.outputs.x), and in a step that calls a workflow,
+    // that workflow's outputs ($outputs.x)
+    case "workflows":
+      return walk(ctx.workflows || {}, keys);
+    case "outputs":
+      return walk(ctx.outputs || {}, keys);
     case "statusCode":
       return ctx.response?.status;
     case "url":
@@ -181,6 +188,326 @@ export function evaluateCondition(condition, ctx) {
   return Boolean(result);
 }
 
+// ---- JSONPath (RFC 9535), for jsonpath criteria: `$.items[?@.price < 10]` ----
+
+const NOTHING = Symbol("nothing");
+
+function children(node) {
+  if (Array.isArray(node)) return node;
+  if (node && typeof node === "object") return Object.values(node);
+  return [];
+}
+
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => k in b && deepEqual(a[k], b[k]));
+}
+
+function lessThan(a, b) {
+  return (typeof a === "number" && typeof b === "number") ||
+    (typeof a === "string" && typeof b === "string")
+    ? a < b
+    : false;
+}
+
+function compareValues(a, op, b) {
+  const eq = a === NOTHING || b === NOTHING ? a === b : deepEqual(a, b);
+  if (op === "==") return eq;
+  if (op === "!=") return !eq;
+  if (op === "<") return lessThan(a, b);
+  if (op === ">") return lessThan(b, a);
+  if (op === "<=") return eq || lessThan(a, b);
+  return eq || lessThan(b, a);
+}
+
+function regexTest(value, pattern, whole) {
+  if (typeof value !== "string" || typeof pattern !== "string") return false;
+  try {
+    return new RegExp(whole ? `^(?:${pattern})$` : pattern, "u").test(value);
+  } catch {
+    return false;
+  }
+}
+
+/** The RFC 9535 functions: name → [implementation, kind of each argument]. */
+const JSONPATH_FUNCTIONS = {
+  length: [
+    (v) =>
+      typeof v === "string"
+        ? [...v].length
+        : Array.isArray(v)
+          ? v.length
+          : v && typeof v === "object"
+            ? Object.keys(v).length
+            : NOTHING,
+    ["value"],
+  ],
+  count: [(nodes) => nodes.length, ["nodes"]],
+  value: [(nodes) => (nodes.length === 1 ? nodes[0] : NOTHING), ["nodes"]],
+  match: [(v, re) => regexTest(v, re, true), ["value", "value"]],
+  search: [(v, re) => regexTest(v, re, false), ["value", "value"]],
+};
+
+/** Compiles a JSONPath query to a function of the root value that returns the selected nodes. */
+function compileJsonPath(src) {
+  let i = 0;
+  const fail = (what) => {
+    throw new Error(`Cannot parse JSONPath "${src}": ${what} at ${i}`);
+  };
+  const ws = () => {
+    while (/\s/.test(src[i] || "")) i++;
+  };
+  const eat = (text) => (src.startsWith(text, i) ? ((i += text.length), true) : false);
+  const expect = (text) => eat(text) || fail(`expected ${text}`);
+  const match = (re) => {
+    re.lastIndex = i;
+    const m = re.exec(src);
+    if (m) i = re.lastIndex;
+    return m?.[0];
+  };
+  const name = () => match(/[A-Za-z_\u0080-￿][\w\u0080-￿]*/y) ?? fail("expected a member name");
+  const string = () => {
+    const quote = src[i++];
+    let out = "";
+    while (i < src.length && src[i] !== quote) {
+      if (src[i] !== "\\") {
+        out += src[i++];
+        continue;
+      }
+      const c = src[i + 1];
+      i += 2;
+      if (c === "u") {
+        out += String.fromCharCode(parseInt(src.slice(i, i + 4), 16));
+        i += 4;
+      } else out += { b: "\b", f: "\f", n: "\n", r: "\r", t: "\t" }[c] ?? c;
+    }
+    expect(quote);
+    return out;
+  };
+  const integer = () => {
+    const text = match(/-?\d+/y);
+    return text === undefined ? undefined : Number(text);
+  };
+
+  const member = (key) => (node, out) => {
+    if (node && typeof node === "object" && !Array.isArray(node) && Object.hasOwn(node, key))
+      out.push(node[key]);
+  };
+  const wildcard = (node, out) => out.push(...children(node));
+  const index = (n) => (node, out) => {
+    if (!Array.isArray(node)) return;
+    const at = n < 0 ? node.length + n : n;
+    if (at >= 0 && at < node.length) out.push(node[at]);
+  };
+  const slice = (start, end, step) => (node, out) => {
+    if (!Array.isArray(node) || step === 0) return;
+    const len = node.length;
+    const norm = (v) => (v < 0 ? len + v : v);
+    if (step > 0) {
+      const lo = Math.min(Math.max(norm(start ?? 0), 0), len);
+      const hi = Math.min(Math.max(norm(end ?? len), 0), len);
+      for (let k = lo; k < hi; k += step) out.push(node[k]);
+    } else {
+      const hi = Math.min(Math.max(norm(start ?? len - 1), -1), len - 1);
+      const lo = Math.min(Math.max(norm(end ?? -len - 1), -1), len - 1);
+      for (let k = hi; k > lo; k += step) out.push(node[k]);
+    }
+  };
+
+  const bracket = () => {
+    expect("[");
+    const selectors = [];
+    do {
+      ws();
+      const c = src[i];
+      if (c === "'" || c === '"') selectors.push(member(string()));
+      else if (eat("*")) selectors.push(wildcard);
+      else if (eat("?")) {
+        const test = logicalOr();
+        selectors.push((node, out, root) => {
+          for (const child of children(node)) if (test(child, root)) out.push(child);
+        });
+      } else {
+        const start = integer();
+        ws();
+        if (src[i] !== ":") {
+          if (start === undefined) fail("expected a selector");
+          selectors.push(index(start));
+        } else {
+          i++;
+          ws();
+          const end = integer();
+          ws();
+          let step = 1;
+          if (eat(":")) {
+            ws();
+            step = integer() ?? 1;
+          }
+          selectors.push(slice(start, end, step));
+        }
+      }
+      ws();
+    } while (eat(","));
+    expect("]");
+    return selectors;
+  };
+
+  const segments = () => {
+    const list = [];
+    for (;;) {
+      const save = i;
+      ws();
+      if (eat("..")) {
+        const selectors = src[i] === "[" ? bracket() : eat("*") ? [wildcard] : [member(name())];
+        list.push({ descendants: true, selectors });
+      } else if (src[i] === "[") list.push({ selectors: bracket() });
+      else if (eat(".")) list.push({ selectors: [eat("*") ? wildcard : member(name())] });
+      else {
+        i = save;
+        return list;
+      }
+    }
+  };
+
+  const apply = (list, nodes, root) => {
+    for (const seg of list) {
+      const next = [];
+      const visit = (node) => {
+        for (const select of seg.selectors) select(node, next, root);
+        if (seg.descendants) for (const child of children(node)) visit(child);
+      };
+      for (const node of nodes) visit(node);
+      nodes = next;
+    }
+    return nodes;
+  };
+
+  // Operands of a filter: { kind: "nodes" | "value" | "logical", get(current, root) }
+  const operand = () => {
+    ws();
+    const c = src[i];
+    if (c === "@" || c === "$") {
+      i++;
+      const list = segments();
+      return { kind: "nodes", get: (cur, root) => apply(list, [c === "@" ? cur : root], root) };
+    }
+    if (c === "'" || c === '"') {
+      const v = string();
+      return { kind: "value", get: () => v };
+    }
+    const literal = match(/-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?|true\b|false\b|null\b/y);
+    if (literal !== undefined) {
+      const v = JSON.parse(literal);
+      return { kind: "value", get: () => v };
+    }
+    const fn = match(/[a-z][a-z0-9_]*(?=\()/y);
+    if (!fn || !JSONPATH_FUNCTIONS[fn]) fail(fn ? `unknown function ${fn}()` : "expected a value");
+    const [impl, params] = JSONPATH_FUNCTIONS[fn];
+    expect("(");
+    const args = [];
+    do args.push(operand());
+    while ((ws(), eat(",")));
+    expect(")");
+    if (args.length !== params.length) fail(`${fn}() takes ${params.length} arguments`);
+    return {
+      kind: fn === "match" || fn === "search" ? "logical" : "value",
+      get: (cur, root) =>
+        impl(
+          ...args.map((a, k) => (params[k] === "nodes" ? a.get(cur, root) : single(a, cur, root))),
+        ),
+    };
+  };
+  const single = (o, cur, root) => {
+    const v = o.get(cur, root);
+    if (o.kind !== "nodes") return v;
+    return v.length === 1 ? v[0] : NOTHING;
+  };
+  const basic = () => {
+    ws();
+    if (eat("!")) {
+      const inner = basic();
+      return (cur, root) => !inner(cur, root);
+    }
+    if (eat("(")) {
+      const inner = logicalOr();
+      ws();
+      expect(")");
+      return inner;
+    }
+    const left = operand();
+    ws();
+    const op = ["==", "!=", "<=", ">=", "<", ">"].find((o) => src.startsWith(o, i));
+    if (!op) {
+      if (left.kind === "nodes") return (cur, root) => left.get(cur, root).length > 0;
+      if (left.kind === "logical") return (cur, root) => left.get(cur, root) === true;
+      fail("expected a comparison");
+    }
+    i += op.length;
+    const right = operand();
+    return (cur, root) => compareValues(single(left, cur, root), op, single(right, cur, root));
+  };
+  const chain = (next, token, both) => () => {
+    let test = next();
+    for (;;) {
+      ws();
+      if (!eat(token)) return test;
+      const [a, b] = [test, next()];
+      test = (cur, root) => both(a(cur, root), () => b(cur, root));
+    }
+  };
+  const logicalAnd = chain(basic, "&&", (a, b) => a && b());
+  const logicalOr = chain(logicalAnd, "||", (a, b) => a || b());
+
+  ws();
+  expect("$");
+  const list = segments();
+  ws();
+  if (i < src.length) fail("unexpected text");
+  return (root) => apply(list, [root], root);
+}
+
+const compiledPaths = new Map();
+
+/** The nodes a JSONPath query selects in a value. Throws when the query can't be parsed. */
+export function queryJsonPath(query, value) {
+  let run = compiledPaths.get(query);
+  if (!run) {
+    run = compileJsonPath(query);
+    compiledPaths.set(query, run);
+  }
+  return run(value);
+}
+
+/**
+ * One success criterion: `simple` (a condition), `regex` (the condition is a regular expression
+ * the context's value must match) or `jsonpath` (the condition is a JSONPath query that must
+ * select something in the context's value). Throws when the condition can't be parsed.
+ */
+export function evaluateCriterion(criterion, ctx) {
+  const type = criterion.type || "simple";
+  if (type === "simple") return evaluateCondition(criterion.condition, ctx);
+  const value = evaluateExpression(criterion.context, ctx);
+  if (type === "regex") {
+    if (value === undefined || value === null) return false;
+    return new RegExp(criterion.condition).test(serialize(value));
+  }
+  if (value === undefined) return false;
+  if (queryJsonPath(criterion.condition, value).length) return true;
+  // `$[?count(@.pets) > 0]` against a response body (Arazzo's own example) tests the body
+  // itself, which RFC 9535 would only do for an array: try the value as an array's one item too
+  return (
+    /^\s*\$\s*\[\s*\?/.test(criterion.condition) &&
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    queryJsonPath(criterion.condition, [value]).length > 0
+  );
+}
+
 /** Sets the value at a JSON pointer inside a payload (an Arazzo request body replacement). */
 function replaceAt(payload, target, value) {
   const keys = String(target)
@@ -221,11 +548,36 @@ function hookError(name, err) {
 function evaluateAll(criteria, ctx) {
   return (criteria || []).every((c) => {
     try {
-      return evaluateCondition(c.condition, ctx);
+      return evaluateCriterion(c, ctx);
     } catch {
       return false;
     }
   });
+}
+
+/** How deep workflows may call workflows: a workflow that calls itself stops here. */
+const MAX_WORKFLOW_DEPTH = 16;
+
+/** What an authenticate hook returns, as the runtime's credentials take it. */
+function credentialOf(result) {
+  if (result === undefined || result === null || result === false) return null;
+  if (typeof result === "string") return result;
+  if (typeof result !== "object") return null;
+  if (result.apiKey !== undefined) return String(result.apiKey);
+  if (result.username !== undefined || result.password !== undefined)
+    return { username: result.username ?? "", password: result.password ?? "" };
+  if (result.token !== undefined) return String(result.token);
+  if (result.accessToken !== undefined) return String(result.accessToken);
+  return null;
+}
+
+/**
+ * The scheme ids an operation's security asks for: those of its first alternative that isn't
+ * empty (an empty one is anonymous access).
+ */
+function schemeIdsOf(operation) {
+  const alternative = (operation.security || []).find((alt) => alt && Object.keys(alt).length);
+  return alternative ? Object.keys(alternative) : [];
 }
 
 /**
@@ -238,7 +590,8 @@ function evaluateAll(criteria, ctx) {
  * @param {object} [hooks]
  * @param {Function} [hooks.onStepStart] gets `{ workflowId, stepId, attempt }` before each request
  * @param {Function} [hooks.onStep] gets `{ workflowId, stepId, attempt, outcome, request,
- *   response, outputs, failedCriterion, action }` after each step run
+ *   response, outputs, failedCriterion, action, checks }` after each step run; a step that calls a
+ *   workflow has `workflow` (its id) and no request or response
  * @param {(ms: number) => Promise<void>} [hooks.sleep] waits between retries (default setTimeout)
  * @param {Function} [hooks.requestHeaders] gets `{ workflowId, stepId, attempt, operation }` and
  *   returns extra headers for that request (a mock's `Prefer: code=503`, say), or nothing
@@ -252,20 +605,45 @@ function evaluateAll(criteria, ctx) {
  *   `request` (`url`, `headers`, `body` as sent, a string) in place, for instance to sign it, and
  *   may be async. Returning false stops the workflow: the step fails as "stopped by beforeRequest".
  * @param {Function} [hooks.afterResponse] gets `{ workflowId, stepId, attempt, operation, inputs,
- *   request, response, outcome, failedCriterion, outputs }` after each response and its success
- *   criteria; may be async. It sees copies, so it can't change the response or the outcome.
+ *   request, response, outcome, failedCriterion, outputs, checks }` after each response, its
+ *   success criteria and its checks; may be async. It sees copies, so it can't change the response
+ *   or the outcome.
+ * @param {Function} [hooks.authenticate] gets `{ schemeId, scheme, source, workflowId, reason }`
+ *   the first time a step needs a security scheme's credentials (`reason: "start"`), and again
+ *   when a request using them gets HTTP 401 (`reason: "unauthorized"`), after which the request is
+ *   sent once more; returns `{ token }`, `{ apiKey }` or `{ username, password }`, or nothing to
+ *   use the runtime's own credentials. Not called for a step with `x-security`, whose credentials
+ *   the workflow sets itself.
+ * @param {Map} [hooks.authCache] keeps what authenticate returned, by scheme id: pass the same Map
+ *   to every workflow of a run so it asks once per run
+ * @param {Function} [hooks.checkResponse] gets `{ workflowId, stepId, attempt, operation, request,
+ *   response }` (copies) after the success criteria, and returns checks `{ check, passed,
+ *   severity, message }`: one with `severity: "error"` that didn't pass fails the step. The
+ *   response checks of `rapidoc flow run` (status code, content type, headers, schema).
+ * @param {Record<string, object>} [hooks.workflows] the workflows run so far, `{ inputs, outputs }`
+ *   by id, which `$workflows.<id>` reads; each workflow that finishes adds itself. Share one object
+ *   across the workflows of a document.
  *
  * A hook that throws fails its step and stops the workflow, with the hook's error as the reason.
+ * Steps of a workflow called by a step have `calledFrom: { workflowId, stepId }` in their events.
  * @returns {Promise<object>} the MCP result: the workflow's outputs as `structuredContent`, or an
  *   error result naming the step, the failed criterion and the response
  */
 export async function runWorkflow(runtime, tool, args, hooks = {}) {
   const workflow = runtime.manifest.workflows?.[tool.workflow];
   if (!workflow) return errorResult(`Workflow "${tool.workflow}" is not in the manifest`);
+  const depth = hooks.depth || 0;
+  if (depth > MAX_WORKFLOW_DEPTH) {
+    return errorResult(
+      `Workflow ${workflow.workflowId} is called ${MAX_WORKFLOW_DEPTH} workflows deep: a workflow that calls itself?`,
+    );
+  }
   const sleep = hooks.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const maxRuns = hooks.maxStepRuns || MAX_STEP_RUNS;
   const { signal } = hooks;
   const stopped = signal && new Promise((resolve) => signal.addEventListener("abort", resolve));
+  const workflowsCtx = hooks.workflows || {};
+  const authCache = hooks.authCache || new Map();
   // A caller (an AI agent, say) may leave out inputs that have a default: fill those in, as a
   // form would
   const inputs = {};
@@ -286,6 +664,31 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
   let runs = 0;
   // The last goto to the same or an earlier step, to say where a run that never ends went round
   let jumpBack = null;
+
+  /** Credentials from the authenticate hook for an operation, asked for once per scheme. */
+  const authenticate = async (operation, reason, only) => {
+    const credentials = {};
+    for (const schemeId of only || schemeIdsOf(operation)) {
+      if (reason === "start" && authCache.has(schemeId)) {
+        const kept = authCache.get(schemeId);
+        if (kept !== null) credentials[schemeId] = kept;
+        continue;
+      }
+      const scheme = runtime.manifest.sources?.[operation.source]?.securitySchemes?.[schemeId];
+      const result = await hooks.authenticate({
+        schemeId,
+        scheme: copy(scheme),
+        source: operation.source,
+        workflowId: workflow.workflowId,
+        reason,
+      });
+      const credential = credentialOf(result);
+      authCache.set(schemeId, credential);
+      if (credential !== null) credentials[schemeId] = credential;
+    }
+    return credentials;
+  };
+
   while (index >= 0 && index < steps.length) {
     if (signal?.aborted) {
       return errorResult(
@@ -306,7 +709,7 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
     };
     const attempt = (attempts.get(step.stepId) || 0) + 1;
     attempts.set(step.stepId, attempt);
-    const ctx = { inputs, steps: stepsCtx };
+    const ctx = { inputs, steps: stepsCtx, workflows: workflowsCtx };
     const stepArgs = {};
     for (const p of step.parameters || []) stepArgs[p.name] = resolveValue(p.value, ctx);
     if (step.requestBody) {
@@ -316,65 +719,110 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
       }
       stepArgs.body = payload;
     }
-    const event = { workflowId: workflow.workflowId, stepId: step.stepId, attempt };
+    const event = {
+      workflowId: workflow.workflowId,
+      stepId: step.stepId,
+      attempt,
+      ...(hooks.calledFrom && { calledFrom: hooks.calledFrom }),
+    };
     hooks.onStepStart?.(event);
-    const headers = hooks.requestHeaders?.({ ...event, operation: step.operation });
-    const extra = headers ? { headers } : {};
-    // x-operation: the URL with its expressions filled in (an earlier step's output, say)
-    if (step.operation.url) {
-      const url = resolveValue(step.operation.url, ctx);
-      extra.url = url === undefined || url === null ? "" : serialize(url);
-    }
-    // x-security: the step's credentials, their values filled in for this request
-    if (step.security?.length) {
-      extra.security = step.security.map((e) => ({
-        scheme: e.scheme,
-        values: resolveValue(e.values, ctx),
-      }));
-    }
     // Set when a hook stops the workflow at this step: the step fails, and no action runs
     let halt = "";
-    if (hooks.beforeRequest) {
-      extra.beforeSend = async (request) => {
-        try {
-          const go = await hooks.beforeRequest({
-            ...event,
-            operation: step.operation,
-            inputs: copy(inputs),
-            request,
-          });
-          if (go === false) halt = "stopped by beforeRequest";
-        } catch (err) {
-          halt = hookError("beforeRequest", err);
+    let failedCriterion = "";
+    let stepCtx;
+    let checks = [];
+
+    if (step.workflow) {
+      // A step that calls another workflow: its parameters are that workflow's inputs
+      const called = await runWorkflow(runtime, { workflow: step.workflow }, stepArgs, {
+        ...hooks,
+        workflows: workflowsCtx,
+        authCache,
+        depth: depth + 1,
+        calledFrom: { workflowId: workflow.workflowId, stepId: step.stepId },
+      });
+      stepCtx = { ...ctx, outputs: called.isError ? undefined : called.structuredContent };
+      if (called.isError) {
+        failedCriterion = `workflow ${step.workflow} failed: ${called.content[0].text.split("\n")[0]}`;
+      }
+    } else {
+      const headers = hooks.requestHeaders?.({ ...event, operation: step.operation });
+      const extra = headers ? { headers } : {};
+      // x-operation: the URL with its expressions filled in (an earlier step's output, say)
+      if (step.operation.url) {
+        const url = resolveValue(step.operation.url, ctx);
+        extra.url = url === undefined || url === null ? "" : serialize(url);
+      }
+      // x-security: the step's credentials, their values filled in for this request
+      if (step.security?.length) {
+        extra.security = step.security.map((e) => ({
+          scheme: e.scheme,
+          values: resolveValue(e.values, ctx),
+        }));
+      }
+      if (hooks.beforeRequest) {
+        extra.beforeSend = async (request) => {
+          try {
+            const go = await hooks.beforeRequest({
+              ...event,
+              operation: step.operation,
+              inputs: copy(inputs),
+              request,
+            });
+            if (go === false) halt = "stopped by beforeRequest";
+          } catch (err) {
+            halt = hookError("beforeRequest", err);
+          }
+          return halt ? false : undefined;
+        };
+      }
+      // authenticate: not for a step whose workflow sets its own credentials (x-security)
+      const useAuth = hooks.authenticate && step.operation.source && !step.security?.length;
+      let sent;
+      try {
+        if (useAuth) extra.credentials = await authenticate(step.operation, "start");
+      } catch (err) {
+        halt = hookError("authenticate", err);
+      }
+      if (!halt) {
+        sent = await runtime.execute(step.operation, stepArgs, extra);
+        // A 401 with credentials from authenticate: ask again, and send once more
+        const renew = useAuth && Object.keys(extra.credentials || {});
+        if (!halt && sent.response?.status === 401 && renew?.length) {
+          try {
+            const fresh = await authenticate(step.operation, "unauthorized", renew);
+            extra.credentials = { ...extra.credentials, ...fresh };
+            sent = await runtime.execute(step.operation, stepArgs, extra);
+          } catch (err) {
+            halt = hookError("authenticate", err);
+          }
         }
-        return halt ? false : undefined;
+      }
+      stepCtx = {
+        ...ctx,
+        request: sent?.request && {
+          url: sent.request.url,
+          method: sent.request.method,
+          headers: sent.request.headers,
+          body: stepArgs.body,
+        },
+        response: sent?.response && {
+          status: sent.response.status,
+          headers: sent.headers,
+          body: sent.data === undefined ? sent.text : sent.data,
+        },
       };
-    }
-    const sent = await runtime.execute(step.operation, stepArgs, extra);
-    const stepCtx = {
-      ...ctx,
-      request: sent.request && {
-        url: sent.request.url,
-        method: sent.request.method,
-        headers: sent.request.headers,
-        body: stepArgs.body,
-      },
-      response: sent.response && {
-        status: sent.response.status,
-        headers: sent.headers,
-        body: sent.data === undefined ? sent.text : sent.data,
-      },
-    };
-    let failedCriterion = halt || (sent.error ? sent.error.content[0].text : "");
-    // Without criteria of its own, a step succeeds on a 2xx response
-    if (!failedCriterion && !(step.successCriteria || []).length && !sent.response.ok) {
-      failedCriterion = `HTTP ${sent.response.status}`;
+      failedCriterion = halt || (sent?.error ? sent.error.content[0].text : "");
+      // Without criteria of its own, a step succeeds on a 2xx response
+      if (!failedCriterion && !(step.successCriteria || []).length && !sent.response.ok) {
+        failedCriterion = `HTTP ${sent.response.status}`;
+      }
     }
     if (!failedCriterion) {
       for (const c of step.successCriteria || []) {
         let ok;
         try {
-          ok = evaluateCondition(c.condition, stepCtx);
+          ok = evaluateCriterion(c, stepCtx);
         } catch (err) {
           ok = false;
           failedCriterion = err.message;
@@ -384,6 +832,22 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
           break;
         }
       }
+    }
+    if (hooks.checkResponse && stepCtx.response && !halt) {
+      try {
+        checks =
+          (await hooks.checkResponse({
+            ...event,
+            operation: step.operation,
+            request: copy(stepCtx.request),
+            response: copy(stepCtx.response),
+          })) || [];
+      } catch (err) {
+        halt = hookError("checkResponse", err);
+        failedCriterion = halt;
+      }
+      const blocking = checks.find((c) => !c.passed && c.severity === "error");
+      if (blocking && !failedCriterion) failedCriterion = blocking.message || blocking.check;
     }
     let outcome = failedCriterion ? "failure" : "success";
     let outputs;
@@ -404,6 +868,7 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
           outcome,
           failedCriterion: failedCriterion || undefined,
           outputs: copy(outputs),
+          checks: copy(checks),
         });
       } catch (err) {
         halt = hookError("afterResponse", err);
@@ -418,15 +883,15 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
       ? undefined
       : (candidates || []).find((a) => evaluateAll(a.criteria, stepCtx));
     hooks.onStep?.({
-      workflowId: workflow.workflowId,
-      stepId: step.stepId,
-      attempt,
+      ...event,
+      ...(step.workflow && { workflow: step.workflow }),
       outcome,
       request: stepCtx.request,
       response: stepCtx.response,
       outputs,
       failedCriterion: failedCriterion || undefined,
       action: action ? { type: action.type, name: action.name, stepId: action.stepId } : null,
+      checks,
     });
 
     const failure = (why) =>
@@ -466,8 +931,9 @@ export async function runWorkflow(runtime, tool, args, hooks = {}) {
 
   const outputs = {};
   for (const [name, expr] of Object.entries(workflow.outputs || {})) {
-    outputs[name] = resolveValue(expr, { inputs, steps: stepsCtx });
+    outputs[name] = resolveValue(expr, { inputs, steps: stepsCtx, workflows: workflowsCtx });
   }
+  workflowsCtx[workflow.workflowId] = { inputs, outputs };
   return {
     content: [{ type: "text", text: JSON.stringify(outputs, null, 2) }],
     structuredContent: outputs,

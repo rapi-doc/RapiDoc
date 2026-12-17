@@ -32,10 +32,10 @@ function cut(text) {
 export function createHarRecorder({ masker }) {
   const entries = [];
   const pages = [];
-  let last = null;
+  let sent = [];
 
   return {
-    /** fetch that remembers the last exchange; `inner` does the sending. */
+    /** fetch that remembers each exchange; `inner` does the sending. */
     wrap(inner) {
       return async (url, init = {}) => {
         const started = Date.now();
@@ -48,7 +48,7 @@ export function createHarRecorder({ masker }) {
             body: typeof init.body === "string" ? init.body : undefined,
           },
         };
-        last = exchange;
+        sent.push(exchange);
         let response;
         try {
           response = await inner(url, init);
@@ -77,11 +77,14 @@ export function createHarRecorder({ masker }) {
       };
     },
 
-    /** The exchange sent since the last call, if any (a stopped request sends none). */
+    /**
+     * The exchanges sent since the last call: none for a stopped request, two when a 401 had the
+     * request sent again with fresh credentials.
+     */
     take() {
-      const exchange = last;
-      last = null;
-      return exchange;
+      const exchanges = sent;
+      sent = [];
+      return exchanges;
     },
 
     /** Starts a page for one workflow run. */
@@ -91,7 +94,7 @@ export function createHarRecorder({ masker }) {
 
     /**
      * Adds an exchange as an entry; returns its index.
-     * @param {object} exchange from take()
+     * @param {object} exchange one of take()'s
      * @param {{ pageref: string, workflowId: string, stepId: string, attempt: number,
      *   result: string, checks: object[] }} meta
      */

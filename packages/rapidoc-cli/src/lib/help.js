@@ -20,6 +20,7 @@ function optionRows(defs) {
     const extras = [];
     if (def.choices) extras.push(def.choices.join(" | "));
     if (def.default !== undefined && def.type === "string") extras.push(`default ${def.default}`);
+    if (def.aliases?.length) extras.push(`also ${def.aliases.map((a) => `--${a}`).join(", ")}`);
     const text = def.description + (extras.length ? ` (${extras.join("; ")})` : "");
     return [optionLabel(name, def), text];
   });

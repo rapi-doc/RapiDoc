@@ -3,9 +3,12 @@
  * `workflows` entry whose steps name resolved operations (source, method, path), so the runtime
  * needs no Arazzo or OpenAPI document; an `x-operation` step's operation has its `url` (as written,
  * expressions filled in by the runtime) and no source or path instead. Each step's `security` holds its `x-security` entries (the
- * workflow's, then its own) with the scheme resolved. A workflow that uses something the runtime does not run
- * (another workflow, non-simple criteria, `$workflows` or `$components` expressions) is reported
- * through `onProblem` and left out.
+ * workflow's, then its own) with the scheme resolved. A step that calls another workflow of the same
+ * document has `workflow` (its id) instead of an operation, and its parameters are that workflow's
+ * inputs. A workflow that uses something the runtime does not run (a workflow of another document,
+ * an action that goes to another workflow, a criterion other than simple, regex and jsonpath,
+ * `$components` expressions), or that calls a workflow left out, is reported through `onProblem`
+ * and left out.
  */
 import { destructiveHintFor, sanitizeDescription, toSnakeCase } from "./common.js";
 import { toJsonSchema } from "./schema.js";
@@ -22,17 +25,37 @@ import {
 } from "../arazzo/external.js";
 
 const PARAM_LOCATIONS = new Set(["path", "query", "header", "cookie"]);
-/** Criteria from readCriteria the runtime evaluates: simple conditions only, the rest reported. */
+/**
+ * Criteria from readCriteria the runtime evaluates: simple conditions as `{ condition }`, regex
+ * and jsonpath ones with their `type` and `context` (a runtime expression); the rest reported.
+ */
 function criteria(read, where, problems) {
   const out = [];
   for (const c of read) {
-    if (c.type !== "simple") {
+    const p = `${where}[${c.index}]`;
+    if (c.type === "simple") {
+      out.push({ condition: c.condition });
+      continue;
+    }
+    if (c.type !== "regex" && c.type !== "jsonpath") {
       problems.push(
-        `${where}[${c.index}]: criterion type ${c.type} is not supported, only simple conditions`,
+        `${p}: criterion type ${c.type} is not supported, only simple, regex and jsonpath`,
       );
       continue;
     }
-    out.push({ condition: c.condition });
+    if (!c.context) {
+      problems.push(`${p}: a ${c.type} criterion needs a context`);
+      continue;
+    }
+    if (c.type === "regex") {
+      try {
+        new RegExp(c.condition);
+      } catch (err) {
+        problems.push(`${p}: ${err.message}`);
+        continue;
+      }
+    }
+    out.push({ condition: c.condition, type: c.type, context: c.context });
   }
   return out;
 }
@@ -64,10 +87,23 @@ function actions(doc, list, kind, where, stepIds, problems) {
   return out;
 }
 
-function unsupportedRefs(value, where, problems) {
+const workflowIdCache = new WeakMap();
+
+/** The workflow ids of an Arazzo document. */
+function workflowIdsOf(doc) {
+  let ids = workflowIdCache.get(doc);
+  if (!ids) {
+    ids = new Set((doc?.workflows || []).map((w) => w?.workflowId).filter(Boolean));
+    workflowIdCache.set(doc, ids);
+  }
+  return ids;
+}
+
+/** `$workflows.<id>` expressions must name a workflow of the same document. */
+function unsupportedRefs(doc, value, where, problems) {
   for (const ref of collectRefs(value)) {
-    if (ref.kind === "workflow") {
-      problems.push(`${where}: ${ref.expr} refers to another workflow, which is not supported`);
+    if (ref.kind === "workflow" && !workflowIdsOf(doc).has(ref.workflowId)) {
+      problems.push(`${where}: ${ref.expr} names no workflow of this document`);
     }
   }
 }
@@ -78,7 +114,7 @@ function unsupportedRefs(value, where, problems) {
  * security schemes of the step's source. The values keep their expressions; the runtime fills
  * them in for each request.
  */
-function compileSecurity(workflow, step, op, schemes, where, problems) {
+function compileSecurity(doc, workflow, step, op, schemes, where, problems) {
   const out = [];
   for (const e of stepSecurity(workflow, step)) {
     const p = `${e.inherited ? "x-security" : `${where}.x-security`}[${e.index}]`;
@@ -111,7 +147,7 @@ function compileSecurity(workflow, step, op, schemes, where, problems) {
       problems.push(`${p}: values needs ${SECURITY_VALUES[kind].join(" and ")}`);
       continue;
     }
-    unsupportedRefs(values, p, problems);
+    unsupportedRefs(doc, values, p, problems);
     const compiled = { type: scheme.type };
     for (const key of ["scheme", "in", "name"]) if (scheme[key]) compiled[key] = scheme[key];
     out.push({ scheme: compiled, values });
@@ -119,12 +155,59 @@ function compileSecurity(workflow, step, op, schemes, where, problems) {
   return out;
 }
 
-function compileStep(doc, step, workflow, sources, stepIds, problems, schemes) {
+/**
+ * A step that calls another workflow of the document: its parameters are that workflow's inputs.
+ * `$sourceDescriptions.<name>.<workflowId>` (a workflow of another Arazzo document) is reported.
+ */
+function compileWorkflowStep(doc, step, workflow, stepIds, problems) {
   const where = `steps.${step.stepId}`;
-  if (step.workflowId) {
-    problems.push(`${where}: calls workflow "${step.workflowId}", which is not supported`);
+  const id = String(step.workflowId);
+  if (id.startsWith("$")) {
+    problems.push(`${where}: calls ${id}, a workflow of another document, which is not supported`);
     return null;
   }
+  if (!workflowIdsOf(doc).has(id)) {
+    problems.push(`${where}: calls workflow "${id}", which is not in this document`);
+    return null;
+  }
+  const parameters = [];
+  for (const [i, raw] of (Array.isArray(step.parameters) ? step.parameters : []).entries()) {
+    const p = resolveComponentRef(doc, raw, "parameters");
+    if (!p?.name) continue;
+    parameters.push({ name: p.name, value: p.value });
+    unsupportedRefs(doc, p.value, `${where}.parameters[${i}]`, problems);
+  }
+  const outputs = {};
+  for (const [name, expr] of Object.entries(step.outputs || {})) {
+    outputs[name] = expr;
+    unsupportedRefs(doc, expr, `${where}.outputs.${name}`, problems);
+  }
+  const act = (list, kind, at) => actions(doc, list, kind, `${where}.${at}`, stepIds, problems);
+  return {
+    stepId: step.stepId,
+    description: step.description || "",
+    workflow: id,
+    parameters,
+    successCriteria: criteria(
+      readCriteria(step.successCriteria),
+      `${where}.successCriteria`,
+      problems,
+    ),
+    onSuccess: mergeActions(
+      act(step.onSuccess, "successActions", "onSuccess"),
+      workflow.successActions,
+    ),
+    onFailure: mergeActions(
+      act(step.onFailure, "failureActions", "onFailure"),
+      workflow.failureActions,
+    ),
+    outputs,
+  };
+}
+
+function compileStep(doc, step, workflow, sources, stepIds, problems, schemes) {
+  const where = `steps.${step.stepId}`;
+  if (step.workflowId) return compileWorkflowStep(doc, step, workflow, stepIds, problems);
   const external = readExternalOperation(step);
   if (external) {
     if (!EXTERNAL_METHODS.includes(external.method)) {
@@ -135,7 +218,7 @@ function compileStep(doc, step, workflow, sources, stepIds, problems, schemes) {
       problems.push(`${where}.x-operation.url: must be an absolute http or https URL`);
       return null;
     }
-    unsupportedRefs(external.url, `${where}.x-operation.url`, problems);
+    unsupportedRefs(doc, external.url, `${where}.x-operation.url`, problems);
   }
   // An x-operation step has no source: its operation is the URL and method it names
   const op = external
@@ -172,7 +255,7 @@ function compileStep(doc, step, workflow, sources, stepIds, problems, schemes) {
         : { name: p.name, in: p.in },
     );
     parameters.push({ name: p.name, in: p.in, value: p.value });
-    unsupportedRefs(p.value, `${where}.parameters[${i}]`, problems);
+    unsupportedRefs(doc, p.value, `${where}.parameters[${i}]`, problems);
   }
   let requestBody = null;
   if (step.requestBody && typeof step.requestBody === "object") {
@@ -184,7 +267,7 @@ function compileStep(doc, step, workflow, sources, stepIds, problems, schemes) {
         .map((r) => ({ target: r.target, value: r.value }));
     }
     params.push({ name: "body", in: "body", contentType });
-    unsupportedRefs(step.requestBody, `${where}.requestBody`, problems);
+    unsupportedRefs(doc, step.requestBody, `${where}.requestBody`, problems);
   }
   const onSuccess = actions(
     doc,
@@ -205,7 +288,7 @@ function compileStep(doc, step, workflow, sources, stepIds, problems, schemes) {
   const outputs = {};
   for (const [name, expr] of Object.entries(step.outputs || {})) {
     outputs[name] = expr;
-    unsupportedRefs(expr, `${where}.outputs.${name}`, problems);
+    unsupportedRefs(doc, expr, `${where}.outputs.${name}`, problems);
   }
   return {
     stepId: step.stepId,
@@ -221,7 +304,7 @@ function compileStep(doc, step, workflow, sources, stepIds, problems, schemes) {
     },
     parameters,
     requestBody,
-    security: compileSecurity(workflow.raw, step, op, schemes, where, problems),
+    security: compileSecurity(doc, workflow.raw, step, op, schemes, where, problems),
     successCriteria: criteria(
       readCriteria(step.successCriteria),
       `${where}.successCriteria`,
@@ -250,9 +333,9 @@ function compileStep(doc, step, workflow, sources, stepIds, problems, schemes) {
  */
 export function compileWorkflows(arazzo, options = {}) {
   const sources = options.sources || new Map();
-  const tools = [];
-  const workflows = {};
   const list = Array.isArray(arazzo?.workflows) ? arazzo.workflows : [];
+  // First every workflow on its own, then those that call a workflow left out are left out too
+  const drafts = [];
   for (const [wi, w] of list.entries()) {
     if (!w?.workflowId) continue;
     const problems = [];
@@ -285,8 +368,39 @@ export function compileWorkflows(arazzo, options = {}) {
     const outputs = {};
     for (const [name, expr] of Object.entries(w.outputs || {})) {
       outputs[name] = expr;
-      unsupportedRefs(expr, `outputs.${name}`, problems);
+      unsupportedRefs(arazzo, expr, `outputs.${name}`, problems);
     }
+    drafts.push({ wi, w, problems, steps, outputs });
+  }
+  const runnable = (d) => !d.problems.length;
+  const byId = new Map(drafts.map((d) => [d.w.workflowId, d]));
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const d of drafts.filter(runnable)) {
+      for (const step of d.steps) {
+        const called = step.workflow && byId.get(step.workflow);
+        if (called && !runnable(called)) {
+          d.problems.push(
+            `steps.${step.stepId}: calls workflow "${step.workflow}", which can't run`,
+          );
+          changed = true;
+        }
+      }
+    }
+  }
+  // The methods a workflow sends, those of the workflows it calls included
+  const methodsOf = (d, seen = new Set()) => {
+    if (seen.has(d)) return [];
+    seen.add(d);
+    return d.steps.flatMap((s) =>
+      s.workflow ? methodsOf(byId.get(s.workflow), seen) : [s.operation.method],
+    );
+  };
+
+  const tools = [];
+  const workflows = {};
+  for (const d of drafts) {
+    const { wi, w, problems, steps, outputs } = d;
     if (problems.length) {
       options.onProblem?.({
         level: "error",
@@ -298,7 +412,7 @@ export function compileWorkflows(arazzo, options = {}) {
     const inputs = w.inputs ? toJsonSchema(w.inputs, arazzo) : { type: "object", properties: {} };
     if (!inputs.type) inputs.type = "object";
     if (!inputs.properties) inputs.properties = {};
-    const methods = steps.map((s) => s.operation.method);
+    const methods = methodsOf(d);
     tools.push({
       name: toSnakeCase(w.workflowId),
       description: sanitizeDescription(w.summary || w.description || w.workflowId),
