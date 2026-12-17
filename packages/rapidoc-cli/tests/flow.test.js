@@ -769,11 +769,19 @@ test("rapidoc flow run: mock and replay", async (t) => {
       assert.match(page, /<script type="module">\n\/\*!\n \* @license\n \* rapidoc v/);
       assert.match(script("rapidoc-flow-licenses"), /lit/i);
       assert.ok(!/src="[^"]+\.js"/.test(page));
-      assert.match(page, /<rapi-flow allow-run="false"/);
+      // the cards are the only picker, and a report is always read expanded
+      assert.match(
+        page,
+        /<rapi-flow allow-run="false" workflow-list="none" show-view-toggle="false">/,
+      );
+      // the workflows in a column beside the viewer, which a pick brings into view
+      assert.match(page, /<nav aria-label="Workflows">\s*<ul class="workflows">/);
+      assert.match(page, /<\/nav>\s*<main>\s*<rapi-flow/);
+      assert.match(page, /flow\.scrollIntoView\(/);
       // the overview: failed first, and the page title says how the run ended
       const order = [...page.matchAll(/data-workflow="([^"]+)"/g)].map((m) => m[1]);
       assert.deepEqual(order, ["teapot", "listItems", "retried"]);
-      assert.match(page, /<title>RapiFlow run: Failed<\/title>/);
+      assert.match(page, /<title>RapiFlow report: Failed<\/title>/);
     },
   );
 

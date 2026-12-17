@@ -185,7 +185,7 @@ const isHttpUrl = (url) => /^https?:\/\//i.test(String(url || ""));
  * address in a browser, as `<rapi-doc>` does. Without either it stays unset: the runtime then
  * needs a base URL (`baseUrls`, `MCP_BASE_URL`) and refuses to guess one.
  */
-function baseUrlOf(spec, processed, specUrl) {
+export function baseUrlOf(spec, processed, specUrl) {
   const server = spec.servers?.[0];
   let url = "";
   if (server?.url) {

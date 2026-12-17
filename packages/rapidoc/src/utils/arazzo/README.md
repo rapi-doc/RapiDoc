@@ -87,7 +87,8 @@ package) stays out of it.
   `report.json` (CTRF) or `run.har` of `rapidoc flow run`, as text or parsed, read back as runs
   `<rapi-flow>` shows (`report-url`): per workflow run its file, status, message, inputs and
   outputs (report only), each step's status and number of attempts, and a log of every attempt in
-  the shape of a live run's `onStep` entries, in the order they ran. Steps of a called workflow
+  the shape of a live run's `onStep` entries, in the order they ran, each with its `durationMs`
+  (the report's attempt, the HAR entry's `time`). Steps of a called workflow
   (`callingStep › step`) are in the log, not in `steps`. Throws for anything else (a `junit.xml`
   included). `findRecordedRun(report, workflowId, arazzoUrl)`: the run of a workflow, the one
   whose file path ends like the shown document's when several files have that id. No imports, and

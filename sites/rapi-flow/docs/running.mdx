@@ -5,7 +5,9 @@ description: Run an Arazzo workflow from the page with <rapi-flow>, against the 
 
 ## Running a workflow
 
-The run panel under the diagram has the workflow's inputs (filled with their defaults), the credentials fields when the element is standalone, and **Run workflow**. While it runs, the step whose request is in flight is highlighted; each finished step adds a row to the **Execution Log**: its number, step, method and URL, HTTP status and ✓ or ✗, and it opens to show the failed check, the request and the response. **Single line** keeps each row on one line with the URL shortened; **Multiline** lets rows wrap. The workflow's outputs appear as a table at the end.
+The run panel under the diagram has the workflow's inputs (filled with their defaults), the credentials fields when the element is standalone, and **Run workflow**. While it runs, the step whose request is in flight is highlighted; each finished step adds a row to the **Execution Log**: its number, step, method and URL, HTTP status, how long it took and ✓ or ✗, and it opens to show the whole URL, the failed check, the request and the response. A row opens by itself when its step failed or when you click the step in the diagram; **Expand all** and **Collapse all** open or close every row. The workflow's outputs appear as a table at the end.
+
+Above **Run workflow**, the panel says where the run's requests go, for each API the workflow calls: the in-browser mock of a paired element, the server selected in a paired element, `server-url`, or else the first server in the spec.
 
 Runs call the API from the reader's browser, as **Try** does, so a real API must allow cross-origin requests from the docs site.
 
@@ -66,6 +68,8 @@ The run panel is then the **Recorded run**: how the workflow ended, when, and ev
 | Kept in | `report.json`, `run.har`, `report.html` | The run panel, until the page reloads |
 
 A report holds every workflow of a run: the element shows the run of the workflow it shows, matched by workflow id and, when several files have one of that id, by the Arazzo file's path. `report.json` has more than `run.har`: the inputs, the outputs and the steps a run never reached. `junit.xml` isn't read: it holds no requests or responses.
+
+The dropdown above the diagram, labelled **Workflow**, picks one of the document's workflows. With a report, the workflow picker marks each workflow with how its run ended: ✓ passed, ✗ failed or could not run, – not reached; a workflow the report has no run of has no mark. To keep every workflow in sight, set `workflow-list="side"`: the workflows are listed, numbered in the document's order, in a column headed **Workflows** beside the diagram, each with its summary and its mark, and the dropdown goes away. Where the element is narrower than 720px, the dropdown comes back in its place. The column takes some 15rem from the diagram, so the default dropdown suits an element paired side by side with `<rapi-doc>`; the list suits a page of its own about one Arazzo file. Picking a workflow either way fires `workflow-change`. A page that offers the workflows itself, as `report.html` does with its cards, sets `workflow-list="none"`: the element shows no picker, only the workflow's id, and the page sets `workflow-id`.
 
 With `allow-report-drop="true"`, a report file dropped on the element is shown the same way. A page that has the report already, as text or parsed, calls `showReport(report, name)`. With `allow-run="false"`, the panel shows only the recorded run, as `report.html` does.
 

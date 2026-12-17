@@ -5,8 +5,10 @@ import { fileURLToPath } from "node:url";
  * report.html: one page that shows a run with no server and no network. It holds the CTRF report,
  * every Arazzo document of the run with its OpenAPI sources (as `flow run` read them, external
  * $refs inlined) and RapiDoc's `<rapi-flow>` bundle (rapidoc/flow), with that bundle's license
- * notices. The page lists the run's workflows; the chosen one is drawn by `<rapi-flow>` with
- * `allow-run="false"`, which shows the report's run of it (report-url's showReport()).
+ * notices. The page lists the run's workflows in a column beside the viewer (above it on a narrow
+ * screen), the only picker: the chosen one is drawn by `<rapi-flow>` with `allow-run="false"`
+ * and `workflow-list="none"`, always expanded, which shows the report's run of it (report-url's
+ * showReport()). A pick with the viewer's top out of sight scrolls it into view.
  *
  * `<rapi-flow>` loads documents with fetch: `arazzo-url` is the file's path as the report names
  * it, and the page answers the addresses that path and each source's `url` resolve to, as the
@@ -117,11 +119,18 @@ export function toHtml(ctrf, targets, bundle) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="${escapeHtml(`${results.tool.name} ${results.tool.version || ""}`.trim())}">
-<title>RapiFlow run: ${escapeHtml(LABEL[result === "error" ? "other" : result] || result)}</title>
+<title>RapiFlow report: ${escapeHtml(LABEL[result === "error" ? "other" : result] || result)}</title>
 <style>
   :root { color-scheme: dark; --bg: #1e2128; --card: #272b33; --fg: #e6e8ec; --muted: #9aa1ad; --line: #3a3f4a; --green: #68cc97; --red: #f87171; --amber: #f59e0b; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header, main { max-width: 1200px; margin: 0 auto; padding: 1rem 1.25rem; }
+  header { max-width: 1440px; margin: 0 auto; padding: 1rem 1.25rem 0.75rem; }
+  /* The workflows beside the viewer on wide screens, above it on narrow ones */
+  .layout { max-width: 1440px; margin: 0 auto; padding: 0 1.25rem 1.25rem; display: grid; gap: 1rem; }
+  @media (min-width: 960px) {
+    .layout { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); align-items: start; }
+    .layout > nav { position: sticky; top: 0.75rem; max-height: calc(100vh - 1.5rem); overflow-y: auto; }
+    ul.workflows { grid-template-columns: 1fr; }
+  }
   h1 { font-size: 1.25rem; margin: 0 0 0.25rem; display: flex; gap: 0.75rem; align-items: center; }
   .badge { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; padding: 0.1rem 0.5rem; border-radius: 4px; color: var(--bg); background: var(--muted); }
   .badge.passed { background: var(--green); }
@@ -129,7 +138,7 @@ export function toHtml(ctrf, targets, bundle) {
   .muted, .run-meta { color: var(--muted); }
   .run-meta { margin: 0.25rem 0; }
   code { font-family: ui-monospace, Menlo, monospace; font-size: 0.85em; }
-  ul.workflows { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.5rem; }
+  ul.workflows { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.5rem; }
   .workflow { width: 100%; text-align: left; display: grid; gap: 0.1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 6px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
   .workflow.passed { border-left-color: var(--green); }
   .workflow.failed, .workflow.other { border-left-color: var(--red); }
@@ -142,23 +151,26 @@ export function toHtml(ctrf, targets, bundle) {
   .workflow .file, .workflow .meta { font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
   .workflow .message { font-size: 0.8rem; color: var(--red); overflow-wrap: anywhere; }
   .load-error { grid-column: 1 / -1; color: var(--red); padding: 0.5rem 0.75rem; border: 1px solid var(--red); border-radius: 6px; }
-  main { padding-top: 0; }
-  rapi-flow { border-radius: 8px; }
+  rapi-flow { border-radius: 8px; scroll-margin-top: 12px; }
 </style>
 </head>
 <body>
 <header>
-  <h1><span class="badge ${escapeHtml(result)}">${escapeHtml(LABEL[result === "error" ? "other" : result] || result)}</span> RapiFlow run</h1>
+  <h1><span class="badge ${escapeHtml(result)}">${escapeHtml(LABEL[result === "error" ? "other" : result] || result)}</span> RapiFlow report</h1>
   <p class="run-meta">${escapeHtml(totals || "no workflows")} · ${escapeHtml(when)} UTC · ${duration(summary.stop - summary.start)} · ${escapeHtml(`${results.tool.name} ${results.tool.version || ""}`.trim())}</p>
   ${servers ? `<p class="run-meta">Servers: ${servers}${mocked}</p>` : ""}
-  <ul class="workflows">
+</header>
+<div class="layout">
+  <nav aria-label="Workflows">
+    <ul class="workflows">
 ${errors}
 ${rows}
-  </ul>
-</header>
-<main>
-  <rapi-flow allow-run="false" show-view-toggle="true"></rapi-flow>
-</main>
+    </ul>
+  </nav>
+  <main>
+    <rapi-flow allow-run="false" workflow-list="none" show-view-toggle="false"></rapi-flow>
+  </main>
+</div>
 <script type="application/json" id="rapiflow-report">${scriptJson(ctrf)}</script>
 <script type="application/json" id="rapiflow-documents">${scriptJson(documents)}</script>
 <script type="text/plain" id="rapidoc-flow-licenses">${scriptText(bundle.license)}</script>
@@ -185,12 +197,28 @@ ${scriptText(bundle.code)}
   const flow = document.querySelector("rapi-flow");
   flow.showReport(read("rapiflow-report"), "report.json");
   const buttons = [...document.querySelectorAll(".workflow[data-url]")];
+  const mark = (url, workflowId) => {
+    for (const b of buttons)
+      b.setAttribute("aria-current", String(b.dataset.url === url && b.dataset.workflow === workflowId));
+  };
   const show = (button) => {
-    for (const b of buttons) b.setAttribute("aria-current", String(b === button));
+    mark(button.dataset.url, button.dataset.workflow);
     flow.workflowId = button.dataset.workflow;
     if (flow.arazzoUrl !== button.dataset.url) flow.arazzoUrl = button.dataset.url;
   };
-  for (const b of buttons) b.addEventListener("click", () => show(b));
+  // A card picked with the viewer's top out of sight (scrolled past, or below the cards on a
+  // narrow screen) brings it into view, so the change is seen; focus stays on the card
+  const reveal = () => {
+    const top = flow.getBoundingClientRect().top;
+    if (top >= 0 && top < window.innerHeight * 0.5) return;
+    const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    flow.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
+  };
+  for (const b of buttons)
+    b.addEventListener("click", () => {
+      show(b);
+      reveal();
+    });
   if (buttons[0]) show(buttons[0]);
 </script>
 </body>

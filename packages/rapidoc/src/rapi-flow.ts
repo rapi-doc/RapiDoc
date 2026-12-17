@@ -20,7 +20,7 @@ import {
   buildFlowGraph,
   renderFlowDiagram,
 } from "~/utils/arazzo/index.js";
-import { buildMcpManifest } from "~/utils/mcp/manifest.js";
+import { baseUrlOf, buildMcpManifest } from "~/utils/mcp/manifest.js";
 import { generateMcpServer } from "~/utils/mcp-generator.js";
 import { createZip } from "~/utils/mcp/zip.js";
 import { createMcpWorkflowRuntime } from "~/utils/mcp/workflow-runtime.js";
@@ -41,6 +41,24 @@ const openapiSources = (doc): any[] =>
     (s) => s?.name && s?.url && (!s.type || s.type === "openapi"),
   );
 
+/** A workflow's result in a recorded run, as a mark in the dropdown and the side list. */
+const RESULT_MARKS: Record<string, string> = {
+  passed: "✓",
+  failed: "✗",
+  error: "✗",
+  skipped: "–",
+};
+const RESULT_LABELS: Record<string, string> = {
+  passed: "Passed",
+  failed: "Failed",
+  error: "Could not run",
+  skipped: "Not run",
+};
+
+/** A log entry's duration: "87 ms", "1.4 s"; nothing when it wasn't measured. */
+const formatDuration = (ms?: number) =>
+  typeof ms !== "number" ? "" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+
 /**
  * `<rapi-flow>`: draws the workflows of an Arazzo spec and can run them. Its doc comments are
  * read like those of `<rapi-doc>` (see the class comment in rapidoc.ts) into the custom elements
@@ -51,6 +69,9 @@ const openapiSources = (doc): any[] =>
  * yellow">problems</span> lists validation findings.
  * @fires step-click - A step box is clicked or activated with the keyboard. <span class="mono
  * yellow">e.detail</span> is <span class="mono yellow">{ workflowId, stepId, operation, workflowRef
+ * }</span>.
+ * @fires workflow-change - The reader picked another workflow, from the dropdown or the side
+ * list. <span class="mono yellow">e.detail</span> is <span class="mono yellow">{ workflowId
  * }</span>.
  * @fires view-change - The reader switched between compact and expanded. <span class="mono
  * yellow">e.detail</span> is <span class="mono yellow">{ view }</span>.
@@ -142,6 +163,19 @@ export default class RapiFlow extends LitElement {
    */
   @property({ type: String, attribute: "show-view-toggle" })
   showViewToggle: "true" | "false" = "true";
+  /**
+   * How the reader picks one of the document's workflows.
+   * <span class="mono yellow">menu</span>: a dropdown above the diagram.
+   * <span class="mono yellow">side</span>: a list of every workflow in a column beside the
+   * diagram, with its summary and, with a recorded run, its result; where the element is narrower
+   * than 720px, the dropdown instead. Either way, with a recorded run each workflow is marked
+   * passed, failed or not run.
+   * <span class="mono yellow">none</span>: no picker; the page chooses the workflow with
+   * <span class="mono yellow">workflow-id</span>, and the element shows its id.
+   * @group Workflow
+   */
+  @property({ type: String, attribute: "workflow-list" })
+  workflowList: "menu" | "side" | "none" = "menu";
   /**
    * <span class="mono yellow">true</span> shows a box above the diagram to load any Arazzo
    * spec by URL (YAML or JSON; the server must allow cross-origin requests). Loading one shows
@@ -264,8 +298,9 @@ export default class RapiFlow extends LitElement {
   @state() private manualCredentials: Record<string, string> = {};
   @state() private runningStepId = "";
   @state() private trace: any[] = [];
-  // The execution log's layout: one row per entry with fixed columns, or rows that wrap
-  @state() private logLayout: "single" | "multi" = "single";
+  // Log entries the reader opened or closed, by index, over the default (open when the step
+  // failed or is selected); cleared with the log
+  private entryOpen = new Map<number, boolean>();
   @state() private runResult: any = null;
   /** The inputs the last run was given, as the workflow got them: the start of its log. */
   @state() private runSentInputs: Record<string, unknown> | null = null;
@@ -423,6 +458,117 @@ export default class RapiFlow extends LitElement {
       .flow-header {
         margin-bottom: 0.75rem;
       }
+      /* workflow-list="side": the list in a column beside the diagram; where the element is narrower
+         than 720px, the dropdown instead */
+      .flow-layout {
+        container-type: inline-size;
+      }
+      .flow-layout-grid {
+        display: grid;
+        grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+        gap: 1.25rem;
+        align-items: start;
+      }
+      .flow-layout .flow-picker {
+        display: none;
+      }
+      @container (max-width: 720px) {
+        .flow-layout-grid {
+          display: block;
+        }
+        .flow-layout .flow-list {
+          display: none;
+        }
+        .flow-layout .flow-picker {
+          display: inline-flex;
+        }
+      }
+      .flow-list {
+        position: sticky;
+        top: 0.5rem;
+        max-height: calc(100vh - 1rem);
+        overflow-y: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--card);
+      }
+      .flow-list ol {
+        margin: 0;
+        padding: 0 0.25rem 0.25rem;
+        list-style: none;
+      }
+      /* WORKFLOWS and how many, in the run panel's label style */
+      .flow-list-heading {
+        margin: 0;
+        padding: 0.625rem 0.75rem 0.375rem;
+        font-size: var(--font-size-xs);
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted-foreground);
+      }
+      .flow-list-count {
+        margin-left: 0.25rem;
+        padding: 0 0.375rem;
+        border-radius: 999px;
+        background: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .flow-list-item {
+        display: grid;
+        grid-template-columns: 1.1em auto minmax(0, 1fr);
+        column-gap: 0.375rem;
+        width: 100%;
+        padding: 0.375rem 0.5rem;
+        border: 0;
+        border-left: 2px solid transparent;
+        border-radius: calc(var(--radius) / 2);
+        background: none;
+        color: var(--foreground);
+        font: inherit;
+        font-size: var(--font-size-small);
+        text-align: left;
+        cursor: pointer;
+      }
+      .flow-list-item:hover {
+        background: var(--muted);
+      }
+      .flow-list-item[aria-current="true"] {
+        border-left-color: var(--primary);
+        background: var(--muted);
+        font-weight: 600;
+      }
+      .flow-list-number {
+        grid-column: 2;
+        grid-row: 1;
+        color: var(--muted-foreground);
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+      }
+      .flow-list-name,
+      .flow-list-id {
+        grid-column: 3;
+        overflow-wrap: anywhere;
+      }
+      .flow-list-id {
+        font-family: var(--font-mono);
+        font-size: var(--font-size-xs);
+        font-weight: 400;
+        color: var(--muted-foreground);
+      }
+      .flow-list-result {
+        grid-column: 1;
+        grid-row: 1;
+        font-weight: 700;
+        color: var(--muted-foreground);
+      }
+      .flow-list-result.passed {
+        color: var(--green);
+      }
+      .flow-list-result.failed,
+      .flow-list-result.error {
+        color: var(--destructive);
+      }
       .flow-toolbar {
         display: flex;
         flex-wrap: wrap;
@@ -438,6 +584,18 @@ export default class RapiFlow extends LitElement {
       .flow-toolbar .flow-title {
         margin: 0;
       }
+      /* WORKFLOW before the dropdown, in the document card's label style */
+      .flow-picker {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.625rem;
+      }
+      .flow-picker-label {
+        font-size: var(--font-size-small);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted-foreground);
+      }
       .flow-id {
         font-family: var(--font-mono);
         font-size: var(--font-size-small);
@@ -451,25 +609,20 @@ export default class RapiFlow extends LitElement {
         margin-left: auto;
       }
       /* Two outline buttons joined into one control; the pressed one is filled */
-      .view-toggle,
-      .log-toggle {
+      .view-toggle {
         display: inline-flex;
       }
-      .view-toggle .btn,
-      .log-toggle .btn {
+      .view-toggle .btn {
         font-weight: 400;
       }
-      .view-toggle .btn:first-child,
-      .log-toggle .btn:first-child {
+      .view-toggle .btn:first-child {
         border-radius: var(--radius) 0 0 var(--radius);
       }
-      .view-toggle .btn + .btn,
-      .log-toggle .btn + .btn {
+      .view-toggle .btn + .btn {
         margin-left: -1px;
         border-radius: 0 var(--radius) var(--radius) 0;
       }
-      .view-toggle .btn[aria-pressed="true"],
-      .log-toggle .btn[aria-pressed="true"] {
+      .view-toggle .btn[aria-pressed="true"] {
         color: var(--primary-foreground);
         background: var(--primary);
         border-color: var(--primary);
@@ -634,6 +787,25 @@ export default class RapiFlow extends LitElement {
         margin: 0.5rem 0.75rem 0.25rem;
         font-size: var(--font-size-small);
       }
+      /* Where a live run sends its requests, above its buttons */
+      .run-target {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+        align-items: baseline;
+        margin: 0.75rem 0 0;
+        font-size: var(--font-size-small);
+      }
+      .run-target-source {
+        display: inline-flex;
+        gap: 0.375rem;
+        align-items: baseline;
+        min-width: 0;
+      }
+      .run-target-url {
+        font-family: var(--font-mono);
+        overflow-wrap: anywhere;
+      }
       .run-actions {
         display: flex;
         justify-content: flex-end;
@@ -734,15 +906,16 @@ export default class RapiFlow extends LitElement {
       .run-log-head h4 {
         margin: 0;
       }
-      .log-toggle .btn {
+      .log-toggle {
         padding: 2px 8px;
         font-size: var(--font-size-xs);
+        font-weight: 400;
       }
-      /* An entry's row: #, step, method and URL, status, outcome, expander. Single line: fixed
-         columns, one row, the URL cut with an ellipsis. Multiline: the URL on a second line. */
+      /* An entry's row: #, step, method and URL, status, outcome, expander. Closed: fixed columns,
+         one row, the URL cut with an ellipsis. Open: the URL whole, on a second line. */
       .run-trace summary {
         display: grid;
-        grid-template-columns: 1.75em 9em minmax(0, 1fr) 5.5em 1em 1.25em;
+        grid-template-columns: 1.75em 9em minmax(0, 1fr) 5.5em 4.25em 1em 1.25em;
         align-items: center;
         gap: 0.625rem;
         padding: 0.375rem 0.75rem;
@@ -755,41 +928,44 @@ export default class RapiFlow extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      /* Multiline: the method and URL get a line of their own under the step, the whole row
-         wide, and every cell wraps (the URL breaks anywhere); the outcome and expander stay on
-         the first line */
-      .run-trace.multi summary {
-        grid-template-columns: 1.75em minmax(0, 1fr) auto 1em 1.25em;
+      /* Open: the method and URL get a line of their own under the step, the whole row wide,
+         and every cell wraps (the URL breaks anywhere); the outcome and expander stay on the
+         first line */
+      .run-trace details[open] > summary {
+        grid-template-columns: 1.75em minmax(0, 1fr) auto 4.25em 1em 1.25em;
         grid-template-areas:
-          "seq step status outcome expander"
-          ". request request request request";
+          "seq step status time outcome expander"
+          ". request request request request request";
         align-items: start;
         row-gap: 0.125rem;
       }
-      .run-trace.multi summary > span {
+      .run-trace details[open] > summary > span {
         white-space: normal;
         overflow: visible;
         overflow-wrap: anywhere;
       }
-      .run-trace.multi .trace-seq {
+      .run-trace details[open] > summary > .trace-seq {
         grid-area: seq;
       }
-      .run-trace.multi .trace-step {
+      .run-trace details[open] > summary > .trace-step {
         grid-area: step;
       }
-      .run-trace.multi .trace-request {
+      .run-trace details[open] > summary > .trace-request {
         grid-area: request;
       }
-      .run-trace.multi .trace-status {
+      .run-trace details[open] > summary > .trace-status {
         grid-area: status;
       }
-      .run-trace.multi .trace-outcome {
+      .run-trace details[open] > summary > .trace-time {
+        grid-area: time;
+      }
+      .run-trace details[open] > summary > .trace-outcome {
         grid-area: outcome;
       }
-      .run-trace.multi .trace-expander {
+      .run-trace details[open] > summary > .trace-expander {
         grid-area: expander;
       }
-      .run-trace.multi .trace-request:empty {
+      .run-trace details[open] > summary > .trace-request:empty {
         display: none;
       }
       .trace-seq {
@@ -797,6 +973,12 @@ export default class RapiFlow extends LitElement {
         font-variant-numeric: tabular-nums;
       }
       .trace-status {
+        font-variant-numeric: tabular-nums;
+      }
+      .trace-time {
+        text-align: right;
+        color: var(--muted-foreground);
+        font-size: var(--font-size-small);
         font-variant-numeric: tabular-nums;
       }
       .trace-outcome {
@@ -996,6 +1178,7 @@ export default class RapiFlow extends LitElement {
     this.runningStepId = "";
     this.runProblem = "";
     this.runSentInputs = run.inputs || null;
+    this.entryOpen.clear();
     this.trace = run.log.map((e) => ({ ...e, mocked: mocked.has(e.source) }));
     this.runResult = run.outputs
       ? { isError: false, content: [{ text: JSON.stringify(run.outputs, null, 2) }] }
@@ -1467,6 +1650,8 @@ export default class RapiFlow extends LitElement {
     }
     this.writeRoute();
     this.linkedFocus = "";
+    // The step's entries open, also ones the reader closed
+    this.trace.forEach((e, n) => e.stepId === stepId && this.entryOpen.delete(n));
     this.showOperation(step).then((shown) => {
       // No element shows its operation: bring the step's entries in the log into view, opened
       if (shown || !this.trace.some((e) => e.stepId === stepId)) return;
@@ -1592,6 +1777,7 @@ export default class RapiFlow extends LitElement {
     this.reportRun = null;
     this.runningStepId = "";
     this.trace = [];
+    this.entryOpen.clear();
     this.runResult = null;
     this.runSentInputs = null;
     this.runProblem = "";
@@ -1687,6 +1873,7 @@ export default class RapiFlow extends LitElement {
     this.reportRun = null;
     this.runningStepId = "";
     this.trace = [];
+    this.entryOpen.clear();
     this.runResult = null;
     this.runSentInputs = null;
     this.runProblem = "";
@@ -1731,12 +1918,15 @@ export default class RapiFlow extends LitElement {
     this.runAbort = abort;
     // Read once: a run keeps the hooks it started with
     const hooks = this.hooks;
+    // When each step's attempt started, for its duration in the log
+    const started = new Map<string, number>();
     const result = await prepared.runtime.callTool(prepared.tool.name, inputs, {
       signal: abort.signal,
       maxStepRuns: MAX_RUN_STEPS,
       onStepStart: (e) => {
         // Steps of a workflow a step calls run inside that step, which stays the one running
         if (this.runAbort === abort && !e.calledFrom) this.runningStepId = e.stepId;
+        if (!e.calledFrom) started.set(`${e.stepId}#${e.attempt}`, performance.now());
       },
       onStep: (e) => {
         // A step that finishes after Clear or a switch belongs to no log any more
@@ -1745,7 +1935,9 @@ export default class RapiFlow extends LitElement {
         const external = externalSteps.has(e.stepId);
         const inBrowser = mockedSources.has(sourceOfStep.get(e.stepId));
         const mocked = !external && (inBrowser || this.serverIsMock === "true");
-        this.trace = [...this.trace, { ...e, mocked, external }];
+        const since = started.get(`${e.stepId}#${e.attempt}`);
+        const durationMs = since === undefined ? undefined : Math.round(performance.now() - since);
+        this.trace = [...this.trace, { ...e, mocked, external, durationMs }];
       },
       beforeRequest: async (ctx) => {
         if ((await hooks?.beforeRequest?.(ctx)) === false) return false;
@@ -1970,6 +2162,7 @@ export default class RapiFlow extends LitElement {
         ),
       )}
       ${this.renderStatusCodes(graph)}
+      ${this.renderRunTargets(graph)}
       <div class="run-actions">
         ${running ? html`<button type="button" class="btn btn-outline run-stop" part="run-stop" @click=${() => this.runAbort?.abort()}>STOP</button>` : nothing}
         ${this.runState === "done" ? html`<button type="button" class="btn btn-outline run-clear" @click=${() => this.resetRun()}>CLEAR LOGS</button>` : nothing}
@@ -1997,6 +2190,28 @@ export default class RapiFlow extends LitElement {
   }
 
   /** One log entry; `showMocked` tags a mocked response (when the heading does not say all are). */
+  /** Whether a log entry is open: as the reader left it, else when its step failed or is selected. */
+  private isEntryOpen(e, n: number) {
+    return (
+      this.entryOpen.get(n) ??
+      (e.outcome === "failure" || (!!this.selectedStepId && e.stepId === this.selectedStepId))
+    );
+  }
+
+  private entryToggled(n: number, open: boolean) {
+    // A details element reports its toggle after the fact: the log may have been replaced since
+    const entry = this.trace[n];
+    if (!entry || open === this.isEntryOpen(entry, n)) return;
+    this.entryOpen.set(n, open);
+    this.requestUpdate();
+  }
+
+  /** Expand all / Collapse all */
+  private openAllEntries(open: boolean) {
+    this.trace.forEach((_, n) => this.entryOpen.set(n, open));
+    this.requestUpdate();
+  }
+
   private renderTraceEntry(e, n, showMocked = true) {
     const pretty = (v) => {
       const text = typeof v === "string" ? v : JSON.stringify(v, null, 2);
@@ -2010,12 +2225,13 @@ export default class RapiFlow extends LitElement {
         : "";
     const hasDetail = e.failedCriterion || e.action || e.attempt > 1 || (e.mocked && showMocked);
     return html`<li class="trace-${e.outcome}" data-step-id=${e.stepId}>
-      <details ?open=${e.outcome === "failure" || (!!this.selectedStepId && e.stepId === this.selectedStepId)}>
+      <details ?open=${this.isEntryOpen(e, n)} @toggle=${(ev) => this.entryToggled(n, ev.target.open)}>
         <summary>
           <span class="trace-seq">${n + 1}.</span>
           <span class="trace-step" title=${e.stepId}>${e.stepId}</span>
           <span class="trace-request" title=${request}>${request}</span>
           <span class="trace-status">${e.response ? `HTTP ${e.response.status}` : e.workflow ? "" : "no response"}</span>
+          <span class="trace-time">${formatDuration(e.durationMs)}</span>
           <span class="trace-outcome" aria-label=${e.outcome === "success" ? "Passed" : "Failed"}>${e.outcome === "success" ? "✓" : "✗"}</span>
           <span class="trace-expander" aria-hidden="true"></span>
         </summary>
@@ -2043,8 +2259,112 @@ export default class RapiFlow extends LitElement {
 
   /** Whether the loaded report has a run of the shown workflow. */
   private hasRecordedRun(graph) {
+    return !!(graph && this.workflowResult(graph.workflowId));
+  }
+
+  /**
+   * Where a live run of the workflow sends its requests, for each API source its steps call: the
+   * in-browser mock of a paired element, the server `prepareRun` gives the runtime (a paired
+   * element's selected server, `server-url`), else the spec's own server, as the runtime finds it.
+   */
+  private runTargets(graph): { name: string; url: string; mock: string }[] {
+    const used = [...new Set(graph.steps.map((st) => st.operation?.source).filter(Boolean))];
+    const { first, sources } = this.specInputs();
+    const names = used.length ? used : first ? [first.name] : [];
+    const mocked = this.mockedSources;
+    const paired = new Map(this.paired);
+    return names.map((name: string) => {
+      if (mocked.has(name)) return { name, url: "", mock: "the in-browser mock" };
+      const selected = paired.get(name)?.selectedServer?.computedUrl;
+      const url =
+        selected ||
+        (name === first?.name && this.serverUrl) ||
+        (sources[name] && baseUrlOf(sources[name], false, "")) ||
+        "";
+      return { name, url, mock: this.serverIsMock === "true" ? "a mock server" : "" };
+    });
+  }
+
+  private renderRunTargets(graph) {
+    const targets = this.runTargets(graph);
+    if (!targets.length) return nothing;
+    return html`<p class="run-target" part="run-target">
+      <span class="muted">Sends requests to</span>
+      ${targets.map(
+        (t) => html`<span class="run-target-source">
+          ${targets.length > 1 ? html`<code>${t.name}</code>` : nothing}
+          ${
+            t.url
+              ? html`<span class="run-target-url">${t.url}</span>`
+              : html`<span>${t.mock || "no server: the spec names none"}</span>`
+          }
+          ${t.url && t.mock ? html`<span class="muted">(${t.mock})</span>` : nothing}
+        </span>`,
+      )}
+    </p>`;
+  }
+
+  /** How a workflow ended in the loaded report: passed, failed, skipped or error; "" without one. */
+  private workflowResult(workflowId: string): string {
+    if (!this.report) return "";
     const url = this.arazzoUrl ? new URL(this.arazzoUrl, document.baseURI).href : "";
-    return !!(this.report && graph && findRecordedRun(this.report, graph.workflowId, url));
+    return findRecordedRun(this.report, workflowId, url)?.status || "";
+  }
+
+  /** Shows another workflow, from the dropdown or the side list. */
+  private pickWorkflow(id: string) {
+    if (id === this.graph?.workflowId) return;
+    this.workflowId = id;
+    this.selectedStepId = "";
+    this.linkedFocus = "";
+    this.resetRun();
+    this.writeRoute();
+    this.emit("workflow-change", { workflowId: id });
+  }
+
+  /** The workflow's content, with the side list beside it when `workflow-list="side"`. */
+  private withWorkflowList(graph, ids: string[], content) {
+    if (this.workflowList !== "side" || ids.length < 2) return content;
+    return html`<div class="flow-layout">
+      <div class="flow-layout-grid">
+        ${this.renderWorkflowList(graph, ids)}
+        <div class="flow-main">${content}</div>
+      </div>
+    </div>`;
+  }
+
+  /** The side list: every workflow, its summary, and its result in the loaded report. */
+  private renderWorkflowList(graph, ids: string[]) {
+    return html`<nav class="flow-list" part="workflow-list" aria-labelledby="flow-list-heading">
+      <h3 class="flow-list-heading" id="flow-list-heading">
+        Workflows <span class="flow-list-count">${ids.length}</span>
+      </h3>
+      <ol>
+        ${ids.map((id, n) => {
+          const result = this.workflowResult(id);
+          const summary = this.doc?.workflows?.find((w) => w?.workflowId === id)?.summary;
+          return html`<li>
+            <button
+              type="button"
+              class="flow-list-item"
+              aria-current=${id === graph.workflowId ? "true" : "false"}
+              @click=${() => this.pickWorkflow(id)}
+            >
+              ${
+                result
+                  ? html`<span class="flow-list-result ${result}" aria-label=${RESULT_LABELS[result] || result}
+                      >${RESULT_MARKS[result] || ""}</span
+                    >`
+                  : nothing
+              }
+              <span class="flow-list-number">${n + 1}.</span>
+              <span class="flow-list-name">${summary || id}</span>
+              ${summary ? html`<span class="flow-list-id">${id}</span>` : nothing}
+            </button>
+          </li>`;
+        })}
+      </ol>
+    </nav>`;
   }
 
   /** Sets the recorded run aside: the panel shows the inputs form and live runs. */
@@ -2095,6 +2415,7 @@ export default class RapiFlow extends LitElement {
     if (!canRun && !recorded && !this.reportError) return nothing;
     // Every response mocked: the Log heading says so once, instead of each entry
     const allMocked = this.trace.length > 0 && this.trace.every((e) => e.mocked);
+    const allOpen = this.trace.length > 0 && this.trace.every((e, n) => this.isEntryOpen(e, n));
     // With a report loaded, the panel says which run it shows: the recorded one or live ones
     const title = recorded ? "Recorded run" : this.report ? "Live run" : "Run";
     return html`<section class="flow-run ${recorded ? "recorded" : ""}" part="run">
@@ -2102,7 +2423,7 @@ export default class RapiFlow extends LitElement {
         <h3>${title}</h3>
         ${
           recorded && canRun
-            ? html`<button type="button" class="btn btn-outline run-live" part="run-live" title="Set the recorded run aside and run this workflow here" @click=${() => this.runLive()}>RUN LIVE</button>`
+            ? html`<button type="button" class="btn btn-primary run-live" part="run-live" title="Set the recorded run aside and run this workflow here" @click=${() => this.runLive()}>RUN LIVE</button>`
             : !recorded && this.report && !this.reportError && this.hasRecordedRun(graph)
               ? html`<button type="button" class="btn btn-outline run-recorded" part="run-recorded" @click=${() => (this.reportAside = false)}>SHOW RECORDED RUN</button>`
               : nothing
@@ -2120,16 +2441,11 @@ export default class RapiFlow extends LitElement {
         this.trace.length
           ? html`<div class="run-log-head">
                 <h4>Execution Log${allMocked ? html` <span class="run-log-note">(mocked responses)</span>` : nothing}</h4>
-                <div class="log-toggle" part="log-toggle" role="group" aria-label="Log layout">
-                  <button type="button" class="btn btn-outline" aria-pressed=${this.logLayout === "single" ? "true" : "false"} @click=${() => (this.logLayout = "single")}>
-                    Single line
-                  </button>
-                  <button type="button" class="btn btn-outline" aria-pressed=${this.logLayout === "multi" ? "true" : "false"} @click=${() => (this.logLayout = "multi")}>
-                    Multiline
-                  </button>
-                </div>
+                <button type="button" class="btn btn-outline log-toggle" part="log-toggle" @click=${() => this.openAllEntries(!allOpen)}>
+                  ${allOpen ? "Collapse all" : "Expand all"}
+                </button>
               </div>
-              <ol class="run-trace ${this.logLayout}">${this.trace.map((e, n) => this.renderTraceEntry(e, n, !allMocked))}</ol>`
+              <ol class="run-trace">${this.trace.map((e, n) => this.renderTraceEntry(e, n, !allMocked))}</ol>`
           : nothing
       }
       ${this.runProblem ? html`<p class="run-problem">Cannot run this workflow: ${this.runProblem}</p>` : nothing}
@@ -2353,26 +2669,29 @@ export default class RapiFlow extends LitElement {
     return html`
       ${
         graph
-          ? html`<div class="flow-header" part="header">
+          ? this.withWorkflowList(
+              graph,
+              ids,
+              html`<div class="flow-header" part="header">
               <div class="flow-toolbar">
                 ${
                   // Which workflow: the picker when there are several (it shows the id), else the id;
                   // the id is the title when the workflow has no summary
-                  ids.length > 1
-                    ? html`<select
+                  ids.length > 1 && this.workflowList !== "none"
+                    ? html`<label class="flow-picker" part="select-label">
+                    <span class="flow-picker-label">Workflow</span>
+                    <select
+                      class="flow-select"
                       part="select"
-                      aria-label="Workflow"
                       .value=${graph.workflowId}
-                      @change=${(e) => {
-                        this.workflowId = e.target.value;
-                        this.selectedStepId = "";
-                        this.linkedFocus = "";
-                        this.resetRun();
-                        this.writeRoute();
-                      }}
+                      @change=${(e) => this.pickWorkflow(e.target.value)}
                     >
-                      ${ids.map((id) => html`<option value=${id} ?selected=${id === graph.workflowId}>${id}</option>`)}
-                    </select>`
+                      ${ids.map((id, n) => {
+                        const mark = RESULT_MARKS[this.workflowResult(id)];
+                        return html`<option value=${id} ?selected=${id === graph.workflowId}>${n + 1}. ${mark ? `${mark} ${id}` : id}</option>`;
+                      })}
+                    </select>
+                  </label>`
                     : graph.summary
                       ? html`<span class="flow-id">${graph.workflowId}</span>`
                       : nothing
@@ -2409,8 +2728,8 @@ export default class RapiFlow extends LitElement {
             <div class="flow-diagram" part="diagram" @click=${this.onDiagramEvent} @keydown=${this.onDiagramEvent} @mouseover=${this.onDiagramHover} @mouseleave=${this.onDiagramHover}>
               ${unsafeSVG(diagram.svg)}
             </div>
-            ${this.renderRun(graph)}
-`
+            ${this.renderRun(graph)}`,
+            )
           : html`<p class="flow-message" part="message">No workflow to show.</p>`
       }
       ${

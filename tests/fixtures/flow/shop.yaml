@@ -1,0 +1,27 @@
+openapi: 3.1.0
+info:
+  title: Shop
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:9/shop
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        "200":
+          description: The items
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The item
+        "404":
+          description: No such item

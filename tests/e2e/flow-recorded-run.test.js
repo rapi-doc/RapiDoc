@@ -1,0 +1,220 @@
+import { describe, it, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createTestServer, launchTestBrowser } from "../helpers/test-harness.js";
+
+// <rapi-flow> showing a recorded run of `rapidoc flow run` (report-url): the diagram's marks, the
+// log, Run live, the result marks in the dropdown, and the side list (workflow-list="side").
+// Fixtures: tests/fixtures/flow/ (an Arazzo file, its API, a CTRF report.json), page
+// tests/fixtures/html/flow-viewer.html.
+
+/** What the run panel and the workflow pickers show. */
+function readFlow() {
+  const flow = document.getElementById("flow");
+  const root = flow.shadowRoot;
+  const t = (el) => el?.textContent.replace(/\s+/g, " ").trim() ?? "";
+  const shown = (el) => !!el && el.checkVisibility();
+  return {
+    workflowId: flow.graph?.workflowId,
+    runTitle: t(root.querySelector(".run-head h3, .run-head h4, .run-head")),
+    steps: Object.fromEntries(
+      [...root.querySelectorAll(".rf-step")].map((g) => [
+        g.dataset.stepId,
+        [...g.classList].filter((c) => /^rf-(passed|failed|skipped)$/.test(c)).join(" ") +
+          (g.querySelector(".rf-criteria") ? ` ${t(g.querySelector(".rf-criteria"))}` : ""),
+      ]),
+    ),
+    log: [...root.querySelectorAll(".run-trace summary")].map((s) => t(s)),
+    open: [...root.querySelectorAll(".run-trace details")].map((d) => d.open),
+    logToggle: t(root.querySelector('[part~="log-toggle"]')),
+    options: [...root.querySelectorAll('[part~="select"] option')].map((o) => t(o)),
+    selectShown: shown(root.querySelector('[part~="select"]')),
+    list: [...root.querySelectorAll('[part~="workflow-list"] button')].map((b) => ({
+      text: t(b),
+      current: b.getAttribute("aria-current") === "true",
+    })),
+    listShown: shown(root.querySelector('[part~="workflow-list"]')),
+    inputsForm: !!root.querySelector('[part~="run-inputs"]'),
+    runTarget: t(root.querySelector('[part~="run-target"]')),
+    listHeading: t(root.querySelector(".flow-list-heading")),
+    runLivePrimary: !!root.querySelector('[part~="run-live"].btn-primary'),
+  };
+}
+
+describe("E2E: <rapi-flow> recorded runs", () => {
+  let serverInstance;
+  let browser;
+  let page;
+  let baseUrl;
+  // Errors the page raised in any test; the last test checks there were none
+  const pageErrors = [];
+
+  before(async () => {
+    serverInstance = await createTestServer();
+    baseUrl = serverInstance.baseUrl;
+    browser = await launchTestBrowser();
+    page = await browser.newPage();
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+  });
+
+  after(async () => {
+    if (page) await page.close();
+    if (browser) await browser.close();
+    if (serverInstance?.server) serverInstance.server.close();
+  });
+
+  async function open(query = "", width = 1200) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${baseUrl}/flow-viewer.html${query}`, { waitUntil: "load" });
+    await page.waitForFunction(
+      () => document.getElementById("flow")?.shadowRoot?.querySelector(".run-trace summary"),
+      null,
+      { timeout: 10000 },
+    );
+  }
+
+  const click = (selector) =>
+    page.evaluate(
+      (s) => document.getElementById("flow").shadowRoot.querySelector(s).click(),
+      selector,
+    );
+  const settle = () => page.evaluate(() => document.getElementById("flow").updateComplete);
+
+  it("shows the recorded run: step results, attempts, and each request with its time", async () => {
+    await open();
+    const flow = await page.evaluate(readFlow);
+    assert.equal(flow.workflowId, "browse");
+    assert.match(flow.runTitle, /Recorded run/);
+    assert.equal(flow.inputsForm, false, "no inputs form for a recorded run");
+    assert.equal(flow.runLivePrimary, true, "RUN LIVE is the panel's main action");
+    assert.equal(flow.steps.list, "rf-passed");
+    assert.match(flow.steps.read, /^rf-passed .*2 attempts/);
+    assert.deepEqual(flow.log, [
+      "1. list GET http://127.0.0.1:9/shop/items HTTP 200 120 ms ✓",
+      "2. read GET http://127.0.0.1:9/shop/items/7 HTTP 503 1.5 s ✗",
+      "3. read GET http://127.0.0.1:9/shop/items/7 HTTP 200 80 ms ✓",
+    ]);
+    // the failed attempt is open, the others closed
+    assert.deepEqual(flow.open, [false, true, false]);
+  });
+
+  it("opens and closes every entry with one button, and one entry with its own", async () => {
+    await open();
+    assert.equal((await page.evaluate(readFlow)).logToggle, "Expand all");
+    await click('[part~="log-toggle"]');
+    await settle();
+    let flow = await page.evaluate(readFlow);
+    assert.deepEqual(flow.open, [true, true, true]);
+    assert.equal(flow.logToggle, "Collapse all");
+    await click(".run-trace li:nth-child(2) summary");
+    await settle();
+    flow = await page.evaluate(readFlow);
+    assert.deepEqual(flow.open, [true, false, true]);
+    assert.equal(flow.logToggle, "Expand all");
+    await click('[part~="log-toggle"]');
+    await settle();
+    await click('[part~="log-toggle"]');
+    await settle();
+    assert.deepEqual((await page.evaluate(readFlow)).open, [false, false, false]);
+  });
+
+  it("sets the recording aside for a live run and brings it back", async () => {
+    await open();
+    await click('[part~="run-live"]');
+    await settle();
+    let flow = await page.evaluate(readFlow);
+    assert.match(flow.runTitle, /Live run/);
+    assert.equal(flow.inputsForm, true);
+    // where the run will go: here the spec's own server
+    assert.equal(flow.runTarget, "Sends requests to http://127.0.0.1:9/shop");
+    assert.deepEqual(flow.log, []);
+    assert.equal(flow.steps.read, "", "no marks without a run");
+    await click('[part~="run-recorded"]');
+    await settle();
+    flow = await page.evaluate(readFlow);
+    assert.match(flow.runTitle, /Recorded run/);
+    assert.equal(flow.log.length, 3);
+  });
+
+  it("marks each workflow's result in the dropdown", async () => {
+    await open();
+    const flow = await page.evaluate(readFlow);
+    assert.deepEqual(flow.options, ["1. ✓ browse", "2. ✗ checkout", "3. audit"]);
+    assert.equal(flow.selectShown, true);
+    assert.deepEqual(flow.list, [], "no side list by default");
+    // labelled Workflow: the label names the dropdown for screen readers
+    const label = await page.evaluate(
+      () =>
+        document
+          .getElementById("flow")
+          .shadowRoot.querySelector('[part~="select"]')
+          .labels[0]?.querySelector(".flow-picker-label").textContent,
+    );
+    assert.equal(label, "Workflow");
+  });
+
+  it('lists the workflows beside the diagram with workflow-list="side"', async () => {
+    await open("?list=side");
+    let flow = await page.evaluate(readFlow);
+    assert.equal(flow.listShown, true);
+    assert.equal(flow.selectShown, false, "the list replaces the dropdown");
+    assert.equal(flow.listHeading, "Workflows 3");
+    assert.deepEqual(flow.list, [
+      { text: "✓ 1. List the items and read the first browse", current: true },
+      { text: "✗ 2. Read an item that is gone checkout", current: false },
+      { text: "3. Not in the report audit", current: false },
+    ]);
+    const changed = page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          document
+            .getElementById("flow")
+            .addEventListener("workflow-change", (e) => resolve(e.detail), { once: true }),
+        ),
+    );
+    await click('[part~="workflow-list"] li:nth-child(2) button');
+    assert.deepEqual(await changed, { workflowId: "checkout" });
+    await settle();
+    flow = await page.evaluate(readFlow);
+    assert.equal(flow.workflowId, "checkout");
+    assert.equal(flow.list[1].current, true);
+    // the step after the failed one was not reached
+    assert.equal(flow.steps.read, "rf-failed");
+    assert.equal(flow.steps.pay, "rf-skipped");
+    assert.deepEqual(flow.log, ["1. read GET http://127.0.0.1:9/shop/items/404 HTTP 404 90 ms ✗"]);
+  });
+
+  it("falls back to the dropdown where the element is narrow", async () => {
+    await open("?list=side", 600);
+    const flow = await page.evaluate(readFlow);
+    assert.equal(flow.listShown, false);
+    assert.equal(flow.selectShown, true);
+  });
+
+  it("shows no picker with workflow-list=none, only the workflow's id", async () => {
+    await open("?list=none");
+    const flow = await page.evaluate(readFlow);
+    assert.equal(flow.selectShown, false);
+    assert.equal(flow.listShown, false);
+    const id = await page.evaluate(() =>
+      document.getElementById("flow").shadowRoot.querySelector(".flow-id")?.textContent.trim(),
+    );
+    assert.equal(id, "browse");
+  });
+
+  it("raises no page errors, also when workflows switch with entries just opened", async () => {
+    await open("?list=side");
+    // Open an entry and switch workflow at once: its toggle event comes after the log changed
+    await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const root = flow.shadowRoot;
+      for (const next of [1, 0, 1, 0]) {
+        const rows = root.querySelectorAll(".run-trace summary");
+        rows[rows.length - 1]?.click();
+        root.querySelectorAll('[part~="workflow-list"] button')[next].click();
+        await flow.updateComplete;
+      }
+      await new Promise((done) => setTimeout(done, 200));
+    });
+    assert.deepEqual(pageErrors, []);
+  });
+});

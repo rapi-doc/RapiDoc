@@ -23,6 +23,8 @@ const SUB_STEP = " › ";
  * @property {object} [outputs]
  * @property {string} [source] the step's source description
  * @property {string} [workflow] the workflow a step calls; it sends no request of its own
+ * @property {number} [durationMs] how long the attempt took: the request and its checks; for a step
+ *   that calls a workflow, the steps it ran
  *
  * @typedef {object} RecordedRun one workflow run
  * @property {string} file the Arazzo file, as the run named it
@@ -123,6 +125,7 @@ function fromCtrf(doc) {
           ...(flow.operation?.source && { source: flow.operation.source }),
           // A step that calls a workflow, as a live run's event names it
           ...(flow.calls && { workflow: flow.calls }),
+          ...(typeof a.durationMs === "number" && { durationMs: a.durationMs }),
           // A calling step starts before its sub-steps and ends after them: placed by when it
           // ended, after them
           order: [
@@ -184,6 +187,7 @@ function fromHar(har) {
         stepId: entry._stepId,
         attempt: entry._attempt || 1,
         outcome,
+        ...(entry.time >= 0 && { durationMs: Math.round(entry.time) }),
         request: {
           method: entry.request?.method,
           url: entry.request?.url,

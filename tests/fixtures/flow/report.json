@@ -1,0 +1,50 @@
+{
+  "reportFormat": "CTRF",
+  "specVersion": "0.0.0",
+  "results": {
+    "tool": { "name": "rapidoc flow run", "version": "1.1.0" },
+    "summary": { "tests": 2, "passed": 1, "failed": 1, "pending": 0, "skipped": 0, "other": 0, "start": 1765900000000, "stop": 1765900000900 },
+    "tests": [
+      {
+        "name": "browse",
+        "status": "passed",
+        "duration": 600,
+        "filePath": "shop.arazzo.yaml",
+        "steps": [
+          { "name": "list", "status": "passed", "extra": { "rapidoc.flow": { "attempts": [
+            { "attempt": 1, "result": "passed", "startedAt": "2025-12-16T16:00:00.000Z", "durationMs": 120, "status": 200,
+              "request": { "method": "GET", "url": "http://127.0.0.1:9/shop/items" },
+              "response": { "status": 200, "body": [{ "id": 7 }] }, "outputs": { "id": 7 } }
+          ] } } },
+          { "name": "read", "status": "passed", "extra": { "rapidoc.flow": { "attempts": [
+            { "attempt": 1, "result": "failed", "startedAt": "2025-12-16T16:00:00.200Z", "durationMs": 1500, "status": 503,
+              "checks": [{ "check": "SUCCESS_CRITERIA_CHECK", "passed": false, "severity": "error", "message": "$statusCode is 2xx" }],
+              "action": { "type": "retry" },
+              "request": { "method": "GET", "url": "http://127.0.0.1:9/shop/items/7" },
+              "response": { "status": 503, "body": { "error": "busy" } } },
+            { "attempt": 2, "result": "passed", "startedAt": "2025-12-16T16:00:00.400Z", "durationMs": 80, "status": 200,
+              "request": { "method": "GET", "url": "http://127.0.0.1:9/shop/items/7" },
+              "response": { "status": 200, "body": { "id": 7 } } }
+          ] } } }
+        ]
+      },
+      {
+        "name": "checkout",
+        "status": "failed",
+        "duration": 90,
+        "filePath": "shop.arazzo.yaml",
+        "message": "at step read: HTTP 404",
+        "steps": [
+          { "name": "read", "status": "failed", "extra": { "rapidoc.flow": { "attempts": [
+            { "attempt": 1, "result": "failed", "startedAt": "2025-12-16T16:00:00.700Z", "durationMs": 90, "status": 404,
+              "checks": [{ "check": "SUCCESS_CRITERIA_CHECK", "passed": false, "severity": "error", "message": "$statusCode is 2xx" }],
+              "request": { "method": "GET", "url": "http://127.0.0.1:9/shop/items/404" },
+              "response": { "status": 404, "body": { "error": "gone" } } }
+          ] } } },
+          { "name": "pay", "status": "skipped", "extra": { "rapidoc.flow": { "attempts": [] } } }
+        ]
+      }
+    ],
+    "extra": { "rapidoc.flow": { "formatVersion": 1, "result": "failed" } }
+  }
+}

@@ -33,7 +33,9 @@ methods, and the network calls themselves (the runtime only builds and sends req
   http(s) addresses the documents were loaded from, for a relative server URL) and
   `toolNamePrefix`. It throws when two security schemes or two sources would read the same
   environment variable. `toJsonSchema(schema, root)` is the schema converter on its own;
-  `MANIFEST_VERSION` is `1` (defined in runtime.js, which checks it).
+  `MANIFEST_VERSION` is `1` (defined in runtime.js, which checks it). `baseUrlOf(spec, processed,
+  specUrl)` is the API's base URL a manifest source gets (its first server, resolved against
+  `specUrl` or the page), on its own: `<rapi-flow>` shows it as where a live run goes.
 - `createMcpRuntime(manifest, { fetch, credentials, baseUrls, runWorkflow })` [runtime.js]:
   `listTools()`, `listResources()`, `callTool(name, args, hooks) -> { content, structuredContent?,
   isError? }`, `execute(operation, args, { headers? })` (one request, for workflow runners; the

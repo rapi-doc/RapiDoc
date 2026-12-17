@@ -190,6 +190,8 @@ describe("readRunReport", () => {
       ],
     );
     assert.equal(checkout.log[1].workflow, "findItem");
+    // a calling step lasts as long as the steps it ran
+    assert.equal(checkout.log[1].durationMs, 4);
     const [find, pay1, pay2] = checkout.log.slice(2);
     // the first check that failed at error level; warnings don't fail a step
     assert.equal(pay1.failedCriterion, "$statusCode == 201");
@@ -236,7 +238,7 @@ describe("readRunReport", () => {
           },
         ],
         entries: [
-          entry("pay", 1, "failed", 503),
+          entry("pay", 1, "failed", 503, { time: 212.6 }),
           entry("pay", 2, "passed", 201),
           { ...entry("slow", 1, "failed", 0), response: { status: 0, headers: [], content: {} } },
           { request: { method: "GET", url: "http://elsewhere/" }, response: { status: 200 } },
@@ -259,6 +261,9 @@ describe("readRunReport", () => {
     assert.deepEqual(run.log[0].request.body, { amount: 5 });
     assert.deepEqual(run.log[1].response.body, { ok: true });
     assert.equal(run.log[0].failedCriterion, "STATUS_CODE_CHECK");
+    // the entry's time, in whole milliseconds; none when the HAR has none
+    assert.equal(run.log[0].durationMs, 213);
+    assert.equal(run.log[1].durationMs, undefined);
     // no response was received
     assert.equal(run.log[2].response, undefined);
   });
