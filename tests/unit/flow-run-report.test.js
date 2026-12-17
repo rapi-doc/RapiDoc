@@ -100,9 +100,41 @@ const ctrf = {
           },
           { name: "receipt", status: "skipped" },
           {
-            name: "find › lookup",
+            name: "lookup",
             status: "passed",
-            extra: { [NS]: { attempts: [] } },
+            extra: {
+              [NS]: {
+                calls: "findItem",
+                attempts: [
+                  // starts a moment before its sub-step and ends after it
+                  {
+                    attempt: 1,
+                    result: "passed",
+                    startedAt: "2025-12-16T15:59:59.999Z",
+                    durationMs: 4,
+                    status: null,
+                  },
+                ],
+              },
+            },
+          },
+          {
+            name: "lookup › get",
+            status: "passed",
+            extra: {
+              [NS]: {
+                attempts: [
+                  {
+                    attempt: 1,
+                    result: "passed",
+                    startedAt: "2025-12-16T16:00:00.000Z",
+                    request: { method: "GET", url: "http://api/item" },
+                    response: { status: 200 },
+                    harEntry: 9,
+                  },
+                ],
+              },
+            },
           },
         ],
         extra: { [NS]: { outputs: null } },
@@ -144,17 +176,27 @@ describe("readRunReport", () => {
       pay: { status: "failed", attempts: 2 },
       find: { status: "passed", attempts: 1 },
       receipt: { status: "skipped", attempts: 0 },
+      lookup: { status: "passed", attempts: 1 },
     });
+    // a step that calls a workflow comes after the steps it ran, which started with it
     assert.deepEqual(
       checkout.log.map((e) => `${e.stepId}#${e.attempt} ${e.outcome}`),
-      ["find#1 success", "pay#1 failure", "pay#2 failure"],
+      [
+        "lookup › get#1 success",
+        "lookup#1 success",
+        "find#1 success",
+        "pay#1 failure",
+        "pay#2 failure",
+      ],
     );
+    assert.equal(checkout.log[1].workflow, "findItem");
+    const [find, pay1, pay2] = checkout.log.slice(2);
     // the first check that failed at error level; warnings don't fail a step
-    assert.equal(checkout.log[1].failedCriterion, "$statusCode == 201");
-    assert.equal(checkout.log[2].failedCriterion, "STATUS_CODE_CHECK");
-    assert.deepEqual(checkout.log[1].action, { type: "retry" });
-    assert.deepEqual(checkout.log[0].outputs, { id: 7 });
-    assert.equal(checkout.log[0].source, "shop");
+    assert.equal(pay1.failedCriterion, "$statusCode == 201");
+    assert.equal(pay2.failedCriterion, "STATUS_CODE_CHECK");
+    assert.deepEqual(pay1.action, { type: "retry" });
+    assert.deepEqual(find.outputs, { id: 7 });
+    assert.equal(find.source, "shop");
     assert.equal(report.runs[1].outputs.order, 1);
     assert.equal(report.runs[2].status, "error");
   });

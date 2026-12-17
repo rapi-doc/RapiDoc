@@ -1975,7 +1975,12 @@ export default class RapiFlow extends LitElement {
       const text = typeof v === "string" ? v : JSON.stringify(v, null, 2);
       return text && text.length > 4000 ? `${text.slice(0, 4000)}…` : text;
     };
-    const request = `${e.request?.method || ""} ${e.request?.url || ""}`.trim();
+    // A step that calls a workflow sends no request itself: its row names the workflow
+    const request = e.request
+      ? `${e.request.method || ""} ${e.request.url || ""}`.trim()
+      : e.workflow
+        ? `→ workflow ${e.workflow}`
+        : "";
     const hasDetail = e.failedCriterion || e.action || e.attempt > 1 || (e.mocked && showMocked);
     return html`<li class="trace-${e.outcome}" data-step-id=${e.stepId}>
       <details ?open=${e.outcome === "failure" || (!!this.selectedStepId && e.stepId === this.selectedStepId)}>
@@ -1983,7 +1988,7 @@ export default class RapiFlow extends LitElement {
           <span class="trace-seq">${n + 1}.</span>
           <span class="trace-step" title=${e.stepId}>${e.stepId}</span>
           <span class="trace-request" title=${request}>${request}</span>
-          <span class="trace-status">${e.response ? `HTTP ${e.response.status}` : "no response"}</span>
+          <span class="trace-status">${e.response ? `HTTP ${e.response.status}` : e.workflow ? "" : "no response"}</span>
           <span class="trace-outcome" aria-label=${e.outcome === "success" ? "Passed" : "Failed"}>${e.outcome === "success" ? "✓" : "✗"}</span>
           <span class="trace-expander" aria-hidden="true"></span>
         </summary>

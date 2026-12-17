@@ -22,6 +22,7 @@ const SUB_STEP = " › ";
  * @property {{ type: string, stepId?: string, workflowId?: string } | null} [action]
  * @property {object} [outputs]
  * @property {string} [source] the step's source description
+ * @property {string} [workflow] the workflow a step calls; it sends no request of its own
  *
  * @typedef {object} RecordedRun one workflow run
  * @property {string} file the Arazzo file, as the run named it
@@ -120,13 +121,21 @@ function fromCtrf(doc) {
           ...(a.action && { action: a.action }),
           ...(a.outputs && { outputs: a.outputs }),
           ...(flow.operation?.source && { source: flow.operation.source }),
-          order: [a.startedAt || "", a.harEntry ?? log.length],
+          // A step that calls a workflow, as a live run's event names it
+          ...(flow.calls && { workflow: flow.calls }),
+          // A calling step starts before its sub-steps and ends after them: placed by when it
+          // ended, after them
+          order: [
+            (Date.parse(a.startedAt) || 0) + (flow.calls ? a.durationMs || 0 : 0),
+            flow.calls ? 1 : 0,
+            a.harEntry ?? log.length,
+          ],
         });
       }
     }
     // The report lists a step once with all its attempts: put the attempts back in the order they ran
-    log.sort((x, y) =>
-      x.order[0] === y.order[0] ? x.order[1] - y.order[1] : x.order[0] < y.order[0] ? -1 : 1,
+    log.sort(
+      (x, y) => x.order[0] - y.order[0] || x.order[1] - y.order[1] || x.order[2] - y.order[2],
     );
     for (const entry of log) delete entry.order;
     const testExtra = test.extra?.[NS] || {};
