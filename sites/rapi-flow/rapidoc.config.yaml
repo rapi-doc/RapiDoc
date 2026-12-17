@@ -4,7 +4,7 @@
 site:
   title: RapiFlow
   url: https://flow.rapidocui.com
-  description: Documentation of RapiFlow, the <rapi-flow> web component that draws Arazzo workflows next to your API reference and runs them in the browser.
+  description: Documentation of RapiFlow, which draws Arazzo workflows next to your API reference with the <rapi-flow> web component, runs them in the browser and tests them in CI.
   logo:
     src:
       light: /rapi-flow-lockup-light.svg
@@ -52,7 +52,7 @@ header:
               badge: <rapi-flow>
               href: https://rapidocui.com/rapi-flow/
               icon: path
-              description: Step through and run Arazzo workflows
+              description: Draw, run and test Arazzo workflows
             - label: RapiPdf
               badge: <rapi-pdf>
               href: https://rapidocui.com/rapipdf/
@@ -110,9 +110,12 @@ navigation:
       - { slug: pairing, label: "Pairing with <rapi-doc>" }
       - { slug: running, label: Running Workflows }
       - { slug: ci, label: Running in CI }
+      - { slug: validating, label: Validating Arazzo }
       - { slug: hooks, label: Request and Response Hooks }
       - { slug: extensions, label: Arazzo Extensions }
       - { slug: styling, label: "Slots & Styling" }
+      - { slug: conformance, label: Standards and Conformance }
+      - { slug: compare, label: Other Arazzo Tools }
 docs:
   editUrl: https://github.com/rapi-doc/RapiDoc/edit/master/sites/rapi-flow/docs/
 # The footer of every RapiDoc site: the same columns in sites/rapidoc, rapi-flow, rapi-mock and rapi-portal.
@@ -161,4 +164,4 @@ footer:
 llms:
   # The introduction of /llms.txt: this site, then the whole family, so AI agents find the other sites
   description: >-
-    RapiFlow is the <rapi-flow> web component that draws the workflows of an Arazzo spec next to your API reference and runs them in the browser, against the API or a mock. Part of the RapiDoc family of open-source (MIT) tools for OpenAPI and Arazzo, each with its own llms.txt: RapiDoc, the <rapi-doc> web component for interactive API references with Try, an in-browser mock and MCP server export (https://rapidocui.com/llms.txt); RapiDoc Portal, a docs-as-code developer portal built from OpenAPI specs and Markdown guides, with single sign-on and access rules (https://portal.rapidocui.com/llms.txt); RapiMock, a stateful mock server with request validation and token checks (https://mock.rapidocui.com/llms.txt); RapiFlow, the <rapi-flow> web component that draws Arazzo workflows and runs them in the browser (https://flow.rapidocui.com/llms.txt); plus RapiDoc Mini, RapiPdf (OpenAPI to PDF), the RapiDoc CLI (lint, validate, bundle, mock, MCP) and RapiDoc for Express, Fastify, Hono, FastAPI, Starlight, VitePress, Docusaurus and ASP.NET Core. How RapiDoc, RapiDoc Portal and RapiMock compare with Redocly, Scalar, Swagger, Mintlify, ReadMe, Zudoku, Docusaurus, Prism, WireMock, Mockoon, Postman and Microcks, feature by feature: https://rapidocui.com/docs/compare.md
+    RapiFlow draws the workflows of an Arazzo spec next to your API reference with the <rapi-flow> web component, runs them in the browser against the API or a mock, validates them and tests them in CI with rapidoc flow run, writing CTRF, JUnit XML and HAR reports. Part of the RapiDoc family of open-source (MIT) tools for OpenAPI and Arazzo, each with its own llms.txt: RapiDoc, the <rapi-doc> web component for interactive API references with Try, an in-browser mock and MCP server export (https://rapidocui.com/llms.txt); RapiDoc Portal, a docs-as-code developer portal built from OpenAPI specs and Markdown guides, with single sign-on and access rules (https://portal.rapidocui.com/llms.txt); RapiMock, a stateful mock server with request validation and token checks (https://mock.rapidocui.com/llms.txt); RapiFlow, which draws Arazzo workflows with the <rapi-flow> web component, runs them in the browser and tests them in CI (https://flow.rapidocui.com/llms.txt); plus RapiDoc Mini, RapiPdf (OpenAPI to PDF), the RapiDoc CLI (lint, validate, bundle, mock, workflow tests, MCP) and RapiDoc for Express, Fastify, Hono, FastAPI, Starlight, VitePress, Docusaurus and ASP.NET Core. How RapiDoc, RapiDoc Portal and RapiMock compare with Redocly, Scalar, Swagger, Mintlify, ReadMe, Zudoku, Docusaurus, Prism, WireMock, Mockoon, Postman and Microcks, feature by feature: https://rapidocui.com/docs/compare.md

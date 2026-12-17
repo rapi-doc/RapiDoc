@@ -46,6 +46,32 @@ The mock keeps state, so a step that creates something and a later step that rea
 
 Credentials come only from environment variables, so they stay out of CI logs and shell history. Each security scheme reads `RAPIDOC_FLOW_AUTH_<SCHEME>`, with the scheme's id in upper snake case. For example, `BearerAuth` reads `RAPIDOC_FLOW_AUTH_BEARER_AUTH`, and HTTP Basic reads `_USERNAME` and `_PASSWORD`. When no credential is set, the run names the variables its APIs read, and it points out a `RAPIDOC_FLOW_AUTH_` variable that no scheme reads.
 
+The name comes from the key of the scheme under `components.securitySchemes` in the OpenAPI document, not from its type. Four common schemes, and what each reads:
+
+| Scheme in the OpenAPI document | Variable | What it holds, and how it is sent |
+| :--- | :--- | :--- |
+| `BearerAuth: { type: http, scheme: bearer }` | `RAPIDOC_FLOW_AUTH_BEARER_AUTH` | The token, sent as `Authorization: Bearer <token>`. |
+| `api_key: { type: apiKey, in: header, name: X-API-Key }` | `RAPIDOC_FLOW_AUTH_API_KEY` | The key, sent in the `X-API-Key` header (or the query parameter or cookie the scheme names). |
+| `basicAuth: { type: http, scheme: basic }` | `RAPIDOC_FLOW_AUTH_BASIC_AUTH_USERNAME` and `RAPIDOC_FLOW_AUTH_BASIC_AUTH_PASSWORD` | The user name and the password, sent as `Authorization: Basic …`. |
+| `petstore_auth: { type: oauth2, flows: … }` | `RAPIDOC_FLOW_AUTH_PETSTORE_AUTH` | An access token you already have, sent as `Authorization: Bearer <token>`. The run does not sign in for you; `openIdConnect` schemes work the same way. |
+
+Upper snake case splits a name at each change from lower to upper case and at every character that is not a letter or digit: `ApiKeyAuth` reads `RAPIDOC_FLOW_AUTH_API_KEY_AUTH`, and `oauth2-client` reads `RAPIDOC_FLOW_AUTH_OAUTH2_CLIENT`.
+
+```bash
+# A bearer token and an API key, for one run
+RAPIDOC_FLOW_AUTH_BEARER_AUTH="$STAGING_TOKEN" \
+RAPIDOC_FLOW_AUTH_API_KEY="$STAGING_KEY" \
+  npx @rapidoc/cli flow run checkout.arazzo.yaml --server api=https://staging.example.com
+```
+
+```yaml
+# The same in GitHub Actions, from the repository's secrets
+- run: npx @rapidoc/cli flow run checkout.arazzo.yaml --server api=${{ vars.STAGING_URL }}
+  env:
+    RAPIDOC_FLOW_AUTH_BASIC_AUTH_USERNAME: ${{ secrets.STAGING_USER }}
+    RAPIDOC_FLOW_AUTH_BASIC_AUTH_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+```
+
 A workflow can also log in in a step of its own and pass the token to later steps with [`x-security`](/docs/extensions/).
 
 ## Options

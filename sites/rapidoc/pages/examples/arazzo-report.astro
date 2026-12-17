@@ -1,0 +1,126 @@
+---
+import ExampleLayout from '../../layouts/ExampleLayout.astro';
+---
+
+<ExampleLayout
+  title="A CI run's report with rapi-flow"
+  description="A recorded run of rapidoc flow run, shown on the workflow's diagram: which steps passed, which failed and why, with every request and response."
+>
+  <script>
+    import 'rapidoc/flow';
+  </script>
+
+  <div class="report-example">
+    <div class="flow-pane">
+      <!-- report-url: the report.json of a run of `rapidoc flow run`. Nothing on this page sends a request
+           until a reader clicks Run live. -->
+      <rapi-flow
+        arazzo-url="/specs/petstore.arazzo.yaml"
+        report-url="/specs/flow-report/report.json"
+        workflow-id="orderOrReserve"
+        for="thedoc"
+        update-route="true"
+        theme="amber"
+        color-scheme="dark"
+      >
+        <div slot="header">
+          <div class="header-bar">
+            <img class="flow-logo" src="/assets/images/rapi-flow-lockup-dark.svg" alt="rapi-flow" height="26" />
+            <span class="run-result">1 passed · 2 failed</span>
+          </div>
+          <p class="note">
+            This is a run recorded in CI, not a live one. The Petstore workflows ran against a mock, two of
+            them failed, and the report shows where: pick a workflow, and its failed step is outlined in red with the
+            check that failed in the log below.
+          </p>
+          <pre class="command"><code>rapidoc flow run petstore.arazzo.yaml --mock --output-dir flow-report</code></pre>
+          <p class="note files">
+            The run wrote four files: <a href="/specs/flow-report/report.json">report.json</a> (CTRF, shown here), <a href="/specs/flow-report/junit.xml">junit.xml</a>, <a href="/specs/flow-report/run.har">run.har</a> and <a href="/specs/flow-report/report.html">report.html</a>, the same view as one file that opens without a server. The run was limited to three of the file's four workflows with <code>-w</code>, so the fourth shows as not in the report.
+          </p>
+        </div>
+      </rapi-flow>
+    </div>
+
+    <rapi-doc
+      id="thedoc"
+      class="doc-pane"
+      spec-url="/specs/petstore.yaml"
+      show-header="false"
+      render-style="focused"
+      show-side-nav="floating"
+      mock-server="true"
+      color-scheme="dark"
+    ></rapi-doc>
+  </div>
+</ExampleLayout>
+
+<style>
+  /* Two panes, as in the rapi-flow example: the recorded run on the left, the reference on the right */
+  .report-example {
+    --example-bg: rgb(31, 31, 35);
+    --example-muted: #a1a1aa;
+    --example-border: var(--rd-border-hover);
+    display: flex;
+    gap: 16px;
+    height: 100vh;
+    background: var(--example-bg);
+  }
+  .flow-pane {
+    width: clamp(30rem, 50%, 60rem);
+    overflow: auto;
+    border-right: 1px solid var(--example-border);
+  }
+  .doc-pane {
+    flex: 1;
+    min-width: 0;
+  }
+  .header-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .run-result {
+    padding: 0.2rem 0.6rem;
+    font-size: 0.8125rem;
+    color: #fca5a5;
+    border: 1px solid rgba(248, 113, 113, 0.45);
+    border-radius: 4px;
+  }
+  .note {
+    margin: 12px 0;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--example-muted);
+  }
+  .note a {
+    color: var(--rd-accent);
+  }
+  .files {
+    margin-bottom: 16px;
+  }
+  .command {
+    margin: 0;
+    padding: 8px 12px;
+    overflow-x: auto;
+    font-size: 0.8125rem;
+    color: #e4e4e7;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--example-border);
+    border-radius: 4px;
+  }
+
+  @media (max-width: 900px) {
+    .report-example {
+      flex-direction: column;
+      height: auto;
+    }
+    .flow-pane {
+      width: auto;
+    }
+    .doc-pane {
+      height: 100vh;
+    }
+  }
+</style>

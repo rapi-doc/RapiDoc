@@ -45,7 +45,7 @@ export const PRODUCTS: ProductGroup = {
       label: "RapiFlow",
       tag: "<rapi-flow>",
       href: "/rapi-flow/",
-      description: "Step through and run Arazzo workflows",
+      description: "Draw, run and test Arazzo workflows",
       icon: "path",
     },
     {

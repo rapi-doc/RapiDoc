@@ -52,6 +52,48 @@ workflows:
     outputs:
       orderId: $steps.placeOrder.outputs.orderId`;
 
+const ciSnippet = `# .github/workflows/api.yml, in a job's steps
+- uses: actions/checkout@v4
+- uses: rapi-doc/rapiflow-action@v1
+  with:
+    files: workflows/petstore.arazzo.yaml
+    mock: true                     # or: server: petstore=\${{ vars.STAGING_URL }}
+  env:
+    RAPIDOC_FLOW_AUTH_API_KEY: \${{ secrets.STAGING_KEY }}`;
+
+const ciCommandSnippet = `# Any CI system, or your terminal
+npx @rapidoc/cli flow run petstore.arazzo.yaml --mock --output-dir flow-results`;
+
+const terminalSnippet = `petstore.arazzo.yaml
+
+   adoptPet
+     ok   findAvailable  GET /petstore/pet/findByStatus?status=available  200  30 ms
+     ok   checkPet  GET /petstore/pet/2  200  9 ms
+     ok   placeOrder  POST /petstore/store/order  200  11 ms
+     ok   confirmOrder  GET /petstore/store/order/11  200  7 ms
+   adoptPet passed  4 steps  57 ms
+
+   orderOrReserve
+     ok   checkInventory  GET /petstore/store/inventory  200  5 ms
+     ok   findPending  GET /petstore/pet/findByStatus?status=pending  200  1 ms
+     FAIL markWanted  POST /petstore/pet/3?status=wanted  400  5 ms
+         expected $statusCode == 200, got HTTP 400
+   error: orderOrReserve failed: at step markWanted: expected $statusCode == 200, got HTTP 400
+
+Workflows: 1 passed, 1 failed (2 run, 0.2 s)
+Report: flow-results/report.json
+HTML: flow-results/report.html
+JUnit: flow-results/junit.xml
+HAR: flow-results/run.har`;
+
+const validateSnippet = `$ npx @rapidoc/cli validate checkout.arazzo.yaml
+
+checkout.arazzo.yaml
+   3 error(s):
+      checkout.arazzo.yaml:17:22  no operation "placeOrdr" in "shop": did you mean "placeOrder"?
+      checkout.arazzo.yaml:30:20  refers to unknown step "placeOrdr": did you mean "placeOrder"?
+      checkout.arazzo.yaml:33:20  "$steps.placeOrder.output.orderId": after the step id comes "outputs"`;
+
 const mockServerSnippet = `# A mock that validates requests, generates data and checks OAuth scopes
 npx rapidoc mock            # serves every OpenAPI spec under http://localhost:4010/<api id>`;
 
@@ -64,9 +106,9 @@ const mockServerHtmlSnippet = `<rapi-flow
 
 <GlobalLayout
   structuredData={productPageData('rapi-flow')}
-  title="RapiFlow: Draw and Run Arazzo Workflows | RapiDoc"
-  description="Draw the multi-step journeys through your API from an Arazzo spec, run them in the browser against a mock or the real API, and reuse them as MCP tools."
-  keywords="Arazzo, API workflows, rapi-flow, OpenAPI workflows, workflow diagram, API mock, MCP tools, RapiDoc"
+  title="RapiFlow: Draw, Run and Test Arazzo Workflows | RapiDoc"
+  description="Draw the multi-step journeys through your API from an Arazzo spec, run them in the browser, test them in CI with CTRF, JUnit and HAR reports, and reuse them as MCP tools."
+  keywords="Arazzo, API workflows, rapi-flow, Arazzo runner, API testing, CI, CTRF, JUnit, HAR, Arazzo validator, workflow diagram, API mock, MCP tools, RapiDoc"
 >
   <div class="ambient-glow glow-emerald"></div>
   <div class="ambient-glow glow-indigo"></div>
@@ -80,7 +122,7 @@ const mockServerHtmlSnippet = `<rapi-flow
       <div class="rd-hero-copy">
       <div class="rd-badge-pill">
         <span class="rd-badge-pulse"></span>
-        <span class="rd-badge-text">&lt;rapi-flow&gt; • Arazzo</span>
+        <span class="rd-badge-text">&lt;rapi-flow&gt; • rapidoc flow run • Arazzo</span>
       </div>
 
       <h1 class="rd-page-title">
@@ -89,8 +131,8 @@ const mockServerHtmlSnippet = `<rapi-flow
 
       <p class="rd-page-subtitle">
         Show the sequence, not just the endpoints. <code>&lt;rapi-flow&gt;</code> draws the journeys an Arazzo spec describes (find a pet, order it, read the order
-        back) right next to your API reference, and lets readers run them against a mock or the real API, one lit-up step
-        at a time.
+        back) right next to your API reference, and lets readers run them one lit-up step at a time. The same file is your
+        API test: <code>rapidoc flow run</code> runs it in CI against a mock or the real API, and says why a step failed.
       </p>
 
       <div class="rd-hero-actions">
@@ -98,13 +140,13 @@ const mockServerHtmlSnippet = `<rapi-flow
           <Icon name="play" size={18} />
           <span>Run the Live Example</span>
         </a>
+        <a href="https://flow.rapidocui.com/docs/ci/" class="rd-btn rd-btn-secondary">
+          <Icon name="terminal" size={18} />
+          <span>Run in CI</span>
+        </a>
         <a href="https://flow.rapidocui.com/docs/quickstart/" class="rd-btn rd-btn-secondary">
           <Icon name="rocket-launch" size={18} />
           <span>Quickstart</span>
-        </a>
-        <a href="https://flow.rapidocui.com/docs/reference/" class="rd-btn rd-btn-secondary">
-          <span>API Reference</span>
-          <Icon name="arrow-up-right" size={16} />
         </a>
       </div>
       </div>
@@ -123,16 +165,16 @@ const mockServerHtmlSnippet = `<rapi-flow
 
       <div class="rd-stats-bar">
         <div class="rd-stat-card">
-          <span class="rd-stat-value">Arazzo 1.x</span>
+          <span class="rd-stat-value">Arazzo 1.0 &amp; 1.1</span>
           <span class="rd-stat-label">The OpenAPI Initiative's Standard</span>
         </div>
         <div class="rd-stat-card">
-          <span class="rd-stat-value">0 KB</span>
-          <span class="rd-stat-label">Added to rapidoc-min.js</span>
+          <span class="rd-stat-value">CTRF · JUnit · HAR</span>
+          <span class="rd-stat-label">Reports Your Tools Already Read</span>
         </div>
         <div class="rd-stat-card">
           <span class="rd-stat-value">One Runtime</span>
-          <span class="rd-stat-label">Browser, MCP & Portal</span>
+          <span class="rd-stat-label">Browser, CI, MCP &amp; Portal</span>
         </div>
         <div class="rd-stat-card">
           <span class="rd-stat-value">Zero Backend</span>
@@ -278,8 +320,7 @@ const mockServerHtmlSnippet = `<rapi-flow
         <div class="sub-topic">
           <h3>The Arazzo behind it</h3>
           <p>
-            Steps name their operation by <code>operationId</code> (or <code>operationPath</code>); runtime expressions such as
-            <code>$response.body#/0/id</code> and <code>$steps.findAvailable.outputs.petId</code> carry values from one step to the next.
+            Steps name their operation by <code>operationId</code> (or <code>operationPath</code>); runtime expressions such as <code>$response.body#/0/id</code> and <code>$steps.findAvailable.outputs.petId</code> carry values from one step to the next.
           </p>
           <CodeBlock code={arazzoSnippet} lang="yaml" filename="petstore.arazzo.yaml" />
         </div>
@@ -287,15 +328,15 @@ const mockServerHtmlSnippet = `<rapi-flow
 
       <section class="rd-section">
         <div class="rd-section-badge">One Runtime</div>
-        <h2 class="rd-section-title">One Workflow, Three Places It Runs</h2>
+        <h2 class="rd-section-title">One Workflow, Four Places It Runs</h2>
         <p class="rd-section-desc">
-          The run button, AI agents and the developer portal all use the same workflow runtime, built on RapiDoc's MCP
-          manifest. A workflow that runs on this page runs the same way for an agent.
+          The run button, the command line, AI agents and the developer portal all use the same workflow runtime, built on
+          RapiDoc's MCP manifest. A workflow that runs on this page runs the same way in a CI job and for an agent.
         </p>
         <figure class="rd-illustration">
           <img
             src="/assets/images/rapi-flow/workflow-one-runtime.svg"
-            alt="One Arazzo spec feeds the workflow runtime, which runs it in the browser, serves it to AI agents as an MCP tool and draws it in the developer portal"
+            alt="One Arazzo spec feeds the workflow runtime, which runs it in the browser, tests it in CI from the command line, serves it to AI agents as an MCP tool and draws it in the developer portal"
             width="760"
             height="420"
             loading="lazy"
@@ -307,8 +348,15 @@ const mockServerHtmlSnippet = `<rapi-flow
             <h4>The run panel</h4>
             <p>
               Inputs with their defaults, credentials from the tied <code>&lt;rapi-doc&gt;</code> (or a small form of its own),
-              a log with each step's request and response, and the outputs. Requests go from the reader's browser, like
-              <strong>Try</strong>.
+              a log with each step's request and response, and the outputs. Requests go from the reader's browser, like <strong>Try</strong>.
+            </p>
+          </div>
+          <div class="standard-card">
+            <div class="standard-badge"><Icon name="terminal" size={14} /> CI/CD</div>
+            <h4>A test per workflow</h4>
+            <p>
+              <code>rapidoc flow run</code> runs the same files from a terminal or a CI job, checks every response against
+              the OpenAPI spec, and exits 0, 1 or 3: passed, failed, or could not run. See <a href="#ci">Tests in CI</a>.
             </p>
           </div>
           <div class="standard-card">
@@ -331,13 +379,219 @@ const mockServerHtmlSnippet = `<rapi-flow
         </div>
       </section>
 
+      <section class="rd-section" id="ci">
+        <div class="rd-section-badge">CI/CD</div>
+        <h2 class="rd-section-title">The Workflow Is the Test</h2>
+        <p class="rd-section-desc">
+          The Arazzo file that documents a journey also tests it. <code>rapidoc flow run</code> makes every call, passes the
+          values along, and fails the job when a step's criteria or the API's own OpenAPI spec say the response is wrong.
+          No test code to write, and nothing to keep in step with the docs.
+        </p>
+        <div class="sub-topic">
+          <CodeBlock code={ciSnippet} lang="yaml" filename=".github/workflows/api.yml" />
+          <CodeBlock code={ciCommandSnippet} lang="bash" filename="terminal" />
+        </div>
+        <div class="feature-grid sub-topic">
+          <div class="feature-card">
+            <div class="feature-icon"><Icon name="list-checks" size={24} weight="duotone" /></div>
+            <div>
+              <h4>Responses checked against the spec</h4>
+              <p>Beyond each step's success criteria: the status, content type, required headers and JSON schema the operation documents.</p>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon"><Icon name="hard-drives" size={24} weight="duotone" /></div>
+            <div>
+              <h4>No API yet? <code>--mock</code></h4>
+              <p>Starts RapiMock in the same process, with state, so a step that creates something and a later one that reads it back work on every pull request.</p>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon"><Icon name="git-branch" size={24} weight="duotone" /></div>
+            <div>
+              <h4>Exit codes a pipeline can act on</h4>
+              <p><code>1</code> means a workflow failed; <code>3</code> means the run could not start. A broken test setup is never reported as a broken API.</p>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon"><Icon name="lock" size={24} weight="duotone" /></div>
+            <div>
+              <h4>Secrets stay out of the output</h4>
+              <p>Credentials come from environment variables and are masked in the terminal and in every report, wherever they appear.</p>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon"><Icon name="repeat" size={24} weight="duotone" /></div>
+            <div>
+              <h4>Replay a failed run offline</h4>
+              <p><code>rapidoc mock --har run.har</code> answers with the recorded responses, so a failure from CI repeats on your machine.</p>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon"><Icon name="table" size={24} weight="duotone" /></div>
+            <div>
+              <h4>Coverage of your API</h4>
+              <p><code>--coverage</code> lists how many operations of each API the workflows called, and which they did not.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="rd-section" id="failures">
+        <div class="rd-section-badge">Readable Failures</div>
+        <h2 class="rd-section-title">See Where It Failed, and Why</h2>
+        <p class="rd-section-desc">
+          A failed run comes back as a picture, not a stack trace. <code>report.html</code> is one file with the diagram,
+          the failed step outlined in red, and the request, the response and the check that failed beside it. Download
+          the CI artifact and open it: no server, nothing to install. <a href="/examples/arazzo-report">Open this run's report</a>.
+        </p>
+        <figure class="rd-illustration rd-screenshot">
+          <img
+            src="/assets/images/rapi-flow/report-failed.png"
+            alt="A RapiFlow report of a CI run: two failed workflows and one passed in a column on the left; on the right the orderOrReserve diagram with the markWanted step outlined in red, and the execution log showing Check Failed: expected $statusCode == 200, got HTTP 400"
+            width="1200"
+            height="800"
+            loading="lazy"
+          />
+        </figure>
+        <div class="sub-topic">
+          <h3>The same sentence everywhere</h3>
+          <p>
+            Every failure reads "expected this, got that": <code>expected $response.body#/status == 'approved', got 'placed'</code>,
+            or <code>the HTTP 200 body of getOrderById doesn't match its schema: /petId is "abc", expected integer</code>.
+            The terminal, the reports, the GitHub annotation on the failed step's line and the run panel in the page all
+            say it the same way.
+          </p>
+          <CodeBlock code={terminalSnippet} lang="text" filename="terminal" />
+        </div>
+      </section>
+
+      <section class="rd-section" id="validate">
+        <div class="rd-section-badge">Validation</div>
+        <h2 class="rd-section-title">Mistakes Caught Before a Request Is Sent</h2>
+        <p class="rd-section-desc">
+          <code>rapidoc validate</code> checks an Arazzo file against the specification's own schema for 1.0 and 1.1, every
+          runtime expression, each step's operation in its OpenAPI spec, and the rules the specification states only in
+          its text. Each problem has its file, line and column, and a suggestion for a near miss. <code>rapidoc flow run</code> makes the same checks first, so a typo never runs as an empty value.
+        </p>
+        <div class="sub-topic">
+          <CodeBlock code={validateSnippet} lang="text" filename="terminal" />
+          <p>
+            Output as text, JSON or SARIF, for code scanning. The checks are in the <a href="/docs/cli/validate/#arazzo-documents">validate reference</a>.
+          </p>
+        </div>
+      </section>
+
+      <section class="rd-section" id="standards">
+        <div class="rd-section-badge">Standards</div>
+        <h2 class="rd-section-title">Open Formats In, Open Formats Out</h2>
+        <p class="rd-section-desc">
+          RapiFlow reads a standard and writes standards. Nothing it takes or produces is a format of its own, so your
+          workflows are not tied to it and its results open in the tools you already use.
+        </p>
+        <div class="standards-grid">
+          <div class="standard-card">
+            <div class="standard-badge">In</div>
+            <h4>Arazzo 1.0 and 1.1</h4>
+            <p>The OpenAPI Initiative's workflow standard, validated against its published JSON Schemas, with OpenAPI 3.x and Swagger 2.0 sources.</p>
+          </div>
+          <div class="standard-card">
+            <div class="standard-badge">Out</div>
+            <h4>CTRF</h4>
+            <p><code>report.json</code> is a Common Test Report Format report: one test per workflow, its steps and retries inside. CTRF's reporters and dashboards read it as it is.</p>
+          </div>
+          <div class="standard-card">
+            <div class="standard-badge">Out</div>
+            <h4>JUnit XML</h4>
+            <p>The test format GitLab, Jenkins, Azure Pipelines and GitHub test reporters show: a suite per workflow, a case per step.</p>
+          </div>
+          <div class="standard-card">
+            <div class="standard-badge">Out</div>
+            <h4>HAR 1.2</h4>
+            <p>Every request and response as sent, retries included. Opens in browser developer tools and any HAR viewer, and <code>rapidoc mock</code> can serve it back.</p>
+          </div>
+          <div class="standard-card">
+            <div class="standard-badge">Out</div>
+            <h4>SARIF 2.1</h4>
+            <p>Validation problems for code scanning, shown on the pull request's changed lines.</p>
+          </div>
+          <div class="standard-card">
+            <div class="standard-badge">Out</div>
+            <h4>MCP</h4>
+            <p>Each workflow as a Model Context Protocol tool: its inputs the arguments, its outputs the result.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="rd-section" id="family">
+        <div class="rd-section-badge">Better Together</div>
+        <h2 class="rd-section-title">One Spec, Documented, Mocked and Tested</h2>
+        <p class="rd-section-desc">
+          RapiFlow is useful alone, and more so with the rest of the family. The reference, the mock and the workflow
+          tests read the same OpenAPI and Arazzo files and share one runtime, so they cannot disagree. They are web
+          components and one CLI, with no service to sign up for.
+        </p>
+        <div class="standards-grid">
+          <div class="standard-card">
+            <div class="standard-badge"><Icon name="book-open" size={14} /> RapiDoc</div>
+            <h4>The diagram and the reference, tied</h4>
+            <p>
+              <code>&lt;rapi-flow for="…"&gt;</code> uses the <code>&lt;rapi-doc&gt;</code>'s spec, selected server and
+              credentials. Click a step and the reference scrolls to its operation. A workflow across several APIs pairs
+              each with its own <code>&lt;rapi-doc-mini&gt;</code>.
+            </p>
+          </div>
+          <div class="standard-card">
+            <div class="standard-badge"><Icon name="hard-drives" size={14} /> RapiMock</div>
+            <h4>A mock that remembers</h4>
+            <p>
+              In the page, runs go to the in-browser mock. In CI, <code>--mock</code> starts a stateful <a href="/rapi-mock/">RapiMock</a> for the run, and a recorded HAR file replays a failure. The mock
+              validates each request, so a step that no longer fits the spec fails.
+            </p>
+          </div>
+          <div class="standard-card">
+            <div class="standard-badge"><Icon name="globe" size={14} /> RapiDoc Portal</div>
+            <h4>A page per workflow</h4>
+            <p>
+              The <a href="/portal/">portal</a> draws each workflow as static SVG at build time, serves it to agents at <code>/mcp</code> with the reader's own access, and <code>rapidoc flow run</code> with no arguments tests
+              every workflow in its config.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="rd-section" id="conformance">
+        <div class="rd-section-badge">Conformance</div>
+        <h2 class="rd-section-title">Measured Against the Arazzo Conformance Suite</h2>
+        <p class="rd-section-desc">
+          The <a href="https://github.com/api-evangelist/arazzo-conformance">Arazzo conformance suite</a> is an
+          independent set of valid and invalid Arazzo 1.0 and 1.1 documents, and of workflows to run against a mock
+          API. A validator passes a case when it calls the document valid or invalid as the specification says; a runner
+          passes when the run's outcome and the requests it sent are the expected ones.
+        </p>
+        <div class="rd-stats-bar conformance-stats">
+          <div class="rd-stat-card">
+            <span class="rd-stat-value">127 / 127</span>
+            <span class="rd-stat-label">Validation Cases</span>
+          </div>
+          <div class="rd-stat-card">
+            <span class="rd-stat-value">14 / 14</span>
+            <span class="rd-stat-label">Execution Cases</span>
+          </div>
+        </div>
+        <p class="conformance-note">
+          Our own run of the suite's cases on 2026-12-18 (suite commit <code>94be699</code>), with <code>rapidoc validate</code> and <code>rapidoc flow run</code> from the current development version. These
+          are not the suite's published results: RapiFlow is not yet one of the tools it lists. Nine validation cases
+          and two execution cases the suite marks as contested are not scored. How the run was made, and what the score does not cover, is in <a href="https://flow.rapidocui.com/docs/conformance/">Standards and Conformance</a>; RapiFlow next to other Arazzo tools is in <a href="https://flow.rapidocui.com/docs/compare/">the comparison</a>.
+        </p>
+      </section>
+
       <section class="rd-section">
         <div class="rd-section-badge">Integration</div>
         <h2 class="rd-section-title">Add It to Your Docs</h2>
         <p class="rd-section-desc">
           Load the flow bundle next to RapiDoc, point the element at your Arazzo spec and tie it to the reference. Its
-          attributes and events are in the <a href="https://flow.rapidocui.com/docs/reference/">API reference</a>, and its slots and CSS parts in
-          <a href="https://flow.rapidocui.com/docs/styling/">Slots &amp; Styling</a>.
+          attributes and events are in the <a href="https://flow.rapidocui.com/docs/reference/">API reference</a>, and its slots and CSS parts in <a href="https://flow.rapidocui.com/docs/styling/">Slots &amp; Styling</a>.
         </p>
         <div class="sub-topic">
           <CodeBlock code={pageSnippet} lang="html" filename="index.html" />
@@ -347,8 +601,7 @@ const mockServerHtmlSnippet = `<rapi-flow
           <h3>Against a mock server, or the real API</h3>
           <p>
             For a mock that validates requests, generates data and checks OAuth scopes, run <code>rapidoc mock</code> and send
-            the run there with <code>server-url</code> (or list it as a server in the OpenAPI spec and pick it in
-            <code>&lt;rapi-doc&gt;</code>). Against the real API, the browser makes the calls, so the API must allow
+            the run there with <code>server-url</code> (or list it as a server in the OpenAPI spec and pick it in <code>&lt;rapi-doc&gt;</code>). Against the real API, the browser makes the calls, so the API must allow
             cross-origin requests from your docs site.
           </p>
           <CodeBlock code={mockServerSnippet} lang="bash" filename="terminal" />
@@ -364,6 +617,9 @@ const mockServerHtmlSnippet = `<rapi-flow
             <a href="/examples/arazzo" class="rd-btn rd-btn-primary">
               <span>Open the rapi-flow Example</span>
               <Icon name="arrow-right" size={18} />
+            </a>
+            <a href="https://flow.rapidocui.com/docs/ci/" class="rd-btn rd-btn-secondary">
+              <span>Run It in CI</span>
             </a>
             <a href="https://flow.rapidocui.com/" class="rd-btn rd-btn-secondary">
               <span>RapiFlow Docs</span>
@@ -516,7 +772,7 @@ const mockServerHtmlSnippet = `<rapi-flow
     margin: 0;
   }
 
-  /* Three places */
+  /* Four places */
   .standards-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -554,6 +810,26 @@ const mockServerHtmlSnippet = `<rapi-flow
     line-height: 1.6;
     color: var(--rd-text-muted);
     margin: 0;
+  }
+
+  /* A screenshot, framed like the illustrations */
+  .rd-screenshot img {
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-md);
+  }
+  .feature-grid.sub-topic {
+    gap: 18px;
+  }
+  .conformance-stats {
+    margin: 0 0 20px;
+    max-width: 520px;
+  }
+  .conformance-note {
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--rd-text-muted);
+    margin: 0;
+    max-width: 820px;
   }
 
   /* Closing call to action */

@@ -93,11 +93,41 @@ export const rapidocComparison: Comparison = {
           cells: {
             rapidoc: {
               verdict: 'yes',
-              text: '<rapi-flow>',
-              note: 'A diagram next to the reference, run step by step',
+              text: 'RapiFlow',
+              note: 'A diagram next to the reference, run step by step in the page, and tested in CI',
               href: '/rapi-flow/',
             },
             redocly: { verdict: 'yes', text: 'Respect, in Redocly CLI', note: 'Runs and lints them' },
+            scalar: { verdict: 'no' },
+            swagger: { verdict: 'no' },
+          },
+        },
+        {
+          feature: 'Workflow tests in CI',
+          detail: 'Arazzo files run as API tests',
+          cells: {
+            rapidoc: {
+              verdict: 'yes',
+              text: 'rapidoc flow run',
+              note: 'Responses checked against the spec; CTRF, JUnit, HAR and HTML reports; a stateful mock built in',
+              href: 'https://flow.rapidocui.com/docs/ci/',
+            },
+            redocly: { verdict: 'yes', text: 'Respect', note: 'In Redocly CLI' },
+            scalar: { verdict: 'no' },
+            swagger: { verdict: 'no' },
+          },
+        },
+        {
+          feature: 'Arazzo validation',
+          detail: 'Mistakes found before a request is sent',
+          cells: {
+            rapidoc: {
+              verdict: 'yes',
+              text: 'rapidoc validate',
+              note: 'Arazzo 1.0 and 1.1: schema, expressions, operations, with line and column',
+              href: 'https://flow.rapidocui.com/docs/validating/',
+            },
+            redocly: { verdict: 'yes', text: 'Redocly CLI lint' },
             scalar: { verdict: 'no' },
             swagger: { verdict: 'no' },
           },
@@ -159,7 +189,7 @@ export const rapidocComparison: Comparison = {
             rapidoc: {
               verdict: 'yes',
               text: 'rapidoc CLI',
-              note: 'validate, lint, bundle, mock, and migrate from Redocly or Zudoku',
+              note: 'validate, lint, bundle, mock, workflow tests, and migrate from Redocly or Zudoku',
               href: '/docs/cli/',
             },
             redocly: { verdict: 'yes', text: 'Redocly CLI', note: 'lint, bundle, Respect' },
