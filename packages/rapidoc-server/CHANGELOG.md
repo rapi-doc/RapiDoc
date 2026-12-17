@@ -1,5 +1,18 @@
 # @rapidoc/server
 
+## 1.1.0
+
+### Patch Changes
+
+- Updated dependencies [6ced30f]
+- Updated dependencies [a091af7]
+- Updated dependencies [f528a0c]
+- Updated dependencies [2fc8783]
+- Updated dependencies [b52cec3]
+- Updated dependencies [9c6619c]
+- Updated dependencies [6f8833f]
+  - @rapidoc/mcp@1.1.0
+
 ## 1.0.0
 
 ### Major Changes
