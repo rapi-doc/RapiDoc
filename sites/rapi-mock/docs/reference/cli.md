@@ -29,8 +29,19 @@ Relative `$ref`s in it are read from the same server. A `$ref` to another server
 | `--mock-config <file>` | | With `--stateful`: your [corrections](/docs/correcting/config-file/). Default: `mock.config.yaml` beside the spec or in the folder. |
 | `--delay <ms>` | | Wait this long before every API response. Default `0`. |
 | `--stream-interval <ms>` | | Gap between the items of a streamed response. Default `300`. |
+| `--har <file>` | | Answer requests with the responses recorded in a HAR file, before any spec. See [Playing back a HAR file](#playing-back-a-har-file). |
 | `--issuer <url>` | `RAPIDOC_MOCK_ISSUER` | OpenID Connect issuer whose access tokens are accepted. |
 | `--audience <id>` | `RAPIDOC_MOCK_AUDIENCE` | The `aud` tokens must have. |
+
+## Playing back a HAR file
+
+`--har` serves the responses a HAR file recorded: each request gets the recorded response with the same method and path (and query, when one was recorded with it), in the order recorded, then the last one again. A request the file doesn't have gets 404, or goes to the specs given beside it.
+
+```bash
+npx rapidoc mock --har flow-results/run.har
+```
+
+The `run.har` of [`rapidoc flow run`](https://flow.rapidocui.com/docs/ci/#replaying-a-run) names each request's source description, so each source is served under `/<source>` and the mock prints the `flow run` line that replays the run. A HAR file saved from a browser's developer tools is served at its requests' own paths. Responses that were never received (a timeout) aren't played back.
 
 ## Related commands
 

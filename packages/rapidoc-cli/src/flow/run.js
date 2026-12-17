@@ -19,7 +19,7 @@ import { readTls, tlsFetch } from "./tls.js";
  * the runtime as they are, so they run as in <rapi-flow>; what authenticate returns is masked. The
  * response checks (checks.js) run through the runtime's checkResponse hook, request filling
  * (fill.js) changes the compiled manifest before the run, and coverage (coverage.js) is counted from
- * the steps afterwards. Steps of a workflow that a step calls are recorded under the calling
+ * the steps afterwards. With --mock, @rapidoc/mock (mock.js) serves the sources without --server. Steps of a workflow that a step calls are recorded under the calling
  * workflow, named `callingStep › step`.
  *
  * Results: a workflow "passed", "failed" (a step's criterion, or the HTTP status of a step without
@@ -142,8 +142,11 @@ export async function loadHooks(file) {
   return hooks;
 }
 
-/** Builds each loadable file's manifest and runtime; a file that fails gets `error`. */
-async function prepare(targets, options, env) {
+/**
+ * Builds each loadable file's manifest and runtime; a file that fails gets `error`.
+ * @param {{ urlOf: (location: string) => string | undefined } | null} flowMock with --mock
+ */
+async function prepare(targets, options, env, flowMock) {
   const mcp = await import("@rapidoc/mcp");
   const prepared = [];
   for (const target of targets) {
@@ -174,8 +177,16 @@ async function prepare(targets, options, env) {
       continue;
     }
     const baseUrls = {};
-    for (const name of Object.keys(manifest.sources || {}))
+    const mocked = new Set();
+    const locationOf = new Map(target.sources.map((s) => [s.name, s.location]));
+    for (const name of Object.keys(manifest.sources || {})) {
+      const mockUrl = !options.servers[name] && flowMock?.urlOf(locationOf.get(name));
       if (options.servers[name]) baseUrls[name] = options.servers[name];
+      else if (mockUrl) {
+        baseUrls[name] = mockUrl;
+        mocked.add(name);
+      }
+    }
     const missing = mcp.sourcesWithoutBaseUrl(manifest, baseUrls);
     if (missing.length) {
       prepared.push({
@@ -189,7 +200,7 @@ async function prepare(targets, options, env) {
       fillRequests(manifest, target.sources);
     }
     const credentials = mcp.credentialsFromEnv(manifest, credentialEnv(env));
-    prepared.push({ target, manifest, problems, baseUrls, credentials });
+    prepared.push({ target, manifest, problems, baseUrls, credentials, mocked });
   }
   return prepared;
 }
@@ -231,13 +242,43 @@ function credentialWarnings(prepared, env, mcp) {
 export async function runFlows(targets, options, reporter = {}, env = process.env) {
   checkSelection(targets, options);
   const mcp = await import("@rapidoc/mcp");
-  const { createMcpRuntime } = mcp;
   const pkg = (await import("../../package.json", { with: { type: "json" } })).default;
   const userHooks = await loadHooks(options.hooks);
   const tls = readTls(options.tls);
   const { createResponseChecker } = await import("./checks.js");
   const started = Date.now();
-  const prepared = await prepare(targets, options, env);
+  let flowMock = null;
+  if (options.mock) {
+    const { startFlowMock } = await import("./mock.js");
+    try {
+      flowMock = await startFlowMock(
+        targets.filter((t) => !t.error),
+        options.servers,
+        reporter,
+      );
+    } catch (err) {
+      throw couldNotRun(`--mock: ${err.message}`);
+    }
+  }
+  try {
+    return await runPrepared(targets, options, reporter, env, {
+      mcp,
+      pkg,
+      userHooks,
+      tls,
+      createResponseChecker,
+      started,
+      flowMock,
+    });
+  } finally {
+    await flowMock?.close();
+  }
+}
+
+async function runPrepared(targets, options, reporter, env, context) {
+  const { mcp, pkg, userHooks, tls, createResponseChecker, started, flowMock } = context;
+  const { createMcpRuntime } = mcp;
+  const prepared = await prepare(targets, options, env, flowMock);
 
   for (const text of credentialWarnings(prepared, env, mcp)) reporter.warning?.(text);
 
@@ -293,6 +334,8 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
       });
       // The workflows of this file that finished, for $workflows.<id> expressions
       const workflowsCtx = {};
+      // A mocked step's x-mock-server-status-code, asked of the mock with Prefer: code=
+      const mockHeaders = p.mocked.size ? await mockStatusHeaders(p) : {};
       for (const workflow of selectWorkflows(p.target.arazzo, options)) {
         const entry = await runOne({
           workflow,
@@ -305,7 +348,7 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
           signal: run.signal,
           reporter,
           recorder,
-          hooks: { ...hooks, checkResponse, authCache, workflows: workflowsCtx },
+          hooks: { ...hooks, checkResponse, authCache, workflows: workflowsCtx, ...mockHeaders },
         });
         results.set(workflow.workflowId, entry.result);
         file.workflows.push(entry);
@@ -332,6 +375,7 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
     result: totals.errors ? "error" : totals.failed ? "failed" : "passed",
     totals,
     servers: masker.deep(servers),
+    ...(flowMock?.mocked.length && { mocked: flowMock.mocked }),
     files,
   };
   if (options.coverage) {
@@ -341,7 +385,27 @@ export async function runFlows(targets, options, reporter = {}, env = process.en
       all,
     );
   }
-  return { report, har: recorder.toHar(pkg.version) };
+  return { report, har: recorder.toHar(pkg.version, report.servers) };
+}
+
+/** The requestHeaders hook that sends a mocked step's x-mock-server-status-code as Prefer: code=. */
+async function mockStatusHeaders(prepared) {
+  const { mockStatusCode } = await import("./mock.js");
+  const steps = new Map();
+  for (const workflow of prepared.target.arazzo.workflows || []) {
+    for (const step of workflow?.steps || []) {
+      if (step?.["x-mock-server-status-code"] !== undefined)
+        steps.set(`${workflow.workflowId}#${step.stepId}`, step["x-mock-server-status-code"]);
+    }
+  }
+  if (!steps.size) return {};
+  return {
+    requestHeaders: ({ workflowId, stepId, attempt, operation }) => {
+      if (!prepared.mocked.has(operation?.source)) return undefined;
+      const code = mockStatusCode(steps.get(`${workflowId}#${stepId}`), attempt);
+      return code ? { Prefer: `code=${code}` } : undefined;
+    },
+  };
 }
 
 async function runOne({
@@ -362,7 +426,13 @@ async function runOne({
   const id = workflow.workflowId;
   const compiled = manifest.workflows?.[id];
   const schema = compiled?.inputs || {};
-  const inputs = coerceInputs(schema, options.inputs);
+  // A replay (--from-report) starts from the inputs the report recorded
+  const recorded =
+    options.recordedInputs?.get(`${file.file}#${id}`) ?? options.recordedInputs?.get(id);
+  const inputs = coerceInputs(
+    schema,
+    recorded ? options.withRecorded(options.inputs, recorded) : options.inputs,
+  );
   masker.addSecretInputs(schema, inputs);
   const entry = {
     workflowId: id,
@@ -458,6 +528,7 @@ async function runOne({
           attempt: e.attempt,
           result: passed ? "passed" : "failed",
           checks,
+          source: op?.source,
         });
       }
       const line = prepared.target.lines?.[e.workflowId]?.steps?.[e.stepId];

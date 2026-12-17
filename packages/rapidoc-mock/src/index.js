@@ -10,6 +10,7 @@ import { serve } from "@hono/node-server";
 import { createAuth, createVerifier, problem, unknownSchemes } from "./auth.js";
 import { badPath, control, CONTROL_PREFIX, segmentsOf } from "./control.js";
 import { ImportError, isLocalCaller } from "./local.js";
+import { createHarPlayback } from "./har.js";
 import { createRuntime } from "./runtime.js";
 import { serveUi } from "./ui.js";
 import { createRouter } from "./engine/router.js";
@@ -66,11 +67,16 @@ export const DEFAULT_PORT = 4010;
  * @param {number} [options.streamInterval] - Gap in ms between the items of a streamed response (OpenAPI 3.2
  *   `itemSchema`: Server-Sent Events, JSON Lines); default 300
  * @param {string | string[]} [options.origin] - Origins allowed by CORS (default `*`; tokens travel in headers, not cookies)
+ * @param {object} [options.har] - A HAR file, parsed: its recorded responses answer the requests they were
+ *   recorded for (method, path, then order), before any API. Entries of a `rapidoc flow run` HAR are served
+ *   under `/<source>`; others at their own paths. `apis` may then be empty. See ./har.js
  * @param {(line: string) => void} [options.log] - Request log; default console.log with a [rapidoc mock] prefix
  * @param {(line: string) => void} [options.warn] - Problems that don't stop the server; default console.warn
- * @returns {Promise<{app: Hono, apis: MockApi[], skipped: {id: string, error: string}[]}>} `app`: a Hono app
+ * @returns {Promise<{app: Hono, apis: MockApi[], skipped: {id: string, error: string}[],
+ *   har?: {entries: number, sources: string[], notes: string[]}}>} `app`: a Hono app
  *   (`app.fetch(request)` answers a request, with no port open); `apis`: what is served; `skipped`: the
- *   APIs whose spec could not be loaded, and why
+ *   APIs whose spec could not be loaded, and why; `har`, with `options.har`: the responses it can play
+ *   back, the sources served under `/<source>`, and what can't be played back as recorded
  */
 export async function createMockApp({
   apis,
@@ -82,9 +88,12 @@ export async function createMockApp({
   lint,
   streamInterval = DEFAULT_STREAM_INTERVAL,
   origin = "*",
+  har,
   log = (line) => console.log(`[rapidoc mock] ${line}`),
   warn = (line) => console.warn(`[rapidoc mock] ⚠️  ${line}`),
 }) {
+  // Throws for a file that isn't a HAR, before anything else is loaded
+  const playback = har ? createHarPlayback(har) : null;
   const verifier = issuer ? await createVerifier({ issuer, audience }) : null;
   // What the control API may change while the mock runs (see control.js); nothing here is saved
   const settings = {
@@ -285,6 +294,18 @@ export async function createMockApp({
   };
   app.all(`/${CONTROL_PREFIX}`, controlHandler);
   app.all(`/${CONTROL_PREFIX}/*`, controlHandler);
+  // a recorded response, when the request was recorded: it wins over the APIs, as the run being replayed saw it
+  if (playback) {
+    app.use("*", async (c, next) => {
+      const url = new URL(c.req.url);
+      const played = playback.handle(c.req.method, url);
+      if (!played) return next();
+      log(
+        `${c.req.method} ${url.pathname}${url.search} → ${played.response.status} (recorded, entry ${played.index})`,
+      );
+      return played.response;
+    });
+  }
   // the API a request is for: the first whose id its path starts with (versions, `/<id>/<version>`, are listed
   // first); looked up on each request, so an API imported while the mock runs is served at once
   app.use("*", async (c, next) => {
@@ -300,7 +321,9 @@ export async function createMockApp({
       problem(
         404,
         "Not Found",
-        `No API at ${new URL(c.req.url).pathname}. APIs: ${loaded.map((api) => `/${api.id}`).join(", ") || "none"}.`,
+        playback && !loaded.length
+          ? `Nothing was recorded for ${c.req.method} ${new URL(c.req.url).pathname}.${playback.sources.length ? ` Recorded sources: ${playback.sources.map((one) => `/${one}`).join(", ")}.` : ""}`
+          : `No API at ${new URL(c.req.url).pathname}. APIs: ${loaded.map((api) => `/${api.id}`).join(", ") || "none"}.`,
       ),
     ),
   );
@@ -314,6 +337,9 @@ export async function createMockApp({
       ...(state ? { stateful: statefulSummary(state) } : {}),
     })),
     skipped,
+    ...(playback && {
+      har: { entries: playback.entries, sources: playback.sources, notes: playback.notes },
+    }),
   };
 }
 
@@ -538,12 +564,12 @@ const canListen = (port, host) =>
  * @param {number} [options.port] - Default 4010 (0 picks a free port)
  * @param {string} [options.host] - Default localhost: this machine only. `0.0.0.0` listens on every network
  *   interface (a container, a shared test server); the mock checks no token then unless `issuer` is set
- * @returns {Promise<{url: string, port: number, apis: MockApi[], skipped: {id: string, error: string}[], close: () => Promise<void>}>}
- *   `url`: where the mock listens (`http://localhost:<port>`); `apis` and `skipped` as createMockApp() returns
- *   them; `close()` stops it
+ * @returns {Promise<{url: string, port: number, apis: MockApi[], skipped: {id: string, error: string}[], har?: object, close: () => Promise<void>}>}
+ *   `url`: where the mock listens (`http://localhost:<port>`); `apis`, `skipped` and `har` as createMockApp()
+ *   returns them; `close()` stops it
  */
 export async function startMockServer({ port = DEFAULT_PORT, host = "localhost", ...options }) {
-  const { app, apis, skipped } = await createMockApp(options);
+  const { app, apis, skipped, har } = await createMockApp(options);
   // "localhost" as a name to listen on is one address family, whichever the system lists first (IPv6 on
   // macOS), and a client that asks for 127.0.0.1 then finds nothing. The IPv4 loopback address is what
   // every client reaches, by either name.
@@ -565,6 +591,7 @@ export async function startMockServer({ port = DEFAULT_PORT, host = "localhost",
         port: info.port,
         apis,
         skipped,
+        ...(har && { har }),
         close: () => new Promise((done) => server.close(() => done())),
       });
     });

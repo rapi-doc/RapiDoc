@@ -134,6 +134,7 @@ export function toCtrf(run, { harPath } = {}) {
         result: run.result,
         totals: run.totals,
         servers: run.servers,
+        ...(run.mocked && { mocked: run.mocked }),
         ...(run.coverage && { coverage: run.coverage }),
       }),
     },

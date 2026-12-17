@@ -230,6 +230,8 @@ export function readRunOptions(values, env = process.env) {
     allowAdditionalProperties: flag(values, "allow-additional-properties", env),
     fillRequests: flag(values, "fill-requests", env),
     coverage: flag(values, "coverage", env),
+    mock: flag(values, "mock", env),
+    fromReport: fromEnv(values, "from-report", env),
     tls: {
       clientCert: fromEnv(values, "client-cert", env),
       clientKey: fromEnv(values, "client-key", env),

@@ -1,8 +1,10 @@
 /*
  * The HAR file of `flow run` (HAR 1.2): one entry per request, retries included, in the order sent,
  * and one page per workflow run (id `file#workflowId`) that its entries point at. Custom fields start
- * with an underscore, as HAR allows: each entry carries _workflowId, _stepId, _attempt, _result and
- * _checks, so a HAR viewer shows plain traffic and RapiDoc can rebuild the run.
+ * with an underscore, as HAR allows: each entry carries _workflowId, _stepId, _attempt, _result,
+ * _checks and _source (the step's source description), and the log carries _servers (each source's base
+ * URL), so a HAR viewer shows plain traffic and `rapidoc mock --har` can serve each source's recorded
+ * responses under /<source> for a replay.
  *
  * Requests are recorded where they are sent (a wrapped fetch), after the beforeRequest hook, so the
  * file holds what went over the wire. Every entry is masked like the other outputs.
@@ -96,7 +98,7 @@ export function createHarRecorder({ masker }) {
      * Adds an exchange as an entry; returns its index.
      * @param {object} exchange one of take()'s
      * @param {{ pageref: string, workflowId: string, stepId: string, attempt: number,
-     *   result: string, checks: object[] }} meta
+     *   result: string, checks: object[], source?: string }} meta
      */
     add(exchange, meta) {
       const request = masker.request({
@@ -176,18 +178,24 @@ export function createHarRecorder({ masker }) {
         _attempt: meta.attempt,
         _result: meta.result,
         _checks: meta.checks,
+        ...(meta.source && { _source: meta.source }),
       });
       return entries.length - 1;
     },
 
-    /** The HAR document. */
-    toHar(version) {
+    /**
+     * The HAR document.
+     * @param {string} version
+     * @param {Record<string, string>} [servers] each source's base URL, masked
+     */
+    toHar(version, servers = {}) {
       return {
         log: {
           version: "1.2",
           creator: { name: "@rapidoc/cli", version },
           pages,
           entries,
+          _servers: servers,
         },
       };
     },

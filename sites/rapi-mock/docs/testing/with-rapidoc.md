@@ -18,7 +18,9 @@ With OAuth, sign in through **Authorize** in `<rapi-doc>` as usual: the mock che
 
 ## Arazzo workflows
 
-A workflow that creates something in one step and reads it in the next needs a mock that remembers. Run the mock with `--stateful`, and set `server-url` on [`<rapi-flow>`](https://rapidocui.com/docs/rapi-flow/running/) to the mock's address.
+A workflow that creates something in one step and reads it in the next needs a mock that remembers. Run the mock with `--stateful`, and set `server-url` on [`<rapi-flow>`](https://flow.rapidocui.com/docs/running/) to the mock's address.
+
+In CI, `rapidoc flow run --mock` starts the mock itself, stateful, for every source without a server, and runs the workflows as tests against it. `rapidoc mock --har run.har` plays back the responses a run recorded, to reproduce a failed run offline. Both are in [Running in CI](https://flow.rapidocui.com/docs/ci/#against-the-mock-with-no-server).
 
 ## An MCP server
 

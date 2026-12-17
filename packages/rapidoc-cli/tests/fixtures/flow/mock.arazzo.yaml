@@ -1,0 +1,51 @@
+arazzo: 1.0.1
+info:
+  title: Mock and replay
+  version: 1.0.0
+sourceDescriptions:
+  - name: parity
+    url: ./parity-api.yaml
+    type: openapi
+workflows:
+  - workflowId: listItems
+    inputs:
+      type: object
+      properties:
+        limit:
+          type: integer
+          default: 2
+    steps:
+      - stepId: list
+        operationId: listItems
+        parameters:
+          - name: limit
+            in: query
+            value: $inputs.limit
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          first: $response.body#/0/name
+    outputs:
+      first: $steps.list.outputs.first
+  - workflowId: retried
+    steps:
+      - stepId: list
+        operationId: listItems
+        x-mock-server-status-code: [503, 200]
+        parameters:
+          - name: limit
+            in: query
+            value: 2
+        successCriteria:
+          - condition: $statusCode == 200
+        onFailure:
+          - name: again
+            type: retry
+            retryAfter: 0
+            retryLimit: 2
+  - workflowId: teapot
+    steps:
+      - stepId: brew
+        operationId: teapot
+        successCriteria:
+          - condition: $statusCode == 418

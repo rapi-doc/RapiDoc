@@ -689,6 +689,192 @@ test("rapidoc flow run: Respect parity", async (t) => {
   });
 });
 
+const MOCK_ARAZZO = path.join(FIXTURES, "mock.arazzo.yaml");
+
+/** Each workflow's result, and each step's result and HTTP status per attempt: what a replay must repeat. */
+const outcome = (report) =>
+  report.results.tests.map((test) => ({
+    workflow: test.name,
+    status: test.status,
+    steps: test.steps.map((step) => ({
+      step: step.name,
+      status: step.status,
+      attempts: flowExtra(step).attempts.map((a) => a.status),
+    })),
+  }));
+
+test("rapidoc flow run: mock and replay", async (t) => {
+  const dir = tempDir(t);
+  const out = path.join(dir, "out");
+
+  await t.test(
+    "--mock serves every source without --server, and sends x-mock-server-status-code",
+    async () => {
+      const result = await run([
+        "flow",
+        "run",
+        MOCK_ARAZZO,
+        "--mock",
+        "--input",
+        "limit=3",
+        "--output-dir",
+        out,
+      ]);
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      const report = readCtrf(path.join(out, "report.json"));
+      const extra = flowExtra(report.results);
+      assert.deepEqual(extra.mocked, ["parity"]);
+      assert.match(extra.servers.parity, /^http:\/\/localhost:\d+\/parity$/);
+      const [list, retried, teapot] = outcome(report);
+      assert.equal(list.status, "passed");
+      const listAttempt = flowExtra(report.results.tests[0].steps[0]).attempts[0];
+      assert.match(listAttempt.request.url, /limit=3$/);
+      // the step's x-mock-server-status-code, one code per attempt: 503, then 200 after the retry
+      assert.deepEqual(retried, {
+        workflow: "retried",
+        status: "passed",
+        steps: [{ step: "list", status: "passed", attempts: [503, 200] }],
+      });
+      assert.equal(
+        flowExtra(report.results.tests[1].steps[0]).attempts[0].request.headers.Prefer,
+        "code=503",
+      );
+      // the mock answers what the spec documents: a 418 it can't give fails as against a real server
+      assert.equal(teapot.status, "failed");
+    },
+  );
+
+  await t.test("the HAR names each request's source and each source's server", () => {
+    const har = JSON.parse(fs.readFileSync(path.join(out, "run.har"), "utf8"));
+    assert.match(har.log._servers.parity, /^http:\/\/localhost:\d+\/parity$/);
+    assert.ok(har.log.entries.length >= 4);
+    assert.ok(har.log.entries.every((entry) => entry._source === "parity"));
+  });
+
+  await t.test(
+    "rapidoc mock --har plays a run back: the replay gives the same report",
+    async (t) => {
+      const { startMockServer } = await import("@rapidoc/mock");
+      const mock = await startMockServer({
+        apis: [],
+        port: 0,
+        har: JSON.parse(fs.readFileSync(path.join(out, "run.har"), "utf8")),
+        log: () => {},
+      });
+      t.after(() => mock.close());
+      assert.deepEqual(mock.har.sources, ["parity"]);
+      const replay = path.join(dir, "replay");
+      const result = await run([
+        "flow",
+        "run",
+        MOCK_ARAZZO,
+        "--input",
+        "limit=3",
+        "--server",
+        `parity=${mock.url}/parity`,
+        "--output-dir",
+        replay,
+      ]);
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      const original = readCtrf(path.join(out, "report.json"));
+      const again = readCtrf(path.join(replay, "report.json"));
+      assert.deepEqual(outcome(again), outcome(original));
+      assert.deepEqual(
+        flowExtra(again.results.tests[0]).outputs,
+        flowExtra(original.results.tests[0]).outputs,
+      );
+    },
+  );
+
+  await t.test("rapidoc mock --har prints the flow run line that replays it", async () => {
+    const child = spawn(
+      "node",
+      [CLI_PATH, "mock", "--har", path.join(out, "run.har"), "--port", "0"],
+      {
+        env: { ...process.env, NO_COLOR: "1" },
+      },
+    );
+    let stdout = "";
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`no replay line: ${stdout}`)), 15000);
+      child.stdout.on("data", (chunk) => {
+        stdout += chunk;
+        if (/Replay:/.test(stdout)) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
+    child.kill();
+    assert.match(stdout, /Recorded: \d+ response\(s\)/);
+    assert.match(stdout, /rapidoc flow run --server parity=http:\/\/localhost:\d+\/parity/);
+  });
+
+  await t.test(
+    "--from-report runs the report's workflows again, with the inputs it recorded",
+    async () => {
+      const again = path.join(dir, "again.json");
+      const result = await run([
+        "flow",
+        "run",
+        "--from-report",
+        path.join(out, "report.json"),
+        "--mock",
+        "--json-output",
+        again,
+      ]);
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      const report = readCtrf(again);
+      assert.deepEqual(
+        report.results.tests.map((test) => test.name),
+        ["listItems", "retried", "teapot"],
+      );
+      assert.deepEqual(report.results.tests[0].parameters, { limit: 3 });
+      assert.match(flowExtra(report.results.tests[0].steps[0]).attempts[0].request.url, /limit=3$/);
+
+      // --input wins over the recorded inputs; --workflow picks among the report's workflows
+      const one = path.join(dir, "one.json");
+      const picked = await run([
+        "flow",
+        "run",
+        "--from-report",
+        path.join(out, "report.json"),
+        "--mock",
+        "-w",
+        "listItems",
+        "--input",
+        "limit=4",
+        "--json-output",
+        one,
+      ]);
+      assert.equal(picked.status, 0, picked.stdout + picked.stderr);
+      const only = readCtrf(one);
+      assert.deepEqual(
+        only.results.tests.map((test) => test.name),
+        ["listItems"],
+      );
+      assert.match(flowExtra(only.results.tests[0].steps[0]).attempts[0].request.url, /limit=4$/);
+    },
+  );
+
+  await t.test("wrong uses say what to do", async () => {
+    const both = await run(["flow", "run", MOCK_ARAZZO, "--from-report", "report.json"]);
+    assert.equal(both.status, 2);
+    assert.match(both.stderr, /Give Arazzo files or --from-report, not both/);
+    const missing = await run(["flow", "run", "--from-report", path.join(dir, "nope.json")]);
+    assert.equal(missing.status, 3);
+    assert.match(missing.stderr, /--from-report .*nope\.json: file not found/);
+    fs.writeFileSync(path.join(dir, "other.json"), JSON.stringify({ results: {} }));
+    const other = await run(["flow", "run", "--from-report", path.join(dir, "other.json")]);
+    assert.equal(other.status, 3);
+    assert.match(other.stderr, /not a report of rapidoc flow run/);
+    fs.writeFileSync(path.join(dir, "bad.har"), "{}");
+    const har = await run(["mock", "--har", path.join(dir, "bad.har")]);
+    assert.equal(har.status, 1);
+    assert.match(har.stderr, /not a HAR file/);
+  });
+});
+
 test("flow run: mTLS with --client-cert, --client-key and --ca-cert", async (t) => {
   const dir = tempDir(t);
   const openssl = (...args) => execFileSync("openssl", args, { cwd: dir, stdio: "pipe" });
