@@ -21,6 +21,11 @@ import "~/components/schema-tree";
 import "~/components/tag-input";
 import { schemaTabButtons } from "~/templates/schema-tabs-template";
 
+/** Whether the request fields take input: Try is on and happens inline, not in the Try dialog */
+export function tryInputsOn(ctx) {
+  return ctx.allowTry === "true" && ctx.tryStyle !== "dialog";
+}
+
 /**
  * A label followed by a wrapping list of values (Allowed values, Examples).
  * Wrapped lines hang under the first value; CSS draws the separators.
@@ -87,7 +92,7 @@ export function renderExample(example, paramType, paramName) {
       type="button"
       part="anchor anchor-param-example"
       class="value-link"
-      ?disabled="${this.allowTry !== "true"}"
+      ?disabled="${!tryInputsOn(this)}"
       data-example-type="${paramType === "array" ? paramType : "string"}"
       data-example="${
         example.value && Array.isArray(example.value)
@@ -269,7 +274,7 @@ export function inputParametersTemplate(paramType) {
           </div>
         </div>
         ${
-          this.allowTry === "true"
+          tryInputsOn(this)
             ? html` <div class="param-input" part="param-input">
                 ${
                   paramSchema.type === "array" ||
@@ -437,7 +442,7 @@ export function inputParametersTemplate(paramType) {
                           type="button"
                           part="anchor anchor-param-constraint"
                           class="value-link"
-                          ?disabled="${this.allowTry !== "true"}"
+                          ?disabled="${!tryInputsOn(this)}"
                           data-type="${paramSchema.type === "array" ? paramSchema.type : "string"}"
                           data-enum="${v.trim()}"
                           @click="${(e) => {

@@ -30,6 +30,7 @@ import {
   constraintListTemplate,
   examplesBesideConstraints,
   renderExample,
+  tryInputsOn,
 } from "~/templates/request-params-template";
 import { multipartPartContentType } from "~/utils/request-utils";
 import { schemaTabButtons } from "~/templates/schema-tabs-template";
@@ -221,7 +222,7 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
             </div>
           </div>
           ${
-            fieldType !== "object" && this.allowTry !== "true"
+            fieldType !== "object" && !tryInputsOn(this)
               ? ""
               : html`<div class="param-input" part="param-input">
                   ${
@@ -296,7 +297,7 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                               )
                             : html`
                                 ${
-                                  this.allowTry === "true"
+                                  tryInputsOn(this)
                                     ? html`<input
                                         .value="${this.fillRequestFieldsWithExample === "true" ? example.exampleVal : ""}"
                                         spellcheck="false"
@@ -331,7 +332,7 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                             type="button"
                             part="anchor anchor-param-constraint"
                             class="value-link"
-                            ?disabled="${this.allowTry !== "true"}"
+                            ?disabled="${!tryInputsOn(this)}"
                             data-type="${paramSchema.type === "array" ? paramSchema.type : "string"}"
                             data-enum="${v.trim()}"
                             @click="${(e) => {
@@ -544,6 +545,7 @@ ${v.exampleFormat === "text" ? v.exampleValue : JSON.stringify(v.exampleValue, n
                       data-example="${v.exampleFormat === "text" ? v.exampleValue : JSON.stringify(v.exampleValue, null, 2)}"
                       data-example-format="${v.exampleFormat}"
                       style="width:100%; resize:vertical;"
+                      ?readonly="${this.tryStyle === "dialog"}"
                       .value="${
                         this.fillRequestFieldsWithExample === "true"
                           ? v.exampleFormat === "text"

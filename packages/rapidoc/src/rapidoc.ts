@@ -726,6 +726,20 @@ export default class RapiDoc extends LitElement {
   showCurlBeforeTry: "true" | "false" = "false";
 
   /**
+   * Where requests are tried. <span class="mono yellow">inline</span> keeps the Try console in each
+   * operation. <span class="mono yellow">dialog</span> shows the operation's request as documentation
+   * and opens a request dialog from its TRY button: the parameters and body in one scrolling form,
+   * headers and query parameters the spec doesn't list, a long enum as a filterable list, and the
+   * response beside the request. The dialog keeps what was typed for each operation while the page
+   * is open, and the operation shows the last response it got.
+   * @summary Try inline, or in a request dialog
+   * @group Try & Servers
+   * @example /examples/try-dialog
+   */
+  @property({ type: String, attribute: "try-style" })
+  tryStyle: "inline" | "dialog" = "inline";
+
+  /**
    * Pre-populates interactive request parameter inputs and request body fields using example values
    * defined in the OpenAPI spec.
    * @summary Pre-populate "Try" console parameters with sample values
@@ -929,6 +943,8 @@ export default class RapiDoc extends LitElement {
   // Internal state, reactive so a change re-renders
   @state() loading = false;
   @state() focusedElementId = "";
+  // try-style="dialog": the scheme the Authorize modal over the Try dialog sets up, while it is open
+  @state() tryAuthSchemeId = "";
   @state() advancedSearchMatches: any;
   @state() searchVal = "";
   // Why the local file chosen last could not be opened, shown next to the button
@@ -1337,12 +1353,17 @@ export default class RapiDoc extends LitElement {
       fillRequestFieldsWithExample: this.fillRequestFieldsWithExample,
       allowTry: this.allowTry,
       showCurlBeforeTry: this.showCurlBeforeTry,
+      tryStyle: this.tryStyle,
       fetchCredentials: this.fetchCredentials,
       mockServer: this.mockServer,
     };
   }
 
   updated(changedProperties) {
+    // try-style="dialog": a key set or removed (here, in the Authorize modal or by an OAuth reply)
+    // updates the open Try dialog's auth list and headers
+    const tryDialogEl: any = this.shadowRoot?.querySelector("api-try-dialog");
+    if (tryDialogEl?.shadowRoot?.querySelector("dialog")?.open) tryDialogEl.requestUpdate();
     super.updated?.(changedProperties);
     scheduleHighlight(this.shadowRoot);
 
@@ -1617,6 +1638,62 @@ export default class RapiDoc extends LitElement {
   }
   onAdvancedSearchClose() {
     this.shadowRoot.getElementById("advanced-search-dialog").close();
+  }
+
+  // try-style="dialog": what each operation's dialog was left with (its draft) and its last response,
+  // by "METHOD path", while the page is open
+  tryDialogState = new Map<string, any>();
+
+  /** "Set up" of a scheme in the Try dialog: opens the Authorize modal over it, for that scheme */
+  async onTryDialogSetupAuth(e) {
+    this.tryAuthSchemeId = e.detail?.securitySchemeId || "";
+    await this.updateComplete;
+    (this.shadowRoot.getElementById("try-auth-dialog") as HTMLDialogElement)?.showModal();
+  }
+
+  /** The Authorize modal closed: the Try dialog shows what is now configured */
+  onTryAuthClose() {
+    this.tryAuthSchemeId = "";
+    (this.shadowRoot.querySelector("api-try-dialog") as any)?.requestUpdate();
+  }
+
+  /** TRY of an operation in try-style="dialog" (api-request's try-dialog-open): opens the Try dialog */
+  onTryDialogOpen(e) {
+    const d = e.detail || {};
+    const key = `${String(d.method).toUpperCase()} ${d.path}`;
+    const operation = (this.resolvedSpec?.tags || [])
+      .flatMap((t) => t.paths || [])
+      .find(
+        (p) =>
+          p.method === d.method && p.path === d.path && Boolean(p.isWebhook) === Boolean(d.webhook),
+      );
+    const serverOptions =
+      d.servers?.length > 0
+        ? d.servers.map((s) => s.url)
+        : this.allowServerSelection === "true"
+          ? (this.resolvedSpec?.servers || []).map((s) => s.computedUrl).filter(Boolean)
+          : [];
+    const dialogEl: any = this.shadowRoot.querySelector("api-try-dialog");
+    dialogEl?.openFor({
+      ...d,
+      key,
+      responses: operation?.responses || {},
+      summary: operation?.summary || "",
+      securitySchemes: this.resolvedSpec?.securitySchemes || [],
+      serverOptions,
+      draft: this.tryDialogState.get(key)?.draft,
+    });
+  }
+
+  /** The Try dialog closed: keeps its draft, and shows its last response on the operation */
+  onTryDialogClose(e) {
+    const { key, method, path, draft, result } = e.detail || {};
+    const previous = this.tryDialogState.get(key);
+    const lastResult = result || previous?.result || null;
+    this.tryDialogState.set(key, { draft, result: lastResult });
+    this.shadowRoot.querySelectorAll("api-request").forEach((el: any) => {
+      if (el.method === method && el.path === path) el.lastTryResult = lastResult;
+    });
   }
 
   /**

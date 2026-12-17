@@ -25,7 +25,17 @@ Default exports are section templates; named exports are helpers used by other t
 - Used by hosts: `setApiServer` (`server-template.js`); `applyApiKey`, `onClearAllApiKeys`,
   `recoverPersistedApiKeys` (`security-scheme-template.js`); `expandedEndpointBodyTemplate`
   (static renderer); navbar helpers such as `expandCollapseNavBarTag` (`utils/bind-navbar.js`).
-- Inside `<api-request>`: `inputParametersTemplate`, `requestBodyTemplate`, `apiCallTemplate`.
+- Inside `<api-request>`: `inputParametersTemplate`, `requestBodyTemplate`, `apiCallTemplate`;
+  `tryInputsOn(host)` (`request-params-template.js`): whether request fields take input (Try on,
+  and not `try-style="dialog"`). In dialog mode `apiCallTemplate` renders the last-result chip and
+  a TRY button that opens the dialog, and no inline response.
+- `mainBodyTemplate` renders one `<api-try-dialog>` when `try-style="dialog"` and Try is on
+  somewhere, with the Authorize modal (`#try-auth-dialog`) a scheme's "Set up" opens over it, and
+  listens for `try-dialog-open` on the operations.
+- `securitySchemeItemTemplate(scheme, allowTry, { inModal })` (`security-scheme-template.js`): one
+  scheme's title, description and inputs, for the Authentication section and the Authorize modal.
+  Its SET / UPDATE reads the inputs of the scheme element it is in, so the two copies don't mix;
+  only the section's copy has the `security-scheme-<id>` id.
 - `schemaTabButtons` (`schema-tabs-template.js`): the EXAMPLE / SCHEMA buttons of request bodies,
   responses (`<api-response>`) and object parameters, the `default-schema-tab` tab first; the
   order follows that setting, never the selected tab.
