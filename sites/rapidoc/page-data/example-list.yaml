@@ -87,15 +87,23 @@ examples:
   - Arazzo Workflows:
       img: /assets/images/terminal.png
       href: /examples/arazzo
-      description: Draw the workflows of an Arazzo spec with the rapi-flow element, next to the rapi-doc reference; click a step to open its operation, run the workflow against the real Petstore API or the in-browser mock, or load any Arazzo spec by URL.
+      description: Draw the workflows of an Arazzo spec with the rapi-flow element, next to the rapi-doc reference; click a step to open its operation, run the workflow against the real Petstore API or the in-browser mock, or load any Arazzo spec by URL. The same file runs as an API test in CI with rapidoc flow run.
       category: Console & Interactive
       icon: path
+      elements: [rapi-flow, rapi-doc]
+
+  - A CI Run's Report:
+      img: /assets/images/terminal.png
+      href: /examples/arazzo-report
+      description: A recorded run of rapidoc flow run, shown on the workflow's diagram with the rapi-flow element - the Petstore workflows ran in CI against a mock and two failed. Each step is marked passed, failed or not reached, the log has every request, response and the check that failed, and the run's CTRF, JUnit, HAR and HTML files are linked.
+      category: Console & Interactive
+      icon: list-checks
       elements: [rapi-flow, rapi-doc]
 
   - Arazzo Workflow Across APIs:
       img: /assets/images/terminal.png
       href: /examples/arazzo-multi
-      description: One Arazzo workflow using three different OpenAPI specs - Rapid Parcels' ship-a-parcel gets a quote, books a shipment, fetches its label and subscribes to tracking. rapi-flow pairs each spec with its own rapi-doc-mini, showing only the operations the workflow calls in it, and runs end to end against the in-browser mock.
+      description: One Arazzo workflow using three different OpenAPI specs - Rapid Parcels' ship-a-parcel gets a quote, books a shipment, fetches its label and subscribes to tracking. rapi-flow pairs each spec with its own rapi-doc-mini, showing only the operations the workflow calls in it, and runs end to end against the in-browser mock, and in CI with rapidoc flow run --mock.
       category: Console & Interactive
       icon: flow-arrow
       elements: [rapi-flow, rapi-doc-mini]

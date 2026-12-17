@@ -11,6 +11,12 @@ npx @rapidoc/cli flow run checkout.arazzo.yaml --server api=https://staging.exam
 
 Without files, in a portal folder, it runs the `workflows:` listed in `rapidoc.config.yaml`, and each source description is read from the portal API it maps to.
 
+## Checking the files first
+
+`rapidoc validate checkout.arazzo.yaml` checks an Arazzo file without sending a request: the document against the Arazzo 1.0 or 1.1 schema, its runtime expressions (`$steps.placeOrder.output.id` for `.outputs.`, a step, output or input that does not exist) and that each step's operation is in its OpenAPI document. Each problem comes with its file, line and column, also as JSON or SARIF: see [`rapidoc validate`](https://rapidocui.com/docs/cli/validate/#arazzo-documents).
+
+`flow run` checks the expressions and the operations before it runs: a workflow with such a mistake does not run, and the run ends with code 3.
+
 ## Where requests go
 
 Each source description's requests go to the first server of its OpenAPI document. `--server <source>=<url>` sends them somewhere else, such as a staging API or a mock:
@@ -39,6 +45,32 @@ The mock keeps state, so a step that creates something and a later step that rea
 ## Credentials
 
 Credentials come only from environment variables, so they stay out of CI logs and shell history. Each security scheme reads `RAPIDOC_FLOW_AUTH_<SCHEME>`, with the scheme's id in upper snake case. For example, `BearerAuth` reads `RAPIDOC_FLOW_AUTH_BEARER_AUTH`, and HTTP Basic reads `_USERNAME` and `_PASSWORD`. When no credential is set, the run names the variables its APIs read, and it points out a `RAPIDOC_FLOW_AUTH_` variable that no scheme reads.
+
+The name comes from the key of the scheme under `components.securitySchemes` in the OpenAPI document, not from its type. Four common schemes, and what each reads:
+
+| Scheme in the OpenAPI document | Variable | What it holds, and how it is sent |
+| :--- | :--- | :--- |
+| `BearerAuth: { type: http, scheme: bearer }` | `RAPIDOC_FLOW_AUTH_BEARER_AUTH` | The token, sent as `Authorization: Bearer <token>`. |
+| `api_key: { type: apiKey, in: header, name: X-API-Key }` | `RAPIDOC_FLOW_AUTH_API_KEY` | The key, sent in the `X-API-Key` header (or the query parameter or cookie the scheme names). |
+| `basicAuth: { type: http, scheme: basic }` | `RAPIDOC_FLOW_AUTH_BASIC_AUTH_USERNAME` and `RAPIDOC_FLOW_AUTH_BASIC_AUTH_PASSWORD` | The user name and the password, sent as `Authorization: Basic …`. |
+| `petstore_auth: { type: oauth2, flows: … }` | `RAPIDOC_FLOW_AUTH_PETSTORE_AUTH` | An access token you already have, sent as `Authorization: Bearer <token>`. The run does not sign in for you; `openIdConnect` schemes work the same way. |
+
+Upper snake case splits a name at each change from lower to upper case and at every character that is not a letter or digit: `ApiKeyAuth` reads `RAPIDOC_FLOW_AUTH_API_KEY_AUTH`, and `oauth2-client` reads `RAPIDOC_FLOW_AUTH_OAUTH2_CLIENT`.
+
+```bash
+# A bearer token and an API key, for one run
+RAPIDOC_FLOW_AUTH_BEARER_AUTH="$STAGING_TOKEN" \
+RAPIDOC_FLOW_AUTH_API_KEY="$STAGING_KEY" \
+  npx @rapidoc/cli flow run checkout.arazzo.yaml --server api=https://staging.example.com
+```
+
+```yaml
+# The same in GitHub Actions, from the repository's secrets
+- run: npx @rapidoc/cli flow run checkout.arazzo.yaml --server api=${{ vars.STAGING_URL }}
+  env:
+    RAPIDOC_FLOW_AUTH_BASIC_AUTH_USERNAME: ${{ secrets.STAGING_USER }}
+    RAPIDOC_FLOW_AUTH_BASIC_AUTH_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+```
 
 A workflow can also log in in a step of its own and pass the token to later steps with [`x-security`](/docs/extensions/).
 
@@ -129,7 +161,7 @@ It is off by default, unlike in Respect: a step that forgot a required parameter
 | 0 | Every workflow passed. |
 | 1 | A workflow failed: a step's success criteria, a [response check](#response-checks) set to `error`, or the HTTP status of a step without criteria. A workflow whose `dependsOn` failed is skipped. |
 | 2 | A wrong command line, such as an unknown option or a workflow that isn't in the files. |
-| 3 | Something could not run: a file or spec that can't be read, a missing server or input, a workflow that uses what the runner doesn't support yet, or the run timeout. |
+| 3 | Something could not run: a file or spec that can't be read, a mistake in a workflow ([a mistyped expression, step or operation](#checking-the-files-first)), a missing server or input, a workflow that uses what the runner doesn't support yet, or the run timeout. |
 
 Code 3 wins over 1, because a broken test setup says nothing about the API.
 

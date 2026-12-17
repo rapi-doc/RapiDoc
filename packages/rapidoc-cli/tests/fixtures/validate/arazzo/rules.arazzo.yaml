@@ -1,0 +1,64 @@
+arazzo: 1.1.0
+info:
+  title: Rules the specification states in its text
+  version: "1"
+sourceDescriptions:
+  - name: shop
+    url: ./api.yaml
+    type: openapi
+  - name: events
+    url: ./events.yaml
+    type: asyncapi
+workflows:
+  - workflowId: order
+    steps:
+      - stepId: place
+        operationId: placeOrder
+        parameters:
+          - name: q
+            in: query
+            value: a
+          - name: q
+            in: query
+            value: b
+          - reference: $components.parameters.missing
+        successCriteria:
+          - context: $response.body
+            condition: $.status == 'ok'
+            type: jsonpath
+        onSuccess:
+          - name: tell
+            type: goto
+            workflowId: notify
+            parameters:
+              - name: id
+                in: query
+                value: x
+        outputs:
+          id: $response.body#/id
+          late: $message.payload#/id
+      - stepId: wait
+        operationId: $sourceDescriptions.events.onOrdr
+        action: receive
+        dependsOn:
+          - nowhere
+          - $workflows.notify.steps.ghost
+      - stepId: send
+        operationId: $sourceDescriptions.events.sendOrder
+        action: receive
+        outputs:
+          id: $message.payload.id
+      - stepId: path
+        operationPath: /orders
+      - stepId: mixed
+        operationId: $sourceDescriptions.shop.placeOrder
+        action: send
+  - workflowId: notify
+    steps:
+      - stepId: again
+        workflowId: order
+        requestBody:
+          payload:
+            a: 1
+        dependsOn:
+          - $workflows.order.steps.place

@@ -1,0 +1,84 @@
+---
+title: Validating Arazzo
+description: Check an Arazzo file with rapidoc validate before it runs, against the specification's schema, its runtime expressions, its operations and the rules the specification states in its text.
+---
+
+import { Aside } from '@rapidoc/portal/components';
+
+`rapidoc validate` checks an Arazzo file without sending a request. Each problem comes with its file, line and column, and a suggestion when the name is a near miss.
+
+```bash
+npx @rapidoc/cli validate checkout.arazzo.yaml
+```
+
+```text
+checkout.arazzo.yaml
+   3 error(s):
+      checkout.arazzo.yaml:17:22  no operation "placeOrdr" in "shop": did you mean "placeOrder"?  (#/workflows/0/steps/0/operationId)
+      checkout.arazzo.yaml:30:20  refers to unknown step "placeOrdr": did you mean "placeOrder"?  (#/workflows/0/steps/1/parameters/0/value)
+      checkout.arazzo.yaml:33:20  "$steps.placeOrder.output.orderId": after the step id comes "outputs" ($steps.placeOrder.outputs.<name>)  (#/workflows/0/steps/1/parameters/1/value)
+```
+
+It is the same command that validates an OpenAPI spec: a file with a top-level `arazzo:` is checked as Arazzo. Its options and output formats are in the [validate reference](https://rapidocui.com/docs/cli/validate/).
+
+## What it checks
+
+| Check | Catches |
+| :--- | :--- |
+| The specification's JSON Schema, for Arazzo 1.0 and 1.1 | A missing required field, an unknown field (`summery`), a wrong type or value. |
+| Structure | Duplicate ids, a step with no target or with two, an action or `dependsOn` that names a step or workflow that isn't there. |
+| Runtime expressions | An expression written wrongly (`$steps.placeOrder.output.id`, `$statuscode`), or one that names a step, output, input, workflow, source description or component that doesn't exist. |
+| Operations | A step's `operationId` or `operationPath` that its OpenAPI document doesn't have; a workflow of another Arazzo file that the file doesn't have; for an AsyncAPI source, the operation and its `action`. |
+| Rules stated in the specification's text | See [below](#rules-the-schema-does-not-check). |
+
+A 1.0 document that uses what only Arazzo 1.1 has (`channelPath`, `in: querystring`, a selector object, `$self`) is told so, instead of only "unknown field".
+
+Input names are checked when the workflow's `inputs` schema lists its `properties` and allows no others. A request body's payload is sent as written, so a `$` of its own (`$5`, `$USD`) is left alone; only text that looks like a mistyped expression gets a warning.
+
+### Rules the schema does not check
+
+The specification states these in its text, and its JSON Schema lets them through:
+
+| Rule | Example of the mistake |
+| :--- | :--- |
+| A parameter is unique by `name` and `in` | Two `petId` path parameters on one step |
+| A `reference` resolves | `$components.parameters.missing` |
+| With more than one source description, `operationId` names its source | `createPet` for `$sourceDescriptions.petstore.createPet` |
+| `operationPath` and `channelPath` are a source and a JSON pointer | `/pets` for `{$sourceDescriptions.petstore.url}#/paths/~1pets/get` |
+| A step that calls a workflow has no `requestBody` | Its inputs go in `parameters` |
+| `dependsOn` names a step that exists | A `stepId` of the workflow, or `$workflows.<id>.steps.<stepId>` |
+| A parameter of an action has no `in` | It is an input of the workflow the action goes to |
+| A `jsonpath` condition is a query | `$.status == 'ok'` for `$[?@.status == 'ok']` |
+| `action` and `correlationId` are for AsyncAPI steps, which need an `action` | `action: send` on an OpenAPI step |
+| `$message` is for AsyncAPI steps, with a JSON pointer after `payload` | `$message.payload.id` for `$message.payload#/id` |
+
+<Aside type="note" title="Where a published schema and the text disagree">
+  The text wins. A criterion's `type` written as an object in a 1.0 document, and a payload replacement's `value` of any JSON type in a 1.1 document, are valid, though the published schemas reject them.
+</Aside>
+
+## Source descriptions
+
+A source description that is a local file is read, so each step's operation can be checked. One at an address is read only with `--remote`; without it, the steps that call it are not checked, and a warning says so.
+
+## Valid, but not run yet
+
+Arazzo that is valid but that RapiFlow does not run yet, such as an `xpath` criterion or an AsyncAPI step, is a warning that names the workflow, not an error. [What runs](/docs/running/#what-runs) has the list.
+
+## Before a run
+
+`rapidoc flow run` makes the same checks before it sends anything. A workflow with a mistake does not run, the run ends with exit code 3 ("could not run"), and the message names the first problems and points to `rapidoc validate` for the rest. A mistyped output name therefore never runs as an empty value.
+
+Mistakes the runner does not trip over, such as an `operationId` without its source's name in a file with two sources, are reported by `validate` only: the workflow still runs.
+
+## In CI
+
+Exit code 0 means no errors, 1 means errors (warnings alone pass), and 2 a wrong command line. `--format json` and `--format sarif` write the problems for other tools; SARIF shows them on a pull request's changed lines in GitHub code scanning.
+
+```yaml
+- run: npx @rapidoc/cli validate workflows/checkout.arazzo.yaml
+- run: npx @rapidoc/cli flow run workflows/checkout.arazzo.yaml --mock --output-dir flow-results
+```
+
+## In the page and the portal
+
+`<rapi-flow>` and the RapiDoc Portal build run the structure, expression and rule checks too, since they share the code: the element shows the errors with the diagram and gives the whole list in its `flow-loaded` event (`e.detail.problems`), and the portal build prints them as warnings. The schema and the operations of other files are checked by the command only.

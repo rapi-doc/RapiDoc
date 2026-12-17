@@ -1,6 +1,6 @@
 ---
 title: RapiFlow
-description: Draw the workflows of an Arazzo spec as a diagram next to your API reference with <rapi-flow>, and run them in the browser against the API or a mock.
+description: Draw the workflows of an Arazzo spec as a diagram next to your API reference with <rapi-flow>, run them in the browser against the API or a mock, and test them in CI with rapidoc flow run.
 ---
 
 import { Aside, CardGrid, LinkCard } from '@rapidoc/portal/components';
@@ -24,12 +24,20 @@ An API reference shows operations one at a time. Integrators also need the order
 
 `@rapidoc/portal` draws workflows in docs pages with the `{% workflow document="…" id="…" %}` Markdoc tag: the diagram is rendered as static SVG at build time, and `rapidoc-flow-min.js` loads only when a reader clicks **Run workflow**. The portal build also turns each workflow into an MCP tool for `rapidoc serve`'s `/mcp` endpoint.
 
+## In CI
+
+The same Arazzo file is an API test. [`rapidoc flow run`](/docs/ci/) runs its workflows from a terminal or a CI job with the runner the page uses, checks each response against the OpenAPI spec, and exits with a code the job can act on. It can start a stateful mock for the run (`--mock`), and it writes the results as CTRF, JUnit XML, HAR and one HTML page that shows the failed step on the diagram. [`rapidoc validate`](/docs/validating/) checks the file first, without sending a request.
+
 ## Learn more
 
 <CardGrid>
   <LinkCard title="Quickstart" href="/docs/quickstart/" description="One HTML file: a workflow drawn next to its reference, run against the in-browser mock." />
   <LinkCard title="Pairing with <rapi-doc>" href="/docs/pairing/" description="API sources, one element per API, and links to a step." />
   <LinkCard title="Running workflows" href="/docs/running/" description="Run a workflow from the page, against the API or a mock, and what runs." />
+  <LinkCard title="Running in CI" href="/docs/ci/" description="Workflows as API tests: rapidoc flow run, response checks, reports, the GitHub action." />
+  <LinkCard title="Validating Arazzo" href="/docs/validating/" description="What rapidoc validate checks in an Arazzo file, before a request is sent." />
+  <LinkCard title="Standards and conformance" href="/docs/conformance/" description="Arazzo 1.0 and 1.1, CTRF, JUnit, HAR, SARIF, and the conformance suite's results." />
+  <LinkCard title="Other Arazzo tools" href="/docs/compare/" description="RapiFlow next to other validators and runners, with what it doesn't do yet." />
   <LinkCard title="Arazzo extensions" href="/docs/extensions/" description="x-security, x-operation and x-allowReserved." />
   <LinkCard title="API Reference" href="/docs/reference/" description="Every attribute, method and event, read from the element's source." />
   <LinkCard title="Slots & Styling" href="/docs/styling/" description="Your own header and footer, CSS parts and properties." />

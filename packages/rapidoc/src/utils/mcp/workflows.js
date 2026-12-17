@@ -250,6 +250,10 @@ function compileStep(doc, scope, step, workflow, sources, stepIds, problems, sch
   // In another Arazzo document, its source names become the manifest's
   const op = found && scope.names ? { ...found, source: scope.names[found.source] } : found;
   if (!op) {
+    if (step.channelPath) {
+      problems.push(`${where}: AsyncAPI steps (channelPath) are not supported`);
+      return null;
+    }
     const ref = step.operationId || step.operationPath || "(no operation)";
     problems.push(
       `${where}: operation ${ref} was not found in ${[...sources.keys()].join(", ") || "any source"}`,

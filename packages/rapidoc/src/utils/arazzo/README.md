@@ -36,8 +36,25 @@ package) stays out of it.
 
 - `parseDocument(input)` [parse.js]: JSON or YAML text to an object; an object passes through.
   Throws on empty input or a non-object.
-- `validateArazzo(doc) -> { level, path, message }[]` [parse.js]: structural checks the diagram
-  relies on; an empty list means valid.
+- `validateArazzo(doc) -> { level, path, message, runs? }[]` [parse.js]: structural checks the
+  diagram relies on, then `expressionProblems(doc)` and `ruleProblems(doc)`; an empty list means
+  valid.
+- `ruleProblems(doc)` [rules.js]: rules the specification states in its text and its schema does
+  not check: parameters unique by name and `in`, references that resolve, a qualified
+  `operationId` with several sources, `operationPath` / `channelPath` as a source and a pointer,
+  no `requestBody` on a workflow step, `dependsOn` step ids, no `in` on an action's parameters, a
+  jsonpath condition that is a query, `action` / `correlationId` only on AsyncAPI steps. `runs:
+  true` marks a mistake the runner does not trip over (`rapidoc flow run` still runs the
+  workflow; `rapidoc validate` reports it). `stepSourceType(doc, step)` [expressions.js] says
+  whether a step's source is OpenAPI or AsyncAPI.
+- `expressionProblems(doc) -> { level, path, message }[]`, `closest(word, names)`
+  [expressions.js]: the document's runtime expressions, checked for how they are written
+  (`$steps.<id>.outputs.<name>`, the parts of `$request` / `$response`, nothing after
+  `$statusCode`) and for what they name: a step of the workflow and an output it declares, an
+  input the workflow's `inputs` lists (only when the schema has `properties` and leaves no other
+  name open), a workflow and its output, a source description, a component. A near miss gets
+  "did you mean". `$message` and `$self` pass only in an Arazzo 1.1 document. Each problem's
+  `path` is the field that holds the expression (`workflows[0].steps[1].parameters[0].value`).
 - `resolveComponentRef(doc, obj, kind)` [components.js, re-exported by parse.js]: `{ reference: "$components.<kind>.<name>" }`
   to the component, or null.
 - `readCriteria(list)`, `readActions(doc, list, kind)`, `mergeActions(own, inherited)`,
@@ -146,8 +163,14 @@ package) stays out of it.
   `operationId` / `operationPath` / `workflowId` / `x-operation` per step, the shape of `x-security` (a list;
   each entry exactly one of `schemeName` / `scheme`, with `values`; an inline scheme apiKey with
   `in` and `name`, http basic or bearer, oauth2 or openIdConnect), action types (retry only on failure),
-  goto and `dependsOn` targets, and `$steps.<id>` references. It does not check expression syntax,
-  `inputs` JSON Schema, or criteria.
+  goto and `dependsOn` targets. Runtime expressions are checked by `expressions.js`, wherever a
+  document has them: parameter values, request bodies and replacements, criteria (a `simple`
+  condition and every `context`; a regex or a JSONPath query is not an expression), outputs,
+  `x-security` and `x-operation`. Text that is sent as written (a payload, a credential, a
+  parameter value past its start) may hold a `$` of its own: there, an unknown `$name` is
+  reported only when it is close to an expression's name, as a warning. It does not check the
+  `inputs` JSON Schema, a condition's operators, or the document against the specification's
+  schema.
 - **Edges.** The graph's `dataEdges` go from a step to a later step (or to the outputs box)
   whenever a `$steps.<id>.outputs.<name>` expression appears in the later step's `parameters` or
   `requestBody` (or a workflow output), for callers. The diagram draws none: each value line in a
@@ -219,6 +242,7 @@ package) stays out of it.
 
 - `npm run test:unit` from the repo root; `tests/unit/arazzo-flow.test.js` covers parsing,
   validation, lookup, the graph and the SVG, using `sites/rapidoc/public/specs/petstore.arazzo.yaml`;
+  `tests/unit/arazzo-expressions.test.js` covers `expressionProblems`;
   `tests/unit/flow-run-report.test.js` covers `readRunReport` and `findRecordedRun`,
   `tests/unit/arazzo-inputs.test.js` covers `coerceInput`; `tests/e2e/flow-recorded-run.test.js`
   shows a report and a HAR in `<rapi-flow>`.

@@ -1,0 +1,34 @@
+arazzo: 1.0.1
+info:
+  title: T
+sourceDescriptions:
+  - name: shop api
+    url: ./api.yaml
+    type: swagger
+workflows:
+  - workflowId: w
+    summery: typo key
+    steps:
+      - stepID: a
+        operationId: placeOrder
+        parameters:
+          - name: x
+            value: 1
+        successCriteria:
+          - condition: $statusCode == 200
+            type: jsonpath
+        onFailure:
+          - name: r
+            type: retri
+      - stepId: b
+        operationId: getOrder
+        operationPath: x
+        requestBody:
+          payload: {}
+          replacements:
+            - target: /a
+        onSuccess:
+          - name: g
+            type: goto
+  - workflowId: w2
+    steps: {}

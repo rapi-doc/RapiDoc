@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="rapidoc flow run" tests="12" failures="2" errors="0" skipped="2" time="0.239">
+  <testsuite name="petstore.arazzo.yaml#adoptPet" tests="4" failures="0" errors="0" skipped="0" time="0.059" timestamp="2026-12-17T19:39:02.691Z" file="petstore.arazzo.yaml">
+    <testcase name="findAvailable" classname="petstore.arazzo.yaml#adoptPet" time="0.030"/>
+    <testcase name="checkPet" classname="petstore.arazzo.yaml#adoptPet" time="0.009"/>
+    <testcase name="placeOrder" classname="petstore.arazzo.yaml#adoptPet" time="0.012"/>
+    <testcase name="confirmOrder" classname="petstore.arazzo.yaml#adoptPet" time="0.007"/>
+  </testsuite>
+  <testsuite name="petstore.arazzo.yaml#orderOrReserve" tests="5" failures="1" errors="0" skipped="2" time="0.013" timestamp="2026-12-17T19:39:02.752Z" file="petstore.arazzo.yaml">
+    <testcase name="checkInventory" classname="petstore.arazzo.yaml#orderOrReserve" time="0.005"/>
+    <testcase name="findPending" classname="petstore.arazzo.yaml#orderOrReserve" time="0.001"/>
+    <testcase name="markWanted" classname="petstore.arazzo.yaml#orderOrReserve" time="0.006">
+      <failure message="expected $statusCode == 200, got HTTP 400" type="SUCCESS_CRITERIA_CHECK">POST http://localhost:52438/petstore/pet/3?status=wanted
+HTTP 400</failure>
+    </testcase>
+    <testcase name="readPet" classname="petstore.arazzo.yaml#orderOrReserve" time="0.000">
+      <skipped/>
+    </testcase>
+    <testcase name="placeOrder" classname="petstore.arazzo.yaml#orderOrReserve" time="0.000">
+      <skipped/>
+    </testcase>
+  </testsuite>
+  <testsuite name="petstore.arazzo.yaml#registerUser" tests="3" failures="1" errors="0" skipped="0" time="0.021" timestamp="2026-12-17T19:39:02.765Z" file="petstore.arazzo.yaml">
+    <testcase name="createUser" classname="petstore.arazzo.yaml#registerUser" time="0.009"/>
+    <testcase name="login" classname="petstore.arazzo.yaml#registerUser" time="0.005"/>
+    <testcase name="readProfile" classname="petstore.arazzo.yaml#registerUser" time="0.007">
+      <failure message="expected $.email, got HTTP 200" type="SUCCESS_CRITERIA_CHECK">GET http://localhost:52438/petstore/user/ada
+HTTP 200
+{
+  &quot;username&quot;: &quot;ada&quot;
+}</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

@@ -5,7 +5,7 @@ import { error, icon, info, success, warn } from "../lib/output.js";
 
 /*
  * The results of `rapidoc validate`, as one list of checked items:
- *   { kind: "spec" | "workflows", id, location, skipped?: true, problems: [ { severity, rule, message,
+ *   { kind: "spec" | "arazzo" | "workflows", id, location, skipped?: true, problems: [ { severity, rule, message,
  *     location?, pointer?, line?, column? } ] }
  * and three ways to print them: pretty (the terminal), json (scripts) and sarif (GitHub code scanning).
  */
@@ -44,6 +44,8 @@ export function printItem(item, { ok } = {}) {
     success(ok, "   ");
   } else if (item.kind === "spec") {
     success("Valid OpenAPI", "   ");
+  } else if (item.kind === "arazzo") {
+    success("Valid Arazzo", "   ");
   } else {
     success("Workflows resolve against the portal's APIs", "   ");
   }
@@ -92,6 +94,10 @@ const RULES = {
   ref: "Every $ref must point to something that exists.",
   portal: "Links and references the portal checks (operation ids, anchors).",
   workflow: "Arazzo workflow steps must resolve against the portal's APIs.",
+  arazzo:
+    "An Arazzo document's structure and runtime expressions: their syntax, and the steps, outputs and inputs they name.",
+  operation: "A step's operation or workflow must exist in the source description it names.",
+  runner: "What rapidoc flow run does not run yet.",
 };
 
 /** SARIF 2.1.0, for GitHub code scanning (github/codeql-action/upload-sarif). `rules` adds to validate's. */

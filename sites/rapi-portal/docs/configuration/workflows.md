@@ -65,6 +65,14 @@ A workflow that spans several APIs works the same way: each API answers under it
 
 `rapidoc validate`, `rapidoc dev` and `rapidoc build` warn about a workflow the runtime cannot run and leave it out of the MCP export: a step whose operation is not in the API's OpenAPI spec, a source that matches no API, a step that calls another workflow, or `regex`, `jsonpath` and `xpath` criteria (only simple conditions such as `$statusCode == 200` run for now). The diagram still draws such a workflow.
 
+## Test them in CI
+
+`rapidoc flow run`, in the portal's folder with no file named, runs every workflow of `workflows:` as an API test, each source read from the API it maps to. `--mock` runs them against a stateful mock started for the run, so they pass or fail on every pull request before the API is deployed; `--server <source>=<url>` sends a source to a staging API. The run writes CTRF, JUnit XML and HAR reports, and an HTML page that shows a failed step on the workflow's diagram. See [Running in CI](https://flow.rapidocui.com/docs/ci/).
+
+```bash
+npx rapidoc flow run --mock --output-dir flow-results
+```
+
 ## Access
 
 With [sign-in and access rules](/docs/access/overview/), an Arazzo spec follows its APIs: it is public when every API it uses is public, else it is served from the zone of the first API that is not.

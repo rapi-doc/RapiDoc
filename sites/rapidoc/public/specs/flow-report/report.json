@@ -1,0 +1,1074 @@
+{
+  "reportFormat": "CTRF",
+  "specVersion": "0.3.0",
+  "reportId": "94de8886-a365-48bf-8481-99c2f1bcc761",
+  "timestamp": "2026-12-17T19:39:02.786Z",
+  "generatedBy": "@rapidoc/cli 1.0.0",
+  "results": {
+    "tool": {
+      "name": "rapidoc flow run",
+      "version": "1.0.0"
+    },
+    "summary": {
+      "tests": 3,
+      "passed": 1,
+      "failed": 2,
+      "skipped": 0,
+      "pending": 0,
+      "other": 0,
+      "suites": 1,
+      "start": 1797536342547,
+      "stop": 1797536342786,
+      "duration": 239
+    },
+    "tests": [
+      {
+        "testId": "petstore.arazzo.yaml#adoptPet",
+        "name": "adoptPet",
+        "status": "passed",
+        "duration": 59,
+        "start": 1797536342691,
+        "stop": 1797536342750,
+        "suite": [
+          "petstore.arazzo.yaml"
+        ],
+        "filePath": "petstore.arazzo.yaml",
+        "line": 14,
+        "type": "api",
+        "parameters": {},
+        "steps": [
+          {
+            "name": "findAvailable",
+            "status": "passed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 27,
+                "operation": {
+                  "source": "petstore",
+                  "operationId": "findPetsByStatus",
+                  "method": "GET",
+                  "path": "/pet/findByStatus"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "passed",
+                    "startedAt": "2026-12-17T19:39:02.692Z",
+                    "durationMs": 30,
+                    "status": 200,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "CONTENT_TYPE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "SCHEMA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": {
+                      "petId": 2
+                    },
+                    "action": null,
+                    "request": {
+                      "method": "GET",
+                      "url": "http://localhost:52438/petstore/pet/findByStatus?status=available",
+                      "headers": {
+                        "Authorization": "********",
+                        "Accept": "application/json"
+                      }
+                    },
+                    "response": {
+                      "status": 200,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-length": "1222",
+                        "content-type": "application/json",
+                        "date": "Thu, 17 Dec 2026 19:39:02 GMT",
+                        "keep-alive": "timeout=5"
+                      },
+                      "body": [
+                        {
+                          "id": 2,
+                          "name": "Scout",
+                          "category": {
+                            "id": 1,
+                            "name": "Category 2"
+                          },
+                          "photoUrls": [
+                            "JeIqp",
+                            "3OohuCI",
+                            "HC0g"
+                          ],
+                          "tags": [
+                            {
+                              "id": 157,
+                              "name": "Tag 4"
+                            },
+                            {
+                              "id": 882,
+                              "name": "Tag 5"
+                            },
+                            {
+                              "id": 569,
+                              "name": "Tag 6"
+                            }
+                          ],
+                          "status": "available"
+                        },
+                        {
+                          "id": 5,
+                          "name": "Milo",
+                          "category": {
+                            "id": 1,
+                            "name": "Category 5"
+                          },
+                          "photoUrls": [
+                            "",
+                            "R9AvHKay",
+                            "ro2qDfEM"
+                          ],
+                          "tags": [
+                            {
+                              "id": 415,
+                              "name": "Tag 13"
+                            },
+                            {
+                              "id": 347,
+                              "name": "Tag 14"
+                            },
+                            {
+                              "id": 240,
+                              "name": "Tag 15"
+                            }
+                          ],
+                          "status": "available"
+                        },
+                        {
+                          "id": 8,
+                          "name": "Lola",
+                          "category": {
+                            "id": 1,
+                            "name": "Category 8"
+                          },
+                          "photoUrls": [
+                            "9EiFTh",
+                            "gXOC",
+                            "v5"
+                          ],
+                          "tags": [
+                            {
+                              "id": 369,
+                              "name": "Tag 22"
+                            },
+                            {
+                              "id": 36,
+                              "name": "Tag 23"
+                            },
+                            {
+                              "id": 296,
+                              "name": "Tag 24"
+                            }
+                          ],
+                          "status": "available"
+                        }
+                      ]
+                    },
+                    "harEntry": 0
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "checkPet",
+            "status": "passed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 43,
+                "operation": {
+                  "source": "petstore",
+                  "operationId": "getPetById",
+                  "method": "GET",
+                  "path": "/pet/{petId}"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "passed",
+                    "startedAt": "2026-12-17T19:39:02.722Z",
+                    "durationMs": 9,
+                    "status": 200,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "CONTENT_TYPE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "SCHEMA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": {
+                      "name": "Scout"
+                    },
+                    "action": null,
+                    "request": {
+                      "method": "GET",
+                      "url": "http://localhost:52438/petstore/pet/2",
+                      "headers": {
+                        "api_key": "********",
+                        "Accept": "application/json"
+                      }
+                    },
+                    "response": {
+                      "status": 200,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-length": "349",
+                        "content-type": "application/json",
+                        "date": "Thu, 17 Dec 2026 19:39:02 GMT",
+                        "keep-alive": "timeout=5"
+                      },
+                      "body": {
+                        "id": 2,
+                        "name": "Scout",
+                        "category": {
+                          "id": 1,
+                          "name": "Category 2"
+                        },
+                        "photoUrls": [
+                          "JeIqp",
+                          "3OohuCI",
+                          "HC0g"
+                        ],
+                        "tags": [
+                          {
+                            "id": 157,
+                            "name": "Tag 4"
+                          },
+                          {
+                            "id": 882,
+                            "name": "Tag 5"
+                          },
+                          {
+                            "id": 569,
+                            "name": "Tag 6"
+                          }
+                        ],
+                        "status": "available"
+                      }
+                    },
+                    "harEntry": 1
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "placeOrder",
+            "status": "passed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 59,
+                "operation": {
+                  "source": "petstore",
+                  "operationId": "placeOrder",
+                  "method": "POST",
+                  "path": "/store/order"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "passed",
+                    "startedAt": "2026-12-17T19:39:02.732Z",
+                    "durationMs": 12,
+                    "status": 200,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "CONTENT_TYPE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "SCHEMA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": {
+                      "orderId": 11
+                    },
+                    "action": null,
+                    "request": {
+                      "method": "POST",
+                      "url": "http://localhost:52438/petstore/store/order",
+                      "headers": {
+                        "Accept": "application/json",
+                        "Content-Type": "application/json"
+                      },
+                      "body": {
+                        "petId": 2,
+                        "quantity": 1,
+                        "status": "placed"
+                      }
+                    },
+                    "response": {
+                      "status": 200,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-length": "67",
+                        "content-type": "application/json",
+                        "date": "Thu, 17 Dec 2026 19:39:02 GMT",
+                        "keep-alive": "timeout=5"
+                      },
+                      "body": {
+                        "petId": 2,
+                        "quantity": 1,
+                        "status": "placed",
+                        "id": 11
+                      }
+                    },
+                    "harEntry": 2
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "confirmOrder",
+            "status": "passed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 81,
+                "operation": {
+                  "source": "petstore",
+                  "method": "GET",
+                  "path": "/store/order/{orderId}"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "passed",
+                    "startedAt": "2026-12-17T19:39:02.744Z",
+                    "durationMs": 7,
+                    "status": 200,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "CONTENT_TYPE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "SCHEMA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": {
+                      "status": "placed"
+                    },
+                    "action": null,
+                    "request": {
+                      "method": "GET",
+                      "url": "http://localhost:52438/petstore/store/order/11",
+                      "headers": {
+                        "Accept": "application/json"
+                      }
+                    },
+                    "response": {
+                      "status": 200,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-length": "67",
+                        "content-type": "application/json",
+                        "date": "Thu, 17 Dec 2026 19:39:02 GMT",
+                        "keep-alive": "timeout=5"
+                      },
+                      "body": {
+                        "petId": 2,
+                        "quantity": 1,
+                        "status": "placed",
+                        "id": 11
+                      }
+                    },
+                    "harEntry": 3
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "attachments": [
+          {
+            "name": "run.har",
+            "contentType": "application/json",
+            "path": "run.har"
+          }
+        ],
+        "extra": {
+          "rapidoc.flow": {
+            "outputs": {
+              "petName": "Scout",
+              "orderId": 11,
+              "orderStatus": "placed"
+            }
+          }
+        }
+      },
+      {
+        "testId": "petstore.arazzo.yaml#orderOrReserve",
+        "name": "orderOrReserve",
+        "status": "failed",
+        "duration": 13,
+        "start": 1797536342752,
+        "stop": 1797536342765,
+        "suite": [
+          "petstore.arazzo.yaml"
+        ],
+        "filePath": "petstore.arazzo.yaml",
+        "line": 98,
+        "type": "api",
+        "message": "at step markWanted: expected $statusCode == 200, got HTTP 400",
+        "parameters": {},
+        "steps": [
+          {
+            "name": "checkInventory",
+            "status": "passed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 110,
+                "operation": {
+                  "source": "petstore",
+                  "operationId": "getInventory",
+                  "method": "GET",
+                  "path": "/store/inventory"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "passed",
+                    "startedAt": "2026-12-17T19:39:02.752Z",
+                    "durationMs": 5,
+                    "status": 200,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "CONTENT_TYPE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "SCHEMA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": {},
+                    "action": {
+                      "type": "goto",
+                      "name": "soldOut",
+                      "stepId": "findPending"
+                    },
+                    "request": {
+                      "method": "GET",
+                      "url": "http://localhost:52438/petstore/store/inventory",
+                      "headers": {
+                        "api_key": "********",
+                        "Accept": "application/json"
+                      }
+                    },
+                    "response": {
+                      "status": 200,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-length": "2",
+                        "content-type": "application/json",
+                        "date": "Thu, 17 Dec 2026 19:39:02 GMT",
+                        "keep-alive": "timeout=5"
+                      },
+                      "body": {}
+                    },
+                    "harEntry": 4
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "findPending",
+            "status": "passed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 159,
+                "operation": {
+                  "source": "petstore",
+                  "operationId": "findPetsByStatus",
+                  "method": "GET",
+                  "path": "/pet/findByStatus"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "passed",
+                    "startedAt": "2026-12-17T19:39:02.757Z",
+                    "durationMs": 1,
+                    "status": 200,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "CONTENT_TYPE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "SCHEMA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": {
+                      "pendingPetId": 3
+                    },
+                    "action": null,
+                    "request": {
+                      "method": "GET",
+                      "url": "http://localhost:52438/petstore/pet/findByStatus?status=pending",
+                      "headers": {
+                        "Authorization": "********",
+                        "Accept": "application/json"
+                      }
+                    },
+                    "response": {
+                      "status": 200,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-length": "1225",
+                        "content-type": "application/json",
+                        "date": "Thu, 17 Dec 2026 19:39:02 GMT",
+                        "keep-alive": "timeout=5"
+                      },
+                      "body": [
+                        {
+                          "id": 3,
+                          "name": "Stella",
+                          "category": {
+                            "id": 1,
+                            "name": "Category 3"
+                          },
+                          "photoUrls": [
+                            "jawkd2Ix2k",
+                            "ovu1pFa",
+                            "yDE"
+                          ],
+                          "tags": [
+                            {
+                              "id": 325,
+                              "name": "Tag 7"
+                            },
+                            {
+                              "id": 501,
+                              "name": "Tag 8"
+                            },
+                            {
+                              "id": 179,
+                              "name": "Tag 9"
+                            }
+                          ],
+                          "status": "pending"
+                        },
+                        {
+                          "id": 6,
+                          "name": "Rosie",
+                          "category": {
+                            "id": 1,
+                            "name": "Category 6"
+                          },
+                          "photoUrls": [
+                            "QcZP6d5",
+                            "D85",
+                            ""
+                          ],
+                          "tags": [
+                            {
+                              "id": 455,
+                              "name": "Tag 16"
+                            },
+                            {
+                              "id": 413,
+                              "name": "Tag 17"
+                            },
+                            {
+                              "id": 213,
+                              "name": "Tag 18"
+                            }
+                          ],
+                          "status": "pending"
+                        },
+                        {
+                          "id": 9,
+                          "name": "Molly",
+                          "category": {
+                            "id": 1,
+                            "name": "Category 9"
+                          },
+                          "photoUrls": [
+                            "3c1aTuuB",
+                            "Vf6uTW",
+                            "6F85D"
+                          ],
+                          "tags": [
+                            {
+                              "id": 792,
+                              "name": "Tag 25"
+                            },
+                            {
+                              "id": 785,
+                              "name": "Tag 26"
+                            },
+                            {
+                              "id": 149,
+                              "name": "Tag 27"
+                            }
+                          ],
+                          "status": "pending"
+                        }
+                      ]
+                    },
+                    "harEntry": 5
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "markWanted",
+            "status": "failed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 175,
+                "operation": {
+                  "source": "petstore",
+                  "operationId": "updatePetWithForm",
+                  "method": "POST",
+                  "path": "/pet/{petId}"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "failed",
+                    "startedAt": "2026-12-17T19:39:02.759Z",
+                    "durationMs": 6,
+                    "status": 400,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": false,
+                        "severity": "error",
+                        "message": "expected $statusCode == 200, got HTTP 400"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": null,
+                    "action": null,
+                    "request": {
+                      "method": "POST",
+                      "url": "http://localhost:52438/petstore/pet/3?status=wanted",
+                      "headers": {
+                        "Authorization": "********",
+                        "Accept": "application/json"
+                      }
+                    },
+                    "response": {
+                      "status": 400,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-type": "text/plain;charset=UTF-8",
+                        "date": "Thu, 17 Dec 2026 19:39:02 GMT",
+                        "keep-alive": "timeout=5",
+                        "transfer-encoding": "chunked"
+                      },
+                      "body": ""
+                    },
+                    "harEntry": 6
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "readPet",
+            "status": "skipped"
+          },
+          {
+            "name": "placeOrder",
+            "status": "skipped"
+          }
+        ],
+        "attachments": [
+          {
+            "name": "run.har",
+            "contentType": "application/json",
+            "path": "run.har"
+          }
+        ],
+        "extra": {
+          "rapidoc.flow": {
+            "outputs": null
+          }
+        }
+      },
+      {
+        "testId": "petstore.arazzo.yaml#registerUser",
+        "name": "registerUser",
+        "status": "failed",
+        "duration": 21,
+        "start": 1797536342765,
+        "stop": 1797536342786,
+        "suite": [
+          "petstore.arazzo.yaml"
+        ],
+        "filePath": "petstore.arazzo.yaml",
+        "line": 193,
+        "type": "api",
+        "message": "at step readProfile: expected $.email, got HTTP 200",
+        "parameters": {
+          "username": "ada"
+        },
+        "steps": [
+          {
+            "name": "createUser",
+            "status": "passed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 203,
+                "operation": {
+                  "source": "petstore",
+                  "operationId": "createUser",
+                  "method": "POST",
+                  "path": "/user"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "passed",
+                    "startedAt": "2026-12-17T19:39:02.765Z",
+                    "durationMs": 9,
+                    "status": 200,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "CONTENT_TYPE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "SCHEMA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": {},
+                    "action": null,
+                    "request": {
+                      "method": "POST",
+                      "url": "http://localhost:52438/petstore/user",
+                      "headers": {
+                        "Accept": "application/json",
+                        "Content-Type": "application/json"
+                      },
+                      "body": {
+                        "username": "ada"
+                      }
+                    },
+                    "response": {
+                      "status": 200,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-length": "23",
+                        "content-type": "application/json",
+                        "date": "Thu, 17 Dec 2026 19:39:02 GMT",
+                        "keep-alive": "timeout=5"
+                      },
+                      "body": {
+                        "username": "ada"
+                      }
+                    },
+                    "harEntry": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "login",
+            "status": "passed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 212,
+                "operation": {
+                  "source": "petstore",
+                  "operationId": "loginUser",
+                  "method": "GET",
+                  "path": "/user/login"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "passed",
+                    "startedAt": "2026-12-17T19:39:02.774Z",
+                    "durationMs": 5,
+                    "status": 200,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "CONTENT_TYPE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "SCHEMA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": {
+                      "session": "PwZUFo"
+                    },
+                    "action": null,
+                    "request": {
+                      "method": "GET",
+                      "url": "http://localhost:52438/petstore/user/login?username=ada",
+                      "headers": {
+                        "Accept": "application/json"
+                      }
+                    },
+                    "response": {
+                      "status": 200,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-length": "8",
+                        "content-type": "application/json",
+                        "date": "Thu, 17 Dec 2026 19:39:02 GMT",
+                        "keep-alive": "timeout=5",
+                        "x-expires-after": "2026-03-22T01:01:01.0Z",
+                        "x-rate-limit": "206"
+                      },
+                      "body": "PwZUFo"
+                    },
+                    "harEntry": 8
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "readProfile",
+            "status": "failed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 225,
+                "operation": {
+                  "source": "petstore",
+                  "operationId": "getUserByName",
+                  "method": "GET",
+                  "path": "/user/{username}"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "failed",
+                    "startedAt": "2026-12-17T19:39:02.779Z",
+                    "durationMs": 7,
+                    "status": 200,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": false,
+                        "severity": "error",
+                        "message": "expected $.email, got HTTP 200"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "CONTENT_TYPE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "SCHEMA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": null,
+                    "action": null,
+                    "request": {
+                      "method": "GET",
+                      "url": "http://localhost:52438/petstore/user/ada",
+                      "headers": {
+                        "Accept": "application/json"
+                      }
+                    },
+                    "response": {
+                      "status": 200,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-length": "23",
+                        "content-type": "application/json",
+                        "date": "Thu, 17 Dec 2026 19:39:02 GMT",
+                        "keep-alive": "timeout=5"
+                      },
+                      "body": {
+                        "username": "ada"
+                      }
+                    },
+                    "harEntry": 9
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "attachments": [
+          {
+            "name": "run.har",
+            "contentType": "application/json",
+            "path": "run.har"
+          }
+        ],
+        "extra": {
+          "rapidoc.flow": {
+            "outputs": null
+          }
+        }
+      }
+    ],
+    "extra": {
+      "rapidoc.flow": {
+        "formatVersion": 1,
+        "result": "failed",
+        "totals": {
+          "workflows": 3,
+          "passed": 1,
+          "failed": 2,
+          "errors": 0,
+          "skipped": 0
+        },
+        "servers": {
+          "petstore": "http://localhost:52438/petstore"
+        },
+        "mocked": [
+          "petstore"
+        ]
+      }
+    }
+  }
+}

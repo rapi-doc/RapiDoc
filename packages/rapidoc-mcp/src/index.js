@@ -44,7 +44,12 @@ export {
   parseDocument as parseArazzo,
   validateArazzo,
 } from "../../rapidoc/src/utils/arazzo/parse.js";
-export { indexOperations, indexResolvedSpec } from "../../rapidoc/src/utils/arazzo/operations.js";
+export {
+  indexOperations,
+  indexResolvedSpec,
+  resolveOperation,
+} from "../../rapidoc/src/utils/arazzo/operations.js";
+export { parseWorkflowRef } from "../../rapidoc/src/utils/arazzo/refs.js";
 export {
   MAX_ARAZZO_DEPTH,
   SourceLoadError,

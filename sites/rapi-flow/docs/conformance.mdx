@@ -1,0 +1,65 @@
+---
+title: Standards and Conformance
+description: The standards RapiFlow reads and writes (Arazzo 1.0 and 1.1, CTRF, JUnit XML, HAR, SARIF, MCP) and how it scores on the Arazzo conformance suite.
+---
+
+import { Aside } from '@rapidoc/portal/components';
+
+RapiFlow reads a standard and writes standards. A workflow written for it is plain Arazzo, and its results open in the tools you already use.
+
+## What it reads
+
+| Standard | Support |
+| :--- | :--- |
+| [Arazzo](https://spec.openapis.org/arazzo/latest.html) 1.0 | Validated and run. [What runs](/docs/running/#what-runs) lists the features. |
+| Arazzo 1.1 | Validated in full. Run where a document uses what 1.0 also has; AsyncAPI steps and `in: querystring` are reported as not run yet. |
+| OpenAPI 3.0, 3.1, 3.2 and Swagger 2.0 | The API sources of a workflow. Responses are checked against them in [CI](/docs/ci/#response-checks). |
+| AsyncAPI 2 and 3 | Read by `rapidoc validate` to check a step's operation and `action`. Not run. |
+| JSON Schema 2020-12 | Workflow inputs and the response schema check. |
+| RFC 9535 JSONPath, JSON Pointer | `jsonpath` criteria; `$response.body#/pointer`. |
+
+RapiFlow's own additions to Arazzo are `x-` fields, which other tools ignore: see [Arazzo Extensions](/docs/extensions/).
+
+## What it writes
+
+| Format | From | Read by |
+| :--- | :--- | :--- |
+| [CTRF](https://ctrf.io) 0.3 (`report.json`) | `flow run` | CTRF's reporters for GitHub, Slack, Teams and others; `<rapi-flow>` itself, to show the run. |
+| JUnit XML (`junit.xml`) | `flow run` | GitLab, Jenkins, Azure Pipelines, CircleCI, GitHub test reporter actions. |
+| HAR 1.2 (`run.har`) | `flow run` | Browser developer tools and HAR viewers; `rapidoc mock --har`, to replay the run. |
+| HTML (`report.html`) | `flow run` | A browser: one self-contained file, no server. |
+| SARIF 2.1.0 | `validate --format sarif` | GitHub code scanning and other SARIF viewers. |
+| [MCP](https://modelcontextprotocol.io) tools | `rapidoc mcp`, the portal's `/mcp`, Export MCP Server | AI agents: one tool per workflow. |
+
+The fields RapiFlow adds to a CTRF report are under `extra["rapidoc.flow"]`, and those it adds to a HAR entry start with `_`, as each format provides for. [Running in CI](/docs/ci/#output-files) describes each file.
+
+## The Arazzo conformance suite
+
+[Arazzo Conformance](https://github.com/api-evangelist/arazzo-conformance), by API Evangelist, is a public test suite for Arazzo tools. It has two parts:
+
+- **Validation**: valid and invalid Arazzo 1.0.1 and 1.1.0 documents, its own and those of the OpenAPI Initiative's schema tests. A tool passes a case when it calls the document valid or invalid as the specification says.
+- **Execution**: workflows run against a small mock pet store. A tool passes a case when the run succeeds or fails as expected and the mock saw exactly the expected requests, in order, with the expected values.
+
+Cases where the specification itself is unclear are marked contested and not scored.
+
+| Part | RapiFlow | Scored cases |
+| :--- | :--- | :--- |
+| Validation, Arazzo 1.1.0 | 83 | 83 |
+| Validation, Arazzo 1.0.1 | 44 | 44 |
+| **Validation, all** | **127** | **127** |
+| **Execution** | **14** | **14** |
+
+<Aside type="caution" title="How to read these numbers">
+  This is our own run, not the suite's published result: RapiFlow is not yet one of the tools the suite lists, and the suite's maintainers have not run it.
+
+  - **Run on** 2026-12-18, against the suite at commit `94be699`, with `rapidoc validate` and `rapidoc flow run` from the development version of `@rapidoc/cli` that follows 1.0.0.
+  - **Method**: every case document through `rapidoc validate`, its exit code as the verdict; every execution workflow through `rapidoc flow run` against a mock that behaves as the suite's does, judged by the suite's rule.
+  - **A first run scored 106 of 127** on validation. The misses were rules the specification states in its text and two valid documents called invalid; they were fixed, and the fixes are what the [rules table](/docs/validating/#rules-the-schema-does-not-check) lists. A score reached that way says less than a first-run score.
+  - **One verdict is right for an incidental reason**: a document of the OpenAPI Initiative's tests names a source file the suite does not include, and is called invalid for that.
+</Aside>
+
+For other tools' results, see the [suite's own results](https://github.com/api-evangelist/arazzo-conformance), which give each tool's version and test date.
+
+### What the score does not cover
+
+The execution cases are Arazzo 1.0.1 workflows. Passing them says nothing about what RapiFlow does not run yet: AsyncAPI steps, `xpath` criteria, `in: querystring` parameters and actions that go to another workflow. `rapidoc validate` accepts these and warns that they won't run.

@@ -18,6 +18,8 @@ npx rapidoc validate --help   # one command's options and examples`;
 
 const ciCode = `# .github/workflows/api.yml, in a job's steps
 - run: npx rapidoc lint openapi.yaml --format sarif > lint.sarif
+- run: npx rapidoc validate checkout.arazzo.yaml
+- run: npx rapidoc flow run checkout.arazzo.yaml --mock --output-dir flow-results
 - run: npx rapidoc bundle openapi.yaml -o dist/openapi.json
 - run: npx rapidoc pdf openapi.yaml -o dist/reference.pdf`;
 
@@ -31,7 +33,7 @@ const specCommands = [
   {
     name: 'validate',
     icon: 'checks',
-    text: 'Checks a spec strictly against OpenAPI 2.0 to 3.2, with file, line and column for each error. JSON and SARIF output.',
+    text: 'Checks a spec strictly against OpenAPI 2.0 to 3.2, or an Arazzo 1.0 or 1.1 file, with file, line and column for each error. JSON and SARIF output.',
     href: `${CLI_DOCS}validate/`,
   },
   {
@@ -57,6 +59,12 @@ const specCommands = [
     icon: 'server',
     text: 'Answers every operation over HTTP from examples or generated data, validates requests and checks OAuth tokens.',
     href: `${CLI_DOCS}mock/`,
+  },
+  {
+    name: 'flow run',
+    icon: 'path',
+    text: 'Runs Arazzo workflows as API tests, against the API or a built-in mock, with CTRF, JUnit, HAR and HTML reports.',
+    href: 'https://flow.rapidocui.com/docs/ci/',
   },
   {
     name: 'mcp',
@@ -99,7 +107,7 @@ const portalCommands = [
       </h1>
 
       <p class="rd-page-subtitle">
-        One command for your OpenAPI spec, from the first edit to CI: preview it, check it, bundle it, print it, mock it and
+        One command for your OpenAPI spec, from the first edit to CI: preview it, check it, bundle it, print it, mock it, test its workflows and
         hand it to AI agents. The same command builds and serves developer portals.
       </p>
 
@@ -138,6 +146,7 @@ const portalCommands = [
                 {command.icon === 'stack' && <Icon name="stack" size={24} weight="duotone" />}
                 {command.icon === 'pdf' && <Icon name="file-pdf" size={24} weight="duotone" />}
                 {command.icon === 'server' && <Icon name="hard-drives" size={24} weight="duotone" />}
+                {command.icon === 'path' && <Icon name="path" size={24} weight="duotone" />}
                 {command.icon === 'robot' && <Icon name="robot" size={24} weight="duotone" />}
               </span>
               <h3 class="rd-feature-title">

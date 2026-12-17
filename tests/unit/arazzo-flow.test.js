@@ -930,8 +930,8 @@ describe("arazzo: x-security", () => {
       "workflows[0].steps[1].x-security[0].scheme an apiKey scheme needs a name and in: header, query or cookie",
       "workflows[0].steps[1].x-security[1].scheme digest is not supported: use apiKey, http basic or http bearer",
       "workflows[0].steps[1].x-security[2].scheme an apiKey scheme needs a name and in: header, query or cookie",
-      'workflows[0].steps[1] refers to unknown step "nope"',
       "workflows[0].x-security must be a list",
+      'workflows[0].steps[1].x-security[3].values.apiKey refers to unknown step "nope"',
     ]);
     const valid = secured(
       [{ scheme: { type: "http", scheme: "bearer" }, values: { token: "$inputs.token" } }],
@@ -1069,7 +1069,7 @@ describe("arazzo: x-operation", () => {
       "workflows[0].steps[1].x-operation.method is required",
     ]);
     assert.deepEqual(messages(withExternal({ url: "$steps.nope.outputs.x", method: "get" })), [
-      'workflows[0].steps[1] refers to unknown step "nope"',
+      'workflows[0].steps[1].x-operation.url refers to unknown step "nope"',
     ]);
   });
 

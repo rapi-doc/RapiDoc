@@ -1,0 +1,16 @@
+arazzo: 1.0.1
+info:
+  title: Checkout
+  version: 1.0.0
+sourceDescriptions:
+  - name: shop
+    url: ./api.yaml
+workflows:
+  - workflowId: checkout
+    steps:
+      - stepId: placeOrder
+        operationId: placeOrder
+        successCriteria:
+          - context: $response.body
+            condition: /order/id
+            type: xpath

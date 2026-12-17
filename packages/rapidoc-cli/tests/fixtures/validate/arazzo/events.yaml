@@ -1,0 +1,16 @@
+asyncapi: 3.0.0
+info:
+  title: Shop events
+  version: "1"
+channels:
+  orders:
+    address: orders
+operations:
+  onOrder:
+    action: receive
+    channel:
+      $ref: "#/channels/orders"
+  sendOrder:
+    action: send
+    channel:
+      $ref: "#/channels/orders"
