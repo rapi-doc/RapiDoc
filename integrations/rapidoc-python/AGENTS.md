@@ -5,7 +5,7 @@
 RapiDoc for Python web frameworks (FastAPI, Starlette and Django so far), and the reference integration for languages other than JavaScript: it shows that the contract of `@rapidoc/embed` can be ported and checked with the shared fixtures.
 
 - **Distribution**: `rapidoc`; module `rapidoc`, with one submodule per framework (`rapidoc.fastapi`, `rapidoc.starlette`, `rapidoc.django`). No required dependency: a framework module imports the framework the app already has. The name `rapidoc_fastapi` is avoided on purpose: another PyPI package (`fastapi-rapidoc-router`) installs a module of that name
-- **Not an npm workspace.** It lives under `integrations/`, outside `packages/`, with its own toolchain (uv or pip, pytest, hatchling) and its own version in `pyproject.toml`. Changesets and the npm release workflow do not see it; `npm run lint`, `format` and the `test:*` scripts do not cover it. `.github/workflows/publish-python.yml` runs its tests (Python 3.10 and 3.14) on changes, and publishes to PyPI with trusted publishing when run by hand with "publish" ticked; PyPI trusts that file name and the `pypi` environment.
+- **Not an npm workspace.** It lives under `integrations/`, outside `packages/`, with its own toolchain (uv or pip, pytest, hatchling) and its own version in `pyproject.toml`. Changesets and the npm release workflow do not see it; `npm run lint`, `format` and the `test:*` scripts do not cover it. `.github/workflows/publish-python.yml` runs its tests (Python 3.10 and 3.14) on changes, and publishes to PyPI with trusted publishing when run by hand with "publish" ticked; PyPI trusts that file name and the `pypi` environment. After publishing it creates the GitHub release `rapidoc-python@<version>` (`rapidoc@` tags are the npm web component's), never marked Latest.
 - **Meant to be able to move to a repository of its own.** The only links to the monorepo are the two defaults noted below.
 
 | File | Role |
@@ -19,6 +19,7 @@ RapiDoc for Python web frameworks (FastAPI, Starlette and Django so far), and th
 | `src/rapidoc/assets/` | One rapidoc release: `rapidoc-min.js`, its license file, `integration.json`. Not in git; in the wheel |
 | `RAPIDOC_VERSION` | The rapidoc release a published wheel carries. Raise it, and the package version in `pyproject.toml`, to ship a newer bundle |
 | `scripts/sync_assets.py` | Fills `assets/` from `packages/rapidoc/dist` (default), another folder, or the npm registry (`--npm`, the version in `RAPIDOC_VERSION`) |
+| `scripts/release_notes.py` | Writes `release-notes.md` from the README's `## Upgrading to <version>` section, for the GitHub release the workflow creates |
 | `examples/app.py` | A FastAPI app (launch config `fastapi-example`, port 4403) |
 
 ---
@@ -46,4 +47,4 @@ RapiDoc for Python web frameworks (FastAPI, Starlette and Django so far), and th
 | `.venv/bin/python -m uvicorn examples.app:app --port 4403` | Run the example |
 | `uv build` | Build the sdist and wheel (run `sync_assets.py` first) |
 
-**Releasing**: the steps are in `README.md`, "Releasing (for maintainers)". In short: raise `version` in `pyproject.toml` (and `RAPIDOC_VERSION` for a newer bundle), merge, then run the "Python package" workflow with "publish" ticked.
+**Releasing**: the steps are in `README.md`, "Releasing (for maintainers)". In short: raise `version` in `pyproject.toml` (and `RAPIDOC_VERSION` for a newer bundle), add its `## Upgrading to <version>` section to `README.md` (the release notes; a test checks it is there), merge, then run the "Python package" workflow with "publish" ticked.
