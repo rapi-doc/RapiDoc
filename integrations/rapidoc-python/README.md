@@ -98,6 +98,10 @@ Open `/docs` (`/docs/` works too).
 
 Python 3.10 or later; Starlette 0.27 or later, or Django 4.2 or later. MIT.
 
+## Upgrading to 0.3.1
+
+0.3.1 ships rapidoc 15.2.0 in place of 15.1.0. Nothing changes in the options. The bundle has two fixes: rapidoc 15.1.1 keeps a schema property named `__proto__`, which was dropped from the schema tree and examples, and rapidoc 15.2.0 resolves relative server URLs (`./api`, path- and operation-level `servers`, `{basePath}/api`) against the address the spec is served at, as OpenAPI defines, instead of the docs page's.
+
 ## Upgrading to 0.3.0
 
 0.3.0 adds Django: `rapidoc.django.rapidoc_urls()` (see [Django](#django)).
