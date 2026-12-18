@@ -177,7 +177,7 @@ paths:
       operationId: updatePet
       externalDocs:
         description: Find more info here
-        url: https://rapidocweb.com
+        url: https://rapidocui.com
       responses:
         '400':
           description: Invalid ID supplied
@@ -745,7 +745,7 @@ components:
               description: Dumb Property
       xml:
         name: Category
-        namespace: https://rapidocweb.com
+        namespace: https://rapidocui.com
     Dog:
       description: A representation of a dog
       allOf:
@@ -814,7 +814,7 @@ components:
           writeOnly: true
       xml:
         name: Order
-        namespace: https://rapidocweb.com
+        namespace: https://rapidocui.com
     Pet:
       type: object
       required:
@@ -876,7 +876,7 @@ components:
           type: string
       xml:
         name: Pet
-        namespace: https://rapidocweb.com
+        namespace: https://rapidocui.com
     Tag:
       type: object
       properties:
@@ -890,7 +890,7 @@ components:
           minLength: 1
       xml:
         name: Tag
-        namespace: https://rapidocweb.com
+        namespace: https://rapidocui.com
     User:
       type: object
       properties:
@@ -941,7 +941,7 @@ components:
           format: int32
       xml:
         name: User
-        namespace: https://rapidocweb.com
+        namespace: https://rapidocui.com
   requestBodies:
     Pet:
       content:
