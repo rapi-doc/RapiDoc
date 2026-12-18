@@ -1,6 +1,6 @@
 // What a JavaScript server integration does with a request, apart from the framework's own calls: match
 // the path against the contract's routes and produce the status, headers and body. @rapidoc/hono,
-// @rapidoc/express and @rapidoc/fastify are this function plus a few lines each. Not part of the contract:
+// @rapidoc/express, @rapidoc/fastify and @rapidoc/nestjs are this function plus a few lines each. Not part of the contract:
 // ports in other languages write their own (the routes and pages they serve are the contract).
 import {
   embedRoutes,

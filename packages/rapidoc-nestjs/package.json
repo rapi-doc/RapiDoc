@@ -1,0 +1,65 @@
+{
+  "name": "@rapidoc/nestjs",
+  "version": "0.0.0",
+  "description": "RapiDoc for NestJS: serves an interactive OpenAPI reference (<rapi-doc>) from your Nest app, on the Express or Fastify adapter",
+  "keywords": [
+    "api documentation",
+    "nest",
+    "nestjs",
+    "openapi",
+    "rapidoc",
+    "rapidoc-integration",
+    "swagger",
+    "swagger ui"
+  ],
+  "homepage": "https://rapidocui.com",
+  "bugs": {
+    "url": "https://github.com/rapi-doc/RapiDoc/issues"
+  },
+  "license": "MIT",
+  "author": "Mrinmoy Majumdar <mrin9@yahoo.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rapi-doc/RapiDoc.git",
+    "directory": "packages/rapidoc-nestjs"
+  },
+  "files": [
+    "src",
+    "examples"
+  ],
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node --test tests/**/*.test.js"
+  },
+  "dependencies": {
+    "@rapidoc/embed": "^1.0.0"
+  },
+  "devDependencies": {
+    "@fastify/static": "^10.1.12",
+    "@nestjs/common": "^12.7.2",
+    "@nestjs/core": "^12.7.2",
+    "@nestjs/platform-express": "^12.7.2",
+    "@nestjs/platform-fastify": "^12.7.2",
+    "@nestjs/swagger": "^12.1.3",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11 || ^12",
+    "@nestjs/core": "^11 || ^12"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

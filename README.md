@@ -25,7 +25,7 @@ RapiDoc started as `<rapi-doc>`, a web component that turns an OpenAPI spec into
 | **RapiMock** | A mock server from an OpenAPI spec: request validation, token and scope checks, state between requests, a UI to look inside, and endpoints for tests in any language. | [`@rapidoc/mock`](https://www.npmjs.com/package/@rapidoc/mock) | [mock.rapidocui.com](https://mock.rapidocui.com/) |
 | **RapiPdf** `<rapi-pdf>` | Turns an OpenAPI spec into a PDF, in the browser or in Node. | [`rapipdf`](https://www.npmjs.com/package/rapipdf) | [Docs](https://rapidocui.com/docs/rapipdf/) |
 | **RapiDoc CLI** | The `rapidoc` command: preview, validate, lint and bundle specs, write PDFs, run the mock, turn specs into MCP servers, and build portals. | [`@rapidoc/cli`](https://www.npmjs.com/package/@rapidoc/cli) | [Docs](https://rapidocui.com/docs/cli/) |
-| **Integrations** | RapiDoc for Express, Fastify, Hono, FastAPI, ASP.NET Core, Go, Starlight, VitePress and Docusaurus. | [below](#integrations) | [Docs](https://rapidocui.com/docs/integrations/front-end/) |
+| **Integrations** | RapiDoc for Express, Fastify, Hono, NestJS, FastAPI, ASP.NET Core, Go, Starlight, VitePress and Docusaurus. | [below](#integrations) | [Docs](https://rapidocui.com/docs/integrations/front-end/) |
 
 **See it running:** the [examples](https://rapidocui.com/examples/) on rapidocui.com, and [Rapid Parcels](https://parcels.rapidocui.com/), a demo developer portal with several APIs, guides, workflows and sign-in.
 
@@ -115,6 +115,7 @@ Official packages that add a RapiDoc reference to your app or docs site. Each on
 | [Hono](packages/rapidoc-hono) | `npm i @rapidoc/hono` | `app.use(rapidoc({ specUrl: "/openapi.json" }))` |
 | [Express](packages/rapidoc-express) | `npm i @rapidoc/express` | `app.use(rapidoc({ specUrl: "/openapi.json" }))` |
 | [Fastify](packages/rapidoc-fastify) | `npm i @rapidoc/fastify` | `await fastify.register(rapidoc, { specUrl: "/openapi.json" })` |
+| [NestJS](packages/rapidoc-nestjs) (Express or Fastify adapter) | `npm i @rapidoc/nestjs` | `RapidocModule.setup("docs", app, document)` |
 | [FastAPI, Starlette](integrations/rapidoc-python) | `pip install rapidoc` | `setup_rapidoc(app)` |
 | [ASP.NET Core](integrations/rapidoc-dotnet) | `dotnet add package RapiDoc.AspNetCore` | `app.MapRapiDoc();` |
 | [Go (`net/http`, chi, Gin, Echo, Fiber, Huma)](https://github.com/rapi-doc/rapidoc-go) | `go get github.com/rapi-doc/rapidoc-go` | `rapidoc.Handler(rapidoc.Options{SpecURL: "/openapi.json"})` |
