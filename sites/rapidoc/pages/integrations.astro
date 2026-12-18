@@ -49,6 +49,15 @@ const servers: Integration[] = [
     href: `${DOCS}node/#express-and-fastify`,
   },
   {
+    name: 'NestJS',
+    pkg: '@rapidoc/nestjs',
+    install: 'npm install @rapidoc/nestjs',
+    usage: "RapidocModule.setup('docs', app, document);",
+    text: 'The same call as <code>SwaggerModule.setup</code>, on the Express or Fastify adapter, with the document from <code>@nestjs/swagger</code>.',
+    icon: 'node',
+    href: `${DOCS}node/#nestjs`,
+  },
+  {
     name: 'FastAPI & Starlette',
     pkg: 'rapidoc (PyPI)',
     install: 'pip install rapidoc',
@@ -160,8 +169,8 @@ const groups = [
 ---
 
 <GlobalLayout
-  title="RapiDoc Integrations: Hono, Express, Fastify, FastAPI, ASP.NET Core, Go, Starlight, VitePress, Docusaurus | RapiDoc"
-  description="Add a RapiDoc API reference to your server framework, documentation site or front-end app: packages for Hono, Express, Fastify, FastAPI, ASP.NET Core, Go, Starlight, VitePress and Docusaurus."
+  title="RapiDoc Integrations: Hono, Express, Fastify, NestJS, FastAPI, ASP.NET Core, Go, Starlight, VitePress, Docusaurus | RapiDoc"
+  description="Add a RapiDoc API reference to your server framework, documentation site or front-end app: packages for Hono, Express, Fastify, NestJS, FastAPI, ASP.NET Core, Go, Starlight, VitePress and Docusaurus."
   keywords="RapiDoc integrations, OpenAPI docs Express, FastAPI docs, ASP.NET Core OpenAPI UI, Starlight OpenAPI, VitePress OpenAPI, Docusaurus OpenAPI"
 >
   <div class="ambient-glow glow-emerald"></div>

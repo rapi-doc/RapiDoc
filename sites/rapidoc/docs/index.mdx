@@ -134,7 +134,7 @@ The documentation of every RapiDoc product, tool and integration. RapiFlow, Rapi
     title="Server frameworks"
     href="/docs/integrations/node/"
     icon="hard-drive"
-    description="Hono, Express and Fastify; FastAPI and Starlette; ASP.NET Core; Go."
+    description="Hono, Express, Fastify and NestJS; FastAPI and Starlette; ASP.NET Core; Go."
   />
   <DocsCard
     title="Documentation sites"
@@ -202,6 +202,7 @@ npm install rapidoc
 | `@rapidoc/embed` | The shared core of integrations (plugins and middleware for frameworks, docs sites and tools): renders the standard host page for `<rapi-doc>` and lists the routes to serve. See [Build an Integration](/docs/integrations/build-your-own/). |
 | `@rapidoc/hono` | Serves the API reference from a [Hono](https://hono.dev) app: `app.use(rapidoc({ specUrl }))`. See [Server frameworks](/docs/integrations/node/). |
 | `@rapidoc/express`, `@rapidoc/fastify` | The same for [Express](https://expressjs.com) and [Fastify](https://fastify.dev) apps. See [Server frameworks](/docs/integrations/node/). |
+| `@rapidoc/nestjs` | The same for [NestJS](https://nestjs.com) apps, on the Express or Fastify adapter: `RapidocModule.setup('docs', app, document)`, like `SwaggerModule.setup`. See [Server frameworks](/docs/integrations/node/#nestjs). |
 | `@rapidoc/vitepress` | Adds API reference pages to a [VitePress](https://vitepress.dev) site, in its theme and sidebar. See [Documentation sites](/docs/integrations/docs-sites/). |
 | `@rapidoc/docusaurus` | Adds API reference pages to a [Docusaurus](https://docusaurus.io) site, in its theme and sidebar. See [Documentation sites](/docs/integrations/docs-sites/). |
 | `@rapidoc/starlight` | Adds API reference pages to a [Starlight](https://starlight.astro.build) site, in its layout and sidebar. See [Documentation sites](/docs/integrations/docs-sites/). |

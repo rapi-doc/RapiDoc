@@ -1,6 +1,6 @@
 ---
-title: Hono, Express & Fastify
-description: Serve a RapiDoc API reference from a Hono, Express or Fastify app with @rapidoc/hono, @rapidoc/express and @rapidoc/fastify.
+title: Hono, Express, Fastify & NestJS
+description: Serve a RapiDoc API reference from a Hono, Express, Fastify or NestJS app with @rapidoc/hono, @rapidoc/express, @rapidoc/fastify and @rapidoc/nestjs.
 ---
 
 import { Tabs, TabItem } from '@rapidoc/portal/components';
@@ -52,3 +52,28 @@ await fastify.register(rapidoc, { specUrl: '/openapi.json' });
 </Tabs>
 
 Both serve the reference at `/docs` and take the same options as the Hono package. Mounted under a prefix (`app.use('/docs/rapidoc/reference/', …)`, or Fastify's `prefix`), the page's links include it.
+
+## NestJS
+
+```bash
+npm install @rapidoc/nestjs
+```
+
+```typescript
+import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { RapidocModule } from '@rapidoc/nestjs';
+import { AppModule } from './app.module';
+
+const app = await NestFactory.create(AppModule);
+
+const config = new DocumentBuilder().setTitle('Cats').setVersion('1.0').build();
+const document = SwaggerModule.createDocument(app, config);
+RapidocModule.setup('docs', app, document);
+
+await app.listen(3000);
+```
+
+`RapidocModule.setup` takes the same arguments as `SwaggerModule.setup`, so moving from Swagger UI is a one-line change, or both can run side by side at different paths. The reference is at `/docs`, with the document written into the page. It works on both of Nest's adapters, Express and Fastify, and needs no other package on Fastify.
+
+Like `SwaggerModule`, it ignores `app.setGlobalPrefix()` unless you pass `{ useGlobalPrefix: true }`. The fourth argument takes the same options as the other packages: `options` for the [attributes of `<rapi-doc>`](/docs/rapidoc/reference/), `assets`, `nonce`, `enabled` and the rest. To have the browser fetch the document instead, pass `null` and `specUrl`: `RapidocModule.setup('docs', app, null, { specUrl: '/openapi.json' })`.

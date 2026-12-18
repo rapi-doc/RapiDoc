@@ -22,6 +22,7 @@
 | `packages/rapidoc-embed` | `@rapidoc/embed` | `src/index.js` (+ `./core`, `./node`): `renderHostPage`, `renderOAuthReceiverPage`, `embedRoutes`; the integration contract, with `conformance/fixtures/` for ports in other languages |
 | `packages/rapidoc-hono` | `@rapidoc/hono` | `src/index.js` (+ `./edge`): `rapidoc(options)`, a Hono middleware over `@rapidoc/embed`; `hono` is a peer |
 | `packages/rapidoc-express`, `packages/rapidoc-fastify` | `@rapidoc/express`, `@rapidoc/fastify` | `src/index.js`: `rapidoc(options)` middleware, and a Fastify plugin, over `createResponder` of `@rapidoc/embed` |
+| `packages/rapidoc-nestjs` | `@rapidoc/nestjs` | `src/index.js`: `RapidocModule.setup(path, app, document, options)`, like `SwaggerModule.setup`, on Nest's Express or Fastify adapter |
 | `packages/rapidoc-vitepress` | `@rapidoc/vitepress` | `src/index.js` (`withRapidoc`, `rapidocSidebar`), `src/client.js` (`RapidocReference`); `example/` is the site its tests build |
 | `packages/rapidoc-docusaurus` | `@rapidoc/docusaurus` | `src/index.js` (plugin, `rapidocSidebarSync`), `src/client.js` (`RapidocReference`, React); Docusaurus is not installed here, the component is checked by hand |
 | `packages/rapidoc-starlight` | `@rapidoc/starlight` | `src/index.js`: `starlightRapidoc(options)`, a Starlight plugin; `src/apis.js` (`resolveApis`), `src/ApiPage.astro`; `example/` is the site its tests build |
