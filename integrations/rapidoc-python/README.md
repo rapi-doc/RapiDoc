@@ -60,6 +60,8 @@ Python 3.10 or later; Starlette 0.27 or later. MIT.
 
 0.3.0 removes the names of version 0.1: `setup_rapidoc(path=...)` is `setup_rapidoc(ui_path=...)`, and `rapidoc.contract` no longer has `DEFAULT_PATH` (use `DEFAULT_UI_PATH`) or reads a `path` option. An option that is an empty string now counts as not set (`lang=""` is `en`; the site root is `ui_path="/"`). The bundle is sent with `cache-control: no-cache` in place of `max-age=3600`, and every response has `x-content-type-options: nosniff`.
 
+0.3.0 also ships rapidoc 15.1.0. rapidoc 15 removed some attributes, so check what you pass to `<rapi-doc>`: `theme="light"` and `theme="dark"` are gone (use `color-scheme`), `mock-server-status-strategy` is written in front of the codes (`mock-server-status-code="random:200, 500"`), `default-schema-tab="model"` is `schema`, and `mcp="none"` is `false`; the [v14 to v15 migration guide](https://rapidocui.com/docs/rapidoc/migration/v14-to-v15/) lists the rest. rapidoc 15.1.0 adds `try-style` (`options={"try-style": "dialog"}` opens a request dialog from each operation's TRY button).
+
 ## Upgrading to 0.2.2
 
 0.2.2 ships rapidoc 14.1.0, which adds the `amber` theme (`options={"theme": "amber"}`). Nothing else changes in the options or in what the page shows.

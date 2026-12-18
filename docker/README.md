@@ -11,15 +11,15 @@
     -e SPEC_URL = "my-openapi.yaml" mrin9/rapidoc
 ```
 
-## To Run the Docker image  with custom RapiDoc options such as dark theme
+## To Run the Docker image  with custom RapiDoc options such as dark mode
 ```shell
 # Example 1 (dark mode)
   docker run -it --rm -p 80:80 \
     -e SPEC_URL="http://petstore.swagger.io/v2/swagger.json" 
-    -e RAPIDOC_OPTIONS="theme='dark'" mrin9/rapidoc
+    -e RAPIDOC_OPTIONS="color-scheme='dark'" mrin9/rapidoc
 
 # Example 2 (provide your own api server) 
   docker run -it --rm -p 80:80 \
     -e SPEC_URL="http://petstore.swagger.io/v2/swagger.json" \
-    -e RAPIDOC_OPTIONS="theme='dark' server-url='http://localhost:8080/api'" mrin9/rapidoc
+    -e RAPIDOC_OPTIONS="color-scheme='dark' server-url='http://localhost:8080/api'" mrin9/rapidoc
 ```
