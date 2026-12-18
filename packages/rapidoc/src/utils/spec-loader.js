@@ -5,6 +5,7 @@
  * specs the same way.
  */
 import { parse as parseYaml } from "yaml";
+import { setOwn } from "./common-utils.js";
 
 export function isUrlLike(value) {
   if (typeof value !== "string") {
@@ -158,7 +159,7 @@ export function breakCircularRefs(root) {
         if (key === "x-ref") {
           continue;
         }
-        clone[key] = walk(node[key], childActiveRefs, ref || currentRef);
+        setOwn(clone, key, walk(node[key], childActiveRefs, ref || currentRef));
       }
     }
 

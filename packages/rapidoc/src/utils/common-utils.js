@@ -13,6 +13,33 @@ export function debounce(fn, delay) {
 export const invalidCharsRegEx = /[\s#:?&={}]/g; // used for generating valid html element ids by replacing the invalid chars with hyphen (-)
 export const rapidocApiKey = "_rapidoc_api_key";
 
+/**
+ * Sets `obj[key]` as an own property, also for the key `__proto__`: a plain assignment of that
+ * key calls the `Object.prototype.__proto__` setter instead, which drops the value (a spec's
+ * property named `__proto__`) and changes the object's prototype. Use it where the key comes
+ * from the spec.
+ */
+export function setOwn(obj, key, value) {
+  if (key === "__proto__") {
+    Object.defineProperty(obj, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  } else {
+    obj[key] = value;
+  }
+  return obj;
+}
+
+/** `Object.assign(target, source)` for keys from the spec: copies `__proto__` as an own property */
+export function assignOwn(target, source) {
+  if (source === null || source === undefined) return target;
+  for (const key of Object.keys(source)) setOwn(target, key, source[key]);
+  return target;
+}
+
 export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
