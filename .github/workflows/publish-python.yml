@@ -4,7 +4,7 @@ name: Python package
 # scripts and release.yml do not cover it.
 # - push or pull request touching it or the conformance fixtures: run its tests
 # - "Run workflow" with "publish" ticked: test, build and publish to PyPI with trusted publishing
-#   (OIDC, no token). The PyPI project trusts this file name and the `pypi` environment; renaming either
+#   (OIDC, no token), then create the GitHub release rapidoc-python@<version>. The PyPI project trusts this file name and the `pypi` environment; renaming either
 #   breaks publishing until PyPI is updated.
 
 on:
@@ -105,3 +105,47 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/
+
+  # A GitHub release for the version just published: tag rapidoc-python@<version> (rapidoc@ is the npm
+  # web component), on the commit that was built, never "Latest" (that stays with the npm releases). The
+  # notes are the README's "Upgrading to <version>" section; the wheel and sdist are attached. A release
+  # that already exists is left alone, so running the workflow again does not fail here.
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: integrations/rapidoc-python/dist/
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Write the release notes
+        id: notes
+        run: python scripts/release_notes.py >> "$GITHUB_OUTPUT"
+
+      - name: Create the release
+        env:
+          TAG: ${{ steps.notes.outputs.tag }}
+          VERSION: ${{ steps.notes.outputs.version }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::Release $TAG already exists; left as it is"
+            exit 0
+          fi
+          gh release create "$TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "rapidoc (Python) $VERSION" \
+            --notes-file release-notes.md \
+            --latest=false
