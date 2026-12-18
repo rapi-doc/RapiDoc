@@ -1,12 +1,14 @@
 ---
-title: FastAPI & Starlette
-description: Serve a RapiDoc API reference from a FastAPI or Starlette app with the rapidoc package from PyPI.
+title: FastAPI, Starlette & Django
+description: Serve a RapiDoc API reference from a FastAPI, Starlette or Django app with the rapidoc package from PyPI.
 tableOfContents: false
 ---
 
 ```bash
 pip install rapidoc
 ```
+
+## FastAPI
 
 ```python
 from fastapi import FastAPI
@@ -18,5 +20,41 @@ setup_rapidoc(app, options={"render_style": "focused"})
 ```
 
 The reference is at `/docs` and reads the app's own `/openapi.json`. `docs_url=None` turns off FastAPI's Swagger UI, which uses the same path; to keep both, pass `ui_path="/reference"`. For a plain Starlette app, import it from `rapidoc.starlette` and pass `spec_url`.
+
+## Django
+
+`rapidoc_urls()` returns URL patterns, with the same options in the same names. Django has no OpenAPI document of its own, so pass the URL of the one drf-spectacular or django-ninja serves.
+
+With [drf-spectacular](https://drf-spectacular.readthedocs.io):
+
+```python
+# urls.py
+from django.urls import path, reverse_lazy
+from drf_spectacular.views import SpectacularAPIView
+from rapidoc.django import rapidoc_urls
+
+urlpatterns = [
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    *rapidoc_urls(spec_url=reverse_lazy("schema")),
+]
+```
+
+With [django-ninja](https://django-ninja.dev):
+
+```python
+# urls.py
+from django.urls import path
+from ninja import NinjaAPI
+from rapidoc.django import rapidoc_urls
+
+api = NinjaAPI()
+
+urlpatterns = [
+    path("api/", api.urls),
+    *rapidoc_urls(spec_url="/api/openapi.json"),
+]
+```
+
+The reference is at `/docs`. Under `path("api/", include(rapidoc_urls(...)))` it is at `/api/docs`, and the page puts that prefix in front of its own files.
 
 The package, its options and the Starlette setup are described in its [README](https://github.com/rapi-doc/RapiDoc/tree/master/integrations/rapidoc-python#readme).

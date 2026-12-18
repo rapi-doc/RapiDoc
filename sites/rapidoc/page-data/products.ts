@@ -112,7 +112,7 @@ export const INTEGRATIONS: ProductGroup = {
     { label: "React, Vue, Angular, Svelte", href: "/docs/integrations/front-end/" },
     { label: "Hono, Express, Fastify", href: "/docs/integrations/node/" },
     { label: "Starlight, VitePress, Docusaurus", href: "/docs/integrations/docs-sites/" },
-    { label: "Python (FastAPI, Starlette)", href: "/docs/integrations/python/" },
+    { label: "Python (FastAPI, Starlette, Django)", href: "/docs/integrations/python/" },
     { label: ".NET (ASP.NET Core)", href: "/docs/integrations/dotnet/" },
     { label: "Go (net/http)", href: "/docs/integrations/go/" },
     { label: "Build an integration", href: "/docs/integrations/build-your-own/" },

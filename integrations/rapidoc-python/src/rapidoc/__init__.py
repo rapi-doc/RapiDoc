@@ -7,7 +7,7 @@
     setup_rapidoc(app)          # the reference at /docs, reading the app's /openapi.json
 
 ``rapidoc.contract`` is the RapiDoc integration contract in Python (a port of ``@rapidoc/embed``): the page,
-the routes and the attributes. A framework module (``rapidoc.fastapi``, ``rapidoc.starlette``) only maps
+the routes and the attributes. A framework module (``rapidoc.fastapi``, ``rapidoc.starlette``, ``rapidoc.django``) only maps
 them to that framework's routes. This module imports no framework.
 """
 

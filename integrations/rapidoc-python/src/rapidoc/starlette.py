@@ -12,35 +12,11 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, Response
 
 from . import ASSETS, contract, rapidoc_manifest
+from ._options import NOSNIFF, assets_option, attributes, etag_matches, file_etag
 
 __all__ = ["setup_rapidoc"]
 
 Nonce = Union[str, Callable[[Request], Union[str, None]], None]
-
-
-_NOSNIFF = {"x-content-type-options": "nosniff"}
-
-
-def _etag_matches(if_none_match: str | None, etag: str) -> bool:
-    """True when an ``If-None-Match`` header names ``etag``: a list, weak validators and ``*`` count."""
-    if not if_none_match:
-        return False
-    tags = (tag.strip().removeprefix("W/") for tag in if_none_match.split(","))
-    return any(tag in (etag, "*") for tag in tags)
-
-
-def _attributes(options: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Python-style names are accepted too: ``render_style`` is ``render-style``."""
-    return {str(key).replace("_", "-"): value for key, value in (options or {}).items()}
-
-
-def _assets(assets: Any) -> Any:
-    if isinstance(assets, Mapping):
-        return {
-            "scriptUrl": assets.get("script_url", assets.get("scriptUrl")),
-            "integrity": assets.get("integrity"),
-        }
-    return assets
 
 
 def setup_rapidoc(
@@ -82,10 +58,10 @@ def setup_rapidoc(
     manifest = rapidoc_manifest()
     base = {
         "uiPath": ui_path,
-        "assets": _assets(assets),
+        "assets": assets_option(assets),
         "manifest": manifest,
         "spec": spec,
-        "options": _attributes(options),
+        "options": attributes(options),
         "head": head,
         "css": css,
         "lang": lang,
@@ -125,13 +101,13 @@ def setup_rapidoc(
     def endpoint(route: Mapping[str, str]) -> Callable[[Request], Response]:
         if route["kind"] == "file":
             name = route["file"]
-            etag = f'"{manifest["files"].get(name, {}).get("integrity", name)}"'
+            etag = file_etag(manifest, name)
 
             async def serve_file(request: Request) -> Response:
                 # The URL has no version in it, so the browser asks every time and gets a 304 until a
                 # deploy brings another build
-                headers = {"etag": etag, "cache-control": "no-cache", **_NOSNIFF}
-                if _etag_matches(request.headers.get("if-none-match"), etag):
+                headers = {"etag": etag, "cache-control": "no-cache", **NOSNIFF}
+                if etag_matches(request.headers.get("if-none-match"), etag):
                     return Response(status_code=304, headers=headers)
                 if name not in files:
                     files[name] = (ASSETS / name).read_bytes()
@@ -147,7 +123,7 @@ def setup_rapidoc(
 
         async def serve_page(request: Request) -> Response:
             return HTMLResponse(
-                render(page_options(request)), headers={"cache-control": "no-cache", **_NOSNIFF}
+                render(page_options(request)), headers={"cache-control": "no-cache", **NOSNIFF}
             )
 
         return serve_page
