@@ -5,26 +5,36 @@ build-backend = "hatchling.build"
 [project]
 name = "rapidoc"
 version = "0.3.0"
-description = "RapiDoc for Python web frameworks: serves an interactive OpenAPI reference (<rapi-doc>) from a FastAPI or Starlette app"
+description = "RapiDoc for Python web frameworks: serves an interactive OpenAPI reference (<rapi-doc>) from a FastAPI, Starlette or Django app"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE.txt"]
 requires-python = ">=3.10"
 authors = [{ name = "Mrinmoy Majumdar", email = "mrin9@yahoo.com" }]
-keywords = ["fastapi", "starlette", "openapi", "rapidoc", "rapidoc-integration", "api documentation", "swagger ui"]
+keywords = ["fastapi", "starlette", "django", "django-ninja", "drf-spectacular", "openapi", "rapidoc", "rapidoc-integration", "api documentation", "swagger ui"]
 classifiers = [
+  "Framework :: Django",
   "Framework :: FastAPI",
   "Programming Language :: Python :: 3",
   "Topic :: Software Development :: Documentation",
 ]
 # No framework is required to install: rapidoc.contract is plain Python, and rapidoc.fastapi uses the
-# Starlette that FastAPI already brings.
+# Starlette that FastAPI already brings; rapidoc.django imports the Django the project has.
 dependencies = []
 
 [project.optional-dependencies]
 starlette = ["starlette>=0.27"]
 fastapi = ["fastapi>=0.100"]
-dev = ["fastapi>=0.100", "httpx>=0.24", "pytest>=7", "uvicorn>=0.23"]
+django = ["django>=4.2"]
+dev = [
+  "fastapi>=0.100",
+  "httpx>=0.24",
+  "pytest>=7",
+  "uvicorn>=0.23",
+  "django>=4.2",
+  "django-ninja>=1.0",
+  "drf-spectacular>=0.27",
+]
 
 [project.urls]
 Homepage = "https://rapidocui.com"

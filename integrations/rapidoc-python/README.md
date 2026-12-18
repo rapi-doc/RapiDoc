@@ -1,6 +1,6 @@
 # rapidoc (Python)
 
-Serves a [RapiDoc](https://rapidocui.com) API reference from a [FastAPI](https://fastapi.tiangolo.com) or Starlette app: an interactive page for your OpenAPI document, with a console to try requests.
+Serves a [RapiDoc](https://rapidocui.com) API reference from a [FastAPI](https://fastapi.tiangolo.com), Starlette or [Django](#django) app: an interactive page for your OpenAPI document, with a console to try requests.
 
 ```bash
 pip install rapidoc
@@ -44,6 +44,48 @@ When a proxy strips a path prefix, run the app with that prefix as its `root_pat
 
 `from rapidoc.starlette import setup_rapidoc` is the same function, for any Starlette app. Starlette has no OpenAPI endpoint of its own, so pass `spec_url` or `spec`.
 
+## Django
+
+`from rapidoc.django import rapidoc_urls` returns URL patterns for `urls.py`, and takes the options above (Django 4.2 or later; `pip install "rapidoc[django]"` to install Django with it). Django has no OpenAPI document of its own, so `spec_url` (or `spec`) is required: pass the URL of the one your API library serves.
+
+With [drf-spectacular](https://drf-spectacular.readthedocs.io), whose schema view is at `/api/schema/`:
+
+```python
+# urls.py
+from django.urls import path, reverse_lazy
+from drf_spectacular.views import SpectacularAPIView
+from rapidoc.django import rapidoc_urls
+
+urlpatterns = [
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    *rapidoc_urls(spec_url=reverse_lazy("schema")),
+]
+```
+
+With [django-ninja](https://django-ninja.dev), which serves `/api/openapi.json` (its own docs stay at `/api/docs`):
+
+```python
+# urls.py
+from django.urls import path
+from ninja import NinjaAPI
+from rapidoc.django import rapidoc_urls
+
+api = NinjaAPI()
+
+urlpatterns = [
+    path("api/", api.urls),
+    *rapidoc_urls(spec_url="/api/openapi.json"),
+]
+```
+
+Open `/docs` (`/docs/` works too).
+
+- **Under a prefix**: `path("api/", include(rapidoc_urls(...)))` serves the reference at `/api/docs`; `ui_path` is the path within the URLconf the patterns are in, and the page puts the `include()` prefix in front of its own files.
+- **`spec_url`** is a path of the site: when Django runs under a script prefix (`SCRIPT_NAME`, `FORCE_SCRIPT_NAME`), a path starting with `/` gets it in front. A `reverse_lazy()` URL already has it, and is taken as it is.
+- **Only during development**: `*rapidoc_urls(spec_url=..., enabled=settings.DEBUG)`.
+- **Content-Security-Policy**: with django-csp, `nonce=lambda request: request.csp_nonce`.
+- The URL names are `rapidoc` (the page) and `rapidoc-oauth-receiver`, for `reverse()`.
+
 ## Notes
 
 - Each release ships one version of `rapidoc`: `rapidoc.rapidoc_version()`.
@@ -52,11 +94,13 @@ When a proxy strips a path prefix, run the app with that prefix as its `root_pat
 - OAuth sign-in returns to `{ui_path}/oauth-receiver.html`, which the app serves on its own origin, also with `assets="cdn"`.
 - [`examples/app.py`](./examples/app.py) is a complete app.
 
-- The package itself requires no framework; `rapidoc.fastapi` uses the Starlette that FastAPI installs. `rapidoc.contract` is the RapiDoc integration contract in plain Python, for building an integration for another framework.
+- The package itself requires no framework; `rapidoc.fastapi` uses the Starlette that FastAPI installs, and `rapidoc.django` the Django of the project. `rapidoc.contract` is the RapiDoc integration contract in plain Python, for building an integration for another framework.
 
-Python 3.10 or later; Starlette 0.27 or later. MIT.
+Python 3.10 or later; Starlette 0.27 or later, or Django 4.2 or later. MIT.
 
 ## Upgrading to 0.3.0
+
+0.3.0 adds Django: `rapidoc.django.rapidoc_urls()` (see [Django](#django)).
 
 0.3.0 removes the names of version 0.1: `setup_rapidoc(path=...)` is `setup_rapidoc(ui_path=...)`, and `rapidoc.contract` no longer has `DEFAULT_PATH` (use `DEFAULT_UI_PATH`) or reads a `path` option. An option that is an empty string now counts as not set (`lang=""` is `en`; the site root is `ui_path="/"`). The bundle is sent with `cache-control: no-cache` in place of `max-age=3600`, and every response has `x-content-type-options: nosniff`.
 

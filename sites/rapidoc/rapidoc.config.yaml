@@ -10,7 +10,7 @@ site:
       light: /assets/images/rapidoc-lockup-light.svg
       dark: /assets/images/rapidoc-lockup-dark.svg
     alt: RapiDoc
-    badge: v15.0 # RapiDoc's version; scripts/sync-version.mjs keeps it current, don't edit it
+    badge: v15.1 # RapiDoc's version; scripts/sync-version.mjs keeps it current, don't edit it
 # Google Analytics on the docs pages, as the live site sends it: the page title as "Docs / <title>" and the
 # content group "Docs". The site's own pages (home, /api, examples) send theirs from their own layout
 # (components/GoogleAnalytics.astro), so this must stay the same property.
@@ -98,7 +98,7 @@ header:
             - { label: "React, Vue, Angular, Svelte", href: /docs/integrations/front-end/ }
             - { label: "Hono, Express, Fastify, NestJS", href: /docs/integrations/node/ }
             - { label: "Starlight, VitePress, Docusaurus", href: /docs/integrations/docs-sites/ }
-            - { label: "Python (FastAPI, Starlette)", href: /docs/integrations/python/ }
+            - { label: "Python (FastAPI, Starlette, Django)", href: /docs/integrations/python/ }
             - { label: ".NET (ASP.NET Core)", href: /docs/integrations/dotnet/ }
             - { label: "Go (net/http)", href: /docs/integrations/go/ }
             - { label: Build an integration, href: /docs/integrations/build-your-own/ }
@@ -268,7 +268,7 @@ navigation:
       - label: "Server Frameworks"
         items:
           - { slug: integrations/node, label: "Hono, Express, Fastify & NestJS" }
-          - { slug: integrations/python, label: "FastAPI & Starlette" }
+          - { slug: integrations/python, label: "FastAPI, Starlette & Django" }
           - { slug: integrations/dotnet, label: "ASP.NET Core" }
           - { slug: integrations/go, label: "Go" }
       - { slug: integrations/docs-sites, label: "Documentation Sites" }
