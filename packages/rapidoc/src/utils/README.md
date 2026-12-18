@@ -21,8 +21,10 @@ Several modules run in Node (static renderer, unit tests) and must guard `window
 Spec pipeline:
 
 - `spec-parser.js`: default `ProcessSpec` (spec URL, text or object to the render model of
-  tags, tag groups, components, security schemes, servers); `isTagExpanded`, `groupByTagGroups`,
-  `groupByParentTags`, `normalizeExampleObjects`.
+  tags, tag groups, components, security schemes, servers, `specLocation`); `isTagExpanded`,
+  `groupByTagGroups`, `groupByParentTags`, `normalizeExampleObjects`; `resolveServerUrl`,
+  `resolveServer` and `substituteServerVariables` (server URLs, also for the server-variable inputs
+  of `templates/server-template.js`).
 - `spec-loader.js`: `createBrowserFetchPlugin` (the fetch plugin for the parser's `load()`),
   `breakCircularRefs`, `isUrlLike`, `pageUrl`. No imports but `yaml` and `setOwn` of `common-utils.js`; `spec-parser.js` uses it, and
   `rapipdf` (`packages/rapipdf`) bundles it by relative path, with `schema-utils.js`.
@@ -201,6 +203,17 @@ UI helpers:
   `@rapidoc/mcp`) and, for `spec-loader.js` and `schema-utils.js`, with `rapipdf`. They never import Lit, elements, `components/`, `templates/`, `styles/` or
   `static/`, and use only the third-party packages allowed in `tests/unit/headless-boundary.test.js`.
   DOM calls inside functions are allowed (Node never calls them); DOM access at import time is not.
+- **Server URLs** (`[spec-parser.js:resolveServer]`): every relative server URL is relative to the
+  spec's address (`specLocation`), as OpenAPI defines: the URL the spec was loaded from, else the
+  `specAddress` argument of `ProcessSpec` for a spec given as an object or text (`<rapi-doc>` passes
+  `loadSpec`'s `options.url`, or `spec-url` beside an inlined spec), else the page. That holds for the
+  top-level `servers` and for path- and operation-level ones (copies in each operation's `servers`;
+  the spec's own are not changed). `url` is resolved as written; `computedUrl` has the variables
+  replaced first, then is resolved, so `{basePath}/api` and a variable holding a full URL work. A
+  variable changed in the page recomputes `computedUrl` the same way, against
+  `resolvedSpec.specLocation`. Absolute and protocol-relative URLs are kept. Templates, the Try
+  dialog, code samples and the mock interceptor use `computedUrl`. Covered by `server-url`,
+  `server-url-resolution` and `spec-load-sequence`.
 
 ## Side Effects
 
@@ -226,7 +239,7 @@ UI helpers:
 Run `npm run test:unit` from the repo root before and after changing `spec-parser.js` or
 `schema-utils.js`, then `npm run lint` and `npm run format-fix`. Files in `tests/unit/`:
 
-- `spec-parser.js`: `spec-parser-relative-url`, `spec-parser-security`,
+- `spec-parser.js`: `spec-parser-relative-url`, `server-url-resolution`, `spec-parser-security`,
   `spec-parser-tag-groups`, `spec-parser-webhooks`, `unused-tags`, `openapi-3-2-petstore`,
   `openapi-3-2-tags`.
 - `stream-utils.js`, `response-utils.js` (streams): `openapi-3-2-streaming`.

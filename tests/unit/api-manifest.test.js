@@ -332,7 +332,7 @@ describe("rapidoc.ts", () => {
   });
 
   it("documents methods, events and slots", () => {
-    assert.ok(manifest.Methods.items.some((method) => method.name === "loadSpec(spec)"));
+    assert.ok(manifest.Methods.items.some((method) => method.name === "loadSpec(spec, options)"));
     assert.ok(manifest.Events.items.some((event) => event.name === "before-try"));
     assert.ok(manifest.Slots.items.some((slot) => slot.name === "(default)"));
   });
@@ -385,7 +385,7 @@ describe("rapidoc metadata", () => {
       "the default slot",
     );
     const loadSpec = main.members.find((member) => member.name === "loadSpec");
-    assert.deepEqual(loadSpec.parameters, [{ name: "spec" }]);
+    assert.deepEqual(loadSpec.parameters, [{ name: "spec" }, { name: "options" }]);
 
     assert.equal(mini.tagName, "rapi-doc-mini");
     assert.ok(mini.attributes.some((attribute) => attribute.name === "paths-expanded"));
@@ -415,7 +415,7 @@ describe("rapidoc metadata", () => {
     const types = buildTypes(elements);
     assert.match(types, /"allow-try"\?: "true" \| "false";/);
     assert.match(types, /"spec-loaded": CustomEvent;/);
-    assert.match(types, /loadSpec\(spec\?: any\): any;/);
+    assert.match(types, /loadSpec\(spec\?: any, options\?: any\): any;/);
     assert.match(types, /"rapi-doc": RapiDocElement;/);
     assert.match(types, /export interface RapiDocMiniAttributes \{/);
     assert.match(types, /"paths-expanded"\?: "true" \| "false";/);

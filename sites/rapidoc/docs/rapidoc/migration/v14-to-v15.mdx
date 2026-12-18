@@ -73,7 +73,7 @@ v15 saves them **per API**, under `rapidoc-auth:<spec URL>` (or `rapidoc-auth:<A
 
 ## 5. Relative server URLs
 
-A relative server URL is now resolved the way OpenAPI defines it, against the address the spec was loaded from. For a spec given as an object or as text, it is resolved against the page.
+A relative server URL is now resolved the way OpenAPI defines it, against the address the spec was loaded from. For a spec given as an object or as text, it is resolved against the page, unless you give its address: `spec-url` next to an inlined spec, or `loadSpec(spec, { url })` (since 15.2, which also resolves path- and operation-level servers, and URLs that start with a variable).
 
 | `servers[].url` | Spec at `https://api.example.com/docs/openapi.yaml` | v14 (page at `https://docs.example.com/`) |
 | :-- | :-- | :-- |

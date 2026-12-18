@@ -5,6 +5,7 @@ import { html } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { sanitizeHTML } from "../utils/sanitize.js";
 import { marked } from "marked";
+import { resolveServer } from "../utils/spec-parser.js";
 
 export function setApiServer(serverUrl) {
   const serverObj = this.resolvedSpec?.servers.find((s) => s.url === serverUrl);
@@ -28,12 +29,13 @@ export function setApiServer(serverUrl) {
 function onApiServerVarChange(e, serverObj) {
   // The variables render as a list, <ul class="server-vars">
   const inputEls = [...e.currentTarget.closest(".server-vars").querySelectorAll("input, select")];
-  let tempUrl = serverObj.url;
-  inputEls.forEach((v) => {
-    const regex = new RegExp(`{${v.dataset.var}}`, "g");
-    tempUrl = tempUrl.replace(regex, v.value);
-  });
-  serverObj.computedUrl = tempUrl;
+  const values = Object.fromEntries(inputEls.map((v) => [v.dataset.var, v.value]));
+  // Resolved after the variables are replaced: a variable can hold a relative path or a full URL
+  serverObj.computedUrl = resolveServer(
+    serverObj,
+    this.resolvedSpec?.specLocation,
+    values,
+  ).computedUrl;
   this.requestUpdate();
 }
 

@@ -383,6 +383,8 @@ export default class RapiDocMini extends LitElement {
   isMini: boolean;
   _specLoadSeq: number;
   _lastLoadedSpec: any;
+  // The address given for a spec object (loadSpec's options.url)
+  _lastLoadedSpecAddress = "";
   updateRoute: string;
   renderStyle: string;
   showHeader: string;
@@ -719,15 +721,19 @@ export default class RapiDocMini extends LitElement {
    * Programmatically loads a new OpenAPI specification. Accepts either a string URL or a valid
    * in-memory JSON/JavaScript spec object. The download and view buttons and the header's spec URL
    * box follow the spec loaded: its URL, or none for a spec object (the spec download buttons are
-   * then hidden).
-   * @public loadSpec(spec)
+   * then hidden). For a spec object, <span class="mono fg-color">options.url</span> is the address
+   * the spec is also served at: relative server URLs and <span class="mono fg-color">$ref</span>s
+   * resolve against it instead of the page.
+   * @public loadSpec(spec, options)
    */
-  async loadSpec(specUrl) {
+  async loadSpec(specUrl, options: { url?: string } = {}) {
     if (!specUrl) {
       return;
     }
     // The spec (URL or object) of the latest load: a filter-operations change re-filters this one
     this._lastLoadedSpec = specUrl;
+    this._lastLoadedSpecAddress =
+      typeof specUrl !== "string" && typeof options?.url === "string" ? options.url.trim() : "";
     // Each load gets a token; a load whose token is no longer current never applies its result
     const token = ++this._specLoadSeq;
     try {
@@ -751,6 +757,8 @@ export default class RapiDocMini extends LitElement {
         this.getAttribute("api-key-value"),
         this.getAttribute("server-url"),
         this.filterOperations,
+        false,
+        this._lastLoadedSpecAddress,
       );
       if (token !== this._specLoadSeq) {
         return; // a newer load started while this one was parsing
@@ -785,7 +793,10 @@ export default class RapiDocMini extends LitElement {
       this._loadQueued = false;
       const queued = this._queuedSpec;
       this._queuedSpec = null;
-      await this.loadSpec(queued ? queued.spec : this._lastLoadedSpec || this.specUrl);
+      const spec = queued ? queued.spec : this._lastLoadedSpec || this.specUrl;
+      await this.loadSpec(spec, {
+        url: !queued && spec === this._lastLoadedSpec ? this._lastLoadedSpecAddress : "",
+      });
     }, 0);
   }
 

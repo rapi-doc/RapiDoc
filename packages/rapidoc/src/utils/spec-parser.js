@@ -24,9 +24,11 @@ export default async function ProcessSpec(
   serverUrl = "",
   filterOperations = "",
   showUnusedTags = false,
+  specAddress = "",
 ) {
   let jsonParsedSpec;
-  // The spec's address when it was loaded from one: relative $refs and server URLs resolve against it
+  // The spec's address: where it was loaded from, or `specAddress` for a spec passed as an object or
+  // text. Relative $refs and server URLs resolve against it
   let specLocation;
   // filter-operations: each shown operation's place, for ordering them within their tag
   let operationRanks = new Map();
@@ -43,7 +45,15 @@ export default async function ProcessSpec(
       } catch {
         specLocation = specUrl;
       }
-    } else if (typeof specUrl === "string") {
+    } else if (typeof specAddress === "string" && specAddress.trim()) {
+      // An embedded spec served elsewhere too (spec-url, loadSpec(spec, { url })): the same base
+      try {
+        specLocation = new URL(specAddress.trim(), pageUrl()).href;
+      } catch {
+        specLocation = specAddress.trim();
+      }
+    }
+    if (typeof specUrl === "string" && !isUrlLike(specUrl)) {
       try {
         inputSpec = JSON.parse(specUrl);
       } catch {
@@ -155,6 +165,7 @@ export default async function ProcessSpec(
       hasTagGroups,
       showUnusedTags,
       operationRanks,
+      specLocation,
     );
 
     // 3-Level Tag Groups (x-tagGroups / x-tag-groups)
@@ -229,17 +240,10 @@ export default async function ProcessSpec(
       jsonParsedSpec.servers.length > 0
     ) {
       jsonParsedSpec.servers.forEach((v) => {
-        v.url = resolveServerUrl(v.url, specLocation);
-        let computedUrl = v.url;
-        // Apply server-variables to generate final computed-url
-        if (v.variables) {
-          Object.entries(v.variables).forEach((kv) => {
-            const regex = new RegExp(`{${kv[0]}}`, "g");
-            computedUrl = computedUrl.replace(regex, kv[1].default || "");
-            kv[1].value = kv[1].default || "";
-          });
-        }
-        v.computedUrl = computedUrl;
+        Object.values(v.variables || {}).forEach((variable) => {
+          variable.value = variable.default || "";
+        });
+        Object.assign(v, resolveServer(v, specLocation));
       });
       if (serverUrl) {
         jsonParsedSpec.servers.push({ url: serverUrl, computedUrl: serverUrl });
@@ -265,6 +269,8 @@ export default async function ProcessSpec(
       externalDocs: jsonParsedSpec.externalDocs,
       securitySchemes,
       servers,
+      // What relative server URLs resolve against: the server-variable inputs recompute with it
+      specLocation,
     };
     return parsedSpec;
   } catch (err) {
@@ -296,7 +302,8 @@ export default async function ProcessSpec(
 /**
  * A relative server URL (`/v1`, `api/v1`, `../v2`) made absolute against the spec's address, or against the page's
  * for a spec that has none (OpenAPI: a server URL is relative to the document). Absolute, protocol-relative and
- * templated (`{scheme}://...`) URLs are returned as they are, and so is every URL outside a browser.
+ * templated (`{scheme}://...`, `{basePath}/api`) URLs are returned as they are, and so is every URL outside a
+ * browser: resolveServer resolves a templated one once its variables are replaced.
  */
 export function resolveServerUrl(url, specLocation) {
   const raw = String(url ?? "").trim();
@@ -309,6 +316,33 @@ export function resolveServerUrl(url, specLocation) {
   } catch {
     return raw;
   }
+}
+
+/**
+ * A server URL with its variables replaced (`values` by name, else each variable's default). Not resolved.
+ */
+export function substituteServerVariables(url, variables = {}, values = {}) {
+  let computed = String(url ?? "");
+  Object.entries(variables || {}).forEach(([name, variable]) => {
+    const value = Object.hasOwn(values, name) ? values[name] : variable?.default;
+    computed = computed.split(`{${name}}`).join(String(value ?? ""));
+  });
+  return computed;
+}
+
+/**
+ * A Server Object's URLs, relative to the spec's address as OpenAPI defines it: `url` resolved as written
+ * (a URL that starts with a variable, `{basePath}/api`, stays as written until its variables are known), and
+ * `computedUrl` with the variables replaced (`values`, else their defaults), then resolved, since a variable can
+ * hold a relative path or a full URL.
+ */
+export function resolveServer(server, specLocation, values = {}) {
+  const url = resolveServerUrl(server?.url, specLocation);
+  const computedUrl = resolveServerUrl(
+    substituteServerVariables(server?.url, server?.variables, values),
+    specLocation,
+  );
+  return { url, computedUrl };
 }
 
 function filterPaths(openApiObject, filterText = "") {
@@ -554,7 +588,11 @@ function groupByTags(
   hasTagGroups = false,
   showUnusedTags = false,
   operationRanks = new Map(),
+  specLocation = undefined,
 ) {
+  // Path- and operation-level servers resolve against the spec's address too (copies: the spec is not changed)
+  const resolveServers = (servers) =>
+    Array.isArray(servers) ? servers.map((s) => ({ ...s, ...resolveServer(s, specLocation) })) : [];
   const supportedMethods = [
     "get",
     "put",
@@ -595,7 +633,7 @@ function groupByTags(
   for (const [pathOrHookName, pathItem, isWebhook] of pathsAndWebhooks) {
     const commonParams = pathItem.parameters;
     const commonPathProp = {
-      servers: pathItem.servers || [],
+      servers: resolveServers(pathItem.servers),
       parameters: pathItem.parameters || [],
     };
     const operationsToProcess = [];
@@ -753,7 +791,7 @@ function groupByTags(
           operationId,
           elementId,
           servers: pathOrHookObj.servers
-            ? commonPathProp.servers.concat(pathOrHookObj.servers)
+            ? commonPathProp.servers.concat(resolveServers(pathOrHookObj.servers))
             : commonPathProp.servers,
           parameters: finalParameters,
           requestBody: pathOrHookObj.requestBody,
