@@ -1,3 +1,5 @@
+import { assignOwn, setOwn } from "./common-utils.js";
+
 /**
  * Generates a deterministic sample string matching common regex patterns in OpenAPI schemas.
  * Falls back to the pattern string if an unexpected error occurs.
@@ -877,7 +879,7 @@ function mergePropertyExamples(obj, propertyName, propExamples) {
 
   for (const exampleKey in obj) {
     if (obj[exampleKey] && typeof obj[exampleKey] === "object") {
-      obj[exampleKey][propertyName] = propVal;
+      setOwn(obj[exampleKey], propertyName, propVal);
     }
   }
   return obj;
@@ -932,7 +934,11 @@ function mergeSchemaKeywords(into, from, isOwn) {
     } else if (key === "properties" || key === "patternProperties") {
       const merged = { ...into[key] };
       for (const name in value) {
-        merged[name] = name in merged ? mergeTwoSchemas(merged[name], value[name]) : value[name];
+        setOwn(
+          merged,
+          name,
+          Object.hasOwn(merged, name) ? mergeTwoSchemas(merged[name], value[name]) : value[name],
+        );
       }
       into[key] = merged;
     } else if (key === "items" || key === "additionalProperties") {
@@ -944,7 +950,7 @@ function mergeSchemaKeywords(into, from, isOwn) {
       // An empty title or description is the same as none
       if (value !== "" && (isOwn || into[key] === undefined)) into[key] = value;
     } else {
-      into[key] = value;
+      setOwn(into, key, value);
     }
   }
 }
@@ -1073,7 +1079,7 @@ function buildSampleObj(schema, config, level) {
         const partialSamples = schemaToSampleObj(v, config, level + 1);
         const partialVal = partialSamples?.["example-0"] ?? partialSamples;
         if (partialVal && typeof partialVal === "object" && !Array.isArray(partialVal)) {
-          Object.assign(mergedObj, partialVal);
+          assignOwn(mergedObj, partialVal);
         }
       } else if (v.type === "array" || v.items) {
         const partialSamples = schemaToSampleObj(v, config, level + 1);
@@ -1098,9 +1104,9 @@ function buildSampleObj(schema, config, level) {
         const propSchema = flattenAllOf(rawPropSchema);
         if (propSchema?.properties || propSchema?.items) {
           const propSamples = schemaToSampleObj(rawPropSchema, config, level + 1);
-          objWithSchemaProps[propertyName] = propSamples?.["example-0"] ?? propSamples;
+          setOwn(objWithSchemaProps, propertyName, propSamples?.["example-0"] ?? propSamples);
         } else {
-          objWithSchemaProps[propertyName] = getSampleValueByType(propSchema);
+          setOwn(objWithSchemaProps, propertyName, getSampleValueByType(propSchema));
         }
       }
     }
@@ -1144,7 +1150,7 @@ function buildSampleObj(schema, config, level) {
         if (propSchema?.writeOnly && !config.includeWriteOnly) continue;
         const propExample = getFirstExample(rawPropSchema);
         if (propExample !== undefined) {
-          commonObj["example-0"][propertyName] = propExample;
+          setOwn(commonObj["example-0"], propertyName, propExample);
         } else {
           mergePropertyExamples(
             commonObj,
@@ -1208,9 +1214,11 @@ function buildSampleObj(schema, config, level) {
             const itemSamples = schemaToSampleObj(propSchema.items, config, level + 1);
             values = [itemSamples?.["example-0"] ?? itemSamples];
           }
-          obj["example-0"][propertyName] = config.useXmlTagForProp
-            ? xmlArrayValue(values, propSchema, propertyName)
-            : values;
+          setOwn(
+            obj["example-0"],
+            propertyName,
+            config.useXmlTagForProp ? xmlArrayValue(values, propSchema, propertyName) : values,
+          );
           continue;
         }
 
@@ -1318,7 +1326,7 @@ function populateProperties(target, schema, level) {
   if (schema.properties) {
     for (const key in schema.properties) {
       const propKey = schema.required && schema.required.includes(key) ? `${key}*` : key;
-      target[propKey] = schemaInObjectNotation(schema.properties[key], {}, level + 1);
+      setOwn(target, propKey, schemaInObjectNotation(schema.properties[key], {}, level + 1));
     }
   }
   if (schema.patternProperties) {
@@ -1336,7 +1344,7 @@ function populateProperties(target, schema, level) {
 }
 
 function handleObjectSchema(schema, baseObj = {}, level = 0) {
-  const obj = Object.assign({}, baseObj);
+  const obj = { ...baseObj };
   obj["::title"] = schema.title || "";
   obj["::description"] = generateMarkdownForArrayAndObjectDescription(schema, level);
   obj["::type"] = "object";
@@ -1351,7 +1359,7 @@ function handleObjectSchema(schema, baseObj = {}, level = 0) {
 }
 
 function handleArraySchema(schema, baseObj = {}, level = 0) {
-  const obj = Object.assign({}, baseObj);
+  const obj = { ...baseObj };
   obj["::title"] = schema.title || "";
   obj["::description"] = generateMarkdownForArrayAndObjectDescription(schema, level);
   obj["::type"] = "array";
@@ -1370,15 +1378,15 @@ function handleArraySchema(schema, baseObj = {}, level = 0) {
 
 // For a flattened allOf that kept oneOf/anyOf members (see flattenAllOf)
 function handleAllOfSchema(schema, baseObj = {}, level = 0) {
-  const objWithAllProps = Object.assign({}, baseObj);
+  const objWithAllProps = { ...baseObj };
   schema.allOf.forEach((v, i) => {
     if (v.type === "object" || v.properties || v.allOf || v.anyOf || v.oneOf) {
       const propSuffix = (v.anyOf || v.oneOf) && i > 0 ? `${i}` : "";
       const partialObj = schemaInObjectNotation(v, {}, level + 1, propSuffix);
-      Object.assign(objWithAllProps, partialObj);
+      assignOwn(objWithAllProps, partialObj);
     } else if (v.type === "array" || v.items) {
       const partialObj = schemaInObjectNotation(v, {}, level + 1);
-      Object.assign(objWithAllProps, partialObj);
+      assignOwn(objWithAllProps, partialObj);
     } else if (v.type) {
       const prop = `prop${Object.keys(objWithAllProps).length}`;
       const typeObj = getTypeInfo(v);
@@ -1390,7 +1398,7 @@ function handleAllOfSchema(schema, baseObj = {}, level = 0) {
 }
 
 function handleAnyOrOneOfSchema(schema, baseObj = {}, level = 0, suffix = "") {
-  const obj = Object.assign({}, baseObj);
+  const obj = { ...baseObj };
   obj["::description"] = schema.description || "";
 
   // 1. First iterate the regular properties if defined
@@ -1481,7 +1489,7 @@ function handleMultiTypeSchema(schema, baseObj = {}, level = 0) {
   }
 
   if (complexTypes.length > 0) {
-    const obj = Object.assign({}, baseObj);
+    const obj = { ...baseObj };
     obj["::type"] = "object";
     const multiTypeOptions = {
       "::type": "xxx-of-option",
@@ -1516,7 +1524,7 @@ function handleMultiTypeSchema(schema, baseObj = {}, level = 0) {
     return obj;
   }
 
-  return Object.assign({}, baseObj);
+  return { ...baseObj };
 }
 
 function createObjectAST(schema, level, name, isRequired) {

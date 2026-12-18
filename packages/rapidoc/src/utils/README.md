@@ -24,12 +24,13 @@ Spec pipeline:
   tags, tag groups, components, security schemes, servers); `isTagExpanded`, `groupByTagGroups`,
   `groupByParentTags`, `normalizeExampleObjects`.
 - `spec-loader.js`: `createBrowserFetchPlugin` (the fetch plugin for the parser's `load()`),
-  `breakCircularRefs`, `isUrlLike`, `pageUrl`. No imports but `yaml`; `spec-parser.js` uses it, and
+  `breakCircularRefs`, `isUrlLike`, `pageUrl`. No imports but `yaml` and `setOwn` of `common-utils.js`; `spec-parser.js` uses it, and
   `rapipdf` (`packages/rapipdf`) bundles it by relative path, with `schema-utils.js`.
 - `slugger.js`: `OperationSlugger` (`slug`, `slugOp`, `slugTag`, `slugTagGroup`, `reset`),
   `operationAnchorSource`, `methodPathSlug`, `toKebabCase`, `clampWordBoundary`, `createSlugger`.
 - `common-utils.js`: search (`advancedSearch`, `getMatchedPaths`), `debounce`, `sleep`,
-  clipboard and download helpers, `rapidocApiKey`.
+  clipboard and download helpers, `rapidocApiKey`, `setOwn`/`assignOwn` (own-property writes for
+  keys from the spec).
 
 Schema rendering:
 
@@ -135,6 +136,11 @@ UI helpers:
   place of the schema that contains itself, also when the dereferenced copy is a different object
   with the same children (never `properties: { $ref }`). Schema code treats a
   remaining `$ref` as the cycle marker, so renderers must not recurse into it.
+- **Keys from the spec are own properties** (`[common-utils.js:setOwn]`): a property, path or
+  method name from the spec is written with `setOwn` (or copied with `assignOwn`, or spread), never
+  `obj[key] = value` or `Object.assign`, so a key named `__proto__` stays an own property and the
+  object's prototype stays `Object.prototype` (`breakCircularRefs`, `filterPaths`, `flattenAllOf`,
+  object notation, examples). Covered by `schema-proto-key`.
 - **allOf** (`[schema-utils.js:flattenAllOf]`): the schema table/tree, object notation and
   `getMergedProperties`/`getMergedRequired` read one merged schema: members in order, the
   schema's own keywords last; a property defined in several places is one property, `required`
@@ -228,7 +234,8 @@ Run `npm run test:unit` from the repo root before and after changing `spec-parse
 - `spec-loader.js`: `spec-loader`.
 - `slugger.js`: `slugger`.
 - `schema-utils.js`: `schema-utils`, `schema-ast`, `schema-in-object-notation`,
-  `schema-nullable`, `schema-modernization`, `multipart-form-curl`, `type-format-label`.
+  `schema-nullable`, `schema-modernization`, `multipart-form-curl`, `type-format-label`,
+  `schema-proto-key`.
 - `url-utils.js`: `query-param-serialization`, `oauth-receiver-url`.
 - `request-utils.js`, `curl-utils.js`: `request-utils`, `multipart-part-types`, `curl-command`.
 - `response-utils.js`: `api-request-response`.

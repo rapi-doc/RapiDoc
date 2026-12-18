@@ -2,7 +2,7 @@ import { dereference, load, upgrade } from "@scalar/openapi-parser";
 import { operationFacts, operationRank, parseOperationFilter } from "./filter-operations.js";
 import { parse as parseYaml } from "yaml";
 import { marked } from "marked";
-import { invalidCharsRegEx, rapidocApiKey, sleep } from "./common-utils.js";
+import { invalidCharsRegEx, rapidocApiKey, setOwn, sleep } from "./common-utils.js";
 import { OperationSlugger, toKebabCase } from "./slugger.js";
 import { breakCircularRefs, createBrowserFetchPlugin, isUrlLike, pageUrl } from "./spec-loader.js";
 
@@ -342,7 +342,7 @@ function filterPaths(openApiObject, filterText = "") {
       if (key === "additionalOperations" && value && typeof value === "object") {
         const additional = {};
         for (const [method, operation] of Object.entries(value)) {
-          if (keep(method, path, operation)) additional[method] = operation;
+          if (keep(method, path, operation)) setOwn(additional, method, operation);
         }
         if (Object.keys(additional).length) {
           kept.additionalOperations = additional;
@@ -350,14 +350,14 @@ function filterPaths(openApiObject, filterText = "") {
         }
       } else if (!["parameters", "servers", "summary", "description"].includes(key)) {
         if (keep(key, path, value)) {
-          kept[key] = value;
+          setOwn(kept, key, value);
           operations += 1;
         }
       } else {
-        kept[key] = value;
+        setOwn(kept, key, value);
       }
     }
-    if (operations) filteredPaths[path] = kept;
+    if (operations) setOwn(filteredPaths, path, kept);
   }
   openApiObject.paths = filteredPaths;
   return ranks;
