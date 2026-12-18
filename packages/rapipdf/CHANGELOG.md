@@ -1,5 +1,11 @@
 # rapipdf
 
+## 3.0.3
+
+### Patch Changes
+
+- 1003943: A schema property named `__proto__` is no longer dropped from the schema tree, examples and object notation.
+
 ## 3.0.2
 
 ### Patch Changes

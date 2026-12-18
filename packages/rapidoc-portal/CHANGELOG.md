@@ -1,5 +1,14 @@
 # @rapidoc/portal
 
+## 1.1.1
+
+### Patch Changes
+
+- Updated dependencies [1003943]
+  - rapidoc@15.1.1
+  - @rapidoc/prerender@1.1.1
+  - @rapidoc/mcp@1.1.1
+
 ## 1.1.0
 
 ### Patch Changes

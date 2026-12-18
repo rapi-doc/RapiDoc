@@ -1,6 +1,6 @@
 {
   "name": "@rapidoc/nestjs",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "RapiDoc for NestJS: serves an interactive OpenAPI reference (<rapi-doc>) from your Nest app, on the Express or Fastify adapter",
   "keywords": [
     "api documentation",

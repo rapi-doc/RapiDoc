@@ -1,5 +1,11 @@
 # @rapidoc/prerender
 
+## 1.1.1
+
+### Patch Changes
+
+- 1003943: A schema property named `__proto__` is no longer dropped from the schema tree, examples and object notation.
+
 ## 1.1.0
 
 ### Minor Changes
