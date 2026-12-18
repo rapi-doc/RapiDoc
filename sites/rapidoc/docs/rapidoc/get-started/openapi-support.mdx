@@ -48,9 +48,16 @@ const res = await fetch('/internal/openapi.json', {
 doc.loadSpec(await res.json());
 ```
 
+When the spec object is also served at an address, pass it as `url`: relative server URLs and `$ref`s then resolve against it, as they would had RapiDoc loaded the spec from there, and the download and view buttons use it. Without it, they resolve against the page.
+
+```javascript
+const res = await fetch('/openapi/json');
+doc.loadSpec(await res.json(), { url: '/openapi/json' });
+```
+
 ### Inside the element
 
-Put the spec as JSON in a `<script>` inside `<rapi-doc>`, with `slot="rapidoc-spec"`. It is read once, when the element is added to the page, and takes precedence over `spec-url`.
+Put the spec as JSON in a `<script>` inside `<rapi-doc>`, with `slot="rapidoc-spec"`. It is read once, when the element is added to the page, and takes precedence over `spec-url`. Set `spec-url` too when the spec is also served at an address: the spec is not fetched from it, but relative server URLs resolve against it and the download and view buttons use it.
 
 ```html
 <rapi-doc>
@@ -68,4 +75,4 @@ Put the spec as JSON in a `<script>` inside `<rapi-doc>`, with `slot="rapidoc-sp
 
 - **`oneOf` and `anyOf`**: the variants are listed as numbered options (OPT 1, OPT 2, …) under a ONE OF or ANY OF label. `allOf` is merged into one schema.
 - **Several examples**: when a media type has an `examples` map, a picker switches between them.
-- **Servers and server variables**: the API Servers section lists the spec's `servers`; readers pick one, and fill in its variables (such as `{environment}`), before pressing **Try**.
+- **Servers and server variables**: the API Servers section lists the spec's `servers`; readers pick one, and fill in its variables (such as `{environment}`), before pressing **Try**. As OpenAPI defines, a relative server URL (`/v1`, `./api`, `../v2`), at the top of the spec or on a path or an operation, is relative to the address the spec is served at: its `spec-url`, or the `url` given to `loadSpec()`; for a spec without one, the page. A URL that starts with a variable (`{basePath}/api`) is resolved once the variable is filled in, so the variable can hold a path or a full URL.

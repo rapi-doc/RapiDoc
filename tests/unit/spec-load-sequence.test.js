@@ -121,6 +121,60 @@ describe("<rapi-doc> spec load sequence", () => {
   });
 });
 
+// OpenAPI: relative server URLs are relative to where the spec is served, for an embedded spec too
+describe("<rapi-doc> the address of an embedded spec", () => {
+  const withServer = (title) => ({ ...spec(title), servers: [{ url: "./api" }] });
+  const serverOf = (el) => el.resolvedSpec.servers[0].computedUrl;
+  beforeEach(() => {
+    fetches.length = 0;
+  });
+
+  it("an inlined rapidoc-spec resolves server URLs against spec-url", async () => {
+    const el = new RapiDoc();
+    stubElement(el, { "spec-url": "/docs/openapi.json" }, withServer("inlined"));
+    parse(el, "/docs/openapi.json");
+    await settle();
+    assert.deepEqual(fetches, []);
+    assert.equal(serverOf(el), "http://localhost/docs/api");
+  });
+
+  it("an inlined rapidoc-spec without spec-url resolves against the page", async () => {
+    const el = new RapiDoc();
+    stubElement(el, {}, withServer("inlined"));
+    el.connectedCallback();
+    await settle();
+    assert.equal(serverOf(el), "http://localhost/api");
+  });
+
+  it("loadSpec(object, { url }) resolves against url and keeps it for download and view", async () => {
+    const el = new RapiDoc();
+    stubElement(el);
+    await el.loadSpec(withServer("host"), { url: "/openapi/json" });
+    assert.equal(serverOf(el), "http://localhost/openapi/api");
+    assert.equal(el.specUrl, "/openapi/json");
+    // A filter-operations change reloads the same spec from the same address
+    el.attributeChangedCallback("filter-operations", null, "GET /x");
+    await settle();
+    assert.equal(serverOf(el), "http://localhost/openapi/api");
+  });
+
+  it("loadSpec(object) without url resolves against the page and has no spec URL", async () => {
+    const el = new RapiDoc();
+    stubElement(el);
+    await el.loadSpec(withServer("host"), { url: "/openapi/json" });
+    await el.loadSpec(withServer("host"));
+    assert.equal(serverOf(el), "http://localhost/api");
+    assert.equal(el.specUrl, "");
+  });
+
+  it("<rapi-doc-mini> loadSpec(object, { url }) resolves against url", async () => {
+    const el = new RapiDocMini();
+    stubElement(el);
+    await el.loadSpec(withServer("mini"), { url: "/openapi/json" });
+    assert.equal(serverOf(el), "http://localhost/openapi/api");
+  });
+});
+
 describe("<rapi-doc-mini> spec load sequence", () => {
   it("overlapping loadSpec calls apply only the newest spec and fire spec-loaded once", async () => {
     const el = new RapiDocMini();

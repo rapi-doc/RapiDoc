@@ -222,6 +222,8 @@ export default class RapiDoc extends LitElement {
     this._lastSpecUrlRequested = null;
     // The spec (URL or object) of the latest load: a filter-operations change re-filters this one
     this._lastLoadedSpec = null;
+    // The address of a spec loaded as an object (loadSpec's url, an inlined spec's spec-url)
+    this._lastLoadedSpecAddress = "";
     this.initIntersectionObserver();
   }
 
@@ -938,6 +940,7 @@ export default class RapiDoc extends LitElement {
   @property({ type: String, attribute: false }) specFile: any;
   _lastSpecUrlRequested: string | null;
   _lastLoadedSpec: any;
+  _lastLoadedSpecAddress: string;
   // color-scheme="auto": follows the page's theme (see utils/auto-color-scheme.js)
   _autoColorScheme = new AutoColorSchemeController(this);
 
@@ -1229,8 +1232,9 @@ export default class RapiDoc extends LitElement {
           const parsed = JSON.parse(inlinedSpecEl.textContent);
           // The inlined spec wins over a spec-url attribute present at connect
           this._lastSpecUrlRequested = this.getAttribute("spec-url");
-          // spec-url stays the spec's URL (download, view), so not through loadSpec, which would clear it
-          this._loadSpec(parsed);
+          // spec-url stays the spec's URL (download, view), so not through loadSpec, which would clear
+          // it; it is also the spec's address, which relative server URLs resolve against
+          this._loadSpec(parsed, this.getAttribute("spec-url") || "");
         } catch {
           // ignore parse error
         }
@@ -1458,7 +1462,10 @@ export default class RapiDoc extends LitElement {
     if (name === "filter-operations") {
       if (oldVal !== newVal) {
         window.setTimeout(async () => {
-          await this._loadSpec(this._lastLoadedSpec || this.specUrl);
+          await this._loadSpec(
+            this._lastLoadedSpec || this.specUrl,
+            this._lastLoadedSpec ? this._lastLoadedSpecAddress : "",
+          );
         }, 0);
       }
     }
@@ -1670,7 +1677,7 @@ export default class RapiDoc extends LitElement {
       );
     const serverOptions =
       d.servers?.length > 0
-        ? d.servers.map((s) => s.url)
+        ? d.servers.map((s) => s.computedUrl || s.url)
         : this.allowServerSelection === "true"
           ? (this.resolvedSpec?.servers || []).map((s) => s.computedUrl).filter(Boolean)
           : [];
@@ -1699,27 +1706,34 @@ export default class RapiDoc extends LitElement {
 
   /**
    * Programmatically loads a new OpenAPI specification. Accepts either a string URL or a valid
-   * in-memory JSON/JavaScript spec object. The download and view buttons and the header's spec URL
-   * box follow the spec loaded: its URL, or none for a spec object (the spec download buttons are
-   * then hidden).
-   * @public loadSpec(spec)
+   * in-memory JSON/JavaScript spec object. For a spec object, <span class="mono
+   * fg-color">options.url</span> is the address the spec is also served at (relative to the page):
+   * relative server URLs and <span class="mono fg-color">$ref</span>s resolve against it, as they
+   * would had the spec been loaded from there; without it they resolve against the page. The
+   * download and view buttons and the header's spec URL box follow the spec loaded: its URL (for a
+   * spec object, <span class="mono fg-color">options.url</span>), or none (the spec download
+   * buttons are then hidden).
+   * @public loadSpec(spec, options)
    * @example https://github.com/rapi-doc/RapiDoc/blob/master/docs/examples/example9.html
    */
-  async loadSpec(specUrl) {
+  async loadSpec(specUrl, options: { url?: string } = {}) {
     if (!specUrl) {
       return;
     }
-    // The download / view buttons and the Spec URL box follow the spec loaded last: its URL, or none
-    // for a spec object (the property doesn't reflect, so this starts no second load)
-    this.specUrl = typeof specUrl === "string" ? specUrl : "";
-    await this._loadSpec(specUrl);
+    const specAddress =
+      typeof specUrl !== "string" && typeof options?.url === "string" ? options.url.trim() : "";
+    // The download / view buttons and the Spec URL box follow the spec loaded last: its URL, or the
+    // address given for a spec object (the property doesn't reflect, so this starts no second load)
+    this.specUrl = typeof specUrl === "string" ? specUrl : specAddress;
+    await this._loadSpec(specUrl, specAddress);
   }
 
-  async _loadSpec(specUrl) {
+  async _loadSpec(specUrl, specAddress = "") {
     if (!specUrl) {
       return;
     }
     this._lastLoadedSpec = specUrl;
+    this._lastLoadedSpecAddress = typeof specUrl === "string" ? "" : specAddress;
     if (typeof specUrl === "string") {
       this._lastSpecUrlRequested = specUrl;
     }
@@ -1749,6 +1763,7 @@ export default class RapiDoc extends LitElement {
         this.getAttribute("server-url"),
         this.filterOperations,
         this.showUnusedTags === "true",
+        this._lastLoadedSpecAddress,
       );
       if (token !== this._specLoadSeq) {
         return; // a newer load started while this one was parsing
@@ -2608,6 +2623,8 @@ export default class RapiDoc extends LitElement {
     const flow = this.findArazzoDocument();
     return {
       serverName: this.mcpServerName,
+      // Relative server URLs resolve against the spec's address
+      specUrl: this.resolvedSpec?.specLocation,
       arazzo: flow?.arazzoDocument,
       // <rapi-flow> carries the workflow runtime; this bundle does not
       workflowRuntime: flow?.workflowRuntimeSource,
