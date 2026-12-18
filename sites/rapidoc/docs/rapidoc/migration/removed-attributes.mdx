@@ -27,6 +27,7 @@ The **Guide** column links to the upgrade guide of that version, which has the d
 | `load-fonts` | v12 | Nothing: RapiDoc loads no web fonts. Load a brand font in your page and set `--font-sans` | [v11 to v12](/docs/rapidoc/migration/v11-to-v12/) |
 | `nav-active-item-marker` | v12 | Nothing: the current item is a filled block in every mode. Restyle it with `rapi-doc::part(section-navbar-active-item)` | [v11 to v12](/docs/rapidoc/migration/v11-to-v12/) |
 | `on-nav-tag-click` | v12 | Nothing: a tag's name goes to its section and opens the tag, its arrow opens and closes it | [v11 to v12](/docs/rapidoc/migration/v11-to-v12/) |
+| `route-prefix` | v12 (12.1.1) | Nothing: links and the address bar always use `#` and the element ID (`#get-user-by-id`). In an app whose router owns the URL, `update-route="false"` and the `nav-active-change` event | [v11 to v12](/docs/rapidoc/migration/v11-to-v12/#8-route-prefix-is-removed) |
 | `match-paths` | v13 | `filter-operations` (`"GET /pet/{petId}"`, `/store/**`, operationIds) | [v12 to v13](/docs/rapidoc/migration/v12-to-v13/) |
 | `match-type` | v13 | Nothing: `filter-operations` matches exact terms and path globs | [v12 to v13](/docs/rapidoc/migration/v12-to-v13/) |
 | `remove-endpoints-with-badge-label-as` | v13 | `filter-operations="!badge:Beta"` | [v12 to v13](/docs/rapidoc/migration/v12-to-v13/) |

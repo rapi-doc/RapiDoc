@@ -1,0 +1,54 @@
+---
+title: Migrating from RapiDoc v9 to v10
+description: 'Upgrade guide for RapiDoc v10. rapidoc-min.js is an ES module, so it must be loaded with script type="module"; a classic script fails with "SyntaxError: Unexpected token ''export''".'
+---
+
+import { Aside } from '@rapidoc/portal/components';
+
+<Aside type="note" title="Upgrading to v15?">
+  Follow this guide first, then [v10 to v11](/docs/rapidoc/migration/v10-to-v11/) and the guides after it in turn.
+</Aside>
+
+RapiDoc **v10** is built with Vite, and `dist/rapidoc-min.js` is now an **ES module**. A page that loads it as a classic script stops working.
+
+---
+
+## 1. Load the bundle with `type="module"`
+
+Up to 9.3.8, `rapidoc-min.js` was a classic script: a plain `<script src>` loaded it. From 10.0.0 on, the file ends with an `export` statement, which only an ES module may contain. Loaded as a classic script, it fails before `<rapi-doc>` is defined, and the page shows an empty element. The browser console says:
+
+| Browser | Error |
+| :-- | :-- |
+| Chrome, Edge | `Uncaught SyntaxError: Unexpected token 'export'` |
+| Firefox | `Uncaught SyntaxError: export declarations may only appear at top level of a module` |
+| Safari | `SyntaxError: Unexpected keyword 'export'` |
+
+Add `type="module"` to the script tag:
+
+```html
+<!-- v9 -->
+<script src="https://unpkg.com/rapidoc@9/dist/rapidoc-min.js"></script>
+
+<!-- v10 and later -->
+<script type="module" src="https://unpkg.com/rapidoc/dist/rapidoc-min.js"></script>
+```
+
+The same applies when you serve your own copy of the bundle, and in a tool or framework that writes the script tag for you: a template, a plugin's host page, a server-side helper. If it writes `<script src="…/rapidoc-min.js">` without `type="module"`, it needs updating for RapiDoc 10 and later.
+
+A module script runs after the page has been parsed, like a script with `defer`. Code of your own that calls `<rapi-doc>`'s methods or reads its properties as soon as the page loads should wait until the element is defined:
+
+```html
+<script type="module">
+  await customElements.whenDefined('rapi-doc');
+  const rapidoc = document.querySelector('rapi-doc');
+  rapidoc.addEventListener('spec-loaded', () => {
+    /* the spec is ready */
+  });
+</script>
+```
+
+Event listeners and attributes set in the markup need no change.
+
+<Aside type="tip" title="Bundlers">
+  With a bundler, `import 'rapidoc'` keeps working: the bundler includes the module and its output is loaded the way your app already loads it. See [Front-End Frameworks](/docs/integrations/front-end/).
+</Aside>

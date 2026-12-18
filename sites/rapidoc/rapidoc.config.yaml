@@ -214,6 +214,7 @@ navigation:
           - { slug: rapidoc/migration/v12-to-v13, label: "v12 to v13" }
           - { slug: rapidoc/migration/v11-to-v12, label: "v11 to v12" }
           - { slug: rapidoc/migration/v10-to-v11, label: "v10 to v11" }
+          - { slug: rapidoc/migration/v9-to-v10, label: "v9 to v10" }
           - { slug: rapidoc/migration/removed-attributes, label: "Removed attributes" }
   - label: "RapiDoc Mini"
     icon: puzzle-piece

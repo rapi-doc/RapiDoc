@@ -37,12 +37,13 @@ Build one HTML file that shows RapiDoc's interactive reference for an OpenAPI sp
   `<rapi-doc>` fills the height you give it. Set a height (here `100vh`) and keep its default `display: flex`: with `display: block` the bottom of the content is cut off.
 </Aside>
 
-For production, pin a major version (`https://unpkg.com/rapidoc@14/dist/rapidoc-min.js`), so a new major version can't change attributes under you, or serve the file from your own site.
+For production, pin a major version (`https://unpkg.com/rapidoc@15/dist/rapidoc-min.js`), so a new major version can't change attributes under you, or serve the file from your own site.
 
 ## Troubleshooting
 
 | What you see | What to do |
 | :--- | :--- |
+| `<rapi-doc>` stays empty, and the console shows `SyntaxError: Unexpected token 'export'` | `rapidoc-min.js` is an ES module (since v10): load it with `<script type="module" src="…">`, not a plain `<script src>`. See [v9 to v10](/docs/rapidoc/migration/v9-to-v10/). |
 | A spec on another domain doesn't load | That server must allow cross-origin requests: see [Loading Your Spec](/docs/rapidoc/get-started/openapi-support/#from-a-url). |
 | A spec file next to the page doesn't load | Browsers block a page opened from disk (`file://`) from reading other files. Run `npx serve` in the folder, open the address it prints, and use `spec-url="openapi.yaml"` (your file's name). |
 | **Try** fails with a network error | Your API must allow cross-origin requests from the page, including the `Authorization` header (or your API key's header). |
@@ -77,7 +78,7 @@ import 'rapidoc';
 
 To serve everything yourself, on an intranet or an air-gapped network, copy the bundle out of the npm package. RapiDoc then loads nothing from a third-party host; requests go to your spec's URL and the servers it names.
 
-In `index.html`, set the script's `src` to `rapidoc-min.js` and `spec-url` to `openapi.yaml`. Then put the page, your spec and the bundle in one folder, here `public/`:
+In `index.html`, set the script's `src` to `rapidoc-min.js` (keep `type="module"`) and `spec-url` to `openapi.yaml`. Then put the page, your spec and the bundle in one folder, here `public/`:
 
 ```bash frame="terminal" title="terminal"
 npm install rapidoc

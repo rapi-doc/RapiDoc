@@ -202,3 +202,13 @@ The `theme` presets are reduced to five, each with a dark and a light palette: `
 The old names and a bare `#f76b39` are no longer special: an unknown name falls back to `ember`, and any hex code is a custom accent over the default surfaces.
 
 Base surfaces also changed: dark `--background` is `#1f1f23` with `--foreground: #d4d4d8` (was a blue-grey `oklch` surface with `#cccccc`), and light `--foreground` is `#27272a` (was `#444444`). `color-scheme="system"` now derives its light-mode cards, borders and muted colors from the background and foreground exactly like `color-scheme="light"`.
+
+---
+
+## 8. `route-prefix` is removed
+
+Since 12.1.1, RapiDoc puts sections in the address bar in one form only: `#` followed by the section's [element ID](/docs/rapidoc/customizing/linking/#element-ids), such as `https://example.com/docs#get-user-by-id`. The `route-prefix` attribute, which replaced the `#` with a prefix of your own (`route-prefix="#/api/"` or a path without a hash), is removed, and an element ID is now read only from the URL's hash.
+
+- With the default (`route-prefix="#"`, or no attribute), nothing changes. Delete the attribute; leaving it in has no effect.
+- With a prefix of your own, bookmarks and links of the form `…#/api/get-user-by-id` no longer open their section. Link to `#get-user-by-id` instead.
+- If your app's router owns the URL, set `update-route="false"` so RapiDoc leaves the address bar alone, and follow the section in view with the `nav-active-change` event. See [The address bar](/docs/rapidoc/customizing/linking/#the-address-bar).

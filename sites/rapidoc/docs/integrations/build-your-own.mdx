@@ -77,6 +77,7 @@ Every `rapidoc` release has these in `dist/`, next to the bundles:
 ## Checklist
 
 - The docs page works at `uiPath` with and without a trailing slash, and under a path prefix or reverse proxy.
+- The page loads `rapidoc-min.js` with `<script type="module">`. The bundle is an ES module (since v10), so a classic `<script src>` fails with `SyntaxError: Unexpected token 'export'` and the element stays empty. `@rapidoc/embed`'s host page already does this.
 - `rapidoc-min.js.LICENSE.txt` is served or shipped wherever the bundle is.
 - The OAuth return page is on the same origin as the docs page.
 - With a Content-Security-Policy, the page gets a `nonce` and the policy allows the script's origin.
