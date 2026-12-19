@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+		xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<parent>
+		<groupId>com.rapidocui</groupId>
+		<artifactId>rapidoc-parent</artifactId>
+		<version>0.1.0</version>
+	</parent>
+
+	<artifactId>rapidoc</artifactId>
+	<name>RapiDoc for Java</name>
+	<description>RapiDoc for Java: the RapiDoc integration contract (contract version 2) with one rapidoc release inside, for framework integrations. No dependencies.</description>
+	<url>https://rapidocui.com</url>
+
+	<dependencies>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.junit.platform</groupId>
+			<artifactId>junit-platform-launcher</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<!-- One rapidoc release, copied in by scripts/sync-assets.sh; not in git. The jar is useless without it. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-enforcer-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>rapidoc-bundle</id>
+						<goals>
+							<goal>enforce</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<requireFilesExist>
+									<files>
+										<file>${project.basedir}/src/main/resources/META-INF/rapidoc/rapidoc-min.js</file>
+										<file>${project.basedir}/src/main/resources/META-INF/rapidoc/rapidoc-min.js.LICENSE.txt</file>
+										<file>${project.basedir}/src/main/resources/META-INF/rapidoc/integration.json</file>
+									</files>
+									<message>No rapidoc bundle: run scripts/sync-assets.sh --npm first</message>
+								</requireFilesExist>
+							</rules>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<configuration>
+					<archive>
+						<manifestEntries>
+							<Automatic-Module-Name>com.rapidocui.rapidoc</Automatic-Module-Name>
+						</manifestEntries>
+					</archive>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+</project>

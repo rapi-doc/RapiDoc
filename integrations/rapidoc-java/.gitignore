@@ -1,0 +1,3 @@
+target/
+# One rapidoc release, copied in by scripts/sync-assets.sh (build output of packages/rapidoc)
+rapidoc/src/main/resources/META-INF/rapidoc/
