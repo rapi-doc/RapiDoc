@@ -1,0 +1,23 @@
+---
+title: Spring Boot
+description: Serve a RapiDoc API reference from a Spring Boot app with the rapidoc-spring-boot-starter Maven package.
+tableOfContents: false
+---
+
+```xml title="pom.xml"
+<dependency>
+  <groupId>com.rapidocui</groupId>
+  <artifactId>rapidoc-spring-boot-starter</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+```yaml title="application.yaml"
+rapidoc:
+  attributes:
+    render-style: focused
+```
+
+The reference is at `/docs` and reads the document springdoc-openapi serves at `/v3/api-docs` (or at `springdoc.api-docs.path`), so `springdoc-openapi-starter-webmvc-api` is all it needs next to it. With another source of the document, set `rapidoc.spec-url`. It works with Spring MVC and WebFlux, follows the context path, the WebFlux base path and a forwarded prefix, and `rapidoc.ui-path` moves it. With Spring Security, permit `/docs/**` and the document in your filter chain. Needs Spring Boot 4.0 and Java 17 or later.
+
+The starter and its options are described in its [README](https://github.com/rapi-doc/RapiDoc/tree/master/integrations/rapidoc-java#readme). For another Java framework, `com.rapidocui:rapidoc` is the integration contract in Java with no dependencies.
