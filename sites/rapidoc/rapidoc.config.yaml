@@ -100,6 +100,7 @@ header:
             - { label: "Starlight, VitePress, Docusaurus", href: /docs/integrations/docs-sites/ }
             - { label: "Python (FastAPI, Starlette, Django)", href: /docs/integrations/python/ }
             - { label: ".NET (ASP.NET Core)", href: /docs/integrations/dotnet/ }
+            - { label: "Java (Spring Boot)", href: /docs/integrations/java/ }
             - { label: "Go (net/http)", href: /docs/integrations/go/ }
             - { label: Build an integration, href: /docs/integrations/build-your-own/ }
       footer:
@@ -270,6 +271,7 @@ navigation:
           - { slug: integrations/node, label: "Hono, Express, Fastify & NestJS" }
           - { slug: integrations/python, label: "FastAPI, Starlette & Django" }
           - { slug: integrations/dotnet, label: "ASP.NET Core" }
+          - { slug: integrations/java, label: "Spring Boot" }
           - { slug: integrations/go, label: "Go" }
       - { slug: integrations/docs-sites, label: "Documentation Sites" }
       - { slug: integrations/build-your-own, label: "Build an Integration" }
@@ -277,4 +279,4 @@ navigation:
 llms:
   # The introduction of /llms.txt: this site, then the whole family, so AI agents find the other sites
   description: >-
-    RapiDoc turns an OpenAPI spec into an interactive API reference, embedded endpoints, a PDF, a mock server and a developer portal, and draws, runs and tests the workflows of an Arazzo spec. It is a family of open-source (MIT) tools for OpenAPI and Arazzo, each with its own llms.txt: RapiDoc, the <rapi-doc> web component for interactive API references with Try, an in-browser mock and MCP server export (https://rapidocui.com/llms.txt); RapiDoc Portal, a docs-as-code developer portal built from OpenAPI specs and Markdown guides, with single sign-on and access rules (https://portal.rapidocui.com/llms.txt); RapiMock, a stateful mock server with request validation and token checks (https://mock.rapidocui.com/llms.txt); RapiFlow, which draws Arazzo workflows with the <rapi-flow> web component, runs them in the browser and tests them in CI (https://flow.rapidocui.com/llms.txt); plus RapiDoc Mini, RapiPdf (OpenAPI to PDF), the RapiDoc CLI (lint, validate, bundle, mock, workflow tests, MCP) and RapiDoc for Express, Fastify, Hono, NestJS, FastAPI, Starlight, VitePress, Docusaurus and ASP.NET Core. How RapiDoc, RapiDoc Portal and RapiMock compare with Redocly, Scalar, Swagger, Mintlify, ReadMe, Zudoku, Docusaurus, Prism, WireMock, Mockoon, Postman and Microcks, feature by feature: https://rapidocui.com/docs/compare.md
+    RapiDoc turns an OpenAPI spec into an interactive API reference, embedded endpoints, a PDF, a mock server and a developer portal, and draws, runs and tests the workflows of an Arazzo spec. It is a family of open-source (MIT) tools for OpenAPI and Arazzo, each with its own llms.txt: RapiDoc, the <rapi-doc> web component for interactive API references with Try, an in-browser mock and MCP server export (https://rapidocui.com/llms.txt); RapiDoc Portal, a docs-as-code developer portal built from OpenAPI specs and Markdown guides, with single sign-on and access rules (https://portal.rapidocui.com/llms.txt); RapiMock, a stateful mock server with request validation and token checks (https://mock.rapidocui.com/llms.txt); RapiFlow, which draws Arazzo workflows with the <rapi-flow> web component, runs them in the browser and tests them in CI (https://flow.rapidocui.com/llms.txt); plus RapiDoc Mini, RapiPdf (OpenAPI to PDF), the RapiDoc CLI (lint, validate, bundle, mock, workflow tests, MCP) and RapiDoc for Express, Fastify, Hono, NestJS, FastAPI, Spring Boot, Starlight, VitePress, Docusaurus and ASP.NET Core. How RapiDoc, RapiDoc Portal and RapiMock compare with Redocly, Scalar, Swagger, Mintlify, ReadMe, Zudoku, Docusaurus, Prism, WireMock, Mockoon, Postman and Microcks, feature by feature: https://rapidocui.com/docs/compare.md

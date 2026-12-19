@@ -115,8 +115,8 @@ compared as parsed JSON. In the runner: cut the text between
 `expected.html`, compare what is left byte for byte, then parse the two cut texts as JSON and compare the
 values (objects without regard to key order, numbers by value). Also check that the output's inline spec
 holds none of `<`, `>`, `&`, U+2028, U+2029 or a line break. A page without an inline spec is compared
-whole. `tests/conformance.test.js` of this package, `tests/test_conformance.py` of the Python port and
-`ConformanceTests.cs` of the C# port all do exactly this.
+whole. `tests/conformance.test.js` of this package, `tests/test_conformance.py` of the Python port,
+`ConformanceTests.cs` of the C# port and `ConformanceTests.java` of the Java port all do exactly this.
 
 `options.manifest`, where present, is the `integration.json` to use for that case. The fixtures are in the
 npm package (`@rapidoc/embed/conformance/...`); copy them into the port's tests and update them when the
@@ -125,4 +125,4 @@ covered.
 
 `integrations/rapidoc-python/src/rapidoc/contract.py` in the RapiDoc repository is a complete port
 (Python, about 200 lines) that passes every fixture, with `tests/test_conformance.py` as its runner;
-`integrations/rapidoc-dotnet/src/RapiDoc.AspNetCore/RapiDocContract.cs` is the same in C#.
+`integrations/rapidoc-dotnet/src/RapiDoc.AspNetCore/RapiDocContract.cs` is the same in C#, and `integrations/rapidoc-java/rapidoc/src/main/java/com/rapidocui/rapidoc/RapiDocContract.java` in Java.

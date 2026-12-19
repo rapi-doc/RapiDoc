@@ -85,6 +85,15 @@ const servers: Integration[] = [
     href: `${DOCS}dotnet/`,
   },
   {
+    name: 'Spring Boot',
+    pkg: 'rapidoc-spring-boot-starter',
+    install: 'com.rapidocui:rapidoc-spring-boot-starter',
+    usage: 'rapidoc.ui-path: /docs',
+    text: 'A starter for Spring MVC and WebFlux that reads springdoc\'s <code>/v3/api-docs</code>, set up with <code>rapidoc.*</code> properties.',
+    icon: 'java',
+    href: `${DOCS}java/`,
+  },
+  {
     name: 'Go',
     pkg: 'rapidoc-go',
     install: 'go get github.com/rapi-doc/rapidoc-go',
@@ -178,9 +187,9 @@ const groups = [
 ---
 
 <GlobalLayout
-  title="RapiDoc Integrations: Hono, Express, Fastify, NestJS, FastAPI, Django, ASP.NET Core, Go, Starlight, VitePress, Docusaurus | RapiDoc"
-  description="Add a RapiDoc API reference to your server framework, documentation site or front-end app: packages for Hono, Express, Fastify, NestJS, FastAPI, Django, ASP.NET Core, Go, Starlight, VitePress and Docusaurus."
-  keywords="RapiDoc integrations, OpenAPI docs Express, FastAPI docs, ASP.NET Core OpenAPI UI, Starlight OpenAPI, VitePress OpenAPI, Docusaurus OpenAPI"
+  title="RapiDoc Integrations: Hono, Express, Fastify, NestJS, FastAPI, Django, ASP.NET Core, Spring Boot, Go, Starlight, VitePress, Docusaurus | RapiDoc"
+  description="Add a RapiDoc API reference to your server framework, documentation site or front-end app: packages for Hono, Express, Fastify, NestJS, FastAPI, Django, ASP.NET Core, Spring Boot, Go, Starlight, VitePress and Docusaurus."
+  keywords="RapiDoc integrations, OpenAPI docs Express, FastAPI docs, ASP.NET Core OpenAPI UI, Spring Boot OpenAPI UI, Starlight OpenAPI, VitePress OpenAPI, Docusaurus OpenAPI"
 >
   <div class="ambient-glow glow-emerald"></div>
   <div class="ambient-glow glow-indigo"></div>
@@ -230,6 +239,7 @@ const groups = [
                   {item.icon === 'python' && <Icon name="file-py" size={24} weight="duotone" />}
                   {item.icon === 'csharp' && <Icon name="file-c-sharp" size={24} weight="duotone" />}
                   {item.icon === 'go' && <Icon name="file-code" size={24} weight="duotone" />}
+                  {item.icon === 'java' && <Icon name="file-code" size={24} weight="duotone" />}
                   {item.icon === 'astro' && <Icon name="star-four" size={24} weight="duotone" />}
                   {item.icon === 'books' && <Icon name="books" size={24} weight="duotone" />}
                   {item.icon === 'react' && <Icon name="atom" size={24} weight="duotone" />}
