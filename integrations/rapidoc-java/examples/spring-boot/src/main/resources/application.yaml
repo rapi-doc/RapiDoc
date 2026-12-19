@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: Pets
+server:
+  port: 4408
+rapidoc:
+  attributes:
+    render-style: focused

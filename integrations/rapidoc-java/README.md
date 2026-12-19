@@ -1,0 +1,106 @@
+# RapiDoc for Spring Boot
+
+Serves a [RapiDoc](https://rapidocui.com) API reference from a Spring Boot app: an interactive page for your OpenAPI document, with a console to try requests.
+
+```xml
+<dependency>
+  <groupId>com.rapidocui</groupId>
+  <artifactId>rapidoc-spring-boot-starter</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+With [springdoc-openapi](https://springdoc.org) in the app, that is all: open `/docs`. The page reads the document springdoc serves at `/v3/api-docs` (or at `springdoc.api-docs.path`), and nothing is loaded from another site, because the jar carries the RapiDoc bundle. Only springdoc's document is needed, so `springdoc-openapi-starter-webmvc-api` (or `-webflux-api`) is enough; its Swagger UI starter can stay out.
+
+With another source of the document, point the page at it: `rapidoc.spec-url=/openapi.json`.
+
+Spring Boot 4.0 or later, Java 17 or later, Spring MVC or WebFlux.
+
+## Options
+
+```yaml
+rapidoc:
+  ui-path: /reference
+  title: Pets API
+  attributes:
+    render-style: focused
+    allow-try: false
+```
+
+| Property | Default | |
+| :--- | :--- | :--- |
+| `rapidoc.enabled` | `true` | `false` registers no routes |
+| `rapidoc.ui-path` | `/docs` | Path of the reference page within the app. The context path, the servlet path, the WebFlux base path and a forwarded prefix go in front of it |
+| `rapidoc.spec-url` | `springdoc.api-docs.path`, else `/v3/api-docs` | URL of your OpenAPI document, which the browser fetches when the page opens. A path starting with `/` is a path of the app |
+| `rapidoc.title` | `API Reference`, or `{spring.application.name} - API Reference` | Page title |
+| `rapidoc.assets` | `bundled` | `bundled`: the app serves `rapidoc-min.js`. `cdn`: the browser loads the same version from jsDelivr, checked against its SRI hash |
+| `rapidoc.script-url`, `rapidoc.integrity` | | A URL of your own for `rapidoc-min.js`, and its SRI hash. Wins over `assets` |
+| `rapidoc.attributes.*` | | [Attributes of `<rapi-doc>`](https://rapidocui.com/docs/rapidoc/reference/) by name, in kebab-case. They win over the starter's own |
+| `rapidoc.head` | | HTML added to the end of `<head>`, as given |
+| `rapidoc.css` | | CSS added in a `<style>` element, as given |
+| `rapidoc.lang` | `en` | Language of the page |
+| `rapidoc.nonce-attribute` | | Name of the request attribute that holds the request's Content-Security-Policy nonce, which is then set on every `<script>` and `<style>` |
+| `rapidoc.public-ui-path` | | `ui-path` as the browser sees it. Only needed behind a proxy that strips a prefix without telling the app |
+
+These are the options of every RapiDoc integration, in Spring's naming. An empty string counts as a property that is not set.
+
+Write attribute names in kebab-case in properties and YAML: Spring Boot lowercases map keys, so `renderStyle` would arrive as `renderstyle`. In code, camelCase works too.
+
+### From code
+
+A `RapiDocCustomizer` bean changes the options after they are bound, for example to write the OpenAPI document into the page so the browser makes no request for it, or to give an attribute a typed value:
+
+```java
+@Bean
+RapiDocCustomizer rapiDoc() {
+    return (options) -> {
+        options.setSpec(Files.readString(Path.of("openapi.json"))); // JSON text, a Map/List tree or a Jackson JsonNode
+        options.getAttributes().put("schemaExpandLevel", 2);
+    };
+}
+```
+
+With both `spec` and `spec-url`, the spec is shown and `spec-url` is the download link.
+
+## Notes
+
+- **Spring Security**: the reference is a page of your app, so a filter chain that requires sign-in covers it too. To open it, permit its paths and the document it reads:
+
+  ```java
+  http.authorizeHttpRequests((requests) -> requests
+      .requestMatchers("/docs", "/docs/**", "/v3/api-docs/**").permitAll()
+      .anyRequest().authenticated());
+  ```
+
+- **Only in development**: set `rapidoc.enabled: false` in the profile you run in production.
+- **Behind a proxy** that sets `X-Forwarded-Prefix`, let Spring apply it and the page's URLs follow: `server.request.header.forwarded.strategy=framework` with `server.request.header.forwarded.use-prefix=true` on Spring Boot 4.2 (`server.forward-headers-strategy=framework` on 4.0 and 4.1).
+- OAuth sign-in returns to `{ui-path}/oauth-receiver.html`, which the app serves on its own origin, also with `assets: cdn`.
+- The routes answer `GET` and `HEAD`. They are router functions, so springdoc leaves them out of the OpenAPI document. The bundle is sent with `cache-control: no-cache` and an `ETag`, so browsers pick up a new RapiDoc build on the first visit after a deploy and get a `304` otherwise. A bean named `rapiDocRouterFunction` replaces the starter's routes.
+- The jar ships one RapiDoc release (the version in `RAPIDOC_VERSION`); `rapidoc-min.js.LICENSE.txt`, served next to the bundle, lists the libraries inside it.
+
+## Other Java frameworks
+
+`com.rapidocui:rapidoc`, which the starter depends on, has no dependencies: `RapiDocContract` is the [RapiDoc integration contract](https://github.com/rapi-doc/RapiDoc/tree/master/packages/rapidoc-embed/conformance) in Java and `RapiDocResponder` turns a request into status, headers and body, so an integration for another framework (Quarkus, Micronaut, Javalin) is a small adapter.
+
+## Releasing (for maintainers)
+
+Releases go to Maven Central from GitHub Actions, through the Central Portal.
+
+1. **Set the version** in the `<version>` of all four `pom.xml` files (the parent's and the three `<parent>` blocks). Central refuses a version that already exists, and a release cannot be removed.
+2. **Choose the bundle.** To ship a newer RapiDoc, put its npm version in `RAPIDOC_VERSION`. The jar carries exactly that release.
+3. **Check locally** (optional; the workflow runs the same steps):
+
+   ```bash
+   scripts/sync-assets.sh --npm
+   ./mvnw verify
+   ```
+
+4. **Merge to `master`.** The "Java package" workflow runs the tests on Java 17 and 25, against the oldest and newest Spring Boot 4.
+5. **Publish.** On GitHub, open Actions, choose **Java package**, click **Run workflow**, tick **Publish the version in the POM to Maven Central**, and run it on `master`. It tests, signs and uploads the two artifacts. The upload waits in the [Central Portal](https://central.sonatype.com) under Deployments: check it there and press **Publish**.
+6. **Verify.** Add `com.rapidocui:rapidoc-spring-boot-starter:<version>` to a new project.
+
+The workflow needs, in a GitHub environment named `maven-central`: the secrets `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` (a Central Portal user token) and `MAVEN_GPG_PRIVATE_KEY` and `MAVEN_GPG_PASSPHRASE` (the release signing key, whose public half is on a keyserver). The `com.rapidocui` namespace must be verified in the Central Portal first.
+
+Which number to raise: a fix or a newer bundle is a patch (0.1.1); a new option is a minor (0.2.0). While the version is 0.x, a change that breaks existing code is also a minor, and is called out in the release notes.
+
+MIT.
