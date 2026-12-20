@@ -66,7 +66,14 @@ other member is internal; templates call internal members freely through `this`.
   `view-change` (`detail: { view }`, fired only by the switch), all bubbling and composed;
   getter `arazzoDocument` (the parsed document, null until loaded); slots `header` (above the
   document card) and `footer` (below the run panel), both `display: block` with no spacing of
-  their own. With `update-route="true"` the
+  their own. `animate` (`happy` or a scenario such as `pay:503,200; ship:409`, `pay:bigOrder`)
+  plays the shown workflow on the diagram, with `animate-loop`, `animate-speed`, `animate-start`
+  and `animate-controls` (all inert while `animate` is empty) and methods `play`, `pause`,
+  `restart`: the path from `[utils/flow-animation/walker.js:buildAnimationPath]`, drawn by
+  `[components/flow-animator.js:FlowAnimator]` on its own layer (`rf-anim-*` classes, an overlay
+  dot), never touching the run-state classes; it sends nothing, never scrolls the page, holds
+  while off-screen, while the tab is hidden or a step is selected, and stops for a real run. With
+  `update-route="true"` the
   shown workflow and selected step are kept in the query string (`?workflow=&step=`, never the
   hash, which `<rapi-doc>` owns) by `history.replaceState(history.state, …)` on a pick or a step
   click; a load not from the box applies them (`[rapi-flow.ts:RapiFlow.readRoute]`), and a linked

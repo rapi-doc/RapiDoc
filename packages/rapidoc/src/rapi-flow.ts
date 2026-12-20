@@ -11,6 +11,8 @@ import FlowStyles from "~/styles/flow-styles";
 import InputStyles from "~/styles/input-styles";
 import { AutoColorSchemeController } from "~/utils/auto-color-scheme";
 import { pickStatusCode } from "~/utils/status-codes.js";
+import { buildAnimationPath } from "~/utils/flow-animation/index.js";
+import { FlowAnimator } from "~/components/flow-animator.js";
 import workflowRuntimeSource from "~/utils/mcp/workflow-runtime.js?raw";
 import {
   parseDocument,
@@ -277,6 +279,53 @@ export default class RapiFlow extends LitElement {
    */
   @property({ type: String, attribute: "mcp-server-name" })
   mcpServerName = "";
+  /**
+   * Plays the shown workflow through its diagram: a dot travels the lines and step boxes light up
+   * as they run, on a layer marked "Simulated". Nothing is sent. <span class="mono
+   * yellow">happy</span> plays the default path: each step gets the first 2xx its operation
+   * documents, a condition on the response body counts as met in success criteria and as not met
+   * in an action's criteria. A scenario tells one story: <span class="mono
+   * yellow">pay:503,200; ship:409</span> gives steps their status codes in turn per attempt, <span
+   * class="mono yellow">pay:bigOrder</span> has a step take one of its actions. Empty: no
+   * animation. Every other <span class="mono yellow">animate-*</span> attribute does nothing while
+   * this one is empty.
+   * @group Animation
+   * @allowedNote (or a scenario, e.g. pay:503,200; ship:409)
+   * @example happy
+   */
+  @property({ type: String, attribute: "animate" })
+  animate: "happy" | (string & {}) = "";
+  /**
+   * How many times the animation plays: a whole number, or <span class="mono
+   * yellow">infinite</span>.
+   * @group Animation
+   * @allowedNote (or a whole number)
+   */
+  @property({ type: String, attribute: "animate-loop" })
+  animateLoop: "infinite" | (string & {}) = "1";
+  /**
+   * How fast the animation plays, as a multiplier: <span class="mono yellow">2</span> is twice as
+   * fast, <span class="mono yellow">0.5</span> half as fast.
+   * @group Animation
+   */
+  @property({ type: String, attribute: "animate-speed" })
+  animateSpeed = "1";
+  /**
+   * When the animation starts: <span class="mono yellow">visible</span> when the diagram scrolls
+   * into view, <span class="mono yellow">load</span> at once, <span class="mono
+   * yellow">manual</span> only from <span class="mono yellow">play()</span> or the play control.
+   * @group Animation
+   */
+  @property({ type: String, attribute: "animate-start" })
+  animateStart: "visible" | "load" | "manual" = "visible";
+  /**
+   * Shows the play, pause and replay control over the diagram. With <span class="mono
+   * yellow">false</span>, an animation that plays for more than 5 seconds needs a way to pause it
+   * on the page (WCAG 2.2.2): call <span class="mono yellow">pause()</span>.
+   * @group Animation
+   */
+  @property({ type: String, attribute: "animate-controls" })
+  animateControls: "true" | "false" = "true";
 
   @state() private doc: any = null;
   @state() private sources: Map<string, any> = new Map();
@@ -284,6 +333,17 @@ export default class RapiFlow extends LitElement {
   @state() private loading = false;
   @state() private loadError = "";
   @state() private selectedStepId = "";
+  /** The animation's state, for its control: idle, playing, paused or ended */
+  @state() private animState = "idle";
+  /** The animation path being played, as JSON: a rebuilt path that is the same keeps playing */
+  private animKey = "";
+  private animator = new FlowAnimator(this, {
+    onChange: () => (this.animState = this.animator.state),
+    reveal: (box: Element) => this.scrollToCenter(box.getBoundingClientRect()),
+    onVisible: () => {
+      if (this.animateStart === "visible" && this.animator.state === "idle") this.animator.play();
+    },
+  });
   // The OpenAPI documents this element loaded itself, by source name (sources with no paired element)
   private specObjects: Map<string, any> = new Map();
   /** The Arazzo sources loaded, by name (see loadArazzoSources), for runs and for opening them. */
@@ -784,6 +844,92 @@ export default class RapiFlow extends LitElement {
       .flow-diagram {
         overflow-x: auto;
       }
+      /* The animation (animate): its own layer, never the run-state classes of a run or report */
+      .flow-anim {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 1.75rem;
+        margin: 0.25rem 0;
+        font-size: var(--font-size-small);
+        color: var(--muted-foreground);
+      }
+      .flow-anim-label {
+        border: 1px dashed var(--border);
+        border-radius: var(--radius);
+        padding: 0 0.4rem;
+      }
+      .flow-anim-caption {
+        flex: 1;
+      }
+      .flow-anim-controls {
+        display: flex;
+        gap: 0.25rem;
+      }
+      .flow-anim-btn {
+        min-width: 1.75rem;
+        padding: 0.1rem 0.4rem;
+        line-height: 1.2;
+      }
+      .flow-anim-pointer {
+        position: fixed;
+        z-index: 2;
+        transform: translateX(-50%);
+        padding: 0.25rem 0.6rem;
+        border: 1px solid var(--primary);
+        border-radius: 999px;
+        background: var(--background);
+        color: var(--foreground);
+        font: inherit;
+        font-size: var(--font-size-small);
+        cursor: pointer;
+        animation: flow-anim-fade 0.2s ease-out;
+      }
+      .flow-anim-pointer[data-edge="right"] {
+        transform: translateX(-100%);
+      }
+      .flow-anim-pointer[data-edge="left"] {
+        transform: none;
+      }
+      .flow-anim-pointer[hidden] {
+        display: none;
+      }
+      @keyframes flow-anim-fade {
+        from {
+          opacity: 0;
+        }
+      }
+      .rf-anim-dot {
+        fill: var(--primary);
+        stroke: var(--background);
+        stroke-width: 2;
+        pointer-events: none;
+      }
+      .rf-anim-badge {
+        fill: var(--primary);
+        font-size: 12px;
+        font-weight: 600;
+        text-anchor: end;
+        pointer-events: none;
+      }
+      .rf-node.rf-anim-running > rect:first-of-type {
+        stroke: var(--primary);
+        stroke-width: 2;
+      }
+      .rf-node.rf-anim-passed > rect:first-of-type {
+        stroke: var(--green);
+        stroke-width: 2;
+      }
+      .rf-node.rf-anim-failed > rect:first-of-type {
+        stroke: var(--destructive);
+        stroke-width: 2;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .rf-node.rf-anim-running > rect:first-of-type {
+          stroke-dasharray: 6 4;
+          animation: rf-march 1s linear infinite;
+        }
+      }
       .flow-message {
         color: var(--muted-foreground);
         font-size: var(--font-size-description);
@@ -1224,6 +1370,7 @@ export default class RapiFlow extends LitElement {
     if (!"dark, light, system, auto,".includes(`${this.colorScheme},`)) this.colorScheme = "dark";
     if (!this.getAttribute("color-scheme")) this.setAttribute("color-scheme", this.colorScheme);
     applyCustomTheme(this, this.theme);
+    this.animator.connect();
     // Reconnected after a load: listen to the paired elements again
     if (this.doc) {
       this.watchElements();
@@ -1235,6 +1382,7 @@ export default class RapiFlow extends LitElement {
     super.disconnectedCallback();
     this.runAbort?.abort();
     this.unwatchElements();
+    this.animator.disconnect();
   }
 
   constructor() {
@@ -1390,6 +1538,7 @@ export default class RapiFlow extends LitElement {
     if (changed.has("sources") || changed.has("doc") || changed.has("workflowId")) {
       this.applyFilters();
     }
+    this.updateAnimation(changed);
     // A redrawn diagram has lost the highlight classes
     this.linkedStepId = "";
   }
@@ -2172,6 +2321,8 @@ export default class RapiFlow extends LitElement {
 
   /** Runs the shown workflow in the browser, logging each step, then fires `workflow-run`. */
   private async executeRun(graph) {
+    // A real run replaces the animation, which doesn't resume by itself
+    this.animator.stop();
     const prepared = this.prepareRun(graph);
     // A run here replaces the last one's log, or the report's
     this.clearLog();
@@ -2268,6 +2419,121 @@ export default class RapiFlow extends LitElement {
     this.runResult = result;
     this.runState = "done";
     this.emit("workflow-run", { workflowId: graph.workflowId, inputs, result, trace: this.trace });
+  }
+
+  /**
+   * Starts the animation, or resumes it after a pause. Needs <span class="mono
+   * yellow">animate</span>.
+   * @public
+   */
+  play() {
+    this.animator.play();
+  }
+
+  /**
+   * Pauses the animation where it is.
+   * @public
+   */
+  pause() {
+    this.animator.pause();
+  }
+
+  /**
+   * Plays the animation again from its first move.
+   * @public
+   */
+  restart() {
+    this.animator.restart();
+  }
+
+  /**
+   * Rebuilds the animation path when what it is made from changed (the value, the document, the
+   * workflow, the OpenAPI sources), restarting it if it was playing; reads the settings; puts the
+   * animation's layer back on a redrawn diagram.
+   */
+  private updateAnimation(changed) {
+    const a = this.animator;
+    const loop = this.animateLoop.trim().toLowerCase();
+    a.loop = loop === "infinite" ? Infinity : Math.max(1, parseInt(loop, 10) || 1);
+    a.speed = Number(this.animateSpeed) > 0 ? Number(this.animateSpeed) : 1;
+    if (changed.has("selectedStepId")) a.hold("selection", Boolean(this.selectedStepId));
+    const inputs = ["animate", "doc", "workflowId", "sources"];
+    if (inputs.some((k) => changed.has(k))) {
+      const graph = this.animate.trim() ? this.graph : null;
+      const path = graph
+        ? buildAnimationPath(graph, this.animate, {
+            responses: (step) => this.documentedResponses(step),
+            graphOf: (id) =>
+              this.workflowIds.includes(id)
+                ? buildFlowGraph(this.doc, id, { sources: this.sources })
+                : null,
+          })
+        : null;
+      const key = path ? JSON.stringify(path.moves) : "";
+      if (key !== this.animKey) {
+        for (const w of path?.warnings || []) console.warn(`<rapi-flow> ${w}`);
+        const wasPlaying = a.state === "playing";
+        this.animKey = key;
+        a.setPath(path);
+        if (path && (wasPlaying || this.animateStart === "load")) a.play();
+        else if (path && this.animateStart === "visible" && !a.held.has("offscreen")) a.play();
+      }
+    }
+    a.sync();
+  }
+
+  /** The status codes the OpenAPI operation of a step documents, from its loaded source. */
+  private documentedResponses(step): string[] {
+    const op = step.operation;
+    if (!op) return [];
+    const raw = this.specObjects.get(op.source) || this.importedSpecs.get(op.source);
+    const responses = raw?.paths?.[op.path]?.[op.method]?.responses;
+    if (responses) return Object.keys(responses);
+    for (const tag of this.pairedSpecs.get(op.source)?.spec?.tags || []) {
+      const p = (tag.paths || []).find(
+        (x) => x.path === op.path && String(x.method).toLowerCase() === op.method,
+      );
+      if (p) return Object.keys(p.responses || {});
+    }
+    return [];
+  }
+
+  /** The animation's control, caption and edge pointer, over the diagram. */
+  private renderAnimation() {
+    if (!this.animate.trim()) return nothing;
+    const state = this.animState;
+    const playing = state === "playing";
+    return html`<div class="flow-anim" part="animation">
+      <span class="flow-anim-label" part="animation-label">Simulated</span>
+      <span class="flow-anim-caption" part="animation-caption" aria-live="off"></span>
+      ${
+        this.animateControls === "false"
+          ? nothing
+          : html`<span class="flow-anim-controls">
+              <button
+                type="button"
+                class="btn btn-outline flow-anim-btn"
+                part="animation-play"
+                aria-label=${playing ? "Pause animation" : "Play animation"}
+                title=${playing ? "Pause" : "Play"}
+                @click=${() => (playing ? this.pause() : this.play())}
+              >
+                ${playing ? "❚❚" : "▶"}
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline flow-anim-btn"
+                part="animation-replay"
+                aria-label="Replay"
+                title="Replay"
+                @click=${() => this.restart()}
+              >
+                ↻
+              </button>
+            </span>`
+      }
+      <button type="button" class="flow-anim-pointer" part="animation-pointer" hidden></button>
+    </div>`;
   }
 
   /** Fires one of the element's events, out of its shadow root. */
@@ -3150,6 +3416,7 @@ export default class RapiFlow extends LitElement {
               }
             </div>
             ${this.renderNotRunNote(graph)}
+            ${this.renderAnimation()}
             <div class="flow-diagram" part="diagram" @click=${this.onDiagramEvent} @keydown=${this.onDiagramEvent} @mouseover=${this.onDiagramHover} @mouseleave=${this.onDiagramHover}>
               ${unsafeSVG(diagram.svg)}
             </div>

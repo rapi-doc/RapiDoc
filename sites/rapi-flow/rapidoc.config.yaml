@@ -106,6 +106,7 @@ navigation:
       - { slug: reference, label: API Reference }
       - { slug: pairing, label: "Pairing with <rapi-doc>" }
       - { slug: running, label: Running Workflows }
+      - { slug: animation, label: Animating Workflows }
       - { slug: ci, label: Running in CI }
       - { slug: validating, label: Validating Arazzo }
       - { slug: hooks, label: Request and Response Hooks }

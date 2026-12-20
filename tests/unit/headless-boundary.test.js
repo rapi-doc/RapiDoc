@@ -30,6 +30,7 @@ const ROOTS = [
   "utils/schema-utils.js",
   "utils/slugger.js",
   "utils/arazzo/index.js",
+  "utils/flow-animation/index.js",
 ];
 
 /** Third-party packages headless code may import. Adding one here is a deliberate decision. */

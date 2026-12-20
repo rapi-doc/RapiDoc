@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>rapi-flow animation</title>
+  <script type="module" src="/rapidoc-flow-min.js"></script>
+</head>
+<body style="margin: 0">
+  <div id="above"></div>
+  <rapi-flow id="flow"></rapi-flow>
+  <script>
+    // Attributes from the query string, set before the element upgrades: ?animate=happy&speed=20
+    // (animate-speed), &start=, &loop=, &controls=, &view=, &report= (a file in /flow/), &arazzo=
+    // (default animate.arazzo.yaml), &above=<px> (space above the element)
+    const q = new URLSearchParams(location.search);
+    const flow = document.getElementById("flow");
+    flow.setAttribute("arazzo-url", `/flow/${q.get("arazzo") || "animate.arazzo.yaml"}`);
+    const set = { animate: "animate", speed: "animate-speed", start: "animate-start",
+      loop: "animate-loop", controls: "animate-controls", view: "view", report: "report-url",
+      workflow: "workflow-id" };
+    for (const [key, attr] of Object.entries(set)) {
+      const value = q.get(key);
+      if (value !== null) flow.setAttribute(attr, key === "report" ? `/flow/${value}` : value);
+    }
+    if (q.get("above")) document.getElementById("above").style.height = `${q.get("above")}px`;
+  </script>
+</body>
+</html>

@@ -44,6 +44,14 @@ The `before-try`, `after-try`, `request-aborted`, `try-dialog-open`, `try-dialog
 `try-dialog-setup-auth`, `change` and `input` events are all
 `bubbles: true, composed: true`. Property lists, CSS parts and event detail fields are in the code.
 
+- `FlowAnimator` [flow-animator.js:FlowAnimator] — not an element: the playback engine of
+  `<rapi-flow>`'s `animate`. Plays an animation path (`../utils/flow-animation/`) on the element's
+  rendered diagram with one `requestAnimationFrame` loop, reading line and box positions every
+  frame, so a redrawn diagram (selection, view switch) needs only `sync()`. Owns the `rf-anim-*`
+  box classes, the overlay dot and badge in the svg, the caption text and the edge pointer; never
+  the run-state classes. Holds playback off-screen (IntersectionObserver), while the tab is
+  hidden, and for whatever reason the element passes to `hold()`.
+
 ## Invariants
 
 - Flags passed from `<rapi-doc>` are strings, compared with `=== "true"` / `=== "false"`, not
