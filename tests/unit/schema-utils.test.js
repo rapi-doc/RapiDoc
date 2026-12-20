@@ -718,3 +718,60 @@ describe("json2xml", () => {
     assert.ok(result[0].exampleValue.includes("</Order>"));
   });
 });
+
+// A union's own `examples` (beside anyOf/oneOf, as Pydantic writes `int | str` with examples) are values of the union
+describe("schemaToSampleObj with a union's own examples", () => {
+  const sample = (properties) => schemaToSampleObj({ type: "object", properties })["example-0"];
+
+  it("uses the examples of an anyOf property", () => {
+    const value = sample({
+      ref: { anyOf: [{ type: "integer" }, { type: "string" }], examples: ["ORD-1001"] },
+    });
+    assert.deepStrictEqual(value, { ref: "ORD-1001" });
+  });
+
+  it("uses the example of a oneOf property, an object too", () => {
+    const value = sample({
+      pet: {
+        oneOf: [
+          { type: "object", properties: { meow: { type: "boolean" } } },
+          { type: "object", properties: { bark: { type: "boolean" } } },
+        ],
+        example: { bark: true },
+      },
+    });
+    assert.deepStrictEqual(value, { pet: { bark: true } });
+  });
+
+  it("keeps a falsy example", () => {
+    const value = sample({
+      count: { anyOf: [{ type: "integer" }, { type: "string" }], examples: [0] },
+      flag: { oneOf: [{ type: "boolean" }, { type: "string" }], example: false },
+    });
+    assert.deepStrictEqual(value, { count: 0, flag: false });
+  });
+
+  it("uses the example of a union behind allOf", () => {
+    const value = sample({
+      id: { allOf: [{ anyOf: [{ type: "integer" }, { type: "string" }] }], examples: [42] },
+    });
+    assert.deepStrictEqual(value, { id: 42 });
+  });
+
+  it("goes on using the options without one", () => {
+    const value = sample({
+      ref: { anyOf: [{ type: "integer", example: 7 }, { type: "string" }] },
+    });
+    assert.deepStrictEqual(value, { ref: 7 });
+  });
+
+  it("still gives one example per option of a top-level oneOf without one", () => {
+    const samples = schemaToSampleObj({
+      oneOf: [
+        { type: "object", properties: { a: { type: "string", example: "x" } } },
+        { type: "object", properties: { b: { type: "string", example: "y" } } },
+      ],
+    });
+    assert.strictEqual(Object.keys(samples).length, 2);
+  });
+});

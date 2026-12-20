@@ -157,6 +157,9 @@ UI helpers:
   `schemaInObjectNotation` and `schemaToSampleObj` apply it. Results are cached per schema object,
   so a schema in a cycle stays one object and is still found. Unions with a discriminator, or of
   more than two schemas, stay unions.
+- **A union's own example** (`[schema-utils.js:schemaToSampleObj]`): an anyOf or oneOf with its
+  own `examples` or `example` (beside the options, as Pydantic writes `int | str` with examples) is
+  sampled as that example; only a union without one is sampled from its options.
 - **Type labels** (`[schema-utils.js:typeLabel]`): parameters, form fields, the schema tree and
   table label a type the same way. A format that implies its type replaces it (`int64`,
   `date-time`); any other format (`string` + `decimal`, custom formats) keeps the type and is

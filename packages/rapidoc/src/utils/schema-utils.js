@@ -1115,6 +1115,13 @@ function buildSampleObj(schema, config, level) {
     // A primitive, array or single oneOf/anyOf behind allOf: the merged schema says it all
     schema = flattenAllOf(schema);
   }
+  if (schema.anyOf || schema.oneOf) {
+    // A union's own example is a value of the union, whichever option it matches
+    const ownExample = getFirstExample(schema);
+    if (ownExample !== undefined) {
+      return { "example-0": ownExample };
+    }
+  }
   if (schema.allOf) {
     // An object: each member's sample (its own example when it has one), then the schema's own part
     const mergedObj = {};
