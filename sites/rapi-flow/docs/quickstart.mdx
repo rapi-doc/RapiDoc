@@ -62,6 +62,20 @@ At the end, a workflow is drawn above its API reference, and you run it against 
   Remove `mock-server="true"` and the same run calls the API at the OpenAPI spec's server, from the browser, with the credentials entered in the reference's Authentication section. That API must allow cross-origin requests from your page.
 </Aside>
 
+## Documents the page already has
+
+A page that reads its files itself (an attachment in a wiki, a file picker, an editor) hands them to `loadArazzo(arazzo, options)` instead of setting `arazzo-url`. Each document can be YAML or JSON text, or an object. `sources` gives the OpenAPI specs the Arazzo spec names, keyed by source name or by URL; a source not given is fetched as usual:
+
+```javascript
+const flow = document.querySelector('rapi-flow');
+await flow.loadArazzo(arazzoText, {
+  url: 'workflows/shop.arazzo.yaml', // the address its sources resolve against
+  sources: { shop: shopSpecText },   // or { './shop.yaml': shopSpecText }
+});
+```
+
+The promise resolves once the document is shown. With `allow-arazzo-url-load="true"`, `<rapi-flow>` hands each paired element its source; otherwise the page loads them, with `loadSpec(spec, { url })` (see [Pairing](/docs/pairing/)).
+
 ## With a bundler
 
 Install `rapidoc` and replace the two script tags with these imports:

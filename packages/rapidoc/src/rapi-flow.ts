@@ -360,6 +360,10 @@ export default class RapiFlow extends LitElement {
   private beforeBoxLoad: { arazzoUrl: string; workflowId: string; specUrl: string } | null = null;
   /** Put back after a failed box load: set the properties without loading again. */
   private skipLoad = false;
+  /** Documents given to loadArazzo, parsed, by absolute URL: read from here instead of fetched. */
+  private givenDocs: Map<string, any> = new Map();
+  /** The source each paired mini was handed a given document for, by URL (a mini keeps no URL for it). */
+  private handedOver: WeakMap<any, string> = new WeakMap();
   /** Why the last load from the URL box failed, and the URL that was typed; the diagram stays. */
   @state() private boxError = "";
   @state() private boxValue: string | null = null;
@@ -373,6 +377,8 @@ export default class RapiFlow extends LitElement {
   private pairedSpecs: Map<string, { el: any; url: string; spec: any; index: any }> = new Map();
   /** Sources being fetched by repair(), so a second call does not fetch them again. */
   private fetching: Set<string> = new Set();
+  /** Sources of the shown document that could not load (listed in problems), not fetched again. */
+  private unloadable: Set<string> = new Set();
   private onSpecLoaded = (e: Event) => {
     this.useElementSpecs(e.currentTarget);
     if (this.linkedFocus) this.showLinkedOperation(e.currentTarget);
@@ -1411,10 +1417,11 @@ export default class RapiFlow extends LitElement {
     this.followingStep = false;
     try {
       const arazzoUrl = this.arazzoHref;
-      const doc = parseDocument(await this.fetchText(arazzoUrl));
+      const doc = await this.readDocument(arazzoUrl);
       const problems = validateArazzo(doc);
       const sources = new Map();
       const specObjects = new Map();
+      const unloadable = new Set<string>();
       // With the URL box, this element manages the document: on any load (from the box, or the
       // page setting arazzo-url), each paired element loads its source when it shows another spec
       // (or none). Without the box the page decides what the elements show.
@@ -1427,11 +1434,11 @@ export default class RapiFlow extends LitElement {
           if (this.suppliesSpec(doc, s.name, pairs.get(s.name))) return;
           const url = i === 0 && this.specUrl ? this.specUrl : s.url;
           try {
-            const text = await this.fetchText(this.sourceUrl(doc, s, arazzoUrl));
-            const openapi = parseDocument(text);
+            const openapi = await this.readDocument(this.sourceUrl(doc, s, arazzoUrl));
             sources.set(s.name, indexOperations(openapi));
             specObjects.set(s.name, openapi);
           } catch (err) {
+            unloadable.add(s.name);
             problems.push({
               level: "warning",
               path: `sourceDescriptions.${s.name}`,
@@ -1445,7 +1452,7 @@ export default class RapiFlow extends LitElement {
       const registry = createSourceRegistry();
       for (const s of openapiSources(doc))
         registry.reserve(s.name, this.sourceUrl(doc, s, arazzoUrl));
-      const read = async (url: string) => parseDocument(await this.fetchText(url));
+      const read = (url: string) => this.readDocument(url);
       const arazzoSources = await loadArazzoSources(
         doc,
         arazzoUrl,
@@ -1478,6 +1485,7 @@ export default class RapiFlow extends LitElement {
       this.arazzoSources = arazzoSources;
       this.importedSpecs = new Map(registry.sources.map((o) => [o.name, o.spec]));
       this.problems = problems;
+      this.unloadable = unloadable;
       // A link's workflow (update-route), unless this document came from the URL box: the link
       // was to the one before
       const linked = this.updateRoute === "true" && !fromBox ? this.readRoute() : null;
@@ -1526,6 +1534,77 @@ export default class RapiFlow extends LitElement {
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`${resp.status} ${resp.statusText}`);
     return resp.text();
+  }
+
+  /** An Arazzo or OpenAPI document, parsed: one given to loadArazzo, or else fetched. */
+  private async readDocument(url: string) {
+    if (this.givenDocs.has(url)) return this.givenDocs.get(url);
+    return parseDocument(await this.fetchText(url));
+  }
+
+  /**
+   * Shows an Arazzo document given as an object or as YAML or JSON text, instead of one fetched
+   * from <span class="mono yellow">arazzo-url</span>, for pages that read their documents
+   * themselves (an attachment, a file picker, an editor). <span class="mono
+   * fg-color">options.url</span> is the address it is given for (default <span class="mono
+   * yellow">arazzo.yaml</span>, relative to the page): its source descriptions resolve against it.
+   * <span class="mono fg-color">options.sources</span> gives the documents they name, objects or
+   * text, each keyed by its source description's name or by its URL (relative to <span class="mono
+   * fg-color">options.url</span>); an Arazzo source's own sources can be given by URL too. Any
+   * document not given is fetched as usual. When this element follows the document (<span
+   * class="mono yellow">allow-arazzo-url-load</span>), it hands paired elements the given specs;
+   * otherwise the page loads them, as with <span class="mono yellow">arazzo-url</span>. The
+   * given documents are read from memory at those addresses until the next call, also when a step
+   * opens another of them. Resolves once loaded (after <span class="mono
+   * yellow">flow-loaded</span>); rejects if a given document is not valid YAML or JSON.
+   * @public loadArazzo(arazzo, options)
+   */
+  async loadArazzo(
+    arazzo: string | object,
+    options: { url?: string; sources?: Record<string, string | object> } = {},
+  ) {
+    const doc = parseDocument(arazzo);
+    const address = String(options.url ?? "").trim() || "arazzo.yaml";
+    const href = new URL(address, document.baseURI).href;
+    // A source's name → the address it is read from (for the first OpenAPI source, spec-url's)
+    const byName = new Map<string, string>();
+    for (const s of Array.isArray(doc.sourceDescriptions) ? doc.sourceDescriptions : []) {
+      if (!s?.name || typeof s.url !== "string") continue;
+      const url = s.type === "arazzo" ? new URL(s.url, href).href : this.sourceUrl(doc, s, href);
+      byName.set(s.name, url);
+    }
+    const given = new Map<string, any>([[href, doc]]);
+    for (const [key, value] of Object.entries(options.sources ?? {})) {
+      given.set(byName.get(key) ?? new URL(key, href).href, parseDocument(value));
+    }
+    this.givenDocs = given;
+    // Loaded here, so the returned promise waits for it; the property change does not load again
+    this.skipLoad = this.arazzoUrl !== address;
+    this.arazzoUrl = address;
+    await this.load();
+  }
+
+  /**
+   * Has a paired element show a source: the given document when there is one (with the source's
+   * URL, which a <rapi-doc> keeps as its spec-url), else its URL.
+   */
+  private handOver(el, url: string) {
+    const given = this.givenDocs.get(url);
+    const mini = el.tagName === "RAPI-DOC-MINI";
+    if (given) {
+      if (mini) this.handedOver.set(el, url);
+      // A copy: the element may resolve its spec in place, and this element indexes the given one
+      el.loadSpec?.(structuredClone(given), { url });
+      return;
+    }
+    this.handedOver.delete(el);
+    if (mini) el.setAttribute("spec-url", url);
+    else el.loadSpec?.(url);
+  }
+
+  /** Whether a paired element shows a source already: its spec-url, or the document handed over. */
+  private showsSource(el, url: string) {
+    return this.elementSpecUrl(el) === url || this.handedOver.get(el) === url;
   }
 
   /** The parsed Arazzo spec, for a <rapi-doc> that exports workflow tools; null until loaded. */
@@ -1652,7 +1731,7 @@ export default class RapiFlow extends LitElement {
       if (!following || (this.specUrl && source === list[0])) continue;
       const url = this.sourceUrl(doc, source, arazzoUrl);
       this.awaited.set(el, url);
-      if (el.tagName !== "RAPI-DOC-MINI" && this.elementSpecUrl(el) !== url) el.loadSpec?.(url);
+      if (el.tagName !== "RAPI-DOC-MINI" && !this.showsSource(el, url)) this.handOver(el, url);
     }
     const kept = new Map();
     for (const [name, entry] of this.pairedSpecs) {
@@ -1678,18 +1757,20 @@ export default class RapiFlow extends LitElement {
       (s) =>
         !this.specObjects.has(s.name) &&
         !this.fetching.has(s.name) &&
+        !this.unloadable.has(s.name) &&
         !this.suppliesSpec(doc, s.name, this.paired.get(s.name)),
     );
     await Promise.all(
       missing.map(async (s) => {
         this.fetching.add(s.name);
         try {
-          const openapi = parseDocument(await this.fetchText(this.sourceUrl(doc, s, arazzoUrl)));
+          const openapi = await this.readDocument(this.sourceUrl(doc, s, arazzoUrl));
           if (this.doc !== doc) return;
           this.specObjects = new Map(this.specObjects).set(s.name, openapi);
           this.sources = new Map(this.sources).set(s.name, indexOperations(openapi));
         } catch (err) {
           if (this.doc !== doc) return;
+          this.unloadable.add(s.name);
           this.problems = [
             ...this.problems,
             {
@@ -1752,7 +1833,7 @@ export default class RapiFlow extends LitElement {
       const text = [...new Set(terms)].join(" ") || "!/**";
       if (el.getAttribute("filter-operations") !== text) el.setAttribute("filter-operations", text);
       const url = this.awaited.get(el);
-      if (url && this.elementSpecUrl(el) !== url) el.setAttribute("spec-url", url);
+      if (url && !this.showsSource(el, url)) this.handOver(el, url);
     }
   }
 
