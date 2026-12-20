@@ -300,3 +300,21 @@ Its inputs are the command's options (`files`, `workflow`, `skip`, `inputs`, `se
   if: always()
   with: { name: flow-results, path: flow-results }
 ```
+
+## GitLab CI
+
+GitLab reads the JUnit XML file as the job's test report, so each workflow shows as a test suite on the merge request and in the pipeline's **Tests** tab. Keep the folder as an artifact, also when workflows fail, to open `report.html` from the job page:
+
+```yaml
+api-workflows:
+  image: node:22
+  script:
+    - npx -y @rapidoc/cli flow run workflows/checkout.arazzo.yaml --server shipments=$STAGING_URL --output-dir flow-results
+  artifacts:
+    when: always
+    paths: [flow-results/]
+    reports:
+      junit: flow-results/junit.xml
+```
+
+Set the credentials as masked CI/CD variables, such as `RAPIDOC_FLOW_AUTH_BEARER_AUTH`: the job reads them from the environment. The step annotations and job summary are for GitHub Actions only; in GitLab, the failed step is in the test report and in `report.html`.

@@ -20,11 +20,11 @@ RapiDoc started as `<rapi-doc>`, a web component that turns an OpenAPI spec into
 | :-- | :-- | :-- | :-- |
 | **RapiDoc** `<rapi-doc>` | Interactive API reference from an OpenAPI 3.0, 3.1 or Swagger 2.0 spec, with Try, an in-browser mock, themes and MCP server export. One HTML element, no runtime dependencies. | [`rapidoc`](https://www.npmjs.com/package/rapidoc) | [rapidocui.com/docs](https://rapidocui.com/docs/rapidoc/get-started/quickstart/) |
 | **RapiDoc Mini** `<rapi-doc-mini>` | A few operations, with Try, inside a blog post, guide or dashboard. | [`rapidoc`](https://www.npmjs.com/package/rapidoc) | [Docs](https://rapidocui.com/docs/rapidoc-mini/) |
-| **RapiFlow** `<rapi-flow>` | Draws the workflows of an Arazzo spec next to the API reference and runs them in the browser, against the API or a mock. | [`rapidoc`](https://www.npmjs.com/package/rapidoc) (`rapidoc/flow`) | [flow.rapidocui.com](https://flow.rapidocui.com/) |
+| **RapiFlow** `<rapi-flow>` | Draws the workflows of an Arazzo spec next to the API reference and runs them in the browser, against the API or a mock. The same workflows run as API tests in CI with `rapidoc flow run`: exit codes and JUnit XML, CTRF, HAR and HTML reports for GitHub Actions, GitLab CI, Jenkins or any other CI. | [`rapidoc`](https://www.npmjs.com/package/rapidoc) (`rapidoc/flow`) | [flow.rapidocui.com](https://flow.rapidocui.com/) |
 | **RapiDoc Portal** | A docs-as-code developer portal: OpenAPI specs and Markdown or Markdoc guides become one static site with an API catalog, references, search, workflows, MCP manifests and `llms.txt`, plus optional single sign-on (OpenID Connect) with access rules. | [`@rapidoc/portal`](https://www.npmjs.com/package/@rapidoc/portal), [`@rapidoc/server`](https://www.npmjs.com/package/@rapidoc/server) | [portal.rapidocui.com](https://portal.rapidocui.com/) |
 | **RapiMock** | A mock server from an OpenAPI spec: request validation, token and scope checks, state between requests, a UI to look inside, and endpoints for tests in any language. | [`@rapidoc/mock`](https://www.npmjs.com/package/@rapidoc/mock) | [mock.rapidocui.com](https://mock.rapidocui.com/) |
 | **RapiPdf** `<rapi-pdf>` | Turns an OpenAPI spec into a PDF, in the browser or in Node. | [`rapipdf`](https://www.npmjs.com/package/rapipdf) | [Docs](https://rapidocui.com/docs/rapipdf/) |
-| **RapiDoc CLI** | The `rapidoc` command: preview, validate, lint and bundle specs, write PDFs, run the mock, turn specs into MCP servers, and build portals. | [`@rapidoc/cli`](https://www.npmjs.com/package/@rapidoc/cli) | [Docs](https://rapidocui.com/docs/cli/) |
+| **RapiDoc CLI** | The `rapidoc` command: preview, validate, lint and bundle specs, write PDFs, run the mock, test Arazzo workflows in CI, turn specs into MCP servers, and build portals. | [`@rapidoc/cli`](https://www.npmjs.com/package/@rapidoc/cli) | [Docs](https://rapidocui.com/docs/cli/) |
 | **Integrations** | RapiDoc for Express, Fastify, Hono, NestJS, FastAPI, ASP.NET Core, Spring Boot, Go, Starlight, VitePress and Docusaurus. | [below](#integrations) | [Docs](https://rapidocui.com/docs/integrations/front-end/) |
 
 **See it running:** the [examples](https://rapidocui.com/examples/) on rapidocui.com, and [Rapid Parcels](https://parcels.rapidocui.com/), a demo developer portal with several APIs, guides, workflows and sign-in.
@@ -101,6 +101,18 @@ npx @rapidoc/cli mock ./openapi.yaml
 ```
 
 Validates requests against the spec, checks tokens and OAuth scopes, keeps state between requests (`--stateful`), and has a UI to look inside. Docs: [mock.rapidocui.com](https://mock.rapidocui.com/).
+
+---
+
+## API workflow tests with RapiFlow
+
+An Arazzo file describes the order of calls an integration makes: find a pet, order it, read the order back. `<rapi-flow>` draws it next to the API reference and runs it in the browser. `rapidoc flow run` runs the same workflows headlessly, as API tests in a CI job, with the same runner:
+
+```bash
+npx @rapidoc/cli flow run checkout.arazzo.yaml --server api=https://staging.example.com --output-dir flow-results
+```
+
+It checks each response against the OpenAPI spec and exits `0` when every workflow passed, `1` when one failed and `3` when one could not run. `flow-results/` gets `junit.xml` (GitLab `artifacts:reports:junit`, Jenkins, Azure Pipelines), a CTRF `report.json`, a HAR file of every request and `report.html`, which shows the failed step on the workflow diagram. Credentials come from `RAPIDOC_FLOW_AUTH_*` variables and are masked in the output; `--mock` runs against RapiMock instead of a deployed API. In GitHub Actions, the [RapiFlow action](https://github.com/rapi-doc/rapiflow-action) annotates the failed step. Docs: [Running in CI](https://flow.rapidocui.com/docs/ci/).
 
 ---
 

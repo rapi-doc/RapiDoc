@@ -31,6 +31,7 @@ RapiDoc is a fast, responsive, and customizable Web Component that renders beaut
   - Three distinct rendering styles: `read`, `view`, and `focused`.
   - Inject custom content using web component slots (`fixed-header`, `overview`, `servers`, `auth`).
 - **Fast & Lightweight:** Built using [Lit](https://lit.dev/) with zero unnecessary overhead.
+- **Arazzo Workflows (RapiFlow):** `rapidoc/flow` registers `<rapi-flow>`, which draws the workflows of an Arazzo spec and runs them in the browser. The same workflows run as API tests in CI with `rapidoc flow run` from [`@rapidoc/cli`](https://www.npmjs.com/package/@rapidoc/cli), with JUnit XML, CTRF, HAR and HTML reports ([Running in CI](https://flow.rapidocui.com/docs/ci/)).
 
 ---
 
@@ -252,6 +253,8 @@ license notices, and the bundle's banner names it:
   `rapidoc/flow`: registers `<rapi-flow>`, the Arazzo workflow diagram, with the workflow runtime
   that runs them in the browser. It bundles its own copy of Lit and `yaml`, so pages that do not
   load it pay nothing; `rapidoc-min.js` carries no Arazzo runtime.
+  The same runtime runs headlessly in Node as `rapidoc flow run` (`@rapidoc/cli`, through
+  `@rapidoc/mcp`), for workflows as API tests in CI.
 
 Two Node packages are built from this source: `@rapidoc/prerender` (`packages/rapidoc-prerender`), the
 build-time renderer that renders these templates and components to HTML, and `@rapidoc/mcp`
