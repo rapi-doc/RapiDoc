@@ -98,6 +98,55 @@ describe("E2E: <rapi-flow> animation", () => {
     assert.ok(!r.passed.includes("outputs"));
   });
 
+  it("tours each branch once with captions, and fires animate-variant, animate-step, animate-end", async () => {
+    await open("animate=tour&speed=10&start=manual");
+    const r = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const events = [];
+      const captions = new Set();
+      for (const name of ["animate-variant", "animate-step", "animate-end"]) {
+        flow.addEventListener(name, (e) => events.push([name, e.detail]));
+      }
+      const caption = flow.shadowRoot.querySelector('[part~="animation-caption"]');
+      flow.play();
+      while (flow.animator.state !== "ended") {
+        if (caption.textContent) captions.add(caption.textContent);
+        await new Promise((res) => requestAnimationFrame(res));
+      }
+      return { events, captions: [...captions] };
+    });
+    const variants = r.events.filter(([n]) => n === "animate-variant").map(([, d]) => d);
+    assert.deepEqual(variants, [
+      { index: 0, count: 3, caption: "Default path" },
+      { index: 1, count: 3, caption: "read: status 503 → retry 3×, then succeeds" },
+      { index: 2, count: 3, caption: "read: status 503 → retry 3×, until retries run out" },
+    ]);
+    assert.deepEqual(r.captions, [
+      "1/3 Default path",
+      "2/3 read: status 503 → retry 3×, then succeeds",
+      "3/3 read: status 503 → retry 3×, until retries run out",
+    ]);
+    const steps = r.events
+      .filter(([n]) => n === "animate-step")
+      .map(([, d]) => `${d.variant} ${d.stepId}#${d.attempt} ${d.outcome}`);
+    assert.deepEqual(steps, [
+      "0 list#1 passed",
+      "0 read#1 passed",
+      "0 check#1 passed",
+      "1 list#1 passed",
+      "1 read#1 failed",
+      "1 read#2 passed",
+      "1 check#1 passed",
+      "2 list#1 passed",
+      "2 read#1 failed",
+      "2 read#2 failed",
+      "2 read#3 failed",
+      "2 read#4 failed",
+    ]);
+    assert.equal(r.events.filter(([n]) => n === "animate-step")[0][1].workflowId, "order");
+    assert.deepEqual(r.events.at(-1), ["animate-end", { loops: 1 }]);
+  });
+
   it("waits for play() with animate-start=manual, and pause() holds it", async () => {
     await open("animate=happy&speed=2&start=manual");
     await page.waitForTimeout(400);

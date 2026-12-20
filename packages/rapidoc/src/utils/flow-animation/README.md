@@ -20,11 +20,14 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
 - `parseAnimateValue(value) -> { mode, scenario, warnings }` [walker.js]: `happy`, `tour`,
   `report`, or `scenario` for a value with a colon (`pay:503,200; ship:409`, `pay:bigOrder`),
   its entries by step id. An empty value, `true` or an unknown word is `happy`.
-- `buildAnimationPath(graph, value, { responses?, graphOf? }) -> { workflowId, mode, moves,
-  warnings }` [walker.js]: the moves are `step`, `line` and a last `end` (see its doc comment).
+- `buildAnimationPath(graph, value, { responses?, graphOf? }) -> { workflowId, mode, variants,
+  moves, warnings }` [walker.js]: `variants` (`{ caption, moves }`) are played in turn: one, with
+  no caption, for `happy` and a scenario; for `tour` the default path then one per branch.
+  `moves` are the first variant's: `step`, `line` and a last `end` (see its doc comment).
   `responses(step)` gives the status codes the step's operation documents, for its default status;
   `graphOf(workflowId)` the graph of a workflow a step calls. `warnings` are for the console:
-  unknown steps or actions in a scenario, `random:` lists, modes not played yet.
+  unknown steps or actions in a scenario, `random:` lists, actions `tour` can't reach, modes not
+  played yet.
 
 ## Invariants
 
@@ -43,7 +46,15 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   shadowed actions left out), so the playback engine finds the n-th `.rf-goto[data-from-step]`.
 - The walk ends: a state (the step, each step's place in its status list, the retries counted)
   seen before ends it with `outcome: "loop"`.
-- Phase 1 plays `tour` and `report` as `happy`, with a warning.
+- `tour` [walker.js:tourVariants]: the default path, then one variant per action a run could
+  take, each the default path with that one step forced to take it (a retry gets two: it
+  recovers after one retry; its status every time, so its retries run out). The forced status is
+  one that makes the action run and that no earlier action of the same outcome takes on the
+  status alone ([walker.js:statusForAction]); unclear parts count as met for that action. An
+  action with no such status, or shadowed, is left out with a warning; success actions of type
+  `retry` are skipped. A variant with the same boxes and lines as an earlier one (status codes
+  aside) is dropped. Captions use `describeAction` of `../arazzo/svg.js`.
+- `report` plays as `happy`, with a warning, until it is supported.
 
 ## Tests
 

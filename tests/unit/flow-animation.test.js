@@ -257,6 +257,162 @@ describe("flow animation: the path walker", () => {
   });
 });
 
+describe("flow animation: tour", () => {
+  const graph = graphOf(ORDERS, "orders");
+  /** Each variant as its caption and its steps: `order#2 503 failed`, then how it ends. */
+  const tour = (g, options) => {
+    const { variants, warnings } = buildAnimationPath(g, "tour", options);
+    return {
+      variants: variants.map(({ caption, moves }) => [
+        caption,
+        moves
+          .filter((m) => m.kind !== "line")
+          .map((m) =>
+            m.kind === "step"
+              ? `${m.stepId}#${m.attempt} ${m.status}${m.outcome === "failed" ? " failed" : ""}`
+              : `end ${m.outcome}${m.loopsBackTo ? ` ${m.loopsBackTo}` : ""}`,
+          )
+          .join(", "),
+      ]),
+      warnings,
+    };
+  };
+
+  it("plays the default path, then each branch once: two for a retry, body-only ones too", () => {
+    const { variants, warnings } = tour(graph);
+    assert.deepEqual(variants, [
+      ["Default path", "find#1 200, order#1 200, ship#1 200, audit#1 200, end passed"],
+      [
+        "order: $response.body#/quantity > 10 → goto audit",
+        "find#1 200, order#1 200, audit#1 200, end passed",
+      ],
+      [
+        "order: status 503 → retry 2×, then succeeds",
+        "find#1 200, order#1 503 failed, order#2 200, ship#1 200, audit#1 200, end passed",
+      ],
+      [
+        "order: status 503 → retry 2×, until retries run out",
+        "find#1 200, order#1 503 failed, order#2 503 failed, order#3 503 failed, end failed",
+      ],
+      ["order: status 404 → goto find", "find#1 200, order#1 404 failed, end loop find"],
+    ]);
+    assert.deepEqual(warnings, []);
+  });
+
+  it("happy and a scenario play one variant, with no caption", () => {
+    for (const value of ["happy", "order:503,200"]) {
+      const path = buildAnimationPath(graph, value);
+      assert.equal(path.variants.length, 1);
+      assert.equal(path.variants[0].caption, "");
+      assert.equal(path.moves, path.variants[0].moves);
+    }
+  });
+
+  it("drops a variant whose path repeats an earlier one", () => {
+    // An end action on failure plays like a failure no action handles: one variant, not two
+    const g = graphOf(
+      {
+        workflowId: "w",
+        steps: [
+          {
+            stepId: "a",
+            operationId: "getPetById",
+            successCriteria: [status(200)],
+            onFailure: [
+              { name: "stop", type: "end", criteria: [status(404)] },
+              { name: "stop2", type: "end", criteria: [status(400)] },
+            ],
+          },
+        ],
+      },
+      "w",
+    );
+    const { variants } = tour(g, { responses: () => ["200", "400", "404"] });
+    assert.deepEqual(
+      variants.map((v) => v[0]),
+      ["Default path", "a: status 404 → stop the workflow"],
+    );
+  });
+
+  it("leaves out an action that can never run, with a warning", () => {
+    const g = graphOf(
+      {
+        workflowId: "w",
+        steps: [
+          {
+            stepId: "a",
+            operationId: "getPetById",
+            successCriteria: [status(200)],
+            onFailure: [
+              { name: "any5xx", type: "retry", criteria: [{ condition: "$statusCode >= 500" }] },
+              // always taken by any5xx first
+              { name: "busy", type: "goto", stepId: "a", criteria: [status(503)] },
+              { name: "rest", type: "end" },
+              // after one with no criteria: shadowed
+              { name: "never", type: "end", criteria: [status(418)] },
+            ],
+          },
+        ],
+      },
+      "w",
+    );
+    const { variants, warnings } = tour(g);
+    assert.deepEqual(
+      variants.map((v) => v[0]),
+      [
+        "Default path",
+        "a: $statusCode >= 500 → retry, then succeeds",
+        "a: $statusCode >= 500 → retry, until retries run out",
+        "a: otherwise → stop the workflow",
+      ],
+    );
+    assert.equal(warnings.length, 2);
+    assert.match(warnings[0], /"busy" can never run/);
+    assert.match(warnings[1], /"never" can never run/);
+  });
+
+  it("gives a failure action with no status condition the first documented non-2xx, or 500", () => {
+    const step = {
+      stepId: "a",
+      operationId: "getPetById",
+      successCriteria: [status(200)],
+      onFailure: [{ name: "stop", type: "end" }],
+    };
+    const g = graphOf({ workflowId: "w", steps: [step] }, "w");
+    assert.deepEqual(
+      tour(g, { responses: () => ["200", "404"] }).variants[1][1],
+      "a#1 404 failed, end failed",
+    );
+    assert.deepEqual(tour(g).variants[1][1], "a#1 500 failed, end failed");
+  });
+
+  it("skips success actions of type retry, which a run ignores", () => {
+    const g = graphOf(
+      {
+        workflowId: "w",
+        steps: [
+          {
+            stepId: "a",
+            operationId: "getPetById",
+            onSuccess: [{ name: "again", type: "retry", criteria: [status(200)] }],
+          },
+        ],
+      },
+      "w",
+    );
+    assert.deepEqual(
+      tour(g).variants.map((v) => v[0]),
+      ["Default path"],
+    );
+  });
+
+  it("still plays report as happy, with a warning", () => {
+    const path = buildAnimationPath(graph, "report");
+    assert.equal(path.variants.length, 1);
+    assert.match(path.warnings[0], /not supported yet/);
+  });
+});
+
 describe("flow animation: the walker and runWorkflow take the same path", () => {
   // Conditions on the status only, so the walker and the runner must agree
   const PET = [{ name: "petId", in: "path", value: 1 }];

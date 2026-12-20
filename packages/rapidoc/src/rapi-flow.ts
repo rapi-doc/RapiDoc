@@ -109,6 +109,17 @@ const formatDuration = (ms?: number) =>
  * class="mono yellow">{ workflowId, inputs, result, trace }</span>: <span class="mono
  * yellow">result</span> is the MCP tool result, and <span class="mono yellow">trace</span> has one
  * entry per step attempt with its request and response.
+ * @fires animate-step - The animation enters a step's box (<span class="mono
+ * yellow">animate</span>). <span class="mono yellow">e.detail</span> is <span class="mono
+ * yellow">{ workflowId, stepId, attempt, outcome, variant }</span>: <span class="mono
+ * yellow">outcome</span> is how the step ends, <span class="mono yellow">passed</span> or <span
+ * class="mono yellow">failed</span>, and <span class="mono yellow">variant</span> the index of the
+ * tour's variant (0 otherwise). A page can highlight its text about the step being played.
+ * @fires animate-variant - A variant of <span class="mono yellow">animate="tour"</span> starts.
+ * <span class="mono yellow">e.detail</span> is <span class="mono yellow">{ index, count, caption
+ * }</span>.
+ * @fires animate-end - The animation's last loop finished. <span class="mono
+ * yellow">e.detail</span> is <span class="mono yellow">{ loops }</span>.
  * @slot header - Markup shown at the top, above the Arazzo spec card: a logo, a title, or
  * controls such as a mock / real server switch. It stays in the page's DOM, so page styles and
  * scripts reach it.
@@ -284,7 +295,9 @@ export default class RapiFlow extends LitElement {
    * as they run, on a layer marked "Simulated". Nothing is sent. <span class="mono
    * yellow">happy</span> plays the default path: each step gets the first 2xx its operation
    * documents, a condition on the response body counts as met in success criteria and as not met
-   * in an action's criteria. A scenario tells one story: <span class="mono
+   * in an action's criteria. <span class="mono yellow">tour</span> plays the default path, then
+   * each branch a run could take once (one variant per action, two for a retry), with a caption.
+   * A scenario tells one story: <span class="mono
    * yellow">pay:503,200; ship:409</span> gives steps their status codes in turn per attempt, <span
    * class="mono yellow">pay:bigOrder</span> has a step take one of its actions. Empty: no
    * animation. Every other <span class="mono yellow">animate-*</span> attribute does nothing while
@@ -294,7 +307,7 @@ export default class RapiFlow extends LitElement {
    * @example happy
    */
   @property({ type: String, attribute: "animate" })
-  animate: "happy" | (string & {}) = "";
+  animate: "happy" | "tour" | (string & {}) = "";
   /**
    * How many times the animation plays: a whole number, or <span class="mono
    * yellow">infinite</span>.
@@ -343,6 +356,16 @@ export default class RapiFlow extends LitElement {
     onVisible: () => {
       if (this.animateStart === "visible" && this.animator.state === "idle") this.animator.play();
     },
+    onStep: (m) =>
+      this.emit("animate-step", {
+        workflowId: this.animator.path?.workflowId || "",
+        stepId: m.stepId,
+        attempt: m.attempt,
+        outcome: m.outcome,
+        variant: m.variant,
+      }),
+    onVariant: (v) => this.emit("animate-variant", v),
+    onEnd: (loops) => this.emit("animate-end", { loops }),
   });
   // The OpenAPI documents this element loaded itself, by source name (sources with no paired element)
   private specObjects: Map<string, any> = new Map();
@@ -2469,7 +2492,7 @@ export default class RapiFlow extends LitElement {
                 : null,
           })
         : null;
-      const key = path ? JSON.stringify(path.moves) : "";
+      const key = path ? JSON.stringify(path.variants) : "";
       if (key !== this.animKey) {
         for (const w of path?.warnings || []) console.warn(`<rapi-flow> ${w}`);
         const wasPlaying = a.state === "playing";

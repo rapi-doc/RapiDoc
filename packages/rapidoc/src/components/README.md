@@ -50,7 +50,9 @@ The `before-try`, `after-try`, `request-aborted`, `try-dialog-open`, `try-dialog
   frame, so a redrawn diagram (selection, view switch) needs only `sync()`. Owns the `rf-anim-*`
   box classes, the overlay dot and badge in the svg, the caption text and the edge pointer; never
   the run-state classes. Holds playback off-screen (IntersectionObserver), while the tab is
-  hidden, and for whatever reason the element passes to `hold()`.
+  hidden, and for whatever reason the element passes to `hold()`. Plays a path's variants in
+  turn, clearing the boxes and showing the variant's caption before each when there are several;
+  tells the element through its hooks (`onStep`, `onVariant`, `onEnd`), which fires the events.
 
 ## Invariants
 

@@ -16,6 +16,8 @@ const STEP_MS = 700;
 const LINE_MS_PER_100PX = 400;
 const MIN_LINE_MS = 250;
 const END_MS = 1200;
+// The pause before each variant of a tour, with the boxes cleared and its caption shown
+const VARIANT_MS = 700;
 // Retries after the first that ran out, and their lines, play this many times faster
 const FAST = 6;
 // How long the playing step must be out of sight before the edge pointer shows
@@ -23,14 +25,23 @@ const POINTER_DELAY = 500;
 
 const ANIM_CLASSES = ["rf-anim-running", "rf-anim-passed", "rf-anim-failed"];
 
-/** The segments one pass plays, from the path's moves. */
+/**
+ * The segments one pass plays: each variant's moves in turn, a tour's variants each led by a
+ * `variant` segment.
+ */
 function segmentsOf(path) {
-  const moves = path?.moves || [];
-  return moves.map((m, i) => {
-    // A retry after the first, and the line into it, are played fast
-    const next = moves[i + 1];
-    const fast = m.kind === "step" ? m.retry > 1 : m.kind === "line" && next?.retry > 1;
-    return { ...m, fast };
+  const variants = path?.variants || [];
+  return variants.flatMap(({ caption, moves }, index) => {
+    const lead =
+      variants.length > 1 ? [{ kind: "variant", index, count: variants.length, caption }] : [];
+    return lead.concat(
+      moves.map((m, i) => {
+        // A retry after the first, and the line into it, are played fast
+        const next = moves[i + 1];
+        const fast = m.kind === "step" ? m.retry > 1 : m.kind === "line" && next?.retry > 1;
+        return { ...m, fast, variant: index };
+      }),
+    );
   });
 }
 
@@ -40,6 +51,12 @@ export class FlowAnimator {
    * @param {object} hooks
    * @param {() => void} hooks.onChange the state changed (to redraw the controls)
    * @param {(box: Element) => void} hooks.reveal the edge pointer was clicked: scroll to the box
+   * @param {() => void} [hooks.onVisible] the element came on screen
+   * @param {(move: object) => void} [hooks.onStep] a step's box is entered (a `step` move, with
+   *   `variant`, the index of its variant)
+   * @param {(variant: { index: number, count: number, caption: string }) => void}
+   *   [hooks.onVariant] a variant of a tour starts
+   * @param {(loops: number) => void} [hooks.onEnd] the last loop finished
    */
   constructor(host, hooks) {
     this.host = host;
@@ -154,8 +171,13 @@ export class FlowAnimator {
     this.index = 0;
     this.elapsed = 0;
     this.loopsDone = 0;
-    this.marks.clear();
     for (const seg of this.segments) seg.started = false;
+    this.clearMarks();
+  }
+
+  /** Clears the boxes' marks, the badge and the caption, for a new pass or variant. */
+  clearMarks() {
+    this.marks.clear();
     this.badge = "";
     this.caption("");
     this.applyMarks();
@@ -189,13 +211,11 @@ export class FlowAnimator {
         if (this.loop !== Infinity && this.loopsDone >= this.loop) {
           this.setState("ended");
           this.pointer(null);
+          this.hooks.onEnd?.(this.loopsDone);
           return;
         }
         this.index = 0;
-        this.marks.clear();
-        this.badge = "";
-        this.caption("");
-        this.applyMarks();
+        this.clearMarks();
       }
     }
     this.pointer(this.focusStep(), now);
@@ -281,10 +301,16 @@ export class FlowAnimator {
 
   begin(seg) {
     seg.started = true;
-    if (seg.kind === "step") {
+    if (seg.kind === "variant") {
+      seg.duration = VARIANT_MS;
+      this.clearMarks();
+      this.caption(`${seg.index + 1}/${seg.count} ${seg.caption}`);
+      this.hooks.onVariant?.({ index: seg.index, count: seg.count, caption: seg.caption });
+    } else if (seg.kind === "step") {
       seg.duration = STEP_MS;
       this.badge = seg.attempt > 1 ? `×${seg.attempt}` : "";
       this.mark(seg.stepId, "running");
+      this.hooks.onStep?.(seg);
     } else if (seg.kind === "line") {
       const path = this.lineOf(seg);
       const length = path ? path.getTotalLength() : 0;
@@ -292,8 +318,16 @@ export class FlowAnimator {
     } else {
       seg.duration = END_MS;
       if (seg.outcome === "passed") this.mark("outputs", "passed");
-      if (seg.loopsBackTo) this.caption(`Loops back to ${seg.loopsBackTo}`);
-      else if (seg.workflow) this.caption(`Goes on in workflow ${seg.workflow}`);
+      const note = seg.loopsBackTo
+        ? `Loops back to ${seg.loopsBackTo}`
+        : seg.workflow
+          ? `Goes on in workflow ${seg.workflow}`
+          : "";
+      if (note) {
+        // A tour keeps its variant's caption in front
+        const v = this.segments.find((x) => x.kind === "variant" && x.index === seg.variant);
+        this.caption(v ? `${v.index + 1}/${v.count} ${v.caption} · ${note}` : note);
+      }
     }
   }
 
@@ -311,7 +345,9 @@ export class FlowAnimator {
     if (!this.dot) return;
     let point = null;
     let opacity = 1;
-    if (seg.kind === "step") {
+    if (seg.kind === "variant") {
+      this.drawBadge(null);
+    } else if (seg.kind === "step") {
       const r = this.boxRect(seg.stepId);
       if (r) point = { x: r.x + r.width / 2, y: r.y };
       this.drawBadge(r);
@@ -354,7 +390,7 @@ export class FlowAnimator {
   /** The step the reader should be able to see: the one playing, or the one the dot goes to. */
   focusStep() {
     const seg = this.segments[this.index];
-    if (!seg) return "";
+    if (!seg || seg.kind === "variant") return "";
     if (seg.kind === "step") return seg.stepId;
     if (seg.kind === "line") return seg.to;
     return seg.outcome === "passed" ? "outputs" : this.lastStep(seg);

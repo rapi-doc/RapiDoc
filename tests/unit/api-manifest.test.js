@@ -403,6 +403,9 @@ describe("rapidoc metadata", () => {
         "before-step",
         "step-end",
         "workflow-run",
+        "animate-step",
+        "animate-variant",
+        "animate-end",
       ],
     );
     assert.deepEqual(cem.modules[1].exports[0].declaration, {

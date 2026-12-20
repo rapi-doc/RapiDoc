@@ -10,6 +10,7 @@
  */
 import { evaluateCondition } from "../mcp/workflow-runtime.js";
 import { parseStatusCodes, pickStatusCode } from "../status-codes.js";
+import { describeAction } from "../arazzo/svg.js";
 
 const MODES = new Set(["happy", "tour", "report"]);
 
@@ -129,14 +130,29 @@ function defaultStatus(step, documented) {
 }
 
 /**
- * The status that makes an action run (a scenario naming it): one its criteria name, else a
- * documented one, else 500 for a failure action and the default status for a success one.
+ * A status that makes an action run, or null when none can: the step passes (a success action) or
+ * fails (a failure action) at it, the action's criteria are met, and no action listed before it
+ * for the same outcome is met by the status alone. Tried in turn: the codes its criteria name,
+ * the documented ones (non-2xx first for a failure action), then 200, or 500 and 400. Unclear condition
+ * parts count as met for this action (they are switches: this is the branch being shown).
  */
 function statusForAction(step, action, documented) {
   const passes = action.outcome === "success";
-  const candidates = [...codesIn(action.criteria), ...documented, passes ? 200 : 500];
-  const fits = (c) => stepPasses(step, c) === passes && allMet(action.criteria, c, true);
-  return candidates.find(fits) ?? (passes ? defaultStatus(step, documented) : 500);
+  const ok = (c) => c >= 200 && c < 300;
+  const named = codesIn(action.criteria);
+  const candidates = passes
+    ? [...named, ...documented.filter(ok), ...documented.filter((c) => !ok(c)), 200]
+    : [...named, ...documented.filter((c) => !ok(c)), 500, 400, ...documented.filter(ok)];
+  const canPass = (c) => (step.criteria.length ? allMet(step.criteria, c, true) : ok(c));
+  const canFail = (c) => (step.criteria.length ? !allMet(step.criteria, c, false) : !ok(c));
+  const before = step.actions
+    .slice(0, step.actions.indexOf(action))
+    .filter((b) => b.outcome === action.outcome && !b.shadowed);
+  const fits = (c) =>
+    (passes ? canPass(c) : canFail(c)) &&
+    allMet(action.criteria, c, true) &&
+    !before.some((b) => allMet(b.criteria, c, false));
+  return candidates.find(fits) ?? null;
 }
 
 /** The status codes an OpenAPI operation documents, as numbers (`2XX` reads as 200). */
@@ -173,7 +189,7 @@ function lineIndexOf(step, stepIds, action) {
 const MAX_DEPTH = 8;
 
 /**
- * Walks one workflow.
+ * The animation path of one workflow.
  *
  * @param {object} graph from buildFlowGraph
  * @param {string} value the `animate` attribute's value
@@ -182,7 +198,10 @@ const MAX_DEPTH = 8;
  *   documents (`["200", "404"]`), for its default status; none known gives 200
  * @param {(workflowId: string) => object|null} [options.graphOf] the graph of a workflow a step
  *   calls, to decide that step's outcome; without it a workflow step passes
- * @returns {{ workflowId: string, mode: string, moves: object[], warnings: string[] }} Moves are
+ * @returns {{ workflowId: string, mode: string, variants: { caption: string, moves: object[] }[],
+ *   moves: object[], warnings: string[] }} `variants` are played in turn: one (caption "") for
+ *   `happy` and a scenario, the default path then one per branch for `tour`, each with a caption;
+ *   `moves` are the first variant's. Moves are
  *   `{ kind: "step", stepId, attempt, status, outcome: "passed"|"failed", retry }` (a box runs;
  *   `retry` counts the retries of one action that led here), `{ kind: "line", from, to, line }`
  *   (the dot travels: `line` is "seq" for the next-step arrow, or the index of the action's line
@@ -192,27 +211,78 @@ const MAX_DEPTH = 8;
  */
 export function buildAnimationPath(graph, value, options = {}) {
   const parsed = parseAnimateValue(value);
-  // Phase 1 plays `tour` and `report` as `happy`
-  if (parsed.mode === "tour" || parsed.mode === "report") {
-    parsed.warnings.push(`animate="${parsed.mode}" is not supported yet: playing "happy"`);
+  const { warnings } = parsed;
+  // `report` comes in a later release: it plays as `happy` until then
+  if (parsed.mode === "report") {
+    warnings.push(`animate="report" is not supported yet: playing "happy"`);
   }
-  const result = walk(graph, parsed.scenario, options, parsed.warnings, 0);
+  let variants;
+  if (parsed.mode === "tour") {
+    variants = [];
+    const seen = new Set();
+    for (const v of tourVariants(graph, options, warnings)) {
+      const { moves } = walk(graph, v.forced, options, warnings, 0);
+      // What the reader sees: the boxes and lines, not the status codes
+      const key = JSON.stringify(moves.map(({ status: _status, ...seen }) => seen));
+      if (seen.has(key)) continue;
+      seen.add(key);
+      variants.push({ caption: v.caption, moves });
+    }
+  } else {
+    const forced = forcedOf(graph, parsed.scenario, warnings);
+    variants = [{ caption: "", moves: walk(graph, forced, options, warnings, 0).moves }];
+  }
   return {
     workflowId: graph?.workflowId || "",
     mode: parsed.mode,
-    ...result,
-    warnings: parsed.warnings,
+    variants,
+    moves: variants[0].moves,
+    warnings,
   };
 }
 
-function walk(graph, scenario, options, warnings, depth) {
-  const steps = graph?.steps || [];
-  const moves = [];
-  if (!steps.length) return { moves: [{ kind: "end", outcome: "passed" }] };
-  const stepIds = new Set(steps.map((s) => s.stepId));
-  const indexOf = (id) => steps.findIndex((s) => s.stepId === id);
+/**
+ * The variants of `tour`: the default path, then, for each action a run could take, the default
+ * path with that one step changed so the action runs (two for a retry: it recovers, its retries
+ * run out). An action that can never run is left out, with a warning; a variant that looks like
+ * an earlier one (the same boxes and lines) is dropped by the caller.
+ */
+function tourVariants(graph, options, warnings) {
+  const variants = [{ caption: "Default path", forced: new Map() }];
+  for (const step of graph?.steps || []) {
+    const documented = documentedCodes(options.responses?.(step));
+    for (const outcome of ["success", "failure"]) {
+      const listed = step.actions.filter((a) => a.outcome === outcome);
+      // describeAction numbers an outcome's actions that can run, as the diagram does
+      const runnable = listed.filter((a) => !a.shadowed);
+      for (const action of listed) {
+        // A success action of type retry is ignored by the runner: nothing to show
+        if (outcome === "success" && action.type === "retry") continue;
+        const name = action.name || `${outcome} action ${listed.indexOf(action) + 1}`;
+        if (action.shadowed || statusForAction(step, action, documented) === null) {
+          warnings.push(
+            `animate="tour": ${step.stepId}'s action "${name}" can never run (an action before it always runs first)`,
+          );
+          continue;
+        }
+        const d = describeAction(action, step.criteria.length, runnable.indexOf(action));
+        const caption = `${step.stepId}: ${d.when} → ${d.does}`;
+        const forced = (times) => new Map([[step.stepId, { action, times }]]);
+        if (action.type === "retry") {
+          variants.push({ caption: `${caption}, then succeeds`, forced: forced(1) });
+          variants.push({ caption: `${caption}, until retries run out`, forced: forced(Infinity) });
+        } else {
+          variants.push({ caption, forced: forced(Infinity) });
+        }
+      }
+    }
+  }
+  return variants;
+}
 
-  // The scenario, checked once: a status list, or one of the step's actions
+/** A scenario, checked against the workflow: per step, a status list or one of its actions. */
+function forcedOf(graph, scenario, warnings) {
+  const steps = graph?.steps || [];
   const forced = new Map();
   for (const [stepId, text] of scenario) {
     const step = steps.find((s) => s.stepId === stepId);
@@ -234,6 +304,20 @@ function walk(graph, scenario, options, warnings, depth) {
       warnings.push(`animate: step ${stepId} has no action "${text}", and it is not a status list`);
     }
   }
+  return forced;
+}
+
+/**
+ * Walks one workflow. `forced` maps a step id to `{ statuses }` (a status list, one per attempt)
+ * or `{ action, times }` (the step takes that action on its first `times` attempts, default all,
+ * then plays as usual).
+ */
+function walk(graph, forced, options, warnings, depth) {
+  const steps = graph?.steps || [];
+  const moves = [];
+  if (!steps.length) return { moves: [{ kind: "end", outcome: "passed" }] };
+  const stepIds = new Set(steps.map((s) => s.stepId));
+  const indexOf = (id) => steps.findIndex((s) => s.stepId === id);
 
   const attempts = new Map();
   const retries = new Map();
@@ -250,8 +334,10 @@ function walk(graph, scenario, options, warnings, depth) {
     // A state seen before: everything from here repeats, so the path stops after the jump back
     // (where each step is in its status list, and the retries counted so far)
     const state = `${index}|${steps.map((s) => {
-      const list = forced.get(s.stepId)?.statuses;
-      return list ? (attempts.get(s.stepId) || 0) % parseStatusCodes(list).codes.length : 0;
+      const f = forced.get(s.stepId);
+      const n = attempts.get(s.stepId) || 0;
+      if (f?.statuses) return n % parseStatusCodes(f.statuses).codes.length;
+      return f?.action && f.times !== undefined && f.times !== Infinity ? Math.min(n, f.times) : 0;
     })}|${[...retries]}`;
     if (seen.has(state)) {
       moves.push({ kind: "end", outcome: "loop", loopsBackTo: step.stepId });
@@ -262,12 +348,17 @@ function walk(graph, scenario, options, warnings, depth) {
     const attempt = (attempts.get(step.stepId) || 0) + 1;
     attempts.set(step.stepId, attempt);
     const documented = documentedCodes(options.responses?.(step));
-    const entry = forced.get(step.stepId);
+    let entry = forced.get(step.stepId);
+    if (entry?.action && attempt > (entry.times ?? Infinity)) entry = null;
     let status;
     let passed;
     if (entry?.action) {
-      status = step.kind === "workflow" ? "" : statusForAction(step, entry.action, documented);
       passed = entry.action.outcome === "success";
+      status =
+        step.kind === "workflow"
+          ? ""
+          : (statusForAction(step, entry.action, documented) ??
+            (passed ? defaultStatus(step, documented) : 500));
     } else if (entry?.statuses) {
       status = Number(pickStatusCode(entry.statuses, attempt - 1));
       passed = stepPasses(step, status);
