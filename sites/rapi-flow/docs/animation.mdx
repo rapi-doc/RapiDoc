@@ -13,6 +13,8 @@ import { Aside } from '@rapidoc/portal/components';
 
 The animation plays over the diagram on a layer of its own, marked **Simulated**, so it is never taken for a real run. A loaded run report keeps its colors underneath, and **Run workflow** stops the animation and runs the workflow as usual.
 
+Try each mode on the Petstore workflow in the [animated workflow example](https://rapidocui.com/examples/arazzo-animate).
+
 ## What plays
 
 `animate` takes a mode or a scenario.
@@ -46,7 +48,7 @@ So `happy` shows the path the workflow takes when every call succeeds in the ord
 <rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml" animate="tour" animate-loop="infinite"></rapi-flow>
 ```
 
-- **The status** that makes an action run comes from its condition: `$statusCode == 503` gives 503. A failure action with no status condition gets the step's first documented error status, or 500.
+- **The status** that makes an action run comes from its condition: `$statusCode == 503` gives 503. Otherwise the action gets the first status that makes it run and that an earlier action with the same outcome doesn't take first: a code named in its criteria, then the step's documented error statuses, then 500, 400, and last its documented success statuses.
 - **A condition on the body or a header** counts as met for the action the variant shows, so a branch like `bigOrder`, which the default path never takes, is played too.
 - **A retry plays twice**: once recovering (one retry, then the step passes), once running out (all its retries, then the step fails).
 - **A step the default path never reaches**, such as one only a goto leads to, gets its branches played on the first variant that reaches it.

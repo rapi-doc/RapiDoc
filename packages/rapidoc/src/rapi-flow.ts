@@ -911,6 +911,10 @@ export default class RapiFlow extends LitElement {
         font: inherit;
         font-size: var(--font-size-small);
         cursor: pointer;
+        max-width: min(32rem, 90vw);
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
         animation: flow-anim-fade 0.2s ease-out;
       }
       .flow-anim-pointer[data-edge="right"] {

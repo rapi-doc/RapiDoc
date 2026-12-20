@@ -100,6 +100,14 @@ examples:
       icon: list-checks
       elements: [rapi-flow, rapi-doc]
 
+  - Animated Arazzo Workflow:
+      img: /assets/images/terminal.png
+      href: /examples/arazzo-animate
+      description: Play a workflow through its diagram with rapi-flow's animate attribute - the default path, a tour of every branch with captions, a scenario such as "placeOrder:503,503,200", or the run recorded in CI. A dot follows the lines, step boxes light up as they run, and retries count up; nothing is sent.
+      category: Console & Interactive
+      icon: play-circle
+      elements: [rapi-flow]
+
   - Arazzo Workflow Across APIs:
       img: /assets/images/terminal.png
       href: /examples/arazzo-multi

@@ -1,0 +1,151 @@
+---
+import ExampleLayout from '../../layouts/ExampleLayout.astro';
+---
+
+<ExampleLayout
+  title="Animate an Arazzo workflow with rapi-flow"
+  description="Play a workflow through its diagram with rapi-flow's animate attribute: the default path, a tour of every branch, a scenario, or a recorded run."
+>
+  <script>
+    import 'rapidoc/flow';
+
+    // The switch sets animate (and, for a recorded run, report-url). Nothing on this page sends a
+    // request: the animation is simulated from the workflow's own rules.
+    const REPORT = '/specs/flow-report/report.json';
+    const flow = document.querySelector('rapi-flow');
+    const value = document.querySelector('.animate-value');
+    const playing = document.querySelector('.now-playing');
+    for (const button of document.querySelectorAll<HTMLButtonElement>('.mode-switch button')) {
+      button.addEventListener('click', () => {
+        const animate = button.dataset.animate;
+        if (animate === 'report') flow.setAttribute('report-url', REPORT);
+        else flow.removeAttribute('report-url');
+        flow.setAttribute('animate', animate);
+        value.textContent = `animate="${animate}"`;
+        playing.textContent = '';
+        for (const b of document.querySelectorAll('.mode-switch button')) {
+          b.setAttribute('aria-pressed', String(b === button));
+        }
+        for (const note of document.querySelectorAll<HTMLElement>('.mode-note')) {
+          note.hidden = note.dataset.animate !== animate;
+        }
+      });
+    }
+
+    // animate-step: a page can follow along, here with one line under the switch
+    flow.addEventListener('animate-step', (e: CustomEvent) => {
+      const { stepId, attempt, outcome } = e.detail;
+      playing.textContent = `animate-step: ${stepId}${attempt > 1 ? ` (attempt ${attempt})` : ''} → ${outcome}`;
+    });
+  </script>
+
+  <div class="animate-example">
+    <div class="flow-pane">
+      <rapi-flow
+        arazzo-url="/specs/petstore.arazzo.yaml"
+        workflow-id="adoptPet"
+        animate="tour"
+        animate-loop="infinite"
+        theme="amber"
+        color-scheme="dark"
+      >
+        <div slot="header">
+          <div class="header-bar">
+            <img class="flow-logo" src="/assets/images/rapi-flow-lockup-dark.svg" alt="rapi-flow" height="26" />
+            <div class="switch mode-switch" role="group" aria-label="What plays">
+              <button type="button" data-animate="happy" aria-pressed="false">Default path</button>
+              <button type="button" data-animate="tour" aria-pressed="true">Tour</button>
+              <button type="button" data-animate="checkPet:404,200; placeOrder:503,503,200" aria-pressed="false">Scenario</button>
+              <button type="button" data-animate="report" aria-pressed="false">Recorded run</button>
+            </div>
+          </div>
+          <pre class="command"><code class="animate-value">animate="tour"</code></pre>
+          <p class="mode-note" data-animate="happy" hidden>
+            The path a run takes when every step succeeds: each step's first documented 2xx status.
+          </p>
+          <p class="mode-note" data-animate="tour">
+            The default path, then one short variant per branch a real run could take, each with its caption:
+            the goto back when the pet is gone, and the retry when the store is busy, once recovering and once
+            running out.
+          </p>
+          <p class="mode-note" data-animate="checkPet:404,200; placeOrder:503,503,200" hidden>
+            One story, set in the value: <code>checkPet</code> answers 404, so the workflow goes back to
+            <code>findAvailable</code> and the pet passes the second check; then <code>placeOrder</code> answers 503
+            twice and succeeds on its third attempt.
+          </p>
+          <p class="mode-note" data-animate="report" hidden>
+            The run recorded in CI by <code>rapidoc flow run</code> (<a href="/specs/flow-report/report.json">report.json</a>,
+            loaded with <code>report-url</code>), replayed as it happened. Its own marks stay on the diagram underneath.
+          </p>
+          <p class="now-playing" aria-live="off"></p>
+        </div>
+      </rapi-flow>
+    </div>
+  </div>
+</ExampleLayout>
+
+<style>
+  .animate-example {
+    --example-bg: rgb(31, 31, 35);
+    --example-muted: #a1a1aa;
+    --example-border: var(--rd-border-hover);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    background: var(--example-bg);
+  }
+  .flow-pane {
+    width: min(100%, 52rem);
+  }
+  .header-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .switch {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .switch button {
+    padding: 0.25rem 0.7rem;
+    font: inherit;
+    font-size: 0.8125rem;
+    color: var(--example-muted);
+    background: transparent;
+    border: 1px solid var(--example-border);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .switch button[aria-pressed='true'] {
+    color: #fdba74;
+    border-color: rgba(251, 146, 60, 0.6);
+    background: rgba(251, 146, 60, 0.12);
+  }
+  .command {
+    margin: 12px 0 0;
+    padding: 8px 12px;
+    overflow-x: auto;
+    font-size: 0.8125rem;
+    color: #e4e4e7;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--example-border);
+    border-radius: 4px;
+  }
+  .mode-note,
+  .now-playing {
+    margin: 12px 0;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--example-muted);
+  }
+  .mode-note a {
+    color: var(--rd-accent);
+  }
+  .now-playing {
+    min-height: 1.3em;
+    font-family: var(--rd-font-mono, monospace);
+  }
+</style>

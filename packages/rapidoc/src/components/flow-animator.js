@@ -46,6 +46,8 @@ export class FlowAnimator {
     this.state = "idle";
     this.path = null;
     this.segments = [];
+    /** The caption of the tour variant playing, "" otherwise */
+    this.variantText = "";
     this.loop = 1;
     this.speed = 1;
     /** Why playback is held although playing: "offscreen", "hidden", "selection" */
@@ -160,6 +162,7 @@ export class FlowAnimator {
   clearMarks() {
     this.marks.clear();
     this.badge = "";
+    this.variantText = "";
     this.caption("");
     this.applyMarks();
   }
@@ -285,7 +288,9 @@ export class FlowAnimator {
     if (seg.kind === "variant") {
       seg.duration = VARIANT_MS;
       this.clearMarks();
-      this.caption(`${seg.index + 1}/${seg.count} ${seg.caption}`);
+      // Kept for the edge pointer too: the caption is off-screen exactly when the pointer shows
+      this.variantText = `${seg.index + 1}/${seg.count} ${seg.caption}`;
+      this.caption(this.variantText);
       this.hooks.onVariant?.({ index: seg.index, count: seg.count, caption: seg.caption });
     } else if (seg.kind === "step") {
       seg.duration = STEP_MS;
@@ -416,7 +421,8 @@ export class FlowAnimator {
     if (now - this.outOfSightSince < POINTER_DELAY) return;
     const arrow = { up: "↑", down: "↓", left: "←", right: "→" }[where];
     const name = stepId === "outputs" ? "outputs" : stepId;
-    el.textContent = `${arrow} ${name}`;
+    el.textContent = `${arrow} ${name}${this.variantText ? ` · ${this.variantText}` : ""}`;
+    el.title = el.textContent;
     el.setAttribute("aria-label", `Show the playing step: ${name}`);
     el.onclick = () => this.hooks.reveal(box);
     el.hidden = false;

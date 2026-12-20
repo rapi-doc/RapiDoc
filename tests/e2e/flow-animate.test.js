@@ -350,6 +350,21 @@ describe("E2E: <rapi-flow> animation", () => {
     await page.waitForFunction(() => window.scrollY > 0, null, { timeout: 3000 });
   });
 
+  it("carries the tour's caption on the edge pointer", async () => {
+    await open("animate=tour&speed=0.5&loop=infinite", { height: 420 });
+    const text = await page.evaluate(async () => {
+      const pointer = document
+        .getElementById("flow")
+        .shadowRoot.querySelector('[part~="animation-pointer"]');
+      const t0 = performance.now();
+      while (performance.now() - t0 < 8000 && pointer.hidden) {
+        await new Promise((res) => setTimeout(res, 50));
+      }
+      return pointer.hidden ? "" : pointer.textContent;
+    });
+    assert.match(text, /^↓ \S+ · \d+\/\d+ \S/);
+  });
+
   it("pauses while off-screen", async () => {
     await open("animate=happy&speed=1&loop=infinite&above=3000", { height: 600 });
     const r = await page.evaluate(async () => {
