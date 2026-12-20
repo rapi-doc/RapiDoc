@@ -31,8 +31,11 @@ header:
             - { label: Quickstart, href: /docs/intro }
             - { label: Community, href: "https://example.com/community" }
       footer:
-        label: See all products
-        href: /docs/more
+        - { label: See all products, href: /docs/more }
+        - label: Try it
+          items:
+            - { label: Sandbox, href: /docs/intro }
+            - { label: Status demo, href: "https://status.example.com/try" }
     - { label: Changelog, href: /docs/more, position: start, badge: New }
     - label: Resources
       items:
@@ -84,6 +87,15 @@ describe("Header options in the config", () => {
     const onPlainLink = link({ href: "/a", footer });
     assert.equal(onPlainLink.success, false);
     assert.match(JSON.stringify(onPlainLink.error.issues), /needs items or groups/);
+  });
+
+  it("takes a list of footer links and labelled rows of links", () => {
+    const row = { label: "Try it", items: [{ label: "Sandbox", href: "/sandbox/" }] };
+    assert.equal(link({ groups: [group], footer: [{ label: "All", href: "/all" }, row] }).success, true);
+    assert.equal(link({ groups: [group], footer: [row] }).success, true);
+    assert.equal(link({ groups: [group], footer: [] }).success, false);
+    assert.equal(link({ groups: [group], footer: [{ label: "Try it", items: [] }] }).success, false);
+    assert.equal(link({ groups: [group], footer: [{ label: "Try it" }] }).success, false);
   });
 
   it("takes columns from 1 to 4, with items only", () => {
@@ -153,6 +165,14 @@ describe("Header options in a built portal", () => {
     assert.match(panel, /portal-megamenu-card-compact/);
     assert.match(panel, /href="https:\/\/example\.com\/community"[^>]*target="_blank"/);
     assert.match(html, /portal-megamenu-footer-link[^>]*>[\s\S]{0,200}See all products/);
+  });
+
+  it("draws a row of footer links after its label, next to the footer link", () => {
+    const footer = between('class="portal-megamenu-footer"', 'id="portal-menu-2"');
+    assert.ok(footer.indexOf("See all products") < footer.indexOf("Try it"), "in config order");
+    assert.match(footer, /portal-megamenu-footer-label[^>]*>Try it</);
+    assert.equal(footer.match(/class="portal-megamenu-footer-item"/g).length, 2);
+    assert.match(footer, /href="https:\/\/status\.example\.com\/try"[^>]*target="_blank"/);
   });
 
   // The menus in config order: Products 0, Changelog 1 (a link), Resources 2, Solutions 3, Classic 4
@@ -253,7 +273,7 @@ describe("Header options in a built portal", () => {
 
   it("still lists every item of a grouped menu in the narrow-screen menu", () => {
     const mobile = between('class="portal-mobile-nav"', "</header>");
-    for (const label of ["Payments", "Quickstart", "Community"])
+    for (const label of ["Payments", "Quickstart", "Community", "See all products", "Status demo"])
       assert.match(mobile, new RegExp(label));
   });
 });

@@ -551,9 +551,13 @@ export function normalizeConfig(raw, baseDir = process.cwd(), fileName = "rapido
     header: {
       // A menu in columns keeps `groups`, and gets `items`: all of them, for the places that list a
       // menu flat (the narrow-screen menu).
-      links: (raw.header?.links || []).map((link) =>
-        link.groups ? { ...link, items: link.groups.flatMap((group) => group.items) } : link,
-      ),
+      // A dropdown's `footer` is always a list: links, and rows of links after a label.
+      links: (raw.header?.links || []).map((link) => {
+        const withItems = link.groups
+          ? { ...link, items: link.groups.flatMap((group) => group.items) }
+          : link;
+        return link.footer ? { ...withItems, footer: [].concat(link.footer) } : withItems;
+      }),
       themeSwitcher: raw.header?.themeSwitcher !== false,
       tabs: raw.header?.tabs || "header",
     },

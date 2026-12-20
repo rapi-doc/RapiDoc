@@ -613,9 +613,51 @@ const logo = currentTab?.logo
   }
   /* The link under a menu's items (`footer`) */
   .portal-megamenu-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
     margin-top: 0.75rem;
     padding-top: 0.75rem;
     border-top: 1px solid var(--ph-border);
+  }
+  /* A row of links after a label (a `footer` entry with `items`) */
+  .portal-megamenu-footer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    padding: 0 0.75rem;
+    font-size: 0.875rem;
+  }
+  .portal-megamenu-footer-label {
+    color: var(--ph-muted);
+  }
+  .portal-megamenu-footer-row ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .portal-megamenu-footer-row li + li::before {
+    content: '·';
+    margin-right: 0.25rem;
+    color: var(--ph-muted);
+  }
+  .portal-megamenu-footer-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-weight: 500;
+    color: var(--ph-fg);
+    text-decoration: none;
+  }
+  .portal-megamenu-footer-item:hover {
+    color: var(--portal-primary-text);
+    text-decoration: underline;
   }
   .portal-megamenu-footer-link {
     display: inline-flex;

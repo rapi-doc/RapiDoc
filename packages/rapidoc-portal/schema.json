@@ -578,29 +578,108 @@
                 }
               },
               "footer": {
-                "description": "A link under the dropdown's items (with items or groups).",
-                "type": "object",
-                "properties": {
-                  "label": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Text shown for the item."
+                "description": "A link under the dropdown's items (with items or groups), or a list of them; an entry with a label and items is a row of links after that label.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Text shown for the item."
+                      },
+                      "href": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A path on this site (/docs/intro) or a full URL."
+                      },
+                      "icon": {
+                        "type": "string",
+                        "description": "Phosphor icon name (https://phosphoricons.com), e.g. book-open, code, rocket, package, lightning; an unknown name shows a question mark and a build warning."
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "href"
+                    ],
+                    "additionalProperties": false
                   },
-                  "href": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "A path on this site (/docs/intro) or a full URL."
-                  },
-                  "icon": {
-                    "type": "string",
-                    "description": "Phosphor icon name (https://phosphoricons.com), e.g. book-open, code, rocket, package, lightning; an unknown name shows a question mark and a build warning."
+                  {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Text shown for the item."
+                            },
+                            "href": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "A path on this site (/docs/intro) or a full URL."
+                            },
+                            "icon": {
+                              "type": "string",
+                              "description": "Phosphor icon name (https://phosphoricons.com), e.g. book-open, code, rocket, package, lightning; an unknown name shows a question mark and a build warning."
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "href"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Shown before the links."
+                            },
+                            "items": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "Text shown for the item."
+                                  },
+                                  "href": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "A path on this site (/docs/intro) or a full URL."
+                                  },
+                                  "icon": {
+                                    "type": "string",
+                                    "description": "Phosphor icon name (https://phosphoricons.com), e.g. book-open, code, rocket, package, lightning; an unknown name shows a question mark and a build warning."
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "href"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "items"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
                   }
-                },
-                "required": [
-                  "label",
-                  "href"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "required": [
