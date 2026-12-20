@@ -40,6 +40,7 @@ Schema rendering:
   shows), `schemaToAST` (schema tree for renderers),
   `schemaInObjectNotation` (older tree format), `schemaToSampleObj` and `generateExample`
   (examples), `json2xml`, `flattenAllOf` (one merged schema for an `allOf`),
+  `collapseNullableUnion` (an "X or null" union as X made nullable),
   `getMergedProperties`/`getMergedRequired`.
 
 Request, response, mock:
@@ -149,6 +150,13 @@ UI helpers:
   is the union. oneOf/anyOf members stay options. Examples of an object still merge each
   member's sample, so a member's own `example` is kept. Results are cached per schema object,
   so schemas must not be changed after they were rendered.
+- **Optional fields** (`[schema-utils.js:collapseNullableUnion]`): an anyOf or oneOf of one schema
+  and a bare `{ type: "null" }` (how Pydantic writes `X | None`) is shown, typed and sampled as that
+  schema made nullable (`type: [X, "null"]`, or `nullable: true` when it has no type), with the
+  union's own keywords (description, default, examples) kept. `getTypeInfo`, `schemaToAST`,
+  `schemaInObjectNotation` and `schemaToSampleObj` apply it. Results are cached per schema object,
+  so a schema in a cycle stays one object and is still found. Unions with a discriminator, or of
+  more than two schemas, stay unions.
 - **Type labels** (`[schema-utils.js:typeLabel]`): parameters, form fields, the schema tree and
   table label a type the same way. A format that implies its type replaces it (`int64`,
   `date-time`); any other format (`string` + `decimal`, custom formats) keeps the type and is

@@ -566,7 +566,7 @@ describe("schemaToAST", () => {
 
     it("should not add depth for union options", () => {
       const wrapped = {
-        oneOf: [{ anyOf: [{ allOf: [nestedObject(8)] }, { type: "null" }] }, { type: "string" }],
+        oneOf: [{ anyOf: [{ allOf: [nestedObject(8)] }, { type: "integer" }] }, { type: "string" }],
       };
       const ast = schemaToAST(wrapped);
       const objectOption = ast.options[0].options[0];

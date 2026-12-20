@@ -225,6 +225,7 @@ export function getTypeInfo(schema) {
   if (!schema) {
     return;
   }
+  schema = collapseNullableUnion(schema);
   let dataType = "";
   let baseType = "";
   let constrain = "";
@@ -908,6 +909,49 @@ function withoutKeys(obj, keys) {
   return copy;
 }
 
+// Keywords a `{ type: "null" }` option may have and still say nothing but "or null"
+const NULL_OPTION_KEYS = new Set(["type", "title", "description"]);
+const collapsedNullable = new WeakMap();
+
+function isNullOption(schema) {
+  if (!schema || typeof schema !== "object") return false;
+  const isNullType =
+    schema.type === "null" ||
+    (Array.isArray(schema.type) && schema.type.length === 1 && schema.type[0] === "null");
+  return isNullType && Object.keys(schema).every((key) => NULL_OPTION_KEYS.has(key));
+}
+
+/**
+ * An anyOf or oneOf of one schema and `{ type: "null" }` (how Pydantic writes `X | None`) as that schema,
+ * made nullable: `type: [X, "null"]`, or `nullable: true` when the schema has no type of its own. The
+ * union's own keywords (description, default, examples, deprecated...) are kept and win; the title of
+ * the schema (a model's name) wins over the union's. Other schemas are returned as they are.
+ * @param {object} schema - OpenAPI/JSON Schema object
+ * @returns {object} The schema itself, or the collapsed schema (cached, so a schema in a cycle stays one object)
+ */
+export function collapseNullableUnion(schema) {
+  if (!schema || typeof schema !== "object" || schema.discriminator) return schema;
+  const key = Array.isArray(schema.anyOf) ? "anyOf" : Array.isArray(schema.oneOf) ? "oneOf" : "";
+  if (!key || (schema.anyOf && schema.oneOf) || schema[key].length !== 2) return schema;
+  const cached = collapsedNullable.get(schema);
+  if (cached) return cached;
+  const nullIndex = schema[key].findIndex(isNullOption);
+  const other = nullIndex === -1 ? null : schema[key][1 - nullIndex];
+  if (!other || typeof other !== "object" || isNullOption(other)) return schema;
+
+  const result = { ...other, ...withoutKeys(schema, [key]) };
+  if (other.title) result.title = other.title;
+  if (typeof other.type === "string") {
+    result.type = [other.type, "null"];
+  } else if (Array.isArray(other.type)) {
+    result.type = other.type.includes("null") ? other.type : [...other.type, "null"];
+  } else {
+    result.nullable = true;
+  }
+  collapsedNullable.set(schema, result);
+  return result;
+}
+
 function pickKeys(obj, keys) {
   const picked = {};
   keys.forEach((key) => {
@@ -1066,6 +1110,7 @@ export function schemaToSampleObj(schema, config = {}, level = 0) {
 
 function buildSampleObj(schema, config, level) {
   let obj = {};
+  schema = collapseNullableUnion(schema);
   if (schema.allOf && !isObjectLikeSchema(flattenAllOf(schema))) {
     // A primitive, array or single oneOf/anyOf behind allOf: the merged schema says it all
     schema = flattenAllOf(schema);
@@ -1744,6 +1789,7 @@ function nodeToAST(schema, level, name, isRequired, suffix) {
   if (!schema) {
     return null;
   }
+  schema = collapseNullableUnion(schema);
   currentTree.count += 1;
   if (schemasInProgress.has(schema)) {
     // A schema inside itself: it is not expanded again
@@ -2004,6 +2050,7 @@ export function schemaInObjectNotation(schema, obj = {}, level = 0, suffix = "")
   if (!schema) {
     return;
   }
+  schema = collapseNullableUnion(schema);
   if (level > 8) {
     return {
       ...obj,

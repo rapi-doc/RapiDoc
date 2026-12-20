@@ -1,6 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { schemaToAST } from "../../packages/rapidoc/src/utils/schema-utils.js";
+import {
+  collapseNullableUnion,
+  getTypeInfo,
+  schemaInObjectNotation,
+  schemaToAST,
+  schemaToSampleObj,
+} from "../../packages/rapidoc/src/utils/schema-utils.js";
 
 // Polyfill minimal browser globals for Lit components in Node.js
 if (typeof globalThis.customElements === "undefined") {
@@ -256,9 +262,9 @@ describe("Nullable Schemas Visualization (schema-tree & schema-table)", () => {
       type: "object",
       required: ["parent"],
       properties: {
-        parent_id: { oneOf: [{ type: "integer" }, { type: "null" }] },
+        parent_id: { oneOf: [{ type: "integer" }, { type: "string" }] },
         parent: {
-          anyOf: [{ type: "object", properties: { id: { type: "integer" } } }, { type: "null" }],
+          anyOf: [{ type: "object", properties: { id: { type: "integer" } } }, { type: "string" }],
         },
       },
     };
@@ -316,6 +322,91 @@ describe("Nullable Schemas Visualization (schema-tree & schema-table)", () => {
         /data-obj="Option 1"/,
         "Nested union is not labelled with its option name",
       );
+    });
+  });
+
+  // Pydantic writes `X | None` as an anyOf of X and { type: "null" }, with the field's keywords beside it
+  describe("optional fields as Pydantic writes them", () => {
+    const address = {
+      type: "object",
+      title: "Address",
+      properties: { city: { type: "string", examples: ["Springfield"] } },
+    };
+    const order = {
+      type: "object",
+      properties: {
+        gift_message: {
+          anyOf: [{ type: "string", maxLength: 500 }, { type: "null" }],
+          title: "Gift Message",
+          examples: ["Happy birthday!"],
+        },
+        ship_to: { anyOf: [address, { type: "null" }], title: "Ship To", description: "Where" },
+        count: { oneOf: [{ type: "null" }, { type: "integer" }], default: 3 },
+      },
+    };
+
+    it("collapses the union into the one schema, made nullable", () => {
+      const gift = collapseNullableUnion(order.properties.gift_message);
+      assert.deepEqual(gift.type, ["string", "null"]);
+      assert.equal(gift.maxLength, 500);
+      assert.deepEqual(gift.examples, ["Happy birthday!"]);
+      assert.equal(gift.anyOf, undefined);
+
+      const shipTo = collapseNullableUnion(order.properties.ship_to);
+      assert.deepEqual(shipTo.type, ["object", "null"]);
+      assert.equal(shipTo.title, "Address", "the model's name stays");
+      assert.equal(shipTo.description, "Where", "the field's description wins");
+
+      assert.deepEqual(collapseNullableUnion(order.properties.count).type, ["integer", "null"]);
+      const untyped = collapseNullableUnion({ anyOf: [{ enum: ["a", "b"] }, { type: "null" }] });
+      assert.equal(untyped.nullable, true);
+    });
+
+    it("returns the same object for the same schema, so cycles are still found", () => {
+      const node = { type: "object", properties: {} };
+      node.properties.parent = { anyOf: [node, { type: "null" }] };
+      const parent = node.properties.parent;
+      assert.equal(collapseNullableUnion(parent), collapseNullableUnion(parent));
+      const ast = schemaToAST(node);
+      assert.equal(ast.properties[0].properties[0].truncated, true);
+    });
+
+    it("leaves real unions alone", () => {
+      for (const schema of [
+        { anyOf: [{ type: "string" }, { type: "integer" }] },
+        { anyOf: [{ type: "string" }, { type: "integer" }, { type: "null" }] },
+        { anyOf: [{ type: "string" }, { type: "null", description: "a default" }, {}] },
+        { oneOf: [{ type: "object" }, { type: "null" }], discriminator: { propertyName: "kind" } },
+        { anyOf: [{ type: "null" }, { type: "null" }] },
+      ]) {
+        assert.equal(collapseNullableUnion(schema), schema);
+      }
+    });
+
+    it("uses the field's own examples in the generated example", () => {
+      const sample = schemaToSampleObj(order)["example-0"];
+      assert.equal(sample.gift_message, "Happy birthday!");
+      assert.equal(sample.ship_to.city, "Springfield");
+      assert.equal(sample.count, 3);
+    });
+
+    it("shows the type, not ANY OF, in the tree, the table and the type info", () => {
+      const ast = schemaToAST(order);
+      const [gift, shipTo, count] = ast.properties;
+      assert.equal(gift.kind, "primitive");
+      assert.equal(gift.type, "string┃null");
+      assert.equal(shipTo.kind, "object");
+      assert.equal(shipTo.nullable, true);
+      assert.equal(count.type, "integer┃null");
+      for (const html of [
+        renderToString(tree.renderAST(ast)),
+        renderToString(table.renderAST(ast)),
+      ]) {
+        assert.doesNotMatch(html, /ANY OF|ONE OF|OPT 1/);
+      }
+      assert.equal(getTypeInfo(order.properties.gift_message).type, "string┃null");
+      assert.match(getTypeInfo(order.properties.gift_message).constrain, /Max 500/);
+      assert.doesNotMatch(JSON.stringify(schemaInObjectNotation(order)), /ANY~OF/);
     });
   });
 });
