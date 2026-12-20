@@ -95,9 +95,12 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
                     return (
                       <td class:list={{ 'rd-col-ours': p.key === data.ours }}>
                         <div class="rd-cell">
-                          <span class={`rd-status rd-status--${cell.verdict}`} role="img" aria-label={mark.label}>
+                          <span class={`rd-status rd-status--${cell.verdict}`} aria-hidden="true">
                             <Icon name={mark.icon} size={20} />
                           </span>
+                          {/* The mark's meaning as text, not an attribute: screen readers and the tools
+                              that turn a page into text for search and AI models both keep it */}
+                          <span class="rd-sr-only">{cell.text ? `${mark.label}:` : mark.label}</span>
                           {cell.text && (
                             <span class="rd-cell-text">
                               {cell.href ? <a href={cell.href}>{cell.text}</a> : cell.text}

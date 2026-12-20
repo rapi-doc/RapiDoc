@@ -25,39 +25,45 @@ export const rapidocComparison: Comparison = {
       rows: [
         {
           feature: 'How you add it',
+          detail: 'What goes into your page',
           cells: {
             rapidoc: {
               verdict: 'yes',
               text: 'One web component',
+              note: `One web component; <rapi-doc> in any framework or plain HTML, ${rapidocBuildInfo.bundle.gzip.formatted} gzipped, no dependencies`,
             },
-            redocly: { verdict: 'yes', text: 'React or script' },
-            scalar: { verdict: 'yes', text: 'Script or packages' },
-            swagger: { verdict: 'yes', text: 'Bundle or React' },
+            redocly: { verdict: 'yes', text: 'React or script', note: 'React app or standalone script' },
+            scalar: { verdict: 'yes', text: 'Script or packages', note: 'Script tag or framework packages' },
+            swagger: { verdict: 'yes', text: 'Bundle or React', note: 'Standalone bundle or React component' },
           },
         },
         {
           feature: 'Try it console',
+          detail: 'Call the API from the docs',
           cells: {
             rapidoc: {
               verdict: 'yes',
               text: 'With OAuth and PKCE',
               href: '/docs/rapidoc/authentication/oauth/',
+              note: 'With OAuth 2.0, PKCE and API keys',
             },
-            redocly: { verdict: 'paid' },
-            scalar: { verdict: 'yes' },
-            swagger: { verdict: 'yes' },
+            redocly: { verdict: 'paid', note: 'Replay, on paid plans; Not in open-source Redoc' },
+            scalar: { verdict: 'yes', note: 'Included (API client)' },
+            swagger: { verdict: 'yes', note: 'Included (Try it out)' },
           },
         },
         {
           feature: 'Layouts',
+          detail: 'One reference, several audiences',
           cells: {
             rapidoc: {
               verdict: 'yes',
               text: 'Three render styles',
               href: '/docs/rapidoc/performance/render-modes/',
+              note: 'Three render styles; Read, view and focused, plus <rapi-doc-mini> for one operation',
             },
-            redocly: { verdict: 'yes', text: 'Three panels' },
-            scalar: { verdict: 'yes', text: 'Modern and classic' },
+            redocly: { verdict: 'yes', text: 'Three panels', note: 'Three-panel layout' },
+            scalar: { verdict: 'yes', text: 'Modern and classic', note: 'Modern and classic layouts' },
             swagger: { verdict: 'yes', text: 'One collapsible list' },
           },
         },
@@ -68,40 +74,45 @@ export const rapidocComparison: Comparison = {
       rows: [
         {
           feature: 'Mock server',
+          detail: 'Responses before the backend exists',
           cells: {
             rapidoc: {
               verdict: 'yes',
               text: 'Browser and standalone',
               href: '/rapi-mock/',
+              note: 'In the browser and standalone; RapiMock: examples, generated data, request validation, OAuth scope checks',
             },
-            redocly: { verdict: 'paid' },
-            scalar: { verdict: 'yes' },
-            swagger: { verdict: 'paid' },
+            redocly: { verdict: 'paid', note: 'On every paid plan' },
+            scalar: { verdict: 'yes', note: 'Open-source mock server' },
+            swagger: { verdict: 'paid', note: 'Swagger Studio (commercial)' },
           },
         },
         {
           feature: 'Arazzo workflows',
+          detail: 'Multi-step API journeys',
           cells: {
-            rapidoc: { verdict: 'yes' },
-            redocly: { verdict: 'yes' },
+            rapidoc: { verdict: 'yes', note: 'RapiFlow; A diagram next to the reference, run step by step in the page, and tested in CI', href: '/rapi-flow/' },
+            redocly: { verdict: 'yes', note: 'Respect, in Redocly CLI; Runs and lints them' },
             scalar: { verdict: 'no' },
             swagger: { verdict: 'no' },
           },
         },
         {
           feature: 'Workflow tests in CI',
+          detail: 'Arazzo files run as API tests',
           cells: {
-            rapidoc: { verdict: 'yes' },
-            redocly: { verdict: 'yes' },
+            rapidoc: { verdict: 'yes', note: 'rapidoc flow run; Responses checked against the spec; CTRF, JUnit, HAR and HTML reports; a stateful mock built in', href: 'https://flow.rapidocui.com/docs/ci/' },
+            redocly: { verdict: 'yes', note: 'Respect; In Redocly CLI' },
             scalar: { verdict: 'no' },
             swagger: { verdict: 'no' },
           },
         },
         {
           feature: 'Arazzo validation',
+          detail: 'Mistakes found before a request is sent',
           cells: {
-            rapidoc: { verdict: 'yes' },
-            redocly: { verdict: 'yes' },
+            rapidoc: { verdict: 'yes', note: 'rapidoc validate; Arazzo 1.0 and 1.1: schema, expressions, operations, with line and column', href: 'https://flow.rapidocui.com/docs/validating/' },
+            redocly: { verdict: 'yes', note: 'Redocly CLI lint' },
             scalar: { verdict: 'no' },
             swagger: { verdict: 'no' },
           },
@@ -113,46 +124,52 @@ export const rapidocComparison: Comparison = {
       rows: [
         {
           feature: 'Docs-as-code portal',
+          detail: 'Guides, references and a catalog',
           cells: {
-            rapidoc: { verdict: 'yes' },
-            redocly: { verdict: 'paid' },
-            scalar: { verdict: 'paid' },
-            swagger: { verdict: 'paid' },
+            rapidoc: { verdict: 'yes', note: 'RapiDoc Portal; Markdown, Markdoc and MDX guides, API catalog, versions, search', href: 'https://portal.rapidocui.com/' },
+            redocly: { verdict: 'paid', note: 'Redocly platform; From $249 a month' },
+            scalar: { verdict: 'paid', note: 'Scalar Docs; Guides and custom domains from Pro' },
+            swagger: { verdict: 'paid', note: 'Swagger Portal; A separate paid product' },
           },
         },
         {
           feature: 'Single sign-on (SSO) and access rules',
+          detail: 'Private APIs and partner docs',
           cells: {
             rapidoc: {
               verdict: 'yes',
               text: 'Any OpenID Connect provider',
               href: 'https://portal.rapidocui.com/docs/access/overview/',
+              note: 'SSO with any OpenID Connect provider; Okta, Entra ID, Google, Keycloak; per-page access rules, served by rapidoc serve on your servers',
             },
-            redocly: { verdict: 'paid', text: 'Scale plan' },
-            scalar: { verdict: 'paid', text: 'Business and Enterprise' },
-            swagger: { verdict: 'paid', text: 'Enterprise' },
+            redocly: { verdict: 'paid', text: 'Scale plan', note: 'SSO and RBAC from the Scale plan' },
+            scalar: { verdict: 'paid', text: 'Business and Enterprise', note: 'SSO on Business and Enterprise' },
+            swagger: { verdict: 'paid', text: 'Enterprise', note: 'SAML SSO on Enterprise; In Swagger Studio' },
           },
         },
         {
           feature: 'AI agents (MCP)',
+          detail: 'Your API as tools for agents',
           cells: {
             rapidoc: {
               verdict: 'yes',
               text: 'Export and hosting',
               href: '/docs/mcp/',
+              note: 'MCP export and hosting; Export a server from the browser, or host the tools at /mcp behind sign-in; llms.txt',
             },
-            redocly: { verdict: 'paid' },
-            scalar: { verdict: 'paid', text: 'Hosted' },
-            swagger: { verdict: 'paid' },
+            redocly: { verdict: 'paid', note: 'MCP server and llms.txt on paid plans' },
+            scalar: { verdict: 'paid', text: 'Hosted', note: 'Hosted MCP servers; From the Pro plan' },
+            swagger: { verdict: 'paid', note: 'MCP server for Swagger Studio; And MCP server generation from an API' },
           },
         },
         {
           feature: 'Command line',
+          detail: 'Checks in CI and local preview',
           cells: {
-            rapidoc: { verdict: 'yes' },
-            redocly: { verdict: 'yes' },
-            scalar: { verdict: 'yes' },
-            swagger: { verdict: 'paid' },
+            rapidoc: { verdict: 'yes', note: 'rapidoc CLI; validate, lint, bundle, mock, workflow tests, and migrate from Redocly or Zudoku', href: '/docs/cli/' },
+            redocly: { verdict: 'yes', note: 'Redocly CLI; lint, bundle, Respect' },
+            scalar: { verdict: 'yes', note: 'Scalar CLI' },
+            swagger: { verdict: 'paid', note: 'SwaggerHub CLI; Publishes APIs to Swagger Studio from CI' },
           },
         },
       ],
@@ -162,25 +179,29 @@ export const rapidocComparison: Comparison = {
       rows: [
         {
           feature: 'License',
+          detail: 'What you may do with it',
           cells: {
-            rapidoc: { verdict: 'yes', text: 'MIT, every package' },
-            redocly: { verdict: 'partial', text: 'Redoc and CLI only' },
-            scalar: { verdict: 'partial', text: 'Core only' },
+            rapidoc: { verdict: 'yes', text: 'MIT, every package', note: 'MIT, every package; No paid tier' },
+            redocly: { verdict: 'partial', text: 'Redoc and CLI only', note: 'Only Redoc and the CLI are MIT; Everything else is commercial' },
+            scalar: { verdict: 'partial', text: 'Core only', note: 'Only the core is MIT; Docs and MCP are on hosted plans' },
             swagger: {
               verdict: 'partial',
               text: 'Open-source tools only',
+              note: 'Only Swagger UI, Editor and Codegen are Apache 2.0; Swagger Studio and Portal are commercial',
             },
           },
         },
         {
           feature: 'Self-hosted',
+          detail: 'Your servers, no third party',
           cells: {
-            rapidoc: { verdict: 'yes', text: 'Everything' },
-            redocly: { verdict: 'partial', text: 'Basic Redoc' },
-            scalar: { verdict: 'partial', text: 'Reference and mock' },
+            rapidoc: { verdict: 'yes', text: 'Everything', note: 'Everything; Static files, or rapidoc serve with sign-in; no telemetry' },
+            redocly: { verdict: 'partial', text: 'Basic Redoc', note: 'Limited to basic Redoc; The platform is hosted only' },
+            scalar: { verdict: 'partial', text: 'Reference and mock', note: 'Limited to the reference, client and mock; Scalar Docs is hosted' },
             swagger: {
               verdict: 'partial',
               text: 'Open-source tools',
+              note: 'Limited to the open-source tools; Swagger Studio self-managed on a paid plan',
             },
           },
         },

@@ -14,6 +14,9 @@ export interface Cell {
   /** A few words under the mark: what it is, or the limit. Leave it out where it would only say what
    * the mark says (Included, Not offered, a paid plan) */
   text?: string;
+  /** The full words, for the Markdown copy only (docs/compare.md, read by llms.txt and search): the
+   * table shows `text`, kept short */
+  note?: string;
   /** Makes `text` a link (used in our column, to the docs) */
   href?: string;
 }
@@ -27,6 +30,8 @@ export interface ComparisonProduct {
 
 export interface ComparisonRow {
   feature: string;
+  /** What the feature means, for the Markdown copy only */
+  detail?: string;
   /** By product key; every product has a cell */
   cells: Record<string, Cell>;
 }

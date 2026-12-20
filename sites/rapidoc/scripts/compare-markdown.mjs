@@ -34,10 +34,11 @@ const escape = (text) =>
     .replace(/<([a-z][a-z-]*)>/g, "`<$1>`");
 const absolute = (href) => (href.startsWith("/") ? `${SITE}${href}` : href);
 
+// A cell: its verdict, then its full words (the table on the page shows only a short caption)
 function cell({ verdict, text, note, href }) {
-  const words = text ? (href ? `[${escape(text)}](${absolute(href)})` : escape(text)) : "";
-  const parts = [VERDICT[verdict], words].filter(Boolean).join(": ");
-  return note ? `${parts} (${escape(note)})` : parts;
+  const said = note || text;
+  const words = said ? (href ? `[${escape(said)}](${absolute(href)})` : escape(said)) : "";
+  return [VERDICT[verdict], words].filter(Boolean).join(": ");
 }
 
 function comparisonMarkdown({ data, title, page }) {
