@@ -8,6 +8,7 @@ site:
     src: /rapidoc-leaves.svg
     text: RapiMock
   favicon: /rapidoc-leaves.svg
+  image: /social.png # drawn by sites/rapidoc/scripts/capture-try-it.mjs
 # Google Analytics: the same property as rapidocui.com; content_group tells the sites apart.
 head:
   - script:
@@ -36,41 +37,35 @@ header:
         - label: Products
           items:
             - label: RapiDoc
-              badge: <rapi-doc>
               href: https://rapidocui.com/rapidoc/
               icon: file-code
-              description: Interactive API reference from your OpenAPI spec
+              description: Interactive API reference from OpenAPI
             - label: RapiDoc Mini
-              badge: <rapi-doc-mini>
               href: https://rapidocui.com/rapidoc-mini/
               icon: puzzle-piece
-              description: A few endpoints, with Try, inside a post or guide
+              description: A few endpoints, with Try, in any page
             - label: RapiFlow
-              badge: <rapi-flow>
               href: https://rapidocui.com/rapi-flow/
               icon: path
               description: Draw, run and test Arazzo workflows
             - label: RapiPdf
-              badge: <rapi-pdf>
               href: https://rapidocui.com/rapipdf/
               icon: file-pdf
-              description: Turn an OpenAPI spec into a PDF
+              description: Your OpenAPI spec as a PDF
             - label: RapiMock
-              badge: rapidoc mock
               href: https://rapidocui.com/rapi-mock/
               icon: hard-drives
-              description: A mock server that validates requests and remembers
+              description: A mock server that validates and remembers
             - label: RapiDoc Portal
               href: https://rapidocui.com/portal/
               icon: layout
-              description: API references and guides as one site, with search and SSO
+              description: References and guides in one site, with SSO
         - label: Tools
           items:
             - label: RapiDoc CLI
-              badge: rapidoc
               href: https://rapidocui.com/cli/
               icon: terminal
-              description: Preview, validate, lint, bundle and export OpenAPI specs
+              description: Preview, validate, lint and bundle specs
             - label: MCP Server
               href: https://rapidocui.com/docs/mcp/
               icon: robot
@@ -78,20 +73,22 @@ header:
             - label: Pre-rendering
               href: https://rapidocui.com/docs/prerender/
               icon: lightning
-              description: Server-rendered HTML for search engines and a fast first paint
+              description: Static HTML for search engines and speed
         - label: Integrations
           items:
-            - { label: All integrations, href: https://rapidocui.com/integrations/ }
-            - { label: "React, Vue, Angular, Svelte", href: https://rapidocui.com/docs/integrations/front-end/ }
-            - { label: "Hono, Express, Fastify, NestJS", href: https://rapidocui.com/docs/integrations/node/ }
-            - { label: "Starlight, VitePress, Docusaurus", href: https://rapidocui.com/docs/integrations/docs-sites/ }
-            - { label: "Python (FastAPI, Starlette)", href: https://rapidocui.com/docs/integrations/python/ }
-            - { label: ".NET (ASP.NET Core)", href: https://rapidocui.com/docs/integrations/dotnet/ }
-            - { label: "Go (net/http)", href: https://rapidocui.com/docs/integrations/go/ }
-            - { label: Build an integration, href: https://rapidocui.com/docs/integrations/build-your-own/ }
+            - { label: All integrations, href: "https://rapidocui.com/integrations/" }
+            - { label: Server frameworks, href: "https://rapidocui.com/integrations/#server-frameworks" }
+            - { label: Docs sites, href: "https://rapidocui.com/integrations/#documentation-sites" }
+            - { label: Front-end frameworks, href: "https://rapidocui.com/integrations/#front-end-frameworks" }
+            - { label: Build an integration, href: "https://rapidocui.com/docs/integrations/build-your-own/" }
       footer:
-        label: Which package do I need?
-        href: "https://rapidocui.com/docs/#which-package-do-i-need"
+        - { label: Which package do I need?, href: "https://rapidocui.com/docs/#which-package-do-i-need" }
+        - label: Try in your browser
+          items:
+            - { label: Spec Sandbox, href: "https://rapidocui.com/sandbox/" }
+            - { label: Run a workflow, href: "https://rapidocui.com/examples/arazzo/?workflow=orderOrReserve#overview" }
+            - { label: Check a spec, href: "/spec-check/index.html" }
+            - { label: Demo portal, href: "https://parcels.rapidocui.com/" }
     - { label: Docs, href: "https://rapidocui.com/docs/", position: start } # every product's docs: the cards of rapidocui.com/docs
     - { label: Check a spec, href: /spec-check/index.html, position: start }
     - label: GitHub
@@ -191,4 +188,4 @@ footer:
 llms:
   # The introduction of /llms.txt: this site, then the whole family, so AI agents find the other sites
   description: >-
-    A mock server that turns an OpenAPI spec into an API that remembers. Request validation, token checks, state, a UI to look inside, and tests in any language. Part of the RapiDoc family of open-source (MIT) tools for OpenAPI and Arazzo, each with its own llms.txt: RapiDoc, the <rapi-doc> web component for interactive API references with Try, an in-browser mock and MCP server export (https://rapidocui.com/llms.txt); RapiDoc Portal, a docs-as-code developer portal built from OpenAPI specs and Markdown guides, with single sign-on and access rules (https://portal.rapidocui.com/llms.txt); RapiMock, a stateful mock server with request validation and token checks (https://mock.rapidocui.com/llms.txt); RapiFlow, which draws Arazzo workflows with the <rapi-flow> web component, runs them in the browser and tests them in CI (https://flow.rapidocui.com/llms.txt); plus RapiDoc Mini, RapiPdf (OpenAPI to PDF), the RapiDoc CLI (lint, validate, bundle, mock, workflow tests, MCP) and RapiDoc for Express, Fastify, Hono, NestJS, FastAPI, Starlight, VitePress, Docusaurus and ASP.NET Core. How RapiDoc, RapiDoc Portal and RapiMock compare with Redocly, Scalar, Swagger, Mintlify, ReadMe, Zudoku, Docusaurus, Prism, WireMock, Mockoon, Postman and Microcks, feature by feature: https://rapidocui.com/docs/compare.md
+    A mock server that turns an OpenAPI spec into an API that remembers. Request validation, token checks, state, a UI to look inside, and tests in any language. Part of the RapiDoc family of open-source (MIT) tools for OpenAPI and Arazzo, each with its own llms.txt: RapiDoc, the <rapi-doc> web component for interactive API references with Try, an in-browser mock and MCP server export (https://rapidocui.com/llms.txt); RapiDoc Portal, a docs-as-code developer portal built from OpenAPI specs and Markdown guides, with single sign-on and access rules (https://portal.rapidocui.com/llms.txt); RapiMock, a stateful mock server with request validation and token checks (https://mock.rapidocui.com/llms.txt); RapiFlow, which draws Arazzo workflows with the <rapi-flow> web component, runs them in the browser and tests them in CI (https://flow.rapidocui.com/llms.txt); plus RapiDoc Mini, RapiPdf (OpenAPI to PDF), the RapiDoc CLI (lint, validate, bundle, mock, workflow tests, MCP) and RapiDoc for Express, Fastify, Hono, NestJS, FastAPI, Starlight, VitePress, Docusaurus and ASP.NET Core. How RapiDoc, RapiDoc Portal and RapiMock compare with Redocly, Scalar, Swagger, Mintlify, ReadMe, Zudoku, Docusaurus, Prism, WireMock, Mockoon, Postman and Microcks, feature by feature: https://rapidocui.com/docs/compare.md Try them in a browser, with nothing to install: the Spec Sandbox, any OpenAPI spec in <rapi-doc> with Try answered by the in-browser mock (https://rapidocui.com/sandbox/); a RapiFlow workflow run step by step against the mock (https://rapidocui.com/examples/arazzo/?workflow=orderOrReserve); Check a spec, what RapiMock makes of a spec, with lint findings (https://mock.rapidocui.com/spec-check/index.html); and Rapid Parcels, a demo developer portal with several APIs, guides, workflows and sign-in (https://parcels.rapidocui.com/).
