@@ -108,8 +108,12 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
     --example-bg: rgb(31, 31, 35);
     --example-muted: #a1a1aa;
     --example-border: var(--rd-border-hover);
+    /* The line between the panes, and the left pane's scrollbar: thin and quiet */
+    --example-divider: rgba(255, 255, 255, 0.08);
+    --example-thumb: rgba(255, 255, 255, 0.16);
+    --example-thumb-hover: rgba(255, 255, 255, 0.3);
+    color-scheme: dark;
     display: flex;
-    gap: 16px;
     height: 100vh;
     background: var(--example-bg);
   }
@@ -117,6 +121,10 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
     --example-bg: #fff;
     --example-muted: #52525b;
     --example-border: #d4d4d8;
+    --example-divider: rgba(0, 0, 0, 0.08);
+    --example-thumb: rgba(0, 0, 0, 0.18);
+    --example-thumb-hover: rgba(0, 0, 0, 0.32);
+    color-scheme: light;
   }
   .flow-example[data-scheme='light'] .switch button[aria-pressed='true'] {
     color: #9a4a00;
@@ -126,7 +134,28 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
   .flow-pane {
     width: clamp(30rem, 45%, 56rem);
     overflow: auto;
-    border-right: 1px solid var(--example-border);
+    border-right: 1px solid var(--example-divider);
+    scrollbar-width: thin;
+    scrollbar-color: var(--example-thumb) transparent;
+  }
+  .flow-pane:hover {
+    scrollbar-color: var(--example-thumb-hover) transparent;
+  }
+  /* Safari: the same thin thumb on no track */
+  .flow-pane::-webkit-scrollbar {
+    width: 8px;
+  }
+  .flow-pane::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .flow-pane::-webkit-scrollbar-thumb {
+    background: var(--example-thumb);
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background-clip: padding-box;
+  }
+  .flow-pane::-webkit-scrollbar-thumb:hover {
+    background-color: var(--example-thumb-hover);
   }
   .doc-pane {
     flex: 1;
@@ -189,6 +218,8 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
     }
     .flow-pane {
       width: auto;
+      border-right: none;
+      border-bottom: 1px solid var(--example-divider);
     }
     .doc-pane {
       height: 100vh;
