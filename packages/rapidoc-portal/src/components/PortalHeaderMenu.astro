@@ -4,8 +4,8 @@
  * after the logo, the others right of the search. PortalHeader renders it once for each; its styles and
  * the menus' script are there. A dropdown is a list of plain links (`items` with no icon or description),
  * a grid of cards (`items`; `columns` sets how many across, default 2), cards with shortcut links under
- * them (items that have `items`), or columns with headings (`groups`), with an optional link under it
- * (`footer`).
+ * them (items that have `items`), or columns with headings (`groups`), with links under it (`footer`:
+ * links, and rows of links after a label, which the config normalizer always makes a list).
  */
 import Icon from './Icon.astro';
 import PortalMenuCard from './PortalMenuCard.astro';
@@ -127,13 +127,41 @@ const activeLink = allLinks.filter(coversPage).sort((a, b) => pathOf(b.href).len
                 </div>
                 )
               )}
-              {link.footer && (
+              {link.footer?.length > 0 && (
                 <div class="portal-megamenu-footer">
-                  <a href={withBase(link.footer.href)} class="portal-megamenu-footer-link">
-                    {link.footer.icon && <Icon name={link.footer.icon} size={16} />}
-                    <span>{link.footer.label}</span>
-                    <Icon name="arrow-right" size={16} />
-                  </a>
+                  {link.footer.map((entry) =>
+                    entry.items ? (
+                      <div class="portal-megamenu-footer-row">
+                        <span class="portal-megamenu-footer-label">{entry.label}</span>
+                        <ul>
+                          {entry.items.map((item) => (
+                            <li>
+                              <a
+                                href={withBase(item.href)}
+                                class="portal-megamenu-footer-item"
+                                target={isExternal(item.href) ? '_blank' : undefined}
+                                rel={isExternal(item.href) ? 'noopener noreferrer' : undefined}
+                              >
+                                {item.icon && <Icon name={item.icon} size={16} />}
+                                <span>{item.label}</span>
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      <a
+                        href={withBase(entry.href)}
+                        class="portal-megamenu-footer-link"
+                        target={isExternal(entry.href) ? '_blank' : undefined}
+                        rel={isExternal(entry.href) ? 'noopener noreferrer' : undefined}
+                      >
+                        {entry.icon && <Icon name={entry.icon} size={16} />}
+                        <span>{entry.label}</span>
+                        <Icon name="arrow-right" size={16} />
+                      </a>
+                    ),
+                  )}
                 </div>
               )}
             </div>

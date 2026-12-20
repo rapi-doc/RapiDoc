@@ -1,18 +1,23 @@
 openapi: 3.1.0
 info:
-  title: Developer Sandbox for RapiDoc
+  title: Spec Sandbox
   version: 1.0.0
   description: |
-    ### Developer Sandbox for RapiDoc
-    This spec is loaded by default on the `/sandbox` development page.
-    - Edit `docs/public/sandbox.yaml` in your editor to test changes.
-    - Or use the **Live Editor Drawer** on this page to paste any snippet.
-    - Spec auto-reloads whenever you switch focus back to this browser tab.
+    Try RapiDoc on any OpenAPI 3.x or Swagger 2.0 spec, in your browser.
+
+    - **Editor** (top right): paste or edit a spec in YAML or JSON, then **Apply**.
+    - **Upload**: open a `.yaml` or `.json` file, or drop one anywhere on the page.
+    - **Tuner**: change the theme, layout, schema style and every other attribute, and copy the `<rapi-doc>` tag it makes.
+
+    **Try** works on every operation below: the in-browser mock answers from the spec's examples and schemas, so nothing leaves the page. Turn **Mock Server** off in the Tuner to send requests to the spec's own server.
+servers:
+  - url: https://api.example.com/v1
+    description: Example server (Try answers from the in-browser mock)
 paths:
   /users:
     get:
       summary: List users
-      description: Returns a list of mock users to test response table/tree rendering.
+      description: Lists the users, only those with the given role if you pick one.
       parameters:
         - name: limit
           in: query
@@ -37,7 +42,7 @@ paths:
                   $ref: '#/components/schemas/User'
     post:
       summary: Create a user
-      description: Create a new user with validation schemas.
+      description: Creates a user. The schema says which fields are required.
       requestBody:
         required: true
         content:

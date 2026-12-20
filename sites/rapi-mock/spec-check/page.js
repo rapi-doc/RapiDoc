@@ -196,6 +196,9 @@ $("file").addEventListener("change", (event) => {
   history.replaceState(null, "", location.pathname);
   readFile(event.target.files[0]);
 });
+// The link under the introduction does what the button beside "Check this spec" does
+$("example-top").addEventListener("click", () => $("example").click());
+
 $("example").addEventListener("click", async () => {
   const response = await fetch("example.yaml");
   if (!response.ok) return showStart("The example could not be loaded.");

@@ -76,7 +76,7 @@ Exit code 0 means no errors, 1 means errors (warnings alone pass), and 2 a wrong
 
 ```yaml
 - run: npx @rapidoc/cli validate workflows/checkout.arazzo.yaml
-- run: npx @rapidoc/cli flow run workflows/checkout.arazzo.yaml --mock --output-dir flow-results
+- run: npx -y -p @rapidoc/cli -p @rapidoc/mock rapidoc flow run workflows/checkout.arazzo.yaml --mock --output-dir flow-results
 ```
 
 ## In the page and the portal

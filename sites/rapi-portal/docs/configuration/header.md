@@ -135,6 +135,21 @@ header:
 
 A link takes `items` or `groups`, not both, and `columns` goes with `items` only: the build stops with a message otherwise.
 
+### Links under a menu
+
+`footer` puts one link under the whole menu, as above, or a list of them. An entry with a `label` and `items` is a row of links after that label, such as the pages a reader can try without installing anything:
+
+```yaml title="rapidoc.config.yaml"
+      footer:
+        - { label: See all products, href: /catalog }
+        - label: Try in your browser
+          items:
+            - { label: Sandbox, href: /sandbox/ }
+            - { label: Demo portal, href: "https://demo.example.com" }
+```
+
+The entries share one line, wrapping when the menu is narrow. On narrow screens they are listed with the menu's items.
+
 ### Menu keys
 
 | Key | On | Meaning |
@@ -142,7 +157,7 @@ A link takes `items` or `groups`, not both, and `columns` goes with `items` only
 | `items` | The link | The menu's items, as a list or as cards. |
 | `columns` | The link | Items side by side, 1 to 4 (with `items`). |
 | `groups` | The link | Columns with headings: `{ label, items }` each (instead of `items`). |
-| `footer` | The link | One link under the whole menu: `{ label, href, icon }`. |
+| `footer` | The link | Links under the whole menu: one `{ label, href, icon }`, or a list of them and of rows `{ label, items }`. |
 | `label`, `href` | An item | **Required.** An `href` on another site opens in a new tab. |
 | `icon` | An item | Phosphor icon name. |
 | `description` | An item | One line under the label. |

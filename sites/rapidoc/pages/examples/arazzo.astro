@@ -4,7 +4,7 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
 
 <ExampleLayout
   title="Arazzo workflows with rapi-flow"
-  description="Draw the workflows of an Arazzo spec next to the API reference with the rapi-flow element, and run them against the real Petstore API or the in-browser mock."
+  description="Draw the workflows of an Arazzo spec next to the API reference with the rapi-flow element, and run them against the in-browser mock or the real Petstore API."
 >
   <script>
     import 'rapidoc/flow';
@@ -24,6 +24,13 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
         }
       });
     }
+
+    // "Run this workflow": the run panel is below the diagram, so take the reader there
+    document.querySelector('.run-jump')?.addEventListener('click', () => {
+      const run = document.querySelector('rapi-flow')?.shadowRoot?.querySelector('[part~="run"]');
+      run?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      run?.querySelector<HTMLButtonElement>('[part~="run-button"]')?.focus({ preventScroll: true });
+    });
 
     // The Dark / Light switch: sets both elements' color-scheme and the page's own colors.
     const flow = document.querySelector('rapi-flow');
@@ -63,19 +70,20 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
                 <button type="button" data-scheme="light" aria-pressed="false">Light</button>
               </div>
               <div class="switch server-switch" role="group" aria-label="Server">
-                <button type="button" data-server="real" aria-pressed="true">Real server</button>
-                <button type="button" data-server="mock" aria-pressed="false">Mock</button>
+                <button type="button" data-server="mock" aria-pressed="true">Mock</button>
+                <button type="button" data-server="real" aria-pressed="false">Real server</button>
               </div>
             </div>
           </div>
-          <p class="server-note" data-server="real">
+          <p class="server-note" data-server="mock">
+            RapiDoc's in-browser mock answers every request in the page; nothing reaches the server.
+            Responses come from the OpenAPI spec's examples and schemas. Switch to Real server to call <code>petstore3.swagger.io</code>.
+          </p>
+          <p class="server-note" data-server="real" hidden>
             Requests go to <code>petstore3.swagger.io</code>, a public demo anyone can change: runs place
             real orders, and results vary. Switch to Mock to try the failure paths.
           </p>
-          <p class="server-note" data-server="mock" hidden>
-            RapiDoc's in-browser mock answers every request in the page; nothing reaches the server.
-            Responses come from the OpenAPI spec's examples and schemas.
-          </p>
+          <button type="button" class="run-jump">Run this workflow &darr;</button>
         </div>
       </rapi-flow>
     </div>
@@ -87,7 +95,7 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
       show-header="false"
       render-style="focused"
       show-side-nav="floating"
-      mock-server="false"
+      mock-server="true"
       color-scheme="dark"
     ></rapi-doc>
   </div>
@@ -100,8 +108,12 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
     --example-bg: rgb(31, 31, 35);
     --example-muted: #a1a1aa;
     --example-border: var(--rd-border-hover);
+    /* The line between the panes, and the left pane's scrollbar: thin and quiet */
+    --example-divider: rgba(255, 255, 255, 0.14);
+    --example-thumb: rgba(255, 255, 255, 0.16);
+    --example-thumb-hover: rgba(255, 255, 255, 0.3);
+    color-scheme: dark;
     display: flex;
-    gap: 16px;
     height: 100vh;
     background: var(--example-bg);
   }
@@ -109,6 +121,10 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
     --example-bg: #fff;
     --example-muted: #52525b;
     --example-border: #d4d4d8;
+    --example-divider: rgba(0, 0, 0, 0.08);
+    --example-thumb: rgba(0, 0, 0, 0.18);
+    --example-thumb-hover: rgba(0, 0, 0, 0.32);
+    color-scheme: light;
   }
   .flow-example[data-scheme='light'] .switch button[aria-pressed='true'] {
     color: #9a4a00;
@@ -118,7 +134,28 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
   .flow-pane {
     width: clamp(30rem, 45%, 56rem);
     overflow: auto;
-    border-right: 1px solid var(--example-border);
+    border-right: 1px solid var(--example-divider);
+    scrollbar-width: thin;
+    scrollbar-color: var(--example-thumb) transparent;
+  }
+  .flow-pane:hover {
+    scrollbar-color: var(--example-thumb-hover) transparent;
+  }
+  /* Safari: the same thin thumb on no track */
+  .flow-pane::-webkit-scrollbar {
+    width: 8px;
+  }
+  .flow-pane::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .flow-pane::-webkit-scrollbar-thumb {
+    background: var(--example-thumb);
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background-clip: padding-box;
+  }
+  .flow-pane::-webkit-scrollbar-thumb:hover {
+    background-color: var(--example-thumb-hover);
   }
   .doc-pane {
     flex: 1;
@@ -151,10 +188,33 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
     border: 1px solid var(--example-border);
     cursor: pointer;
   }
+  /* A segmented control: one rounded outline, the same 6px corners as the Run button */
+  .switch button + button {
+    margin-left: -1px;
+  }
+  .switch button:first-child {
+    border-radius: 6px 0 0 6px;
+  }
+  .switch button:last-child {
+    border-radius: 0 6px 6px 0;
+  }
   .switch button[aria-pressed='true'] {
+    position: relative;
     color: var(--rd-accent);
     border-color: var(--rd-accent-border);
     background: var(--rd-accent-dim);
+  }
+  .run-jump {
+    margin: 0 0 16px;
+    padding: 0.375rem 0.875rem;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--rd-accent);
+    background: var(--rd-accent-dim);
+    border: 1px solid var(--rd-accent-border);
+    border-radius: 6px;
+    cursor: pointer;
   }
   .server-note {
     margin: 12px 0 16px;
@@ -169,6 +229,8 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
     }
     .flow-pane {
       width: auto;
+      border-right: none;
+      border-bottom: 1px solid var(--example-divider);
     }
     .doc-pane {
       height: 100vh;

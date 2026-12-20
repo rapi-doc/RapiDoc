@@ -9,6 +9,7 @@ import SiteFooter from '../components/SiteFooter.astro';
 import CodeBlock from '../components/CodeBlock.astro';
 import Icon from '../components/Icon.astro';
 import { RAPIDOC_SNIPPET } from '../page-data/snippets';
+import FadedScreenshot from '../components/FadedScreenshot.astro';
 
 // The family (§4 of home-page-content-plan.md): each product's heading and one line, with a thumbnail cut
 // close from its own page's image (scripts/home-thumbs.mjs)
@@ -67,6 +68,47 @@ const family = [
 ];
 
 // The tools beside the family
+// Try It in Your Browser: the pages a reader can try with nothing to install, each with a capture of it
+// (scripts/capture-try-it.mjs for the first two; the RapiMock and RapiDoc Portal pages' pictures for the
+// others). The header's Products menu links the same four pages.
+const tryIt = [
+  {
+    name: 'Spec Sandbox',
+    href: '/sandbox/',
+    action: 'Open the Sandbox',
+    line: 'Paste, upload or edit any OpenAPI spec and see it in <rapi-doc>. Try is answered by the in-browser mock.',
+    src: '/assets/images/try/sandbox.webp',
+    focus: [0.84, 0.35], // the request, TRY (Mock) and the mock's answer
+    alt: 'The Spec Sandbox: the List users operation in RapiDoc, with its query parameters and the 200 response the in-browser mock sent for Try',
+  },
+  {
+    name: 'Run a Workflow',
+    href: '/examples/arazzo/?workflow=orderOrReserve',
+    action: 'Run the Workflow',
+    line: 'An Arazzo workflow in <rapi-flow>, run step by step against the mock, next to its API reference.',
+    src: '/assets/images/try/flow-run.webp',
+    alt: 'RapiFlow after a run of the orderOrReserve workflow against the mock: its inputs, and the execution log with every step answered HTTP 200',
+  },
+  {
+    name: 'Check a Spec',
+    href: 'https://mock.rapidocui.com/spec-check/index.html',
+    action: 'Check a Spec',
+    line: 'What RapiMock makes of your spec: its resources, seed data and lint findings. Your spec stays in your browser.',
+    src: '/assets/images/rapi-mock/mock-ui-dashboard.png',
+    alt: 'The Mock UI dashboard for the City Library example: 13 operations, 3 resources, 30 records and a 93% lint score',
+    external: true,
+  },
+  {
+    name: 'Rapid Parcels',
+    href: 'https://parcels.rapidocui.com/',
+    action: 'Open the Demo Portal',
+    line: 'A demo developer portal built with RapiDoc Portal: several APIs, guides, workflows, sign-in and a live mock.',
+    src: '/assets/images/rapi-portal/portal-demo.webp',
+    alt: 'The Rapid Parcels demo portal: its own logo and home page, search, a Sign in button, and a lock on the Shipments tab',
+    external: true,
+  },
+];
+
 // Why RapiDoc (§2 of the plan): four pillars under the hero
 const pillars = [
   {
@@ -169,9 +211,9 @@ const startCode = RAPIDOC_SNIPPET;
           <Icon name="rocket-launch" size={18} />
           <span>Quickstart</span>
         </a>
-        <a href="https://github.com/rapi-doc/RapiDoc" class="rd-btn rd-btn-secondary" target="_blank" rel="noopener">
-          <span>GitHub</span>
-          <Icon name="arrow-up-right" size={16} />
+        <a href="#try" class="rd-btn rd-btn-secondary">
+          <Icon name="play" size={18} />
+          <span>Try in Your Browser</span>
         </a>
       </div>
       </div>
@@ -262,6 +304,39 @@ const startCode = RAPIDOC_SNIPPET;
                 <strong>{tool.name}</strong>
                 {tool.text}
               </span>
+            </a>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="rd-section" id="try">
+      <div class="rd-section-header rd-section-header--center">
+        <div class="rd-section-badge">Try It</div>
+        <h2 class="rd-section-title">Try It in Your Browser</h2>
+        <p class="rd-section-desc">
+          Nothing to install and no account: each of these runs in the page, against a mock that answers from the
+          spec.
+        </p>
+      </div>
+      <div class="rd-try-grid">
+        {
+          tryIt.map((t) => (
+            <a
+              href={t.href}
+              class="rd-try-card"
+              target={t.external ? '_blank' : undefined}
+              rel={t.external ? 'noopener' : undefined}
+            >
+              <div class="rd-try-body">
+                <h3 class="rd-try-name">{t.name}</h3>
+                <p>{t.line}</p>
+                <span class="rd-try-action">
+                  {t.action}
+                  <Icon name={t.external ? 'arrow-up-right' : 'arrow-right'} size={15} />
+                </span>
+              </div>
+              <FadedScreenshot src={t.src} alt={t.alt} width={1360} height={820} zoom={1.5} aspect={0.5} focus={t.focus} />
             </a>
           ))
         }
@@ -506,6 +581,54 @@ const startCode = RAPIDOC_SNIPPET;
   }
 
   /* The family: a card per product, its thumbnail on top */
+  /* Try It in Your Browser: four cards, two across; each text above its faded capture */
+  .rd-try-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .rd-try-card {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px 0 0 24px;
+    overflow: hidden;
+    background: var(--rd-surface);
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    text-decoration: none;
+    transition: var(--rd-transition);
+  }
+  .rd-try-card:hover {
+    border-color: var(--rd-accent-border);
+    background: var(--rd-card-bg-hover);
+  }
+  .rd-try-body {
+    padding-right: 24px;
+  }
+  .rd-try-name {
+    margin: 0 0 6px;
+    font-size: 1.125rem;
+    color: var(--rd-text-bright);
+  }
+  .rd-try-body p {
+    margin: 0 0 12px;
+    color: var(--rd-text-muted);
+    line-height: 1.55;
+  }
+  .rd-try-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    color: var(--rd-accent);
+  }
+  @media (max-width: 760px) {
+    .rd-try-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
   .rd-family-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

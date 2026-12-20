@@ -166,6 +166,12 @@ const MenuItemSchema = z.strictObject({
     .describe("Shortcut links shown under the item in the mega-menu."),
 });
 
+// A row of links under a dropdown, after a label ("Try in your browser: Sandbox · Example")
+const MenuFooterRowSchema = z.strictObject({
+  label: z.string().min(1).describe("Shown before the links."),
+  items: z.array(MenuLinkSchema).min(1),
+});
+
 const MenuGroupSchema = z.strictObject({
   label: z.string().min(1).describe("Heading of the column."),
   items: z.array(MenuItemSchema).min(1),
@@ -206,9 +212,12 @@ export const HeaderLinkSchema = z
       .min(1)
       .optional()
       .describe("Dropdown items in columns, each with a heading; instead of items."),
-    footer: MenuLinkSchema.optional().describe(
-      "A link under the dropdown's items (with items or groups).",
-    ),
+    footer: z
+      .union([MenuLinkSchema, z.array(z.union([MenuLinkSchema, MenuFooterRowSchema])).min(1)])
+      .optional()
+      .describe(
+        "A link under the dropdown's items (with items or groups), or a list of them; an entry with a label and items is a row of links after that label.",
+      ),
   })
   .superRefine(exactlyOne(["href", "items", "groups"], "A header link"))
   .superRefine((link, ctx) => {
@@ -495,7 +504,10 @@ export const FooterSchema = z.strictObject({
       z.strictObject({ icon: z.enum(["github", "x", "discord", "linkedin", "youtube"]), href }),
     )
     .optional(),
-  copyright: z.string().optional(),
+  copyright: z
+    .string()
+    .optional()
+    .describe("One line, e.g. '© {year} Acme, Inc.'; {year} becomes the year of the build."),
   branding: z.boolean().optional().describe('Show "Powered by RapiDoc" (default true).'),
 });
 

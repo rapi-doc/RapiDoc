@@ -1,19 +1,20 @@
 // RapiFlow against other tools that validate and run Arazzo, on the /rapi-flow/ page
 // (components/ComparisonTable.astro): a short version of flow.rapidocui.com/docs/compare/, which has
-// every row. The other tools' cells are the answers of UseArazzo's comparison (`sources`) on `checked`,
-// not tests made here; RapiFlow's column is ours. Change this file and sites/rapi-flow/docs/compare.mdx
-// together.
+// every row. In "Validating and running", the other tools' cells are the answers of UseArazzo's
+// comparison (`sources`) on `checked`, not tests made here. "In the browser" is the docs page's "What
+// only RapiFlow does": the other three are command-line tools and libraries with no page to draw or run
+// in. RapiFlow's column is ours. Change this file and sites/rapi-flow/docs/compare.mdx together.
 
 import type { Comparison } from './comparison-types';
 
-const DOCS = 'https://flow.rapidocui.com/docs';
 const source = [{ label: "UseArazzo's comparison", url: 'https://usearazzo.com/compare/' }];
 
 export const rapiFlowComparison: Comparison = {
   ours: 'rapiflow',
   caption: 'RapiFlow compared with UseArazzo, Redocly CLI and Jentic',
   checked: '2026-12-15',
-  sourceNote: "Other tools as described in UseArazzo's comparison, not tested here,",
+  sourceNote:
+    "Validating and running: other tools as described in UseArazzo's comparison, not tested here,",
   legend: { yes: 'Yes', partial: 'Some of it', no: 'No' },
   products: [
     { key: 'rapiflow', name: 'RapiFlow', sub: 'MIT · open source' },
@@ -23,12 +24,53 @@ export const rapiFlowComparison: Comparison = {
   ],
   groups: [
     {
+      title: 'In the browser',
+      rows: [
+        {
+          feature: 'Draws the workflow',
+          cells: {
+            rapiflow: { verdict: 'yes', text: 'Steps, branches and retries' },
+            usearazzo: { verdict: 'no' },
+            redocly: { verdict: 'no' },
+            jentic: { verdict: 'no' },
+          },
+        },
+        {
+          feature: 'Runs it from the docs',
+          cells: {
+            rapiflow: { verdict: 'yes', text: 'With every request and response' },
+            usearazzo: { verdict: 'no' },
+            redocly: { verdict: 'no' },
+            jentic: { verdict: 'no' },
+          },
+        },
+        {
+          feature: 'Runs it against a mock in the page',
+          cells: {
+            rapiflow: { verdict: 'yes', text: 'No server needed' },
+            usearazzo: { verdict: 'no' },
+            redocly: { verdict: 'no' },
+            jentic: { verdict: 'no' },
+          },
+        },
+        {
+          feature: 'Workflow and API reference side by side',
+          cells: {
+            rapiflow: { verdict: 'yes', text: 'A step opens its operation' },
+            usearazzo: { verdict: 'no' },
+            redocly: { verdict: 'no' },
+            jentic: { verdict: 'no' },
+          },
+        },
+      ],
+    },
+    {
+      title: 'Validating and running',
       rows: [
         {
           feature: 'Validates Arazzo 1.0 and 1.1',
-          detail: 'Schema, expressions and operations',
           cells: {
-            rapiflow: { verdict: 'yes', text: 'rapidoc validate', href: `${DOCS}/validating/` },
+            rapiflow: { verdict: 'yes' },
             usearazzo: { verdict: 'yes' },
             redocly: { verdict: 'yes' },
             jentic: { verdict: 'partial', text: '1.0 only' },
@@ -36,9 +78,8 @@ export const rapiFlowComparison: Comparison = {
         },
         {
           feature: 'Runs workflows in CI',
-          detail: 'From a terminal, with an exit code',
           cells: {
-            rapiflow: { verdict: 'yes', text: 'rapidoc flow run', href: `${DOCS}/ci/` },
+            rapiflow: { verdict: 'yes' },
             usearazzo: { verdict: 'yes' },
             redocly: { verdict: 'yes' },
             jentic: { verdict: 'yes' },
@@ -46,7 +87,6 @@ export const rapiFlowComparison: Comparison = {
         },
         {
           feature: 'Checks responses against the OpenAPI spec',
-          detail: 'Beyond the workflow’s own success criteria',
           cells: {
             rapiflow: { verdict: 'yes', text: 'Status, content type and schema' },
             usearazzo: { verdict: 'no' },
@@ -56,9 +96,8 @@ export const rapiFlowComparison: Comparison = {
         },
         {
           feature: 'Catches a mistyped step name or operationId',
-          detail: 'Before a request is sent',
           cells: {
-            rapiflow: { verdict: 'yes', text: 'With file, line and a "did you mean"' },
+            rapiflow: { verdict: 'yes', text: 'With line and a suggestion' },
             usearazzo: { verdict: 'no' },
             redocly: { verdict: 'yes' },
             jentic: { verdict: 'no' },
@@ -66,7 +105,6 @@ export const rapiFlowComparison: Comparison = {
         },
         {
           feature: 'Custom validation rules',
-          detail: 'Your own checks on an Arazzo file',
           cells: {
             rapiflow: { verdict: 'no' },
             usearazzo: { verdict: 'yes' },

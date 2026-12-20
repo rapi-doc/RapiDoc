@@ -118,6 +118,17 @@
         font-size: 16px;
         margin: 0;
       }
+      .quick .link {
+        padding: 0;
+        font: inherit;
+        font-weight: 600;
+        color: var(--primary);
+        background: none;
+        border: 0;
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
       .private {
         margin: 0;
         padding: 10px 14px;
@@ -294,6 +305,11 @@
         <p class="lead">
           See what RapiMock makes of your OpenAPI spec: the resources it finds, the data it would
           start with, which operations keep state, and what the spec could say more clearly.
+        </p>
+        <p class="quick">
+          No spec at hand?
+          <button id="example-top" type="button" class="link">Try the City Library example</button>,
+          a small API with a few gaps the check points out.
         </p>
         <p class="private">
           This runs in your browser. Your spec is not sent to us or to anyone else; it is kept in

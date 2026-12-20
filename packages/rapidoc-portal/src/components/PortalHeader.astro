@@ -290,6 +290,8 @@ const logo = currentTab?.logo
   .portal-nav-end {
     display: flex;
     align-items: center;
+    /* The full height of the bar, so a menu's hover area can be too */
+    align-self: stretch;
     gap: 0.75rem;
     flex-shrink: 0;
   }
@@ -332,6 +334,7 @@ const logo = currentTab?.logo
   .portal-nav-menu {
     display: none;
     align-items: center;
+    align-self: stretch;
     gap: 0.25rem;
   }
   @media (min-width: 72rem) {
@@ -377,11 +380,15 @@ const logo = currentTab?.logo
     color: var(--portal-on-primary);
   }
 
-  /* Dropdown Trigger */
+  /* Dropdown Trigger. The hover area is the bar's full height and reaches halfway into the gaps on
+     either side, so the pointer opens the menu before it is exactly on the label */
   .portal-dropdown-wrapper {
     position: relative;
     display: inline-flex;
     align-items: center;
+    align-self: stretch;
+    padding-inline: 0.125rem;
+    margin-inline: -0.125rem;
   }
   .portal-dropdown-trigger {
     white-space: nowrap;
@@ -426,7 +433,8 @@ const logo = currentTab?.logo
     border: 1px solid var(--ph-border);
     border-radius: var(--portal-radius);
     padding: 1.25rem 1.5rem;
-    margin-top: 6px;
+    /* Just under the bar: the menu's hover area is the bar's full height */
+    margin-top: 0;
     box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05);
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
@@ -449,9 +457,10 @@ const logo = currentTab?.logo
     background: transparent;
   }
 
-  /* Show panel on hover or clicked open */
+  /* Show panel on hover or clicked open, and for a moment after the pointer leaves (is-leaving) */
   .portal-dropdown-wrapper:hover .portal-megamenu-panel,
-  .portal-dropdown-wrapper.is-open .portal-megamenu-panel {
+  .portal-dropdown-wrapper.is-open .portal-megamenu-panel,
+  .portal-dropdown-wrapper.is-leaving .portal-megamenu-panel {
     display: block;
     opacity: 1;
     visibility: visible;
@@ -460,7 +469,7 @@ const logo = currentTab?.logo
   }
 
   /* Sibling suppression: only suppress when ANOTHER dropdown wrapper is actively hovered */
-  .portal-nav-menu:has(.portal-dropdown-wrapper:hover) .portal-dropdown-wrapper.is-open:not(:hover) .portal-megamenu-panel {
+  .portal-nav-menu:has(.portal-dropdown-wrapper:hover) .portal-dropdown-wrapper:is(.is-open, .is-leaving):not(:hover) .portal-megamenu-panel {
     display: none;
     opacity: 0;
     visibility: hidden;
@@ -613,9 +622,51 @@ const logo = currentTab?.logo
   }
   /* The link under a menu's items (`footer`) */
   .portal-megamenu-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
     margin-top: 0.75rem;
     padding-top: 0.75rem;
     border-top: 1px solid var(--ph-border);
+  }
+  /* A row of links after a label (a `footer` entry with `items`) */
+  .portal-megamenu-footer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    padding: 0 0.75rem;
+    font-size: 0.875rem;
+  }
+  .portal-megamenu-footer-label {
+    color: var(--ph-muted);
+  }
+  .portal-megamenu-footer-row ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .portal-megamenu-footer-row li + li::before {
+    content: '·';
+    margin-right: 0.25rem;
+    color: var(--ph-muted);
+  }
+  .portal-megamenu-footer-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-weight: 500;
+    color: var(--ph-fg);
+    text-decoration: none;
+  }
+  .portal-megamenu-footer-item:hover {
+    color: var(--portal-primary-text);
+    text-decoration: underline;
   }
   .portal-megamenu-footer-link {
     display: inline-flex;
@@ -996,7 +1047,18 @@ const logo = currentTab?.logo
 
     wrappers.forEach((wrapper) => {
       const trigger = triggerOf(wrapper);
-      wrapper.addEventListener('mouseenter', () => closeAll(wrapper));
+      // A pointer that slips off the menu for a moment (past its edge, on the way to the panel) keeps it
+      // open for 250ms; entering another menu closes it at once
+      let leaving;
+      wrapper.addEventListener('mouseenter', () => {
+        clearTimeout(leaving);
+        wrappers.forEach((w) => w !== wrapper && w.classList.remove('is-leaving'));
+        closeAll(wrapper);
+      });
+      wrapper.addEventListener('mouseleave', () => {
+        wrapper.classList.add('is-leaving');
+        leaving = setTimeout(() => wrapper.classList.remove('is-leaving'), 250);
+      });
       trigger.addEventListener('click', () => {
         const open = !isOpen(wrapper);
         closeAll(wrapper);

@@ -35,6 +35,12 @@ RapiDoc is a fast, responsive, and customizable Web Component that renders beaut
 
 ---
 
+## Try It
+
+The [Spec Sandbox](https://rapidocui.com/sandbox/) shows any OpenAPI spec in `<rapi-doc>`, in your browser: paste, upload or edit it, change every attribute in the Tuner, and send Try requests to the in-browser mock. The [examples](https://rapidocui.com/examples/) show each feature on its own page.
+
+---
+
 ## Quick Usage
 
 Include the script in your HTML page and use the `<rapi-doc>` custom element:

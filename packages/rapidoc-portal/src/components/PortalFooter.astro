@@ -22,7 +22,9 @@ if (footer === false) {
 const logo = site.logo;
 // Without configured columns: one column with the header tabs.
 const columns = footer.columns || [{ title: site.title, links: tabs.map((tab: any) => ({ label: tab.label, href: tab.href })) }];
-const copyright = footer.copyright || `© ${new Date().getFullYear()} ${site.title}. All rights reserved.`;
+// {year} is the year of the build, so a notice needs no edit each January
+const year = String(new Date().getFullYear());
+const copyright = (footer.copyright || `© {year} ${site.title}. All rights reserved.`).replaceAll('{year}', year);
 const social = footer.social || [];
 const cta = footer.cta;
 const newsletter = footer.newsletter;

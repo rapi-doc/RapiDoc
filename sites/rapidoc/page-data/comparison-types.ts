@@ -11,10 +11,9 @@ export type Verdict = 'yes' | 'partial' | 'paid' | 'no';
 
 export interface Cell {
   verdict: Verdict;
-  /** A few words: what it is, or the limit */
+  /** A few words under the mark: what it is, or the limit. Leave it out where it would only say what
+   * the mark says (Included, Not offered, a paid plan) */
   text?: string;
-  /** A second, smaller line */
-  note?: string;
   /** Makes `text` a link (used in our column, to the docs) */
   href?: string;
 }
@@ -22,14 +21,12 @@ export interface Cell {
 export interface ComparisonProduct {
   key: string;
   name: string;
-  /** Under our product's name in the header, e.g. "MIT · open source" */
+  /** Under our product's name in the header, e.g. "MIT · open source" (where no row says it) */
   sub?: string;
 }
 
 export interface ComparisonRow {
   feature: string;
-  /** One line under the feature, saying what it means */
-  detail?: string;
   /** By product key; every product has a cell */
   cells: Record<string, Cell>;
 }

@@ -46,6 +46,13 @@ const currentTab = activeTab(tabs, withoutBase(Astro.url?.pathname || '/'));
                     <span>{item.label}</span>
                   </a>
                 ))}
+                {/* The menu's footer: its links, and each row's links under the row's label */}
+                {(link.footer || []).flatMap((entry: any) => (entry.items ? entry.items : [entry])).map((item: any) => (
+                  <a href={withBase(item.href)} class="portal-mobile-item" {...external(item.href)}>
+                    {item.icon && <Icon name={item.icon} size={16} weight="regular" class="portal-mobile-icon" />}
+                    <span>{item.label}</span>
+                  </a>
+                ))}
               </div>
             </div>
           ) : (
