@@ -6,7 +6,7 @@ Serves a [RapiDoc](https://rapidocui.com) API reference from a Spring Boot app: 
 <dependency>
   <groupId>com.rapidocui</groupId>
   <artifactId>rapidoc-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 
@@ -81,6 +81,10 @@ With both `spec` and `spec-url`, the spec is shown and `spec-url` is the downloa
 ## Other Java frameworks
 
 `com.rapidocui:rapidoc`, which the starter depends on, has no dependencies: `RapiDocContract` is the [RapiDoc integration contract](https://github.com/rapi-doc/RapiDoc/tree/master/packages/rapidoc-embed/conformance) in Java and `RapiDocResponder` turns a request into status, headers and body, so an integration for another framework (Quarkus, Micronaut, Javalin) is a small adapter.
+
+## Upgrading to 0.1.1
+
+0.1.1 ships rapidoc 15.2.1 in place of 15.2.0. Nothing changes in the options. The bundle has two fixes: an optional field written as `anyOf` (or `oneOf`) of a schema and `null`, as many generators write a nullable value, shows as that type marked nullable (`string┃null`) instead of an ANY OF block, and generated examples use the `examples` a field declares next to `anyOf`/`oneOf`, for optional fields and for unions such as an integer-or-string id.
 
 ## Releasing (for maintainers)
 

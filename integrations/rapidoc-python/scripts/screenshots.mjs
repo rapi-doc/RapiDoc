@@ -20,7 +20,7 @@ await shot("swagger-ui.png");
 
 // RapiDoc on the same app, with the options a FastAPI app would pass
 await page.goto(`${base}/reference`);
-await page.getByText("Add a book", { exact: true }).first().waitFor();
+await page.getByText("Place an order", { exact: true }).first().waitFor();
 await page.evaluate(() => {
   const el = document.querySelector("rapi-doc");
   el.setAttribute("render-style", "focused");
@@ -28,7 +28,7 @@ await page.evaluate(() => {
   el.setAttribute("try-style", "dialog");
 });
 await page.waitForTimeout(500);
-await page.getByText("Add a book", { exact: true }).first().click();
+await page.getByText("Place an order", { exact: true }).first().click();
 await page.getByText("SCHEMA", { exact: true }).first().click();
 await page.waitForTimeout(800);
 await shot("rapidoc.png");

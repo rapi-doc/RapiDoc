@@ -2,6 +2,7 @@
 
 ## 0.4.0
 
+- Ships rapidoc 15.2.1 in place of 15.2.0. Optional fields (`X | None`, which Pydantic writes as `anyOf` of X and `null`) show as that type marked nullable (`string┃null`) instead of an ANY OF block, and generated examples use a field's own `examples`, also for unions such as `int | str`.
 - `setup_rapidoc(app)` now works on a plain `FastAPI()` app: when RapiDoc takes the path Swagger UI is at (`/docs` by default), Swagger UI and its OAuth redirect page are removed and RapiDoc is served there. Until now this raised an error, and the app had to be created with `FastAPI(docs_url=None)`. That still works. Pass `replace_swagger=False` to get the error back. Swagger UI at another path, and ReDoc, are left as they are.
 - `rapidoc.fastapi.setup_rapidoc` has its own signature with every option, so editors list them.
 - `examples/bookstore.py`: a FastAPI app with Swagger UI and RapiDoc side by side.
