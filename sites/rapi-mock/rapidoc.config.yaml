@@ -182,7 +182,7 @@ footer:
   social:
     - icon: github
       href: https://github.com/rapi-doc/RapiDoc
-  copyright: © 2026 Mrinmoy Majumdar. MIT licensed.
+  copyright: © {year} RapiDoc. MIT licensed.
   branding: false # RapiDoc's own sites: no "Powered by RapiDoc"
 
 llms:

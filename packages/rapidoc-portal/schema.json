@@ -1135,6 +1135,7 @@
               }
             },
             "copyright": {
+              "description": "One line, e.g. '© {year} Acme, Inc.'; {year} becomes the year of the build.",
               "type": "string"
             },
             "branding": {

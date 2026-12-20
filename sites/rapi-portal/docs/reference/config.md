@@ -104,7 +104,7 @@ See [Workflows](/docs/configuration/workflows/).
 | `footer.newsletter` | `{ action, field?, title?, description?, button? }` | field `email`, button `Subscribe` |
 | `footer.columns[]` | `{ title, links: [{ label, href }] }` | |
 | `footer.social[]` | `{ icon: github \| x \| discord \| linkedin \| youtube, href }` | |
-| `footer.copyright` | string | |
+| `footer.copyright` | string | `{year}` becomes the year of the build |
 | `footer.branding` | boolean | `true` |
 
 ## Others

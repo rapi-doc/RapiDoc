@@ -504,7 +504,10 @@ export const FooterSchema = z.strictObject({
       z.strictObject({ icon: z.enum(["github", "x", "discord", "linkedin", "youtube"]), href }),
     )
     .optional(),
-  copyright: z.string().optional(),
+  copyright: z
+    .string()
+    .optional()
+    .describe("One line, e.g. '© {year} Acme, Inc.'; {year} becomes the year of the build."),
   branding: z.boolean().optional().describe('Show "Powered by RapiDoc" (default true).'),
 });
 

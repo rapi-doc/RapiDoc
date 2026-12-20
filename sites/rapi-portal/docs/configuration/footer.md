@@ -22,7 +22,7 @@ footer:
   social:
     - { icon: github, href: https://github.com/acme }
     - { icon: discord, href: https://discord.gg/acme }
-  copyright: © 2026 Acme, Inc.
+  copyright: © {year} Acme, Inc.
   branding: true
 ```
 
@@ -48,5 +48,5 @@ Set `footer: false` to have no footer.
 
 - `columns`: groups of links, each with a `title`.
 - `social`: icons for `github`, `x`, `discord`, `linkedin` and `youtube`.
-- `copyright`: one line of text.
+- `copyright`: one line of text. `{year}` in it becomes the year of the build, so the notice needs no edit each January.
 - `branding`: shows "Powered by RapiDoc". Default `true`.
