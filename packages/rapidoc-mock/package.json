@@ -1,6 +1,6 @@
 {
   "name": "@rapidoc/mock",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "RapiMock: a mock server from OpenAPI specs, with request validation, OAuth scope checks, state and a UI (rapidoc mock)",
   "keywords": [
     "api-mocking",
