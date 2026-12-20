@@ -63,6 +63,10 @@ These are the options of every RapiDoc integration, in .NET naming. An empty str
 
 .NET 8 or later. MIT.
 
+## Upgrading to 0.3.1
+
+0.3.1 ships rapidoc 15.2.1 in place of 15.2.0. Nothing changes in the options. The bundle has two fixes: an optional field written as `anyOf` (or `oneOf`) of a schema and `null`, as many generators write a nullable value, shows as that type marked nullable (`string┃null`) instead of an ANY OF block, and generated examples use the `examples` a field declares next to `anyOf`/`oneOf`, for optional fields and for unions such as an integer-or-string id.
+
 ## Upgrading to 0.3.0
 
 0.3.0 changes no option of `MapRapiDoc`. `RapiDocContract` no longer reads `path`, the name `uiPath` had in contract version 1. An option that is an empty string now counts as not set (`Lang = ""` is `en`; the site root is `UiPath = "/"`). The bundle is sent with `cache-control: no-cache` in place of `max-age=3600`, and every response has `x-content-type-options: nosniff`.
