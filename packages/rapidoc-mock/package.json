@@ -40,7 +40,7 @@
   "scripts": {
     "build": "vite build",
     "pretest": "npm run build",
-    "test": "node --test --test-concurrency=1 tests/**/*.test.js"
+    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\""
   },
   "dependencies": {
     "@apidevtools/json-schema-ref-parser": "^16.0.5",

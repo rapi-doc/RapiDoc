@@ -83,6 +83,25 @@ describe("curl-utils", () => {
       assert.ok(curl.includes('-F "tags=alpha"'));
     });
 
+    it("should give each FormData value its own -F, escape backslashes and point files at their name", () => {
+      const body = new FormData();
+      for (const item of ["apple", "banana", "cherry"]) body.append("items", item);
+      body.append("description", 'A "special" \\escaped\\ note');
+      body.append("avatar", new File(["dummy content"], "test.png", { type: "image/png" }));
+
+      const curl = generateCurlCommand({
+        method: "POST",
+        url: "https://api.example.com/upload",
+        body,
+      });
+
+      for (const item of ["apple", "banana", "cherry"]) {
+        assert.ok(curl.includes(`-F "items=${item}"`), `items=${item} in ${curl}`);
+      }
+      assert.ok(curl.includes('-F "description=A \\"special\\" \\\\escaped\\\\ note"'), curl);
+      assert.ok(curl.includes('-F "avatar=@test.png"'), curl);
+    });
+
     it("should format JSON string body with escaped single quotes", () => {
       const curl = generateCurlCommand({
         method: "POST",

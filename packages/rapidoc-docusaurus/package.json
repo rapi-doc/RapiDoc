@@ -42,7 +42,7 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test tests/**/*.test.js"
+    "test": "node --test \"tests/**/*.test.js\""
   },
   "dependencies": {
     "@rapidoc/embed": "^1.0.0",

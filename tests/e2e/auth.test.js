@@ -21,58 +21,106 @@ describe("E2E: Authentication & Security Schemes", () => {
     if (serverInstance?.server) serverInstance.server.close();
   });
 
-  it("renders authentication link in navigation when allow-authentication is true", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/05-auth.yaml",
-      "render-style": "read",
-      "allow-authentication": "true",
+  // One page load per value of allow-authentication; the tests read different parts of it.
+  describe('allow-authentication="true"', () => {
+    before(async () => {
+      await loadHarness(page, baseUrl, {
+        spec: "/specs/05-auth.yaml",
+        "render-style": "read",
+        "allow-authentication": "true",
+      });
     });
 
-    const hasAuthLink = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      return doc.shadowRoot.querySelector("#link-auth") !== null;
+    it("renders the authentication link in navigation", async () => {
+      const hasAuthLink = await page.evaluate(
+        () => document.getElementById("thedoc").shadowRoot.querySelector("#link-auth") !== null,
+      );
+      assert.equal(hasAuthLink, true, "Authentication navigation link should be visible");
     });
-    assert.equal(hasAuthLink, true, "Authentication navigation link should be visible");
+
+    it("renders every security scheme of the spec in the authentication section", async () => {
+      const ids = await page.evaluate(() => {
+        const root = document.getElementById("thedoc").shadowRoot;
+        return [...root.querySelectorAll('[id^="security-scheme-"]')]
+          .map((el) => el.id.slice("security-scheme-".length))
+          .sort();
+      });
+      const schemes = ["BasicAuth", "BearerAuth", "HeaderApiKey", "OAuth2Auth", "QueryApiKey"];
+      assert.deepEqual(ids, schemes);
+    });
+
+    it("links the lock icon to the authentication section", async () => {
+      const op = page.locator(".expanded-endpoint-body", { hasText: "complex AND / OR" });
+      const lock = op.locator(".security-lock-btn").first();
+      assert.equal(await lock.evaluate((el) => el.tagName), "A", "lock should be a link");
+      assert.equal(await lock.getAttribute("href"), "#auth");
+      assert.equal(await lock.getAttribute("part"), "anchor anchor-operation-security");
+
+      // Chips only open their details popover
+      const chip = op.locator(".security-chip-label").first();
+      assert.equal(await chip.evaluate((el) => el.tagName), "BUTTON", "chip should be a button");
+      assert.equal(await chip.getAttribute("href"), null, "chip should not link anywhere");
+      assert.equal(
+        await op.locator(".security-chip-label[part~='anchor-operation-security']").count(),
+        0,
+        "anchor-operation-security part should be on the lock, not the chips",
+      );
+      assert.ok(
+        await chip.getAttribute("aria-describedby"),
+        "chip should be described by its details popover",
+      );
+    });
   });
 
-  it("hides authentication link when allow-authentication is false", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/05-auth.yaml",
-      "render-style": "read",
-      "allow-authentication": "false",
+  describe('allow-authentication="false"', () => {
+    before(async () => {
+      await loadHarness(page, baseUrl, {
+        spec: "/specs/05-auth.yaml",
+        "render-style": "read",
+        "allow-authentication": "false",
+      });
     });
 
-    const hasAuthLink = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      return doc.shadowRoot.querySelector("#link-auth") !== null;
-    });
-    assert.equal(
-      hasAuthLink,
-      false,
-      "Authentication link should be hidden when allow-authentication is false",
-    );
-  });
-
-  it("renders multiple security schemes (API Key, Bearer JWT, OAuth2)", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/05-auth.yaml",
-      "render-style": "read",
-      "allow-authentication": "true",
+    it("hides the authentication link", async () => {
+      const hasAuthLink = await page.evaluate(
+        () => document.getElementById("thedoc").shadowRoot.querySelector("#link-auth") !== null,
+      );
+      assert.equal(
+        hasAuthLink,
+        false,
+        "Authentication link should be hidden when allow-authentication is false",
+      );
     });
 
-    const schemesDetected = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const text = doc.shadowRoot.textContent;
-      return {
-        apiKey: text.includes("HeaderApiKey") || text.includes("X-API-KEY"),
-        bearer: text.includes("BearerAuth") || text.includes("bearer") || text.includes("JWT"),
-        oauth2: text.includes("OAuth2Auth") || text.includes("oauth2"),
-      };
-    });
+    it("shows security chip details on hover and keyboard focus, and closes them on Escape", async () => {
+      const op = page.locator(".expanded-endpoint-body", { hasText: "complex AND / OR" });
+      const chip = op.locator(".security-chip-label").first();
+      const popoverId = await chip.getAttribute("aria-describedby");
+      const popover = op.locator(`#${popoverId}`);
+      const isOpen = () => popover.evaluate((el) => el.matches(":popover-open"));
 
-    assert.equal(schemesDetected.apiKey, true, "Header API Key scheme should be displayed");
-    assert.equal(schemesDetected.bearer, true, "Bearer JWT scheme should be displayed");
-    assert.equal(schemesDetected.oauth2, true, "OAuth2 scheme should be displayed");
+      assert.equal(
+        await chip.evaluate((el) => el.tagName),
+        "BUTTON",
+        "chip without a link should be a focusable button",
+      );
+      assert.equal(await popover.getAttribute("role"), "tooltip");
+      assert.equal(await isOpen(), false, "details should start closed");
+
+      await chip.hover();
+      assert.equal(await isOpen(), true, "hovering a chip should open its details");
+      const [chipBox, popoverBox] = [await chip.boundingBox(), await popover.boundingBox()];
+      assert.ok(popoverBox.y >= chipBox.y + chipBox.height, "details should open below the chip");
+
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(300);
+      assert.equal(await isOpen(), false, "moving the pointer away should close the details");
+
+      await chip.focus();
+      assert.equal(await isOpen(), true, "keyboard focus should open the details");
+      await page.keyboard.press("Escape");
+      assert.equal(await isOpen(), false, "Escape should close the details");
+    });
   });
 
   it("places operation security chips in the flow without overlapping the summary", async () => {
@@ -145,69 +193,5 @@ describe("E2E: Authentication & Security Schemes", () => {
       }
     }
     await page.setViewportSize({ width: 1280, height: 720 });
-  });
-
-  it("shows security chip details on hover and keyboard focus, and closes them on Escape", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/05-auth.yaml",
-      "render-style": "read",
-      "allow-authentication": "false",
-    });
-
-    const op = page.locator(".expanded-endpoint-body", { hasText: "complex AND / OR" });
-    const chip = op.locator(".security-chip-label").first();
-    const popoverId = await chip.getAttribute("aria-describedby");
-    const popover = op.locator(`#${popoverId}`);
-    const isOpen = () => popover.evaluate((el) => el.matches(":popover-open"));
-
-    assert.equal(
-      await chip.evaluate((el) => el.tagName),
-      "BUTTON",
-      "chip without a link should be a focusable button",
-    );
-    assert.equal(await popover.getAttribute("role"), "tooltip");
-    assert.equal(await isOpen(), false, "details should start closed");
-
-    await chip.hover();
-    assert.equal(await isOpen(), true, "hovering a chip should open its details");
-    const [chipBox, popoverBox] = [await chip.boundingBox(), await popover.boundingBox()];
-    assert.ok(popoverBox.y >= chipBox.y + chipBox.height, "details should open below the chip");
-
-    await page.mouse.move(0, 0);
-    await page.waitForTimeout(300);
-    assert.equal(await isOpen(), false, "moving the pointer away should close the details");
-
-    await chip.focus();
-    assert.equal(await isOpen(), true, "keyboard focus should open the details");
-    await page.keyboard.press("Escape");
-    assert.equal(await isOpen(), false, "Escape should close the details");
-  });
-
-  it("links the lock icon to the authentication section when authentication is allowed", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/05-auth.yaml",
-      "render-style": "read",
-      "allow-authentication": "true",
-    });
-
-    const op = page.locator(".expanded-endpoint-body", { hasText: "complex AND / OR" });
-    const lock = op.locator(".security-lock-btn").first();
-    assert.equal(await lock.evaluate((el) => el.tagName), "A", "lock should be a link");
-    assert.equal(await lock.getAttribute("href"), "#auth");
-    assert.equal(await lock.getAttribute("part"), "anchor anchor-operation-security");
-
-    // Chips only open their details popover
-    const chip = op.locator(".security-chip-label").first();
-    assert.equal(await chip.evaluate((el) => el.tagName), "BUTTON", "chip should be a button");
-    assert.equal(await chip.getAttribute("href"), null, "chip should not link anywhere");
-    assert.equal(
-      await op.locator(".security-chip-label[part~='anchor-operation-security']").count(),
-      0,
-      "anchor-operation-security part should be on the lock, not the chips",
-    );
-    assert.ok(
-      await chip.getAttribute("aria-describedby"),
-      "chip should be described by its details popover",
-    );
   });
 });

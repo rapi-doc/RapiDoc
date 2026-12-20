@@ -258,7 +258,7 @@ Run `npm run test:unit` from the repo root before and after changing `spec-parse
 - `spec-loader.js`: `spec-loader`.
 - `slugger.js`: `slugger`.
 - `schema-utils.js`: `schema-utils`, `schema-ast`, `schema-in-object-notation`,
-  `schema-nullable`, `schema-modernization`, `multipart-form-curl`, `type-format-label`,
+  `schema-nullable`, `schema-modernization`, `type-format-label`,
   `schema-proto-key`.
 - `url-utils.js`: `query-param-serialization`, `oauth-receiver-url`.
 - `request-utils.js`, `curl-utils.js`: `request-utils`, `multipart-part-types`, `curl-command`.

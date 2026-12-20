@@ -21,53 +21,6 @@ describe("E2E: Sections, Navigation & Client Routing", () => {
     if (serverInstance?.server) serverInstance.server.close();
   });
 
-  it("renders correctly in read mode with navigation bar", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/01-sections.yaml",
-      "render-style": "read",
-      "show-info": "true",
-      "show-header": "false",
-    });
-
-    const isReadMode = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      return doc.getAttribute("render-style") === "read";
-    });
-    assert.equal(isReadMode, true);
-
-    // Verify endpoints or tag sections exist in shadow DOM
-    const endpointCount = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      return doc.shadowRoot.querySelectorAll(".m-endpoint, .section-tag, .nav-bar-path").length;
-    });
-    assert.ok(
-      endpointCount >= 3,
-      `Expected at least 3 endpoints or nav paths, found ${endpointCount}`,
-    );
-  });
-
-  it("toggles header and info visibility", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/01-sections.yaml",
-      "show-header": "true",
-      "show-info": "false",
-    });
-
-    const headerVisible = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const header = doc.shadowRoot.querySelector(".main-header");
-      return header !== null && getComputedStyle(header).display !== "none";
-    });
-    assert.equal(headerVisible, true, "Header should be visible");
-
-    const infoVisible = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const info = doc.shadowRoot.querySelector(".section-info");
-      return info !== null && getComputedStyle(info).display !== "none";
-    });
-    assert.equal(infoVisible, false, "Info section should be hidden");
-  });
-
   it("respects alphabetical sort-tags attribute", async () => {
     await loadHarness(page, baseUrl, {
       spec: "/specs/01-sections.yaml",

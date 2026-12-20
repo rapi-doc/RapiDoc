@@ -52,7 +52,7 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test tests/**/*.test.js"
+    "test": "node --test \"tests/**/*.test.js\""
   },
   "dependencies": {
     "rapidoc": "^15.0.0"

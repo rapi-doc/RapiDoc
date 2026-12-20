@@ -53,7 +53,7 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test --test-concurrency=1 tests/**/*.test.js",
+    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
     "layout:baseline": "RAPIDOC_LAYOUT_OUT=tests/layout node --test tests/layout.test.js",
     "schema": "node scripts/generate-schema.js",
     "prepublishOnly": "npm run schema"
