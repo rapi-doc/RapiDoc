@@ -1,0 +1,97 @@
+---
+/**
+ * A screenshot that fades into the page, as the RapiDoc page's hero screenshot does
+ * (.rd-screenshot-container in pages/rapidoc.astro): a thin border on its top and left edges, a rounded
+ * top-left corner, and the picture fading out towards the right, the bottom or both.
+ *
+ * `zoom` is the picture's width as a share of the frame (1 = fit, 1.8 = a part of it, larger), and
+ * `focus` which part: [x, y] from 0 (the left or top edge) to 1 (the right or bottom edge), default the
+ * top-left corner. So a small card can show the part of a wide capture that matters. With `href` the
+ * frame is a link.
+ */
+interface Props {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+  /** Where the picture fades out: towards the right, the bottom, or both (default) */
+  fade?: 'right' | 'bottom' | 'both';
+  /** The picture's width as a share of the frame's (default 1) */
+  zoom?: number;
+  /** The frame's height as a share of its width (default: the picture's, divided by zoom) */
+  aspect?: number;
+  /** The part of a zoomed picture to show: [x, y], each 0 to 1 (default [0, 0], the top-left corner) */
+  focus?: [number, number];
+  href?: string;
+  external?: boolean;
+  loading?: 'lazy' | 'eager';
+  class?: string;
+}
+
+const {
+  src,
+  alt,
+  width,
+  height,
+  fade = 'both',
+  zoom = 1,
+  aspect,
+  focus = [0, 0],
+  href,
+  external = false,
+  loading = 'lazy',
+  class: className,
+} = Astro.props;
+const ratio = aspect ?? height / width / zoom;
+// How far to move the picture, as a share of its own size, so the focus point's part is in the frame
+const shiftX = focus[0] * (1 - 1 / zoom) * 100;
+const shiftY = Math.max(0, focus[1] * (1 - (ratio * width) / (zoom * height)) * 100);
+const Tag = href ? 'a' : 'div';
+---
+
+<Tag
+  class:list={['rd-faded-shot', `rd-faded-shot--${fade}`, className]}
+  style={`--shot-zoom: ${zoom * 100}%; --shot-ratio: ${ratio}; --shot-x: -${shiftX}%; --shot-y: -${shiftY}%`}
+  href={href}
+  target={href && external ? '_blank' : undefined}
+  rel={href && external ? 'noopener' : undefined}
+>
+  <img src={src} alt={alt} width={width} height={height} loading={loading} decoding="async" />
+</Tag>
+
+<style>
+  .rd-faded-shot {
+    --fade-right: linear-gradient(to right, #000 0%, #000 62%, rgba(0, 0, 0, 0.6) 84%, transparent 98%);
+    --fade-bottom: linear-gradient(to bottom, #000 0%, #000 50%, rgba(0, 0, 0, 0.5) 74%, transparent 96%);
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / var(--shot-ratio);
+    overflow: hidden;
+    border-top: 1px solid var(--rd-border-hover);
+    border-left: 1px solid var(--rd-border-hover);
+    border-radius: var(--rd-radius-md) 0 0 0;
+  }
+  .rd-faded-shot--right {
+    -webkit-mask-image: var(--fade-right);
+    mask-image: var(--fade-right);
+  }
+  .rd-faded-shot--bottom {
+    -webkit-mask-image: var(--fade-bottom);
+    mask-image: var(--fade-bottom);
+  }
+  .rd-faded-shot--both {
+    -webkit-mask-image: var(--fade-right), var(--fade-bottom);
+    -webkit-mask-composite: source-in;
+    mask-image: var(--fade-right), var(--fade-bottom);
+    mask-composite: intersect;
+  }
+  .rd-faded-shot img {
+    display: block;
+    width: var(--shot-zoom);
+    max-width: none;
+    height: auto;
+    transform: translate(var(--shot-x, 0), var(--shot-y, 0));
+    user-select: none;
+  }
+</style>
