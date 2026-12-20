@@ -1,9 +1,10 @@
 ---
 /**
  * A feature comparison of one RapiDoc product against others, in groups of rows. Each cell is a mark
- * (included, partly, needs a paid or hosted plan, not offered) with a few words and an optional note.
- * Our product's column is darker, with neon edges like the RapiDoc sidebar. Under the table: the legend,
- * then the date the other products were checked and the pages each was checked against.
+ * (included, partly, needs a paid or hosted plan, not offered), with a short caption under it only where
+ * it says more than the mark does. Our product's column is a slightly lighter, framed panel. Under the
+ * table: the legend, then the date the other products were checked and the pages each was checked
+ * against.
  *
  * The data is a `Comparison` from page-data/ (one file per product: rapidoc-comparison.ts,
  * rapi-mock-comparison.ts), so the rows can be read by other pages and outputs too.
@@ -22,7 +23,7 @@ const others = data.products.filter((p) => p.key !== data.ours);
 const MARK: Record<Verdict, { icon: string; label: string }> = {
   yes: { icon: 'check', label: 'Included' },
   partial: { icon: 'tilde', label: 'Partly' },
-  paid: { icon: 'cloud', label: 'Needs a paid or hosted plan' },
+  paid: { icon: 'currency-dollar', label: 'Needs a paid or hosted plan' },
   no: { icon: 'minus', label: 'Not offered' },
 };
 const legend: Record<Verdict, string> = {
@@ -86,8 +87,7 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
               {group.rows.map((row) => (
                 <tr>
                   <th scope="row" class="rd-td-feature">
-                    <strong>{row.feature}</strong>
-                    {row.detail && <span>{row.detail}</span>}
+                    {row.feature}
                   </th>
                   {[ours, ...others].map((p) => {
                     const cell = row.cells[p.key];
@@ -96,17 +96,12 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
                       <td class:list={{ 'rd-col-ours': p.key === data.ours }}>
                         <div class="rd-cell">
                           <span class={`rd-status rd-status--${cell.verdict}`} role="img" aria-label={mark.label}>
-                            <Icon name={mark.icon} size={14} />
+                            <Icon name={mark.icon} size={20} />
                           </span>
-                          {(cell.text || cell.note) && (
-                            <div class="rd-cell-body">
-                              {cell.text && (
-                                <span class="rd-cell-text">
-                                  {cell.href ? <a href={cell.href}>{cell.text}</a> : cell.text}
-                                </span>
-                              )}
-                              {cell.note && <span class="rd-cell-note">{cell.note}</span>}
-                            </div>
+                          {cell.text && (
+                            <span class="rd-cell-text">
+                              {cell.href ? <a href={cell.href}>{cell.text}</a> : cell.text}
+                            </span>
                           )}
                         </div>
                       </td>
@@ -118,8 +113,6 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
           ))
         }
       </table>
-      <!-- Our column's glowing edges, drawn once over the whole column -->
-      <div class="rd-ours-edges" aria-hidden="true"></div>
     </div>
   </div>
 </div>
@@ -129,7 +122,7 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
     used.map((verdict) => (
       <span>
         <span class={`rd-status rd-status--${verdict}`}>
-          <Icon name={MARK[verdict].icon} size={12} />
+          <Icon name={MARK[verdict].icon} size={16} />
         </span>
         {legend[verdict]}
       </span>
@@ -166,17 +159,17 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
 </details>
 
 <style>
-  /* The table is lighter than the page; our column is darker, with neon edges */
+  /* A quiet table: marks first, captions small and dim under them; our column a lighter, framed panel */
   .rd-table-card {
     --rd-cap-w: 210px;
-    /* 30% next to three other products, less as there are more */
-    --rd-ours-w: calc(39% - var(--rd-other-cols) * 3%);
-    background: rgba(255, 255, 255, 0.045);
+    /* 26% next to three other products, less as there are more */
+    --rd-ours-w: calc(32% - var(--rd-other-cols) * 2%);
+    --rd-ours-bg: color-mix(in srgb, var(--rd-text-bright) 5%, transparent);
+    --rd-ours-edge: color-mix(in srgb, var(--rd-text-bright) 10%, transparent);
+    background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--rd-border);
     border-radius: var(--rd-radius-lg);
     overflow: hidden;
-    backdrop-filter: blur(14px);
-    box-shadow: var(--rd-shadow-panel);
   }
   .rd-table-responsive {
     overflow-x: auto;
@@ -190,7 +183,6 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
     table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
-    text-align: left;
     font-size: 13.5px;
   }
   .rd-colw-feature {
@@ -200,21 +192,25 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
     width: var(--rd-ours-w);
   }
   .rd-compare-table thead th {
-    padding: 18px 20px;
-    font-weight: 700;
+    padding: 16px 14px;
+    font-weight: 600;
     font-size: 14px;
     color: var(--rd-text-soft);
     border-bottom: 1px solid var(--rd-border);
-    background: rgba(255, 255, 255, 0.03);
+    text-align: center;
     vertical-align: bottom;
+  }
+  .rd-compare-table thead .rd-th-feature {
+    text-align: left;
+    font-weight: 500;
+    color: var(--rd-text-muted);
   }
   .rd-compare-table td,
   .rd-compare-table tbody th {
-    padding: 14px 20px;
+    padding: 12px 14px;
     border-bottom: 1px solid var(--rd-border);
-    color: var(--rd-text-muted);
-    vertical-align: top;
-    text-align: left;
+    vertical-align: middle;
+    text-align: center;
     font-weight: 400;
   }
   .rd-compare-table tbody:last-child tr:last-child > * {
@@ -227,22 +223,14 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
     position: sticky;
     left: 0;
     z-index: 2;
-    background: #141a29;
+    background: #121827;
   }
-  .rd-compare-table thead .rd-th-feature {
-    background: #161c2b;
-  }
-  .rd-td-feature strong {
-    display: block;
+  .rd-compare-table .rd-td-feature {
+    text-align: left;
+    padding-left: 20px;
     color: var(--rd-text-bright);
     font-size: 14px;
-    font-weight: 600;
-  }
-  .rd-td-feature span {
-    display: block;
-    margin-top: 2px;
-    font-size: 12px;
-    color: var(--rd-text-muted);
+    font-weight: 500;
   }
 
   /* Group rows: the title stays in view with the capability column */
@@ -254,160 +242,105 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
     position: sticky;
     left: 0;
     z-index: 2;
-    background: #141a29;
+    background: #121827;
   }
   .rd-compare-table .rd-group-title {
+    text-align: left;
     font-size: 11.5px;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--rd-accent-light);
+    color: var(--rd-text-muted);
   }
 
-  /* Our column: darker than the rest, with a faint accent border */
+  /* Our column: a slightly lighter panel with thin edges and a quiet top rule */
   .rd-compare-table .rd-col-ours {
-    background: #070a12;
-    color: var(--rd-text);
-    border-bottom-color: rgba(255, 255, 255, 0.06);
+    background: var(--rd-ours-bg);
     box-shadow:
-      inset 1px 0 0 color-mix(in srgb, var(--rd-accent) 22%, transparent),
-      inset -1px 0 0 color-mix(in srgb, var(--rd-accent) 22%, transparent);
+      inset 1px 0 0 var(--rd-ours-edge),
+      inset -1px 0 0 var(--rd-ours-edge);
   }
-
-  /* Neon edges, like the RapiDoc sidebar: a 1px line, brightest in the middle and fading towards the
-     ends, with a soft glow on the outside only. Each edge is a strip outside the column: the line on
-     its inner side, the glow fading outwards, both faded at the ends by a mask. */
-  .rd-ours-edges {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: var(--rd-cap-w);
-    width: var(--rd-ours-w);
-    pointer-events: none;
-    z-index: 3;
-  }
-  .rd-ours-edges::before,
-  .rd-ours-edges::after {
-    content: "";
-    position: absolute;
-    top: 6%;
-    bottom: 6%;
-    width: 18px;
-    -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
-    mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
-  }
-  .rd-ours-edges::before {
-    right: 100%;
-    background:
-      linear-gradient(to left, var(--rd-accent) 0 1px, transparent 1px),
-      linear-gradient(to left, color-mix(in srgb, var(--rd-accent) 22%, transparent), transparent);
-  }
-  .rd-ours-edges::after {
-    left: 100%;
-    background:
-      linear-gradient(to right, var(--rd-accent) 0 1px, transparent 1px),
-      linear-gradient(to right, color-mix(in srgb, var(--rd-accent) 22%, transparent), transparent);
+  .rd-compare-table thead .rd-col-ours {
+    box-shadow:
+      inset 0 2px 0 color-mix(in srgb, var(--rd-text-bright) 18%, transparent),
+      inset 1px 0 0 var(--rd-ours-edge),
+      inset -1px 0 0 var(--rd-ours-edge);
   }
   .rd-ours-head {
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
-    font-size: 17px;
-    font-weight: 800;
+    font-size: 16px;
+    font-weight: 700;
     color: var(--rd-text-bright);
-    letter-spacing: -0.01em;
   }
   .rd-ours-sub {
     display: block;
     margin-top: 2px;
     font-size: 11.5px;
-    font-weight: 600;
-    color: var(--rd-accent-light);
-  }
-
-  /* A cell: status mark, text, optional note */
-  .rd-cell {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-  }
-  .rd-cell-body {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-  .rd-cell-text {
-    color: var(--rd-text);
-    line-height: 1.45;
-  }
-  .rd-col-ours .rd-cell-text {
-    color: var(--rd-text-bright);
-    font-weight: 600;
-    font-size: 14px;
-  }
-  .rd-col-ours .rd-cell-text a {
-    color: inherit;
-    text-decoration: underline;
-    text-decoration-color: var(--rd-accent-border);
-    text-underline-offset: 3px;
-  }
-  .rd-col-ours .rd-cell-text a:hover {
-    color: var(--rd-accent-light);
-    text-decoration-color: currentColor;
-  }
-  .rd-cell-note {
-    font-size: 12px;
-    line-height: 1.5;
+    font-weight: 500;
     color: var(--rd-text-muted);
   }
 
-  .rd-status {
-    flex-shrink: 0;
-    display: inline-flex;
+  /* A cell: the mark, and under it a small caption where it says more */
+  .rd-cell {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
+    gap: 5px;
+  }
+  .rd-cell-text {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--rd-text-dim);
+  }
+  .rd-col-ours .rd-cell-text {
+    color: var(--rd-text-muted);
+  }
+  .rd-cell-text a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 3px;
+  }
+  .rd-cell-text a:hover {
+    color: var(--rd-text-bright);
+    text-decoration-color: currentColor;
+  }
+
+  .rd-status {
+    display: inline-flex;
+    line-height: 0;
   }
   .rd-status--yes {
     color: var(--rd-green-light);
-    background: color-mix(in srgb, var(--rd-green) 16%, transparent);
   }
-  .rd-status--partial {
+  .rd-status--partial,
+  .rd-status--paid {
     color: var(--rd-amber-light);
-    background: color-mix(in srgb, var(--rd-amber) 14%, transparent);
   }
-  .rd-status--paid,
   .rd-status--no {
-    color: var(--rd-red-light);
-    background: color-mix(in srgb, var(--rd-red) 14%, transparent);
+    color: color-mix(in srgb, var(--rd-text-dim) 70%, transparent);
   }
 
-  /* Many products: narrower first columns, and in the other products' cells the mark above the text,
-     so each column keeps room for its words */
+  /* Many products: narrower first columns */
   .rd-many {
     --rd-cap-w: 180px;
-    --rd-ours-w: 22%;
+    --rd-ours-w: 18%;
   }
   .rd-many .rd-compare-table td,
-  .rd-many .rd-compare-table tbody th,
   .rd-many .rd-compare-table thead th {
-    padding-inline: 14px;
-  }
-  .rd-many td:not(.rd-col-ours) .rd-cell {
-    flex-direction: column;
-    gap: 6px;
+    padding-inline: 10px;
   }
 
   /* Narrow screens: the table scrolls sideways, with the capability column in view */
   @media (max-width: 900px) {
     .rd-compare-wrap {
-      min-width: calc(960px + (var(--rd-other-cols) - 3) * 150px);
+      min-width: calc(820px + (var(--rd-other-cols) - 3) * 130px);
     }
     .rd-many {
-      --rd-ours-w: 26%;
+      --rd-ours-w: 20%;
     }
   }
 
@@ -416,15 +349,13 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
     .rd-table-card {
       --rd-cap-w: 120px;
     }
-    .rd-th-feature,
-    .rd-td-feature {
-      padding-inline: 14px;
-    }
-    .rd-td-feature span {
-      display: none;
+    .rd-compare-table .rd-td-feature,
+    .rd-th-feature {
+      padding-inline: 12px;
+      font-size: 13px;
     }
     .rd-compare-wrap {
-      min-width: calc(820px + (var(--rd-other-cols) - 3) * 170px);
+      min-width: calc(700px + (var(--rd-other-cols) - 3) * 130px);
     }
   }
 
@@ -433,18 +364,14 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
     flex-wrap: wrap;
     justify-content: center;
     gap: 10px 24px;
-    margin-top: 20px;
+    margin-top: 18px;
     font-size: 12.5px;
     color: var(--rd-text-muted);
   }
   .rd-compare-legend > span {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-  }
-  .rd-compare-legend .rd-status {
-    width: 18px;
-    height: 18px;
+    gap: 7px;
   }
 
   .rd-compare-sources {
