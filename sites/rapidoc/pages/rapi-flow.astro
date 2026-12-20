@@ -64,7 +64,7 @@ const ciSnippet = `# .github/workflows/api.yml, in a job's steps
     RAPIDOC_FLOW_AUTH_API_KEY: \${{ secrets.STAGING_KEY }}`;
 
 const ciCommandSnippet = `# Any CI system, or your terminal
-npx @rapidoc/cli flow run petstore.arazzo.yaml --mock --output-dir flow-results`;
+npx -p @rapidoc/cli -p @rapidoc/mock rapidoc flow run petstore.arazzo.yaml --mock --output-dir flow-results`;
 
 const terminalSnippet = `petstore.arazzo.yaml
 
@@ -97,7 +97,7 @@ checkout.arazzo.yaml
       checkout.arazzo.yaml:33:20  "$steps.placeOrder.output.orderId": after the step id comes "outputs"`;
 
 const mockServerSnippet = `# A mock that validates requests, generates data and checks OAuth scopes
-npx rapidoc mock            # serves every OpenAPI spec under http://localhost:4010/<api id>`;
+npx -p @rapidoc/cli -p @rapidoc/mock rapidoc mock petstore.yaml   # serves it under http://localhost:4010/petstore`;
 
 const mockServerHtmlSnippet = `<rapi-flow
   arazzo-url="/specs/petstore.arazzo.yaml"

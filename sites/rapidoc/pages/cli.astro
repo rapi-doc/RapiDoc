@@ -16,7 +16,8 @@ const installCode = `npm install -D @rapidoc/cli
 npx rapidoc --help            # every command
 npx rapidoc validate --help   # one command's options and examples`;
 
-const ciCode = `# .github/workflows/api.yml, in a job's steps
+const ciCode = `# .github/workflows/api.yml, in a job's steps, after npm ci
+# (flow run --mock needs @rapidoc/mock installed too, and pdf needs rapipdf)
 - run: npx rapidoc lint openapi.yaml --format sarif > lint.sarif
 - run: npx rapidoc validate checkout.arazzo.yaml
 - run: npx rapidoc flow run checkout.arazzo.yaml --mock --output-dir flow-results
