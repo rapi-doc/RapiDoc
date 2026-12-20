@@ -245,6 +245,16 @@ export function renderArazzoWorkflow(
     minScale?: number;
     /** false leaves the API sources out of the first box (default: listed above the inputs). */
     showSources?: boolean;
+    /**
+     * Animates the SVG with CSS keyframes, looping and with no script, as `<rapi-flow animate>`
+     * plays: "happy", "tour", "report" (with `run`) or a scenario ("pay:503,200; ship:409").
+     * Default statuses come from the responses `sources` document.
+     */
+    animate?: "happy" | "tour" | "report" | (string & {});
+    /** How fast the animation plays: 2 is twice as fast. Default 1. */
+    animateSpeed?: number;
+    /** For animate "report": the workflow's run, from a report of `rapidoc flow run`. */
+    run?: object | null;
   },
 ): {
   svg: string;

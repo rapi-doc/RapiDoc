@@ -21,6 +21,7 @@ The animation plays over the diagram on a layer of its own, marked **Simulated**
 | :--- | :--- |
 | `happy` | The default path |
 | `tour` | The default path, then each branch once, with a caption |
+| `report` | The run of a loaded report, as it happened |
 | A scenario, `pay:503,200; ship:409` | One story you choose |
 | empty, or no attribute | Nothing: the element has no animation |
 
@@ -48,10 +49,22 @@ So `happy` shows the path the workflow takes when every call succeeds in the ord
 - **The status** that makes an action run comes from its condition: `$statusCode == 503` gives 503. A failure action with no status condition gets the step's first documented error status, or 500.
 - **A condition on the body or a header** counts as met for the action the variant shows, so a branch like `bigOrder`, which the default path never takes, is played too.
 - **A retry plays twice**: once recovering (one retry, then the step passes), once running out (all its retries, then the step fails).
+- **A step the default path never reaches**, such as one only a goto leads to, gets its branches played on the first variant that reaches it.
 - **Each branch plays once**, not every combination of them: a workflow with five actions plays about six variants, plus one per retry. A variant that would look the same as an earlier one is left out.
 - **An action that can never run**, such as one listed after an action with no criteria, or one an earlier action's status condition always takes first, is not played; the element names it in the browser console of a development build.
 
 A workflow's own `successActions` and `failureActions` apply to every step (the diagram marks them **Inherited**), so a tour plays them on each step: a long tour. For one story, use a scenario.
+
+### A recorded run
+
+`report` replays the run of the report the element shows, from `report-url` or a dropped file ([Viewing a recorded run](/docs/running/#viewing-a-recorded-run)): its steps in the order they ran, with their attempts, retries and gotos, and how it ended. Each workflow plays its own run; for a workflow the report has no run of, the element says **No recorded run to play**. The steps of a workflow a step calls aren't boxes of this diagram: the calling step plays as one box.
+
+```html
+<rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml"
+           report-url="/ci/flow-results/report.json" animate="report"></rapi-flow>
+```
+
+The recorded run's own green and red marks stay on the diagram underneath, as with every animation.
 
 ### Scenarios
 
@@ -138,6 +151,29 @@ flow.addEventListener("animate-step", (e) => {
 <Aside type="caution" title="Pausing is required">
   Movement that starts by itself and lasts more than five seconds must be possible to pause ([WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide)). The element's control does this. With `animate-controls="false"`, give the page its own way to pause, calling `pause()`.
 </Aside>
+
+## An animated SVG
+
+The same animation can be written into an SVG file, for a README, a slide or a docs page that loads no script. `renderArazzoWorkflow` of [`@rapidoc/prerender`](https://rapidocui.com/docs/prerender/) takes `animate`, with any value the attribute takes (`report` with the run, in `run`), and `animateSpeed`. The SVG plays by itself with CSS keyframes, looping: the dot, the boxes' outlines, the attempt badges, and a tour's captions in a line under the diagram. When the reader's system asks for reduced motion, it shows the diagram without the animation.
+
+```js
+import { readFileSync, writeFileSync } from "node:fs";
+import { getFlowCss, getThemeTokensCss, renderArazzoWorkflow } from "@rapidoc/prerender";
+
+const { svg } = renderArazzoWorkflow(readFileSync("checkout.arazzo.yaml", "utf8"), {
+  workflowId: "checkout",
+  sources: { shop: readFileSync("shop.yaml", "utf8") },
+  view: "compact",
+  animate: "tour",
+});
+// The diagram's styles inside, so the file stands alone: an <img> gets nothing from the page.
+// CDATA, because the CSS has characters XML doesn't take as they are.
+const css = getThemeTokensCss() + getFlowCss();
+const style = `<style><![CDATA[${css}]]></style>`;
+writeFileSync("checkout.svg", svg.replace(/^<svg ([^>]*)>/, `<svg $1>${style}`));
+```
+
+The statuses come from the responses `sources` document, as on the element.
 
 ## Styling
 

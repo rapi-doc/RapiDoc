@@ -91,7 +91,11 @@ package) stays out of it.
   their schemes (`bearer, apiKey header X-Key`); `stepClasses` adds classes to step boxes by step id (`<rapi-flow>` marks the selected step and
   the running one, `rf-selected` / `rf-running`, and after a run `rf-passed` / `rf-failed` /
   `rf-skipped`, this way); `stepBadges` puts a short note at the top right of a step's box, after
-  the compact view's number of checks (`<rapi-flow>`: "3 attempts");
+  the compact view's number of checks (`<rapi-flow>`: "3 attempts"); `animate` (`happy`, `tour`,
+  `report` or a scenario, with `animateSpeed` and `animateOptions`: `responses`, `graphOf`, `run`)
+  adds a CSS keyframes layer that plays the animation path of `../flow-animation/`, looping, with
+  no script (`renderArazzoWorkflow` passes `animate`, `animateSpeed` and `run` on, and the
+  documented responses of `sources`);
   `legend` names the kinds of lines drawn (`seq`, `success`, `failure`, `retry`). Neither
   `<rapi-flow>` nor the portal shows a legend: the colors (next step and goto on success green, goto
   on failure red, retry orange) and the line labels say it;

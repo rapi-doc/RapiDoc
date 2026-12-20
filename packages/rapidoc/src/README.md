@@ -66,7 +66,7 @@ other member is internal; templates call internal members freely through `this`.
   `view-change` (`detail: { view }`, fired only by the switch), all bubbling and composed;
   getter `arazzoDocument` (the parsed document, null until loaded); slots `header` (above the
   document card) and `footer` (below the run panel), both `display: block` with no spacing of
-  their own. `animate` (`happy`, `tour`, or a scenario such as `pay:503,200; ship:409`,
+  their own. `animate` (`happy`, `tour`, `report` (the run of a loaded report), or a scenario such as `pay:503,200; ship:409`,
   `pay:bigOrder`)
   plays the shown workflow on the diagram, with `animate-loop`, `animate-speed`, `animate-start`
   and `animate-controls` (all inert while `animate` is empty) and methods `play`, `pause`,

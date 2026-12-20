@@ -1,0 +1,209 @@
+/**
+ * An animation path as CSS keyframes in a diagram's SVG: what renderFlowDiagram's `animate` option
+ * adds, so a diagram animates on its own (in an <img>, a README) with no script. It plays what the
+ * playback engine of `<rapi-flow>` plays, at the same pace (timing.js), looping: a dot travels the
+ * lines, a ring on each box shows it running, passed or failed, a badge counts attempts, and a
+ * line under the diagram shows a tour's captions. With prefers-reduced-motion, nothing moves and
+ * the diagram shows as it is.
+ *
+ * Positions come from the diagram's geometry, which renderFlowDiagram passes in: every line is
+ * made of straight segments, so its length is known without a browser.
+ */
+import { END_MS, FAST, STEP_MS, VARIANT_MS, endNote, lineMs, segmentsOf } from "./timing.js";
+
+const CAPTION_H = 30;
+const COLORS = { running: "var(--primary)", passed: "var(--green)", failed: "var(--destructive)" };
+
+const fmt = (n) => String(Math.round(n * 100) / 100);
+const esc = (text) =>
+  String(text).replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+  );
+
+function lengthOf(points) {
+  let total = 0;
+  for (let i = 1; i < points.length; i++)
+    total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+  return total;
+}
+
+/**
+ * @param {object} path from buildAnimationPath
+ * @param {object} geo the diagram's geometry: `boxes` (`{ x, y, w, h }` by step id, `inputs`,
+ *   `outputs`), `seq` (the next-step arrow below each box, as points, by box key), `lines` (each
+ *   step's goto and retry lines, as points, in drawing order, by step id), `width`, `height`
+ * @param {object} [options]
+ * @param {string} [options.idPrefix] makes the keyframe names unique in a page
+ * @param {number} [options.speed] 2 plays twice as fast
+ * @returns {{ markup: string, extraHeight: number }} the layer to put last in the svg (its style
+ *   included), and how much taller the svg must be for the captions
+ */
+export function animationLayer(path, geo, options = {}) {
+  const prefix = `${options.idPrefix || "rf"}-anim`;
+  const speed = options.speed > 0 ? options.speed : 1;
+  const segments = segmentsOf(path);
+  if (!segments.length) return { markup: "", extraHeight: 0 };
+
+  const lineOf = (seg) =>
+    seg.line === "seq" ? geo.seq[seg.from] : (geo.lines[seg.from] || [])[seg.line];
+  const topOf = (key) => {
+    const b = geo.boxes[key];
+    return b ? [b.x + b.w / 2, b.y] : null;
+  };
+
+  // ---- The timeline: when each segment starts, in ms ----
+  let t = 0;
+  for (const seg of segments) {
+    const base =
+      seg.kind === "step"
+        ? STEP_MS
+        : seg.kind === "line"
+          ? lineMs(lengthOf(lineOf(seg) || []))
+          : seg.kind === "variant"
+            ? VARIANT_MS
+            : END_MS;
+    seg.start = t;
+    seg.duration = base / speed / (seg.fast ? FAST : 1);
+    t += seg.duration;
+  }
+  const total = t;
+  const pct = (ms) => `${fmt((ms / total) * 100)}%`;
+
+  // ---- The dot: where it is, and whether it shows, at each moment ----
+  const dot = [];
+  let last = [0, 0];
+  let lastStep = "";
+  const at = (ms, p, opacity) => {
+    if (p) last = p;
+    dot.push({ ms, p: last, opacity });
+  };
+  // ---- Each box's state over time, and the badges and captions ----
+  const states = {};
+  const setState = (key, ms, state) => (states[key] ||= [{ ms: 0, state: "" }]).push({ ms, state });
+  const clearAll = (ms) => {
+    for (const key of Object.keys(states)) setState(key, ms, "");
+  };
+  const badges = [];
+  const captions = [];
+  for (const seg of segments) {
+    const end = seg.start + seg.duration;
+    if (seg.kind === "variant") {
+      clearAll(seg.start);
+      at(seg.start, null, 0);
+      at(end, null, 0);
+      captions.push({ text: `${seg.index + 1}/${seg.count} ${seg.caption}`, from: seg.start });
+    } else if (seg.kind === "step") {
+      lastStep = seg.stepId;
+      setState(seg.stepId, seg.start, "running");
+      setState(seg.stepId, end, seg.outcome);
+      at(seg.start, topOf(seg.stepId), 1);
+      at(end, topOf(seg.stepId), 1);
+      if (seg.attempt > 1)
+        badges.push({ key: seg.stepId, text: `×${seg.attempt}`, from: seg.start, to: end });
+    } else if (seg.kind === "line") {
+      const points = lineOf(seg);
+      if (points) {
+        const length = lengthOf(points) || 1;
+        let walked = 0;
+        points.forEach((p, i) => {
+          if (i) walked += Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]);
+          at(seg.start + (walked / length) * seg.duration, p, 1);
+        });
+      } else {
+        at(seg.start, null, 0);
+        at(end, null, 0);
+      }
+    } else {
+      const passed = seg.outcome === "passed";
+      if (passed && geo.boxes.outputs) setState("outputs", seg.start, "passed");
+      const p = topOf(passed && geo.boxes.outputs ? "outputs" : lastStep);
+      at(seg.start, p, 1);
+      at(end, p, passed ? 1 : 0);
+      const note = endNote(seg);
+      if (note) {
+        const variant = segments.find((s) => s.kind === "variant" && s.index === seg.variant);
+        const text = variant
+          ? `${variant.index + 1}/${variant.count} ${variant.caption} · ${note}`
+          : note;
+        captions.push({ text, from: seg.start });
+      }
+      // A caption shows until the next one, or the end of its variant (or of the pass)
+      if (!segments.some((s) => s.kind === "variant" && s.index === seg.variant + 1))
+        captions.push({ text: "", from: end });
+    }
+  }
+  // A loop starts on clean boxes
+  clearAll(total);
+
+  // ---- The markup ----
+  const styles = [];
+  const parts = [];
+  const animation = (name, timing) => `animation:${name} ${fmt(total / 1000)}s ${timing} infinite`;
+  let n = 0;
+
+  // Rings over the boxes, one per box that changes
+  for (const [key, changes] of Object.entries(states)) {
+    const b = geo.boxes[key];
+    if (!b) continue;
+    const name = `${prefix}-${n++}`;
+    const frames = changes.map(
+      ({ ms, state }) =>
+        `${pct(ms)}{opacity:${state ? 1 : 0};stroke:${COLORS[state] || COLORS.running}}`,
+    );
+    styles.push(`@keyframes ${name}{${frames.join("")}}`);
+    parts.push(
+      `<rect class="rf-anim-ring" x="${fmt(b.x - 2)}" y="${fmt(b.y - 2)}" width="${fmt(b.w + 4)}" height="${fmt(b.h + 4)}" rx="10" fill="none" stroke-width="2.5" opacity="0" style="${animation(name, "step-end")}"/>`,
+    );
+  }
+  // Attempt badges, above the box's top-right corner
+  for (const badge of badges) {
+    const b = geo.boxes[badge.key];
+    const name = `${prefix}-${n++}`;
+    styles.push(
+      `@keyframes ${name}{0%{opacity:0}${pct(badge.from)}{opacity:1}${pct(badge.to)}{opacity:0}}`,
+    );
+    parts.push(
+      `<text class="rf-anim-badge" x="${fmt(b.x + b.w)}" y="${fmt(b.y - 5)}" text-anchor="end" opacity="0" style="${animation(name, "step-end")}">${esc(badge.text)}</text>`,
+    );
+  }
+  // Captions, under the diagram: each shows until the next
+  const shown = captions.filter((c, i) => c.text && !(captions[i + 1]?.from === c.from));
+  const extraHeight = shown.length ? CAPTION_H : 0;
+  for (const c of shown) {
+    const next = captions.find((x) => x.from > c.from);
+    const name = `${prefix}-${n++}`;
+    styles.push(
+      `@keyframes ${name}{0%{opacity:0}${pct(c.from)}{opacity:1}${next ? `${pct(next.from)}{opacity:0}` : ""}}`,
+    );
+    parts.push(
+      `<text class="rf-anim-caption" x="${fmt(geo.boxes.inputs?.x ?? 16)}" y="${fmt(geo.height + 16)}" opacity="0" style="${animation(name, "step-end")}">${esc(c.text)}</text>`,
+    );
+  }
+  // The dot, last, over everything
+  const name = `${prefix}-dot`;
+  // A second frame at the same moment is a jump (to the next box): nudged after the first, so the
+  // keyframes keep both
+  let previous = -1;
+  const frames = dot.map(({ ms, p, opacity }) => {
+    const at = Math.max(Math.round((ms / total) * 10000) / 100, previous + 0.01);
+    previous = at;
+    return `${fmt(at)}%{transform:translate(${fmt(p[0])}px,${fmt(p[1])}px);opacity:${opacity}}`;
+  });
+  styles.push(`@keyframes ${name}{${frames.join("")}}`);
+  parts.push(
+    `<circle class="rf-anim-dot" r="6" opacity="0" style="${animation(name, "linear")}"/>`,
+  );
+
+  const css = [
+    ".rf-anim-dot{fill:var(--primary)}",
+    ".rf-anim-badge{fill:var(--primary);font-size:12px;font-weight:600}",
+    ".rf-anim-caption{fill:var(--muted-foreground);font-size:13px}",
+    "@media (prefers-reduced-motion:reduce){.rf-anim *{animation:none!important}}",
+    ...styles,
+  ].join("");
+  return {
+    markup: `<g class="rf-anim" aria-hidden="true"><style>${css}</style>${parts.join("")}</g>`,
+    extraHeight,
+  };
+}

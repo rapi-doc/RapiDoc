@@ -11,6 +11,7 @@
 import { evaluateCondition } from "../mcp/workflow-runtime.js";
 import { parseStatusCodes, pickStatusCode } from "../status-codes.js";
 import { describeAction } from "../arazzo/svg.js";
+import { pathFromRun } from "./report.js";
 
 const MODES = new Set(["happy", "tour", "report"]);
 
@@ -173,7 +174,7 @@ function documentedCodes(responses) {
  * The actions of a step that draw a line, in the order svg.js draws them (success, then failure;
  * shadowed ones left out): `.rf-goto[data-from-step]` paths come in this order.
  */
-function lineIndexOf(step, stepIds, action) {
+export function lineIndexOf(step, stepIds, action) {
   const draws = (a) =>
     a.type === "goto"
       ? a.stepId && stepIds.has(a.stepId)
@@ -198,9 +199,12 @@ const MAX_DEPTH = 8;
  *   documents (`["200", "404"]`), for its default status; none known gives 200
  * @param {(workflowId: string) => object|null} [options.graphOf] the graph of a workflow a step
  *   calls, to decide that step's outcome; without it a workflow step passes
+ * @param {object|null} [options.run] for `report`: the recorded run of this workflow (a run of
+ *   readRunReport); without one, `report` has no variant to play
  * @returns {{ workflowId: string, mode: string, variants: { caption: string, moves: object[] }[],
  *   moves: object[], warnings: string[] }} `variants` are played in turn: one (caption "") for
- *   `happy` and a scenario, the default path then one per branch for `tour`, each with a caption;
+ *   `happy`, a scenario and `report` (none for `report` without a run), the default path then one
+ *   per branch for `tour`, each with a caption;
  *   `moves` are the first variant's. Moves are
  *   `{ kind: "step", stepId, attempt, status, outcome: "passed"|"failed", retry }` (a box runs;
  *   `retry` counts the retries of one action that led here), `{ kind: "line", from, to, line }`
@@ -212,20 +216,26 @@ const MAX_DEPTH = 8;
 export function buildAnimationPath(graph, value, options = {}) {
   const parsed = parseAnimateValue(value);
   const { warnings } = parsed;
-  // `report` comes in a later release: it plays as `happy` until then
-  if (parsed.mode === "report") {
-    warnings.push(`animate="report" is not supported yet: playing "happy"`);
-  }
   let variants;
-  if (parsed.mode === "tour") {
+  if (parsed.mode === "report") {
+    // The recorded run, as it happened; none (no report, or no run of this workflow): nothing
+    const moves = pathFromRun(graph, options.run);
+    variants = moves ? [{ caption: "", moves }] : [];
+  } else if (parsed.mode === "tour") {
     variants = [];
     const seen = new Set();
+    const played = [];
     for (const v of tourVariants(graph, options, warnings)) {
-      const { moves } = walk(graph, v.forced, options, warnings, 0);
+      // A step the paths so far never reach: its branch plays on the first one that reaches it
+      const reaches = (p) => p.moves.some((m) => m.kind === "step" && m.stepId === v.stepId);
+      const via = v.stepId && !reaches(played[0] || { moves: [] }) ? played.find(reaches) : null;
+      const forced = via ? new Map([...via.forced, ...v.forced]) : v.forced;
+      const { moves } = walk(graph, forced, options, warnings, 0);
       // What the reader sees: the boxes and lines, not the status codes
       const key = JSON.stringify(moves.map(({ status: _status, ...seen }) => seen));
       if (seen.has(key)) continue;
       seen.add(key);
+      played.push({ forced, moves });
       variants.push({ caption: v.caption, moves });
     }
   } else {
@@ -236,7 +246,7 @@ export function buildAnimationPath(graph, value, options = {}) {
     workflowId: graph?.workflowId || "",
     mode: parsed.mode,
     variants,
-    moves: variants[0].moves,
+    moves: variants[0]?.moves || [],
     warnings,
   };
 }
@@ -244,8 +254,9 @@ export function buildAnimationPath(graph, value, options = {}) {
 /**
  * The variants of `tour`: the default path, then, for each action a run could take, the default
  * path with that one step changed so the action runs (two for a retry: it recovers, its retries
- * run out). An action that can never run is left out, with a warning; a variant that looks like
- * an earlier one (the same boxes and lines) is dropped by the caller.
+ * run out). An action that can never run is left out, with a warning. The caller plays the
+ * branch of a step the default path never reaches on the first variant that reaches it, and drops
+ * a variant that looks like an earlier one (the same boxes and lines).
  */
 function tourVariants(graph, options, warnings) {
   const variants = [{ caption: "Default path", forced: new Map() }];
@@ -268,11 +279,16 @@ function tourVariants(graph, options, warnings) {
         const d = describeAction(action, step.criteria.length, runnable.indexOf(action));
         const caption = `${step.stepId}: ${d.when} → ${d.does}`;
         const forced = (times) => new Map([[step.stepId, { action, times }]]);
+        const { stepId } = step;
         if (action.type === "retry") {
-          variants.push({ caption: `${caption}, then succeeds`, forced: forced(1) });
-          variants.push({ caption: `${caption}, until retries run out`, forced: forced(Infinity) });
+          variants.push({ caption: `${caption}, then succeeds`, forced: forced(1), stepId });
+          variants.push({
+            caption: `${caption}, until retries run out`,
+            forced: forced(Infinity),
+            stepId,
+          });
         } else {
-          variants.push({ caption, forced: forced(Infinity) });
+          variants.push({ caption, forced: forced(Infinity), stepId });
         }
       }
     }

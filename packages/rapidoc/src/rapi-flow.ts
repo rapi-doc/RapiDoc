@@ -297,7 +297,9 @@ export default class RapiFlow extends LitElement {
    * documents, a condition on the response body counts as met in success criteria and as not met
    * in an action's criteria. <span class="mono yellow">tour</span> plays the default path, then
    * each branch a run could take once (one variant per action, two for a retry), with a caption.
-   * A scenario tells one story: <span class="mono
+   * <span class="mono yellow">report</span> replays the run of a loaded report (<span
+   * class="mono yellow">report-url</span> or a dropped file) as it happened. A scenario tells one
+   * story: <span class="mono
    * yellow">pay:503,200; ship:409</span> gives steps their status codes in turn per attempt, <span
    * class="mono yellow">pay:bigOrder</span> has a step take one of its actions. Empty: no
    * animation. Every other <span class="mono yellow">animate-*</span> attribute does nothing while
@@ -307,7 +309,7 @@ export default class RapiFlow extends LitElement {
    * @example happy
    */
   @property({ type: String, attribute: "animate" })
-  animate: "happy" | "tour" | (string & {}) = "";
+  animate: "happy" | "tour" | "report" | (string & {}) = "";
   /**
    * How many times the animation plays: a whole number, or <span class="mono
    * yellow">infinite</span>.
@@ -348,6 +350,8 @@ export default class RapiFlow extends LitElement {
   @state() private selectedStepId = "";
   /** The animation's state, for its control: idle, playing, paused or ended */
   @state() private animState = "idle";
+  /** `animate` asks for a path there is nothing to make from: `report` with no recorded run */
+  @state() private animEmpty = false;
   /** The animation path being played, as JSON: a rebuilt path that is the same keeps playing */
   private animKey = "";
   private animator = new FlowAnimator(this, {
@@ -882,7 +886,8 @@ export default class RapiFlow extends LitElement {
         border-radius: var(--radius);
         padding: 0 0.4rem;
       }
-      .flow-anim-caption {
+      .flow-anim-caption,
+      .flow-anim-note {
         flex: 1;
       }
       .flow-anim-controls {
@@ -2480,7 +2485,7 @@ export default class RapiFlow extends LitElement {
     a.loop = loop === "infinite" ? Infinity : Math.max(1, parseInt(loop, 10) || 1);
     a.speed = Number(this.animateSpeed) > 0 ? Number(this.animateSpeed) : 1;
     if (changed.has("selectedStepId")) a.hold("selection", Boolean(this.selectedStepId));
-    const inputs = ["animate", "doc", "workflowId", "sources"];
+    const inputs = ["animate", "doc", "workflowId", "sources", "report"];
     if (inputs.some((k) => changed.has(k))) {
       const graph = this.animate.trim() ? this.graph : null;
       const path = graph
@@ -2490,8 +2495,10 @@ export default class RapiFlow extends LitElement {
               this.workflowIds.includes(id)
                 ? buildFlowGraph(this.doc, id, { sources: this.sources })
                 : null,
+            run: this.recordedRunOf(graph.workflowId),
           })
         : null;
+      this.animEmpty = Boolean(path) && !path.variants.length;
       const key = path ? JSON.stringify(path.variants) : "";
       if (key !== this.animKey) {
         for (const w of path?.warnings || []) console.warn(`<rapi-flow> ${w}`);
@@ -2528,9 +2535,13 @@ export default class RapiFlow extends LitElement {
     const playing = state === "playing";
     return html`<div class="flow-anim" part="animation">
       <span class="flow-anim-label" part="animation-label">Simulated</span>
-      <span class="flow-anim-caption" part="animation-caption" aria-live="off"></span>
       ${
-        this.animateControls === "false"
+        this.animEmpty
+          ? html`<span class="flow-anim-note" part="animation-caption">No recorded run to play</span>`
+          : html`<span class="flow-anim-caption" part="animation-caption" aria-live="off"></span>`
+      }
+      ${
+        this.animateControls === "false" || this.animEmpty
           ? nothing
           : html`<span class="flow-anim-controls">
               <button

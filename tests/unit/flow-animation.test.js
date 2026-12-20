@@ -11,6 +11,11 @@ import {
   buildAnimationPath,
   parseAnimateValue,
 } from "../../packages/rapidoc/src/utils/flow-animation/index.js";
+import { renderArazzoWorkflow } from "../../packages/rapidoc/src/utils/arazzo/index.js";
+import {
+  findRecordedRun,
+  readRunReport,
+} from "../../packages/rapidoc/src/utils/arazzo/run-report.js";
 import { buildMcpManifest } from "../../packages/rapidoc/src/utils/mcp/manifest.js";
 import { createMcpWorkflowRuntime } from "../../packages/rapidoc/src/utils/mcp/workflow-runtime.js";
 
@@ -406,10 +411,153 @@ describe("flow animation: tour", () => {
     );
   });
 
-  it("still plays report as happy, with a warning", () => {
-    const path = buildAnimationPath(graph, "report");
-    assert.equal(path.variants.length, 1);
-    assert.match(path.warnings[0], /not supported yet/);
+  it("plays the branch of a step off the default path on a variant that reaches it", () => {
+    // ship is reached only when find fails over to retry... here: only through order's goto
+    const g = graphOf(
+      {
+        workflowId: "w",
+        steps: [
+          {
+            stepId: "a",
+            operationId: "getPetById",
+            onSuccess: [
+              {
+                name: "special",
+                type: "goto",
+                stepId: "c",
+                criteria: [{ condition: "$response.body#/special == true" }],
+              },
+              { name: "done", type: "end" },
+            ],
+          },
+          { stepId: "b", operationId: "getPetById" },
+          {
+            stepId: "c",
+            operationId: "getPetById",
+            successCriteria: [status(200)],
+            onFailure: [{ name: "stop", type: "end", criteria: [status(404)] }],
+          },
+        ],
+      },
+      "w",
+    );
+    const { variants } = tour(g, { responses: () => ["200", "404"] });
+    assert.deepEqual(variants, [
+      ["Default path", "a#1 200, end passed"],
+      ["a: $response.body#/special == true → goto c", "a#1 200, c#1 200, end passed"],
+      ["c: status 404 → stop the workflow", "a#1 200, c#1 404 failed, end failed"],
+    ]);
+  });
+});
+
+describe("flow animation: report", () => {
+  const fixtures = path.join(here, "../fixtures/flow");
+  const shop = parseYaml(fs.readFileSync(path.join(fixtures, "shop.arazzo.yaml"), "utf8"));
+  const report = readRunReport(fs.readFileSync(path.join(fixtures, "report.json"), "utf8"));
+  const play = (workflowId) => {
+    const graph = buildFlowGraph(shop, workflowId);
+    return trail(graph, "report", { run: findRecordedRun(report, workflowId) });
+  };
+
+  it("plays a recorded run as it happened: its statuses, retries on their line, its end", () => {
+    assert.deepEqual(play("browse").text, [
+      "list#1 200 passed",
+      "→ read",
+      "read#1 503 failed",
+      "→ read (0)",
+      "read#2 200 passed",
+      "→ outputs",
+      "end passed",
+    ]);
+    assert.deepEqual(play("checkout").text, ["read#1 404 failed", "end failed"]);
+  });
+
+  it("counts the retries that led to a step, as the walker does", () => {
+    const graph = buildFlowGraph(shop, "browse");
+    const run = {
+      status: "failed",
+      log: [
+        { stepId: "list", attempt: 1, outcome: "success", response: { status: 200 } },
+        ...[1, 2, 3].map((attempt) => ({
+          stepId: "read",
+          attempt,
+          outcome: "failure",
+          response: { status: 503 },
+          ...(attempt < 3 && { action: { type: "retry", name: "again" } }),
+        })),
+      ],
+    };
+    const { moves } = buildAnimationPath(graph, "report", { run });
+    assert.deepEqual(
+      moves.filter((m) => m.kind === "step").map((m) => m.retry),
+      [0, 0, 1, 2],
+    );
+    assert.deepEqual(moves.at(-1), { kind: "end", outcome: "failed" });
+  });
+
+  it("leaves out the steps of a called workflow, and plays nothing without a run", () => {
+    const graph = buildFlowGraph(shop, "audit");
+    const run = {
+      status: "passed",
+      log: [
+        { stepId: "list › inner", attempt: 1, outcome: "success" },
+        { stepId: "list", attempt: 1, outcome: "success", response: { status: 200 } },
+      ],
+    };
+    assert.deepEqual(
+      buildAnimationPath(graph, "report", { run }).moves.map((m) => m.kind),
+      ["step", "line", "end"],
+    );
+    const none = buildAnimationPath(graph, "report", { run: null });
+    assert.deepEqual(none.variants, []);
+    assert.deepEqual(none.moves, []);
+  });
+});
+
+describe("flow animation: the animated SVG (renderFlowDiagram's animate)", () => {
+  const arazzo = read("petstore.arazzo.yaml");
+  const sources = { petstore: read("petstore.yaml") };
+  const svgOf = (animate, view = "compact") =>
+    renderArazzoWorkflow(arazzo, { workflowId: "orderOrReserve", sources, view, animate }).svg;
+
+  it("adds a layer of keyframes, and nothing without animate", () => {
+    const plain = svgOf("");
+    assert.doesNotMatch(plain, /rf-anim/);
+    const svg = svgOf("happy");
+    assert.equal(svg.slice(0, svg.indexOf('<g class="rf-anim"')), plain.slice(0, -"</svg>".length));
+    assert.match(
+      svg,
+      /<circle class="rf-anim-dot"[^>]*animation:rf-anim-dot [\d.]+s linear infinite/,
+    );
+    // A ring for each box the path passes through: the three steps and the outputs
+    assert.equal(svg.match(/class="rf-anim-ring"/g).length, 4);
+    assert.match(svg, /prefers-reduced-motion:reduce/);
+    assert.doesNotMatch(svg, /<script/);
+  });
+
+  it("moves the dot forward in time only", () => {
+    const svg = svgOf("tour");
+    const dot = svg.match(/@keyframes rf-anim-dot\{(.*?)\}\}/)[1];
+    const at = [...dot.matchAll(/([\d.]+)%\{/g)].map((m) => Number(m[1]));
+    assert.ok(at.length > 20);
+    assert.ok(
+      at.every((p, i) => i === 0 || p > at[i - 1]),
+      "strictly increasing",
+    );
+    assert.ok(at.at(-1) <= 100);
+  });
+
+  it("makes room for a tour's captions under the diagram", () => {
+    const height = (svg) => Number(svg.match(/height="([\d.]+)"/)[1]);
+    assert.equal(height(svgOf("tour")), height(svgOf("")) + 30);
+    assert.equal(height(svgOf("happy")), height(svgOf("")));
+    assert.match(svgOf("tour"), /class="rf-anim-caption"[^>]*>1\/\d+ Default path</);
+  });
+
+  it("counts attempts with a badge, from the documented statuses of the sources", () => {
+    const svg = svgOf("checkInventory:inStock; placeOrder:503", "expanded");
+    assert.match(svg, />×2</);
+    assert.match(svg, />×3</);
   });
 });
 

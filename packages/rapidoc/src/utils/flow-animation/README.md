@@ -1,17 +1,20 @@
-# Flow Animation: the Path Walker
+# Flow Animation: the Path Walker and the Animated SVG
 
 ## Overview
 
 Works out the path `<rapi-flow>`'s animation plays (its `animate` attribute): from one workflow's
 graph (`buildFlowGraph` in `../arazzo/graph.js`) and the `animate` value, the ordered moves of an
 animation path. Headless and deterministic: the same graph and value always give the same path,
-in Node and in the browser. Used only by `<rapi-flow>` (`src/rapi-flow.ts`), whose playback engine
-(`src/components/flow-animator.js`) draws the path.
+in Node and in the browser. `<rapi-flow>` (`src/rapi-flow.ts`) plays the path with its playback
+engine (`src/components/flow-animator.js`); `renderFlowDiagram`'s `animate` option
+(`../arazzo/svg.js`) writes it into the SVG as CSS keyframes (keyframes.js), for a diagram that
+animates with no script, in an `<img>` or a README. Both play at the pace of timing.js.
 
-It lives outside `../arazzo/` on purpose: `@rapidoc/mcp` and `@rapidoc/prerender` bundle that
-folder, and nothing they ship uses the walker, so a change here releases `rapidoc` only.
+`../arazzo/svg.js` imports this folder, so `@rapidoc/mcp` and `@rapidoc/prerender`, which bundle
+`../arazzo/`, bundle it too: a change here releases them as well as `rapidoc`.
 
-Not owned here: drawing anything (the playback engine), real runs (`runWorkflow` in
+Not owned here: drawing in the page (the playback engine), reading run reports
+(`../arazzo/run-report.js`), real runs (`runWorkflow` in
 `../mcp/workflow-runtime.js`, which this code neither calls nor changes), and the mock statuses of
 real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
 
@@ -20,14 +23,24 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
 - `parseAnimateValue(value) -> { mode, scenario, warnings }` [walker.js]: `happy`, `tour`,
   `report`, or `scenario` for a value with a colon (`pay:503,200; ship:409`, `pay:bigOrder`),
   its entries by step id. An empty value, `true` or an unknown word is `happy`.
-- `buildAnimationPath(graph, value, { responses?, graphOf? }) -> { workflowId, mode, variants,
-  moves, warnings }` [walker.js]: `variants` (`{ caption, moves }`) are played in turn: one, with
-  no caption, for `happy` and a scenario; for `tour` the default path then one per branch.
+- `buildAnimationPath(graph, value, { responses?, graphOf?, run? }) -> { workflowId, mode,
+  variants, moves, warnings }` [walker.js]: `variants` (`{ caption, moves }`) are played in turn:
+  one, with no caption, for `happy`, a scenario and `report` (none for `report` without `run`);
+  for `tour` the default path then one per branch.
   `moves` are the first variant's: `step`, `line` and a last `end` (see its doc comment).
   `responses(step)` gives the status codes the step's operation documents, for its default status;
-  `graphOf(workflowId)` the graph of a workflow a step calls. `warnings` are for the console:
-  unknown steps or actions in a scenario, `random:` lists, actions `tour` can't reach, modes not
-  played yet.
+  `graphOf(workflowId)` the graph of a workflow a step calls; `run`, for `report`, the recorded
+  run of this workflow (a run of `readRunReport`). `warnings` are for the console:
+  unknown steps or actions in a scenario, `random:` lists, actions `tour` can't reach.
+- `pathFromRun(graph, run) -> moves | null` [report.js]: a recorded run's attempts as moves, in
+  the order they ran, each line from the action the attempt took (matched to the diagram's by
+  name, else by type and target).
+- `animationLayer(path, geo, { idPrefix?, speed? }) -> { markup, extraHeight }` [keyframes.js]:
+  the keyframes layer `renderFlowDiagram` puts last in its SVG, from the diagram's geometry
+  (`geo`: boxes, next-step arrows and action lines as points), and the room the captions need.
+- timing.js: each move's duration (`STEP_MS`, `lineMs(length)`, `END_MS`, `VARIANT_MS`, `FAST`),
+  `segmentsOf(path)` (the variants' moves in turn, each tour variant led by a `variant` segment)
+  and `endNote(move)`.
 
 ## Invariants
 
@@ -52,12 +65,19 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   one that makes the action run and that no earlier action of the same outcome takes on the
   status alone ([walker.js:statusForAction]); unclear parts count as met for that action. An
   action with no such status, or shadowed, is left out with a warning; success actions of type
-  `retry` are skipped. A variant with the same boxes and lines as an earlier one (status codes
-  aside) is dropped. Captions use `describeAction` of `../arazzo/svg.js`.
-- `report` plays as `happy`, with a warning, until it is supported.
+  `retry` are skipped. The branch of a step the default path never reaches plays on the first
+  variant that reaches it, its forced steps kept. A variant with the same boxes and lines as an
+  earlier one (status codes aside) is dropped. Captions use `describeAction` of `../arazzo/svg.js`.
+- `report` plays only what the run did: the steps of a called workflow (`step › sub`) are left
+  out, the calling step is one box; a run that passed ends at the outputs.
+- The animated SVG has no script and loops forever; under `prefers-reduced-motion: reduce` its
+  layer stays hidden. It moves the dot with `transform` keyframes along the lines' corner points
+  (their rounded corners aside), and uses the same theme tokens as the diagram (`--primary`,
+  `--green`, `--destructive`, `--muted-foreground`).
 
 ## Tests
 
-`tests/unit/flow-animation.test.js`: the value parser, each rule, loops, called workflows, and
-the walker against `runWorkflow` on status-only scenarios. `tests/unit/headless-boundary.test.js`
+`tests/unit/flow-animation.test.js`: the value parser, each rule, loops, called workflows,
+`tour`, `report` from the fixture report, the animated SVG, and the walker against `runWorkflow`
+on status-only scenarios; `tests/e2e/flow-animate.test.js` plays them in `<rapi-flow>`. `tests/unit/headless-boundary.test.js`
 keeps the folder headless.

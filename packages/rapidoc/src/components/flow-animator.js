@@ -9,41 +9,22 @@
  * nothing special: the dot and the box classes are put back on the new diagram.
  */
 
+import {
+  END_MS,
+  FAST,
+  STEP_MS,
+  VARIANT_MS,
+  endNote,
+  lineMs,
+  segmentsOf,
+} from "../utils/flow-animation/timing.js";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-// Timing at speed 1, in ms: starting values, tuned by eye
-const STEP_MS = 700;
-const LINE_MS_PER_100PX = 400;
-const MIN_LINE_MS = 250;
-const END_MS = 1200;
-// The pause before each variant of a tour, with the boxes cleared and its caption shown
-const VARIANT_MS = 700;
-// Retries after the first that ran out, and their lines, play this many times faster
-const FAST = 6;
 // How long the playing step must be out of sight before the edge pointer shows
 const POINTER_DELAY = 500;
 
 const ANIM_CLASSES = ["rf-anim-running", "rf-anim-passed", "rf-anim-failed"];
-
-/**
- * The segments one pass plays: each variant's moves in turn, a tour's variants each led by a
- * `variant` segment.
- */
-function segmentsOf(path) {
-  const variants = path?.variants || [];
-  return variants.flatMap(({ caption, moves }, index) => {
-    const lead =
-      variants.length > 1 ? [{ kind: "variant", index, count: variants.length, caption }] : [];
-    return lead.concat(
-      moves.map((m, i) => {
-        // A retry after the first, and the line into it, are played fast
-        const next = moves[i + 1];
-        const fast = m.kind === "step" ? m.retry > 1 : m.kind === "line" && next?.retry > 1;
-        return { ...m, fast, variant: index };
-      }),
-    );
-  });
-}
 
 export class FlowAnimator {
   /**
@@ -314,15 +295,11 @@ export class FlowAnimator {
     } else if (seg.kind === "line") {
       const path = this.lineOf(seg);
       const length = path ? path.getTotalLength() : 0;
-      seg.duration = Math.max(MIN_LINE_MS, (length / 100) * LINE_MS_PER_100PX);
+      seg.duration = lineMs(length);
     } else {
       seg.duration = END_MS;
       if (seg.outcome === "passed") this.mark("outputs", "passed");
-      const note = seg.loopsBackTo
-        ? `Loops back to ${seg.loopsBackTo}`
-        : seg.workflow
-          ? `Goes on in workflow ${seg.workflow}`
-          : "";
+      const note = endNote(seg);
       if (note) {
         // A tour keeps its variant's caption in front
         const v = this.segments.find((x) => x.kind === "variant" && x.index === seg.variant);

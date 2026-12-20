@@ -278,6 +278,31 @@ describe("E2E: <rapi-flow> animation", () => {
     assert.deepEqual(await runMarks(), before);
   });
 
+  it("replays a recorded run with animate=report, and says so when there is none", async () => {
+    await open("arazzo=shop.arazzo.yaml&report=report.json&workflow=browse&animate=report&speed=2");
+    await page.waitForFunction(
+      () => document.getElementById("flow").shadowRoot.querySelector(".rf-passed, .rf-failed"),
+      null,
+      { timeout: 10000 },
+    );
+    const r = await page.evaluate(record, 8000);
+    assert.deepEqual(r.seen, ["list", "read", "read ×2"]);
+    assert.equal(r.state, "ended");
+    const none = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      flow.workflowId = "audit";
+      await flow.updateComplete;
+      await flow.updateComplete;
+      const root = flow.shadowRoot;
+      return {
+        note: root.querySelector('[part~="animation-caption"]')?.textContent,
+        controls: root.querySelectorAll('[part~="animation-play"]').length,
+        state: flow.animator.state,
+      };
+    });
+    assert.deepEqual(none, { note: "No recorded run to play", controls: 0, state: "idle" });
+  });
+
   it("moves no dot under reduced motion, but still marks the boxes", async () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     try {

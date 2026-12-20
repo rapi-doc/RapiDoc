@@ -16,6 +16,9 @@
  *   so every line leaves from the action it belongs to.
  */
 
+import { buildAnimationPath } from "../flow-animation/walker.js";
+import { animationLayer } from "../flow-animation/keyframes.js";
+
 const BOX_MIN = 360; // both views; boxes grow with their longest line up to BOX_MAX
 const BOX_MAX = 560;
 const PAD = 16;
@@ -696,6 +699,12 @@ function headerWidth(step) {
  *   scrolls. 0 lets it shrink to any size.
  * @param {boolean} [options.showSources=true] list the document's API sources in the first box;
  *   `false` leaves them out (`<rapi-flow>` shows them in its document card instead)
+ * @param {string} [options.animate] animates the diagram with CSS keyframes, looping, as
+ *   `<rapi-flow animate>` plays it: `happy`, `tour`, `report` or a scenario (see
+ *   utils/flow-animation). The SVG needs the flow CSS and theme tokens, as without it.
+ * @param {number} [options.animateSpeed=1] how fast it plays: 2 is twice as fast
+ * @param {object} [options.animateOptions] for the animation path: `responses`, `graphOf` and
+ *   `run` (see buildAnimationPath)
  * @returns {{ svg: string, legend: string[] }} `legend` names the kinds of lines drawn, in this
  *   order: `seq` (next step), `success` / `failure` (goto lines), `retry`. The diagram shows no
  *   legend: the lines are green, red and orange, and each goto or retry line is labelled.
@@ -831,6 +840,9 @@ export function renderFlowDiagram(graph, options = {}) {
     y += n.h + GAP;
   }
   const height = y - GAP + MARGIN;
+  // Where the boxes and lines are, for the animation (options.animate)
+  const geo = { boxes: {}, seq: {}, lines: {}, width, height };
+  for (const n of nodes) geo.boxes[n.key] = { x: boxX, y: n.y, w: boxW, h: n.h };
 
   const out = [];
   const marker = (id, cls) =>
@@ -851,6 +863,10 @@ export function renderFlowDiagram(graph, options = {}) {
     if (nodes[i + 1].kind === "step" && stopsOnSuccess(nodes[i])) continue;
     const cx = boxX + boxW / 2;
     drawn.add("seq");
+    geo.seq[nodes[i].key] = [
+      [cx, nodes[i].y + nodes[i].h],
+      [cx, nodes[i + 1].y - 2],
+    ];
     out.push(
       `<path class="rf-seq" d="M${cx} ${nodes[i].y + nodes[i].h}V${nodes[i + 1].y - 2}" marker-end="url(#${idPrefix}-seq)"/>`,
     );
@@ -870,6 +886,12 @@ export function renderFlowDiagram(graph, options = {}) {
     );
     const ty = to.y + ARRIVAL_ZONE / 2;
     drawn.add(e.kind);
+    (geo.lines[from.key] ||= []).push([
+      [boxX, py],
+      [x, py],
+      [x, ty],
+      [boxX - 2, ty],
+    ]);
     out.push(
       `<path class="rf-goto rf-${e.kind}" data-from-step="${escapeXml(from.key)}" d="${roundedPath([
         [boxX, py],
@@ -968,6 +990,18 @@ export function renderFlowDiagram(graph, options = {}) {
 
   // A dot in the line's color just inside the box's left edge, at the action line it leaves from
   out.push(...lineStarts);
+  if (options.animate) {
+    const path = buildAnimationPath(graph, options.animate, options.animateOptions);
+    const layer = animationLayer(path, geo, { idPrefix, speed: options.animateSpeed });
+    out.push(layer.markup);
+    if (layer.extraHeight) {
+      const taller = height + layer.extraHeight;
+      out[0] = out[0].replace(
+        `viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"`,
+        `viewBox="0 0 ${width} ${taller}" width="${width}" height="${taller}"`,
+      );
+    }
+  }
   out.push("</svg>");
   const legend = ["seq", "success", "failure", "retry"].filter((k) => drawn.has(k));
   return { svg: out.join(""), legend };
