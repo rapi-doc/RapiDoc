@@ -109,7 +109,7 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
     --example-muted: #a1a1aa;
     --example-border: var(--rd-border-hover);
     /* The line between the panes, and the left pane's scrollbar: thin and quiet */
-    --example-divider: rgba(255, 255, 255, 0.08);
+    --example-divider: rgba(255, 255, 255, 0.14);
     --example-thumb: rgba(255, 255, 255, 0.16);
     --example-thumb-hover: rgba(255, 255, 255, 0.3);
     color-scheme: dark;
@@ -188,7 +188,18 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
     border: 1px solid var(--example-border);
     cursor: pointer;
   }
+  /* A segmented control: one rounded outline, the same 6px corners as the Run button */
+  .switch button + button {
+    margin-left: -1px;
+  }
+  .switch button:first-child {
+    border-radius: 6px 0 0 6px;
+  }
+  .switch button:last-child {
+    border-radius: 0 6px 6px 0;
+  }
   .switch button[aria-pressed='true'] {
+    position: relative;
     color: var(--rd-accent);
     border-color: var(--rd-accent-border);
     background: var(--rd-accent-dim);
