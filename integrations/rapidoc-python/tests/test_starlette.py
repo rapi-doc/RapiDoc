@@ -75,13 +75,42 @@ def test_has_the_browser_revalidate_the_bundle_and_forbids_content_sniffing():
     assert page.headers["x-content-type-options"] == "nosniff"
 
 
-def test_refuses_the_path_swagger_ui_already_has():
-    with pytest.raises(RuntimeError, match=r"docs_url=None"):
-        setup_rapidoc(FastAPI())
+def test_takes_over_the_path_of_swagger_ui_on_a_plain_fastapi_app():
+    app = FastAPI(title="Pets")
+    setup_rapidoc(app)
+    client = TestClient(app)
+    page = client.get("/docs")
+    assert page.status_code == 200
+    assert "<rapi-doc" in page.text and "swagger" not in page.text.lower()
+    assert client.get("/docs/oauth2-redirect").status_code == 404, "Swagger UI's OAuth page is gone"
+    assert app.docs_url is None
+    assert client.get("/redoc").status_code == 200, "ReDoc is left alone"
+    assert client.get("/openapi.json").json()["paths"] == {}
+
+
+def test_takes_over_swagger_ui_at_a_path_of_the_apps_own():
+    app = FastAPI(docs_url="/api-docs/")
+    setup_rapidoc(app, ui_path="/api-docs")
+    assert "<rapi-doc" in TestClient(app).get("/api-docs").text
+
+
+def test_leaves_swagger_ui_alone_at_another_path():
     app = FastAPI()
     setup_rapidoc(app, ui_path="/reference")
     assert TestClient(app).get("/reference").status_code == 200
     assert "swagger" in TestClient(app).get("/docs").text.lower(), "Swagger UI is left alone"
+    assert app.docs_url == "/docs"
+
+
+def test_refuses_the_path_of_swagger_ui_when_asked_not_to_replace_it():
+    with pytest.raises(RuntimeError, match=r"docs_url=None"):
+        setup_rapidoc(FastAPI(), replace_swagger=False)
+
+
+def test_leaves_swagger_ui_alone_when_disabled():
+    app = FastAPI()
+    setup_rapidoc(app, enabled=False)
+    assert "swagger" in TestClient(app).get("/docs").text.lower()
 
 
 def test_serves_nothing_when_disabled():
@@ -130,7 +159,6 @@ def test_takes_a_script_url_an_inline_spec_and_a_nonce_from_the_request():
 
 
 def test_works_on_a_starlette_app():
-    assert setup_starlette is setup_rapidoc
     app = Starlette()
     setup_starlette(app, spec_url="https://example.com/openapi.yaml", title="Reference")
     page = TestClient(app).get("/docs").text

@@ -108,7 +108,7 @@ jobs:
 
   # A GitHub release for the version just published: tag rapidoc-python@<version> (rapidoc@ is the npm
   # web component), on the commit that was built, never "Latest" (that stays with the npm releases). The
-  # notes are the README's "Upgrading to <version>" section; the wheel and sdist are attached. A release
+  # notes are the version's section of CHANGELOG.md ("## <version>"); the wheel and sdist are attached. A release
   # that already exists is left alone, so running the workflow again does not fail here.
   release:
     needs: publish
