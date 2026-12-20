@@ -23,6 +23,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { buildPortal } from "../src/index.js";
+import { sharedCosmoBuild } from "./helpers/cosmo-build.js";
 import { findChromeExecutable, launchTestBrowser } from "../../../tests/helpers/test-harness.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -596,6 +597,20 @@ async function auditCase(context, baseUrl, pageDef, { viewport, theme }) {
   }
 }
 
+/** Runs the tasks, at most `limit` at once, and resolves to their results in the tasks' order. */
+async function inParallel(tasks, limit = 3) {
+  const results = Array.from({ length: tasks.length });
+  let next = 0;
+  const worker = async () => {
+    while (next < tasks.length) {
+      const index = next++;
+      results[index] = await tasks[index]();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
+  return results;
+}
+
 let chromeAvailable = true;
 try {
   findChromeExecutable();
@@ -616,8 +631,12 @@ describe(
     let baseUrl;
 
     before(async () => {
-      outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-portal-layout-"));
-      await buildPortal(DEMO_PORTAL_DIR, { outDir });
+      // engine.test.js's build of this run, when there is one (helpers/cosmo-build.js); else our own
+      outDir = sharedCosmoBuild();
+      if (!outDir) {
+        outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-portal-layout-"));
+        await buildPortal(DEMO_PORTAL_DIR, { outDir });
+      }
       const served = await serveStatic(outDir);
       server = served.server;
 
@@ -632,12 +651,23 @@ describe(
       );
 
       if (OUTPUT_DIR) fs.mkdirSync(path.join(OUTPUT_DIR, "screenshots"), { recursive: true });
-      for (const pageDef of PAGES) {
-        for (const viewport of VIEWPORTS)
-          cases.push(await measureCase(context, served.baseUrl, pageDef, viewport));
-        for (const audit of AUDITS)
-          audits.push(await auditCase(context, served.baseUrl, pageDef, audit));
-      }
+      // A few pages at a time, each in its own tab with its own viewport; results keep this order
+      cases.push(
+        ...(await inParallel(
+          PAGES.flatMap((pageDef) =>
+            VIEWPORTS.map(
+              (viewport) => () => measureCase(context, served.baseUrl, pageDef, viewport),
+            ),
+          ),
+        )),
+      );
+      audits.push(
+        ...(await inParallel(
+          PAGES.flatMap((pageDef) =>
+            AUDITS.map((audit) => () => auditCase(context, served.baseUrl, pageDef, audit)),
+          ),
+        )),
+      );
 
       if (OUTPUT_DIR) {
         const measurements = Object.fromEntries(
@@ -656,6 +686,7 @@ describe(
     after(async () => {
       await browser?.close();
       server?.close();
+      // A shared build goes too: this file is its last user (BUILD_LANE in scripts/run-tests.mjs)
       if (outDir) fs.rmSync(outDir, { recursive: true, force: true });
     });
 

@@ -14,7 +14,6 @@ import {
   buildSearchIndex,
 } from "../src/search/indexer.js";
 import { loadConfig } from "../src/config/loader.js";
-import { buildPortal } from "../src/index.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -169,31 +168,6 @@ Content under subsection.`;
       );
     },
   );
-
-  await t.test("buildPortal should generate dist/search-index.json during SSG build", async () => {
-    const tempOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-search-test-"));
-    try {
-      const result = await buildPortal(DEMO_PORTAL_DIR, { outDir: tempOutDir });
-      assert.strictEqual(result.success, true);
-      assert.ok(result.apisCount > 0, "APIs should be compiled");
-
-      const searchIndexPath = path.join(result.outDir, "search-index.json");
-      assert.strictEqual(fs.existsSync(searchIndexPath), true);
-
-      const parsedJson = JSON.parse(fs.readFileSync(searchIndexPath, "utf8"));
-      assert.strictEqual(parsedJson.version, 1);
-      assert.ok(Array.isArray(parsedJson.records));
-      assert.ok(parsedJson.records.length > 0);
-    } finally {
-      if (fs.existsSync(tempOutDir)) {
-        try {
-          fs.rmSync(tempOutDir, { recursive: true, force: true, maxRetries: 3 });
-        } catch {
-          // Cleanup
-        }
-      }
-    }
-  });
 
   await t.test("indexes MDX and inline code as the reader sees them", () => {
     const text = stripMarkup(

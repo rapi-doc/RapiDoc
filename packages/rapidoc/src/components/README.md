@@ -118,6 +118,6 @@ The `before-try`, `after-try`, `request-aborted`, `try-dialog-open`, `try-dialog
 - Run `npm run test:unit` from the repo root (`tests/unit/*.test.js`, Node test runner).
 - Unit tests that render or load these components: `semantic-markup.test.js` (heading outline,
   `exportparts`), `schema-modernization.test.js`, `schema-nullable.test.js`,
-  `multipart-form-curl.test.js` (`<tag-input>` converter), `static-renderer.test.js`;
+  `tag-input.test.js` (`<tag-input>` converter and keys), `static-renderer.test.js`;
   `css-variables.test.js` checks every `var(--x)` read here is defined.
 - Template rendering is also covered by `npm run test:component` and `npm run test:e2e`.

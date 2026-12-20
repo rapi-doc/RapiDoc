@@ -21,61 +21,62 @@ describe("E2E: Request Payloads & Response Status Tabs", () => {
     if (serverInstance?.server) serverInstance.server.close();
   });
 
-  it("renders file input for multipart/form-data payload", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/04-request-response.yaml",
-      "render-style": "read",
+  describe("POST /files/upload in read mode", () => {
+    // One page load; each test reads a different part of the operation.
+    before(async () => {
+      await loadHarness(page, baseUrl, {
+        spec: "/specs/04-request-response.yaml",
+        "render-style": "read",
+      });
     });
 
-    const hasFileInput = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const apiReq = doc.shadowRoot.querySelector("api-request");
-      if (!apiReq || !apiReq.shadowRoot) return false;
-      const fileInput = apiReq.shadowRoot.querySelector('input[type="file"]');
-      return fileInput !== null;
-    });
-    assert.equal(hasFileInput, true, "File input should be rendered for multipart binary property");
-  });
-
-  it("renders multiple response status code tabs", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/04-request-response.yaml",
-      "render-style": "read",
-    });
-
-    const statusTabs = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const apiResp = doc.shadowRoot.querySelector("api-response");
-      if (!apiResp || !apiResp.shadowRoot) return [];
-      const tabs = Array.from(apiResp.shadowRoot.querySelectorAll('[part*="btn-response-status"]'));
-      return tabs.map((t) => t.textContent.trim()).filter(Boolean);
+    it("renders file input for multipart/form-data payload", async () => {
+      const hasFileInput = await page.evaluate(() => {
+        const doc = document.getElementById("thedoc");
+        const apiReq = doc.shadowRoot.querySelector("api-request");
+        if (!apiReq || !apiReq.shadowRoot) return false;
+        const fileInput = apiReq.shadowRoot.querySelector('input[type="file"]');
+        return fileInput !== null;
+      });
+      assert.equal(
+        hasFileInput,
+        true,
+        "File input should be rendered for multipart binary property",
+      );
     });
 
-    // Check that 201 or other status codes are rendered
-    assert.ok(
-      statusTabs.length >= 2,
-      `Expected multiple response status buttons, found: ${statusTabs.join(", ")}`,
-    );
-    assert.ok(
-      statusTabs.some((t) => t.includes("201")),
-      "Expected 201 status code tab",
-    );
-  });
+    it("renders multiple response status code tabs", async () => {
+      const statusTabs = await page.evaluate(() => {
+        const doc = document.getElementById("thedoc");
+        const apiResp = doc.shadowRoot.querySelector("api-response");
+        if (!apiResp || !apiResp.shadowRoot) return [];
+        const tabs = Array.from(
+          apiResp.shadowRoot.querySelectorAll('[part*="btn-response-status"]'),
+        );
+        return tabs.map((t) => t.textContent.trim()).filter(Boolean);
+      });
 
-  it("renders response headers when specified in spec", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/04-request-response.yaml",
-      "render-style": "read",
+      // Check that 201 or other status codes are rendered
+      assert.ok(
+        statusTabs.length >= 2,
+        `Expected multiple response status buttons, found: ${statusTabs.join(", ")}`,
+      );
+      assert.ok(
+        statusTabs.some((t) => t.includes("201")),
+        "Expected 201 status code tab",
+      );
     });
 
-    const headersRendered = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const apiResp = doc.shadowRoot.querySelector("api-response");
-      if (!apiResp || !apiResp.shadowRoot) return false;
-      const text = apiResp.shadowRoot.textContent;
-      return text.includes("X-Upload-Id") || text.includes("RESPONSE HEADERS");
+    it("renders response headers when specified in spec", async () => {
+      const headersRendered = await page.evaluate(() => {
+        const doc = document.getElementById("thedoc");
+        const apiResp = doc.shadowRoot.querySelector("api-response");
+        if (!apiResp || !apiResp.shadowRoot) return false;
+        const text = apiResp.shadowRoot.textContent;
+        return text.includes("X-Upload-Id");
+      });
+      assert.equal(headersRendered, true, "Response headers should be rendered in api-response");
     });
-    assert.equal(headersRendered, true, "Response headers should be rendered in api-response");
   });
 
   it("preserves response schema and example display in focused mode after navigation or selection reset", async () => {

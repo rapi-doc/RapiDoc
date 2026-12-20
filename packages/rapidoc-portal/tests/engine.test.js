@@ -13,6 +13,7 @@ import {
   resolveDependencyRoot,
   WORKSPACE_DIRNAME,
 } from "../src/engine/temp-workspace.js";
+import { cosmoBuildDir, markCosmoBuildDone } from "./helpers/cosmo-build.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEMO_PORTAL_DIR =
@@ -278,7 +279,8 @@ describe("RapiDoc Portal build engine", () => {
   });
 
   it("should build rapi-portal-demo into static HTML and leave no files behind", async () => {
-    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-portal-build-"));
+    // layout.test.js reuses this build when both run in one test run (helpers/cosmo-build.js)
+    const { dir: outDir, shared } = cosmoBuildDir();
     const projectBefore = listTree(DEMO_PORTAL_DIR);
     try {
       const result = await buildPortal(DEMO_PORTAL_DIR, { outDir });
@@ -299,6 +301,11 @@ describe("RapiDoc Portal build engine", () => {
         "Starlight Docs index.html should exist",
       );
       assert.ok(fs.existsSync(path.join(outDir, "search-index.json")), "Search index should exist");
+      const searchIndex = JSON.parse(
+        fs.readFileSync(path.join(outDir, "search-index.json"), "utf8"),
+      );
+      assert.equal(searchIndex.version, 1);
+      assert.ok(searchIndex.records.length > 0, "the search index has records");
       assert.ok(
         fs.existsSync(path.join(outDir, "logo.svg")),
         "the project's public/ folder is copied",
@@ -560,8 +567,9 @@ describe("RapiDoc Portal build engine", () => {
         projectBefore,
         "build must not add or remove files in the project",
       );
+      if (shared) markCosmoBuildDone(outDir);
     } finally {
-      fs.rmSync(outDir, { recursive: true, force: true });
+      if (!shared) fs.rmSync(outDir, { recursive: true, force: true });
     }
   });
 

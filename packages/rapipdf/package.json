@@ -53,7 +53,7 @@
     "build": "vite build && vite build --config vite.config.es.mjs && vite build --config vite.config.node.mjs && node ../../scripts/capture-build-info.js",
     "build:dev": "vite build --mode development",
     "dev": "vite",
-    "test": "node --test tests/*.test.js",
+    "test": "node --test \"tests/*.test.js\"",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {

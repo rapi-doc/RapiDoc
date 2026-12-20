@@ -66,17 +66,6 @@
     if (urlParams.get('full-height') === 'true') {
       doc.classList.add('full-height-mode');
     }
-
-    window.__RAPIDOC_READY__ = false;
-
-    doc.addEventListener('spec-loaded', () => {
-      window.__RAPIDOC_SPEC_LOADED__ = true;
-    });
-
-    doc.addEventListener('after-render', () => {
-      window.__RAPIDOC_READY__ = true;
-      document.body.setAttribute('data-rapidoc-ready', 'true');
-    });
   </script>
 </body>
 </html>

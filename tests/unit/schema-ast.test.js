@@ -836,3 +836,44 @@ describe("schemaToAST builds children lazily", () => {
     );
   });
 });
+
+describe("getMergedProperties and getMergedRequired with allOf", () => {
+  it("should extract merged properties and required fields from allOf schema ", () => {
+    const schemaWithAllOf = {
+      type: "object",
+      required: ["itemType"],
+      allOf: [
+        {
+          type: "object",
+          required: ["items"],
+          properties: {
+            items: { type: "array", items: { type: "string" } },
+            itemType: { type: "string", enum: ["typeA", "typeB"] },
+          },
+        },
+      ],
+    };
+
+    const properties = getMergedProperties(schemaWithAllOf);
+    const required = getMergedRequired(schemaWithAllOf);
+
+    assert.deepEqual(Object.keys(properties), ["items", "itemType"]);
+    assert.equal(properties.items.type, "array");
+    assert.equal(properties.itemType.type, "string");
+    assert.deepEqual(required.sort(), ["itemType", "items"].sort());
+  });
+
+  it("should safely handle circular allOf references without infinite loop", () => {
+    const circularSchema = {
+      type: "object",
+      properties: { name: { type: "string" } },
+    };
+    circularSchema.allOf = [circularSchema];
+
+    const properties = getMergedProperties(circularSchema);
+    assert.deepEqual(Object.keys(properties), ["name"]);
+
+    const required = getMergedRequired(circularSchema);
+    assert.deepEqual(required, []);
+  });
+});

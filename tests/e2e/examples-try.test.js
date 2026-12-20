@@ -78,34 +78,29 @@ describe("E2E: Example Values & Try-It-Out Console", () => {
     assert.equal(hasCurl, true, "cURL command preview should be visible in request panel");
   });
 
-  it("executes mock request via TRY button and displays live response", async () => {
+  it("sends the request with TRY and shows the server's response", async () => {
+    // The spec's servers are not reachable: point Try at the test server's echo endpoint
+    const server = `${baseUrl}/api/v1`;
     await loadHarness(page, baseUrl, {
       spec: "/specs/07-mock-try.yaml",
       "render-style": "read",
       "allow-try": "true",
+      "server-url": server,
+      "default-api-server": server,
     });
 
-    // Click TRY button
-    const tryExecuted = await page.evaluate(async () => {
-      const doc = document.getElementById("thedoc");
-      const req = doc.shadowRoot.querySelector("api-request");
-      if (!req || !req.shadowRoot) return false;
-      const tryBtn = req.shadowRoot.querySelector('button[part*="btn-try"], .btn-try, .primary');
-      if (!tryBtn) return false;
-      tryBtn.click();
-      return true;
-    });
-    assert.equal(tryExecuted, true, "TRY button should be found and clicked");
+    const echo = page.locator('api-request[method="get"][path="/echo"]');
+    await echo.locator('button[part~="btn-try"]').click();
 
-    await page.waitForTimeout(600);
+    const status = echo.locator(".response-message");
+    await status.waitFor({ state: "visible" });
+    assert.ok((await status.textContent()).includes("200"), "the echo endpoint answered 200");
 
-    // Verify response status or text appears in request panel
-    const hasResponse = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const req = doc.shadowRoot.querySelector("api-request");
-      const text = req && req.shadowRoot ? req.shadowRoot.textContent : "";
-      return text.includes("RESPONSE") || text.includes("200") || text.includes("Hello");
-    });
-    assert.equal(hasResponse, true, "Response payload should be rendered after execution");
+    // The body only the test server sends (createTestServer in helpers/test-harness.js)
+    const body = echo.locator(".tab-panel code.language-json");
+    await body.waitFor({ state: "visible" });
+    const text = await body.textContent();
+    assert.ok(text.includes('"received": "Hello RapiDoc"'), text);
+    assert.ok(text.includes('"trace": "trace-abc-123"'), text);
   });
 });

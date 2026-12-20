@@ -2,6 +2,7 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createTestServer, launchTestBrowser, loadHarness } from "../helpers/test-harness.js";
 
+// One page load per schema style; each test reads a different part of the same render.
 describe("E2E: Schema Trees, Tables & Deep Nesting", () => {
   let serverInstance;
   let browser;
@@ -21,134 +22,91 @@ describe("E2E: Schema Trees, Tables & Deep Nesting", () => {
     if (serverInstance?.server) serverInstance.server.close();
   });
 
-  it("renders schemas in tree mode by default", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/03-schemas.yaml",
-      "render-style": "read",
-      "schema-style": "tree",
-      "default-schema-tab": "schema",
+  /** What the response's <schema-tree> or <schema-table> shows, or null when it is not rendered. */
+  const readSchema = (tag) =>
+    page.evaluate((tagName) => {
+      const resp = document.getElementById("thedoc").shadowRoot.querySelector("api-response");
+      const root = resp?.shadowRoot?.querySelector(tagName)?.shadowRoot;
+      if (!root) return null;
+      return {
+        text: root.textContent,
+        hasTable: !!root.querySelector("table"),
+        deprecatedKeys: [...root.querySelectorAll(".td.key.deprecated")].map((td) =>
+          td.textContent.trim(),
+        ),
+      };
+    }, tag);
+
+  describe('schema-style="tree" (descriptions expanded)', () => {
+    before(async () => {
+      await loadHarness(page, baseUrl, {
+        spec: "/specs/03-schemas.yaml",
+        "render-style": "read",
+        "schema-style": "tree",
+        "default-schema-tab": "schema",
+        "schema-expand-level": "all",
+        "schema-description-expanded": "true",
+      });
     });
 
-    const hasSchemaTree = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const resp = doc.shadowRoot.querySelector("api-response");
-      return !!(resp && resp.shadowRoot && resp.shadowRoot.querySelector("schema-tree"));
-    });
-    assert.equal(
-      hasSchemaTree,
-      true,
-      "schema-tree component should be rendered inside api-response",
-    );
-  });
-
-  it('renders schemas in table mode when schema-style="table"', async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/03-schemas.yaml",
-      "render-style": "read",
-      "schema-style": "table",
-      "default-schema-tab": "schema",
+    it("renders the response schema as a <schema-tree>, not a table", async () => {
+      const found = await page.evaluate(() => {
+        const resp = document.getElementById("thedoc").shadowRoot.querySelector("api-response");
+        return {
+          tree: !!resp?.shadowRoot?.querySelector("schema-tree"),
+          table: !!resp?.shadowRoot?.querySelector("schema-table"),
+        };
+      });
+      assert.deepEqual(found, { tree: true, table: false });
     });
 
-    const hasSchemaTable = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const resp = doc.shadowRoot.querySelector("api-response");
-      return !!(resp && resp.shadowRoot && resp.shadowRoot.querySelector("schema-table"));
-    });
-    assert.equal(
-      hasSchemaTable,
-      true,
-      "schema-table component should be rendered inside api-response",
-    );
-  });
-
-  it("renders markdown tables inside schema property descriptions", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/03-schemas.yaml",
-      "render-style": "read",
-      "schema-style": "tree",
-      "default-schema-tab": "schema",
-      "schema-expand-level": "all",
-      "schema-description-expanded": "true",
+    it("renders markdown tables inside schema property descriptions", async () => {
+      const tree = await readSchema("schema-tree");
+      assert.equal(tree?.hasTable, true, "a markdown table inside a property description");
     });
 
-    const tableFound = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const resp = doc.shadowRoot.querySelector("api-response");
-      const tree = resp && resp.shadowRoot ? resp.shadowRoot.querySelector("schema-tree") : null;
-      return !!(tree && tree.shadowRoot && tree.shadowRoot.querySelector("table"));
-    });
-    assert.equal(
-      tableFound,
-      true,
-      "Markdown table should be rendered inside schema property description",
-    );
-  });
-
-  it("renders deprecated indicator on schema properties", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/03-schemas.yaml",
-      "render-style": "read",
-      "schema-style": "tree",
-      "default-schema-tab": "schema",
-    });
-
-    const hasDeprecated = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const resp = doc.shadowRoot.querySelector("api-response");
-      const tree = resp && resp.shadowRoot ? resp.shadowRoot.querySelector("schema-tree") : null;
-      return !!(
-        tree &&
-        tree.shadowRoot &&
-        (tree.shadowRoot.querySelector('.deprecated, [class*="deprecated"]') ||
-          tree.shadowRoot.textContent.toLowerCase().includes("deprecated"))
+    it("marks the deprecated property, and only that one, as deprecated", async () => {
+      const deprecatedKeys = (await readSchema("schema-tree"))?.deprecatedKeys ?? [];
+      assert.ok(
+        deprecatedKeys.some((key) => key.includes("legacyRegistrationNumber")),
+        `legacyRegistrationNumber is marked deprecated (deprecated keys: ${JSON.stringify(deprecatedKeys)})`,
+      );
+      assert.ok(
+        !deprecatedKeys.some((key) => key.includes("legalName")),
+        "legalName is not marked deprecated",
       );
     });
-    assert.equal(hasDeprecated, true, "Deprecated property should have visual indicator");
+
+    it("renders the null marker on a nullable array", async () => {
+      const tree = await readSchema("schema-tree");
+      assert.ok(tree?.text.includes("null┃[string]"), "schema-tree renders null┃[string]");
+    });
   });
 
-  it("renders null marker on nullable array in schema-tree", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/03-schemas.yaml",
-      "render-style": "read",
-      "schema-style": "tree",
-      "default-schema-tab": "schema",
+  describe('schema-style="table"', () => {
+    before(async () => {
+      await loadHarness(page, baseUrl, {
+        spec: "/specs/03-schemas.yaml",
+        "render-style": "read",
+        "schema-style": "table",
+        "default-schema-tab": "schema",
+      });
     });
 
-    const hasNullArrayMarker = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const resp = doc.shadowRoot.querySelector("api-response");
-      const tree = resp && resp.shadowRoot ? resp.shadowRoot.querySelector("schema-tree") : null;
-      if (!tree || !tree.shadowRoot) return false;
-      const text = tree.shadowRoot.textContent || "";
-      return text.includes("null┃[string]");
-    });
-    assert.equal(
-      hasNullArrayMarker,
-      true,
-      "schema-tree should render null┃[string] for nullable array",
-    );
-  });
-
-  it("renders null marker on nullable array in schema-table", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/03-schemas.yaml",
-      "render-style": "read",
-      "schema-style": "table",
-      "default-schema-tab": "schema",
+    it("renders the response schema as a <schema-table>, not a tree", async () => {
+      const found = await page.evaluate(() => {
+        const resp = document.getElementById("thedoc").shadowRoot.querySelector("api-response");
+        return {
+          tree: !!resp?.shadowRoot?.querySelector("schema-tree"),
+          table: !!resp?.shadowRoot?.querySelector("schema-table"),
+        };
+      });
+      assert.deepEqual(found, { tree: false, table: true });
     });
 
-    const hasNullArrayTable = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const resp = doc.shadowRoot.querySelector("api-response");
-      const table = resp && resp.shadowRoot ? resp.shadowRoot.querySelector("schema-table") : null;
-      if (!table || !table.shadowRoot) return false;
-      const text = table.shadowRoot.textContent || "";
-      return text.includes("[string] ┃ null");
+    it("renders the null marker on a nullable array", async () => {
+      const table = await readSchema("schema-table");
+      assert.ok(table?.text.includes("[string] ┃ null"), "schema-table renders [string] ┃ null");
     });
-    assert.equal(
-      hasNullArrayTable,
-      true,
-      "schema-table should render [string] ┃ null for nullable array",
-    );
   });
 });

@@ -50,3 +50,12 @@ Run the test suites from the repository root:
 | `npm run test:all`       | All       | Executes unit, component and E2E tests sequentially               |
 | `npm run test:parser`    | Benchmark | Measures spec parsing and circular reference resolution times     |
 | `npm run test:perf`      | Benchmark | Measures headless browser rendering performance across modes      |
+
+---
+
+## 3. Writing Browser Tests
+
+- The component and E2E suites load `packages/rapidoc/dist/rapidoc-min.js`. `createTestServer()` refuses to start when the bundle is missing or older than `packages/rapidoc/src`; run `npm run build:rapidoc` (or set `RAPIDOC_ALLOW_STALE_BUNDLE=1` to test the old bundle on purpose).
+- `loadHarness()` returns once `<rapi-doc>` and every Lit element in its shadow trees have finished rendering, and fails if the page threw an uncaught error. After an attribute change or a click, call `waitForRender(page)` rather than a fixed `waitForTimeout`, and `assertNoPageErrors(page)` to check for errors since the load.
+- Tests that need the same spec and attributes share one load: put them in a `describe` whose `before` calls `loadHarness()`, and have each `it` read a different part of the page.
+- Assert on something that only the feature under test produces (a class on the right element, the exact constraint text, the response body), not on text that appears elsewhere in the page.

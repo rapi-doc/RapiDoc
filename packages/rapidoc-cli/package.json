@@ -41,7 +41,7 @@
   },
   "scripts": {
     "start": "node src/index.js",
-    "test": "node --test tests/**/*.test.js"
+    "test": "node --test \"tests/**/*.test.js\""
   },
   "dependencies": {
     "@clack/prompts": "^1.8.1",

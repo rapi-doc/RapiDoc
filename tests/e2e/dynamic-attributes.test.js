@@ -1,6 +1,11 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { createTestServer, launchTestBrowser, loadHarness } from "../helpers/test-harness.js";
+import {
+  createTestServer,
+  launchTestBrowser,
+  loadHarness,
+  waitForRender,
+} from "../helpers/test-harness.js";
 
 describe("E2E: Dynamic Attribute Reactivity", () => {
   let serverInstance;
@@ -40,7 +45,7 @@ describe("E2E: Dynamic Attribute Reactivity", () => {
       doc.setAttribute("theme", "carbon");
       doc.setAttribute("color-scheme", "light");
     });
-    await page.waitForTimeout(200);
+    await waitForRender(page);
 
     const updatedState = await page.evaluate(() => {
       const doc = document.getElementById("thedoc");
@@ -70,7 +75,7 @@ describe("E2E: Dynamic Attribute Reactivity", () => {
       const doc = document.getElementById("thedoc");
       doc.setAttribute("show-header", "true");
     });
-    await page.waitForTimeout(200);
+    await waitForRender(page);
 
     headerExists = await page.evaluate(() => {
       const doc = document.getElementById("thedoc");
@@ -97,7 +102,7 @@ describe("E2E: Dynamic Attribute Reactivity", () => {
       const doc = document.getElementById("thedoc");
       doc.setAttribute("render-style", "view");
     });
-    await page.waitForTimeout(200);
+    await waitForRender(page);
 
     style = await page.evaluate(() => {
       const doc = document.getElementById("thedoc");
@@ -123,7 +128,7 @@ describe("E2E: Dynamic Attribute Reactivity", () => {
       const doc = document.getElementById("thedoc");
       doc.setAttribute("layout", "column");
     });
-    await page.waitForTimeout(200);
+    await waitForRender(page);
 
     layout = await page.evaluate(() => {
       const doc = document.getElementById("thedoc");
@@ -159,7 +164,7 @@ describe("E2E: Dynamic Attribute Reactivity", () => {
       const doc = document.getElementById("thedoc");
       doc.setAttribute("schema-style", "table");
     });
-    await page.waitForTimeout(200);
+    await waitForRender(page);
 
     hasSchemaTree = await page.evaluate(() => {
       const doc = document.getElementById("thedoc");
@@ -179,7 +184,7 @@ describe("E2E: Dynamic Attribute Reactivity", () => {
       const doc = document.getElementById("thedoc");
       doc.setAttribute("schema-style", "tree");
     });
-    await page.waitForTimeout(200);
+    await waitForRender(page);
 
     hasSchemaTree = await page.evaluate(() => {
       const doc = document.getElementById("thedoc");
@@ -209,7 +214,7 @@ describe("E2E: Dynamic Attribute Reactivity", () => {
       const doc = document.getElementById("thedoc");
       doc.setAttribute("fill-request-fields-with-example", "true");
     });
-    await page.waitForTimeout(200);
+    await waitForRender(page);
 
     paramValue = await page.evaluate(() => {
       const doc = document.getElementById("thedoc");
@@ -250,7 +255,7 @@ describe("E2E: Dynamic Attribute Reactivity", () => {
       doc.setAttribute("show-info", "false");
       doc.setAttribute("allow-try", "false");
     });
-    await page.waitForTimeout(200);
+    await waitForRender(page);
 
     infoVisible = await page.evaluate(() => {
       const doc = document.getElementById("thedoc");

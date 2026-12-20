@@ -79,7 +79,7 @@
     "lint": "oxlint --deny-warnings src",
     "format": "oxfmt --check src",
     "format-fix": "oxfmt src",
-    "test": "node --import ../../scripts/test-loader.mjs --test ../../tests/unit/*.test.js",
+    "test": "node --import ../../scripts/test-loader.mjs --test \"../../tests/unit/*.test.js\"",
     "prepublishOnly": "npm run build"
   },
   "devDependencies": {
