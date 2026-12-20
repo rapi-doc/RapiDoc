@@ -1,6 +1,6 @@
 {
   "name": "create-rapidoc",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "Interactive scaffolding CLI to create new developer portals with RapiDoc Portal",
   "keywords": [
     "create-rapidoc",

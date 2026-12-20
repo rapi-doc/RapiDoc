@@ -1,5 +1,11 @@
 # @rapidoc/server
 
+## 1.1.3
+
+### Patch Changes
+
+- @rapidoc/mcp@1.1.3
+
 ## 1.1.2
 
 ### Patch Changes

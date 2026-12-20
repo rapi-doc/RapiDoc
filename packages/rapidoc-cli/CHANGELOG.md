@@ -1,5 +1,18 @@
 # @rapidoc/cli
 
+## 1.1.3
+
+### Patch Changes
+
+- Updated dependencies [f9d42c8]
+  - rapidoc@15.2.1
+  - rapipdf@3.0.4
+  - create-rapidoc@1.1.3
+  - @rapidoc/mcp@1.1.3
+  - @rapidoc/mock@1.1.3
+  - @rapidoc/portal@1.1.3
+  - @rapidoc/server@1.1.3
+
 ## 1.1.2
 
 ### Patch Changes
