@@ -23,6 +23,10 @@ const pageDescription =
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://rapidocui.com/assets/images/try/sandbox-social.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <GoogleAnalytics title={pageTitle} />
 
     <!-- Fonts -->
@@ -74,6 +78,7 @@ const pageDescription =
       allow-authentication="true"
       allow-server-selection="true"
       allow-try="true"
+      mock-server="true"
       sort-endpoints-by="path"
     >
     </rapi-doc>
@@ -95,6 +100,7 @@ const pageDescription =
         'allow-authentication': 'true',
         'allow-server-selection': 'true',
         'allow-try': 'true',
+        'mock-server': 'true',
         'sort-endpoints-by': 'path',
       }}
     />
