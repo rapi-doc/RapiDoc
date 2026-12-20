@@ -43,7 +43,7 @@ export const rapidocComparison: Comparison = {
               text: 'With OAuth and PKCE',
               href: '/docs/rapidoc/authentication/oauth/',
             },
-            redocly: { verdict: 'paid', text: 'Replay' },
+            redocly: { verdict: 'paid' },
             scalar: { verdict: 'yes' },
             swagger: { verdict: 'yes' },
           },
@@ -76,18 +76,14 @@ export const rapidocComparison: Comparison = {
             },
             redocly: { verdict: 'paid' },
             scalar: { verdict: 'yes' },
-            swagger: { verdict: 'paid', text: 'Swagger Studio' },
+            swagger: { verdict: 'paid' },
           },
         },
         {
           feature: 'Arazzo workflows',
           cells: {
-            rapidoc: {
-              verdict: 'yes',
-              text: 'RapiFlow',
-              href: '/rapi-flow/',
-            },
-            redocly: { verdict: 'yes', text: 'Respect CLI' },
+            rapidoc: { verdict: 'yes' },
+            redocly: { verdict: 'yes' },
             scalar: { verdict: 'no' },
             swagger: { verdict: 'no' },
           },
@@ -95,12 +91,8 @@ export const rapidocComparison: Comparison = {
         {
           feature: 'Workflow tests in CI',
           cells: {
-            rapidoc: {
-              verdict: 'yes',
-              text: 'rapidoc flow run',
-              href: 'https://flow.rapidocui.com/docs/ci/',
-            },
-            redocly: { verdict: 'yes', text: 'Respect' },
+            rapidoc: { verdict: 'yes' },
+            redocly: { verdict: 'yes' },
             scalar: { verdict: 'no' },
             swagger: { verdict: 'no' },
           },
@@ -108,12 +100,8 @@ export const rapidocComparison: Comparison = {
         {
           feature: 'Arazzo validation',
           cells: {
-            rapidoc: {
-              verdict: 'yes',
-              text: 'rapidoc validate',
-              href: 'https://flow.rapidocui.com/docs/validating/',
-            },
-            redocly: { verdict: 'yes', text: 'Redocly CLI lint' },
+            rapidoc: { verdict: 'yes' },
+            redocly: { verdict: 'yes' },
             scalar: { verdict: 'no' },
             swagger: { verdict: 'no' },
           },
@@ -126,14 +114,10 @@ export const rapidocComparison: Comparison = {
         {
           feature: 'Docs-as-code portal',
           cells: {
-            rapidoc: {
-              verdict: 'yes',
-              text: 'RapiDoc Portal',
-              href: 'https://portal.rapidocui.com/',
-            },
-            redocly: { verdict: 'paid', text: 'Redocly platform' },
-            scalar: { verdict: 'paid', text: 'Scalar Docs' },
-            swagger: { verdict: 'paid', text: 'Swagger Portal' },
+            rapidoc: { verdict: 'yes' },
+            redocly: { verdict: 'paid' },
+            scalar: { verdict: 'paid' },
+            swagger: { verdict: 'paid' },
           },
         },
         {
@@ -159,20 +143,16 @@ export const rapidocComparison: Comparison = {
             },
             redocly: { verdict: 'paid' },
             scalar: { verdict: 'paid', text: 'Hosted' },
-            swagger: { verdict: 'paid', text: 'Swagger Studio' },
+            swagger: { verdict: 'paid' },
           },
         },
         {
           feature: 'Command line',
           cells: {
-            rapidoc: {
-              verdict: 'yes',
-              text: 'rapidoc CLI',
-              href: '/docs/cli/',
-            },
-            redocly: { verdict: 'yes', text: 'Redocly CLI' },
-            scalar: { verdict: 'yes', text: 'Scalar CLI' },
-            swagger: { verdict: 'paid', text: 'SwaggerHub CLI' },
+            rapidoc: { verdict: 'yes' },
+            redocly: { verdict: 'yes' },
+            scalar: { verdict: 'yes' },
+            swagger: { verdict: 'paid' },
           },
         },
       ],

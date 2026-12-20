@@ -28,7 +28,7 @@ export const rapiMockComparison: Comparison = {
           cells: {
             rapimock: { verdict: 'yes', text: 'OpenAPI 3.0, 3.1 and 3.2', href: `${MOCK_DOCS}/getting-started/quickstart/` },
             prism: { verdict: 'yes', text: 'OpenAPI 2.0, 3.0 and 3.1' },
-            wiremock: { verdict: 'paid', text: 'In WireMock Cloud' },
+            wiremock: { verdict: 'paid' },
             mockoon: { verdict: 'partial', text: 'Imported, partly mapped' },
             postman: { verdict: 'partial', text: 'Via a collection' },
             microcks: { verdict: 'yes', text: 'Examples needed' },
@@ -50,7 +50,7 @@ export const rapiMockComparison: Comparison = {
           cells: {
             rapimock: { verdict: 'yes', text: 'Parameters and bodies' },
             prism: { verdict: 'yes', text: 'Parameters and bodies' },
-            wiremock: { verdict: 'paid', text: 'In WireMock Cloud' },
+            wiremock: { verdict: 'paid' },
             mockoon: { verdict: 'no' },
             postman: { verdict: 'no' },
             microcks: { verdict: 'partial', text: 'Parameters only' },
@@ -90,7 +90,7 @@ export const rapiMockComparison: Comparison = {
         {
           feature: 'Separate data per test',
           cells: {
-            rapimock: { verdict: 'yes', text: 'X-Mock-Session header', href: `${MOCK_DOCS}/state/sessions/` },
+            rapimock: { verdict: 'yes' },
             prism: { verdict: 'no' },
             wiremock: { verdict: 'no' },
             mockoon: { verdict: 'no' },
@@ -101,10 +101,10 @@ export const rapiMockComparison: Comparison = {
         {
           feature: 'Control API',
           cells: {
-            rapimock: { verdict: 'yes', text: 'Under /__mock', href: `${MOCK_DOCS}/reference/control-api/` },
+            rapimock: { verdict: 'yes' },
             prism: { verdict: 'no' },
-            wiremock: { verdict: 'yes', text: 'Admin API' },
-            mockoon: { verdict: 'yes', text: 'Admin API' },
+            wiremock: { verdict: 'yes' },
+            mockoon: { verdict: 'yes' },
             postman: { verdict: 'no' },
             microcks: { verdict: 'partial', text: 'No state reset' },
           },
@@ -112,12 +112,12 @@ export const rapiMockComparison: Comparison = {
         {
           feature: 'A UI to look inside',
           cells: {
-            rapimock: { verdict: 'yes', text: 'Mock UI in the browser', href: `${MOCK_DOCS}/mock-ui/tour/` },
+            rapimock: { verdict: 'yes' },
             prism: { verdict: 'no' },
-            wiremock: { verdict: 'paid', text: 'In WireMock Cloud' },
+            wiremock: { verdict: 'paid' },
             mockoon: { verdict: 'partial', text: 'Desktop app logs' },
             postman: { verdict: 'yes', text: 'Logs and state' },
-            microcks: { verdict: 'yes', text: 'Web console' },
+            microcks: { verdict: 'yes' },
           },
         },
         {
@@ -161,12 +161,12 @@ export const rapiMockComparison: Comparison = {
         {
           feature: 'MCP for AI agents',
           cells: {
-            rapimock: { verdict: 'partial', text: 'Via rapidoc mcp serve' },
+            rapimock: { verdict: 'partial', text: 'Via the CLI' },
             prism: { verdict: 'no' },
-            wiremock: { verdict: 'paid', text: 'WireMock Cloud Enterprise' },
+            wiremock: { verdict: 'paid', text: 'Enterprise' },
             mockoon: { verdict: 'partial', text: 'Start and stop only' },
             postman: { verdict: 'no' },
-            microcks: { verdict: 'yes', text: 'Mocks as MCP tools' },
+            microcks: { verdict: 'yes' },
           },
         },
       ],
@@ -189,8 +189,8 @@ export const rapiMockComparison: Comparison = {
           feature: 'Hosted URL a team shares',
           cells: {
             rapimock: { verdict: 'no', text: 'Your own server' },
-            prism: { verdict: 'paid', text: 'Stoplight platform' },
-            wiremock: { verdict: 'paid', text: 'WireMock Cloud' },
+            prism: { verdict: 'paid' },
+            wiremock: { verdict: 'paid' },
             mockoon: { verdict: 'paid', text: 'Enterprise' },
             postman: { verdict: 'yes' },
             microcks: { verdict: 'no', text: 'Self-hosted' },

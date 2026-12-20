@@ -164,9 +164,12 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
     --rd-cap-w: 210px;
     /* 26% next to three other products, less as there are more */
     --rd-ours-w: calc(32% - var(--rd-other-cols) * 2%);
-    --rd-ours-bg: color-mix(in srgb, var(--rd-text-bright) 5%, transparent);
-    --rd-ours-edge: color-mix(in srgb, var(--rd-text-bright) 10%, transparent);
-    background: rgba(255, 255, 255, 0.03);
+    /* One flat table colour (the capability column, which stays in view, needs a solid one); our
+       column a step lighter, framed by thin edges */
+    --rd-table-bg: #0b1020;
+    --rd-ours-bg: #182033;
+    --rd-ours-edge: #2a3550;
+    background: var(--rd-table-bg);
     border: 1px solid var(--rd-border);
     border-radius: var(--rd-radius-lg);
     overflow: hidden;
@@ -207,9 +210,10 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
   }
   .rd-compare-table td,
   .rd-compare-table tbody th {
-    padding: 12px 14px;
+    padding: 14px 14px;
     border-bottom: 1px solid var(--rd-border);
-    vertical-align: middle;
+    /* Top, so a row's marks line up whether or not a caption sits under them */
+    vertical-align: top;
     text-align: center;
     font-weight: 400;
   }
@@ -223,7 +227,7 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
     position: sticky;
     left: 0;
     z-index: 2;
-    background: #121827;
+    background: var(--rd-table-bg);
   }
   .rd-compare-table .rd-td-feature {
     text-align: left;
@@ -231,6 +235,8 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
     color: var(--rd-text-bright);
     font-size: 14px;
     font-weight: 500;
+    /* Its first line level with the marks (20px) */
+    line-height: 20px;
   }
 
   /* Group rows: the title stays in view with the capability column */
@@ -242,7 +248,7 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
     position: sticky;
     left: 0;
     z-index: 2;
-    background: #121827;
+    background: var(--rd-table-bg);
   }
   .rd-compare-table .rd-group-title {
     text-align: left;
@@ -262,7 +268,7 @@ const checked = new Date(`${data.checked}T00:00:00Z`).toLocaleDateString('en-US'
   }
   .rd-compare-table thead .rd-col-ours {
     box-shadow:
-      inset 0 2px 0 color-mix(in srgb, var(--rd-text-bright) 18%, transparent),
+      inset 0 2px 0 #3a4560,
       inset 1px 0 0 var(--rd-ours-edge),
       inset -1px 0 0 var(--rd-ours-edge);
   }

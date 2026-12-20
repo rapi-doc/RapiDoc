@@ -6,7 +6,6 @@
 
 import type { Comparison } from './comparison-types';
 
-const DOCS = 'https://flow.rapidocui.com/docs';
 const source = [{ label: "UseArazzo's comparison", url: 'https://usearazzo.com/compare/' }];
 
 export const rapiFlowComparison: Comparison = {
@@ -27,7 +26,7 @@ export const rapiFlowComparison: Comparison = {
         {
           feature: 'Validates Arazzo 1.0 and 1.1',
           cells: {
-            rapiflow: { verdict: 'yes', text: 'rapidoc validate', href: `${DOCS}/validating/` },
+            rapiflow: { verdict: 'yes' },
             usearazzo: { verdict: 'yes' },
             redocly: { verdict: 'yes' },
             jentic: { verdict: 'partial', text: '1.0 only' },
@@ -36,7 +35,7 @@ export const rapiFlowComparison: Comparison = {
         {
           feature: 'Runs workflows in CI',
           cells: {
-            rapiflow: { verdict: 'yes', text: 'rapidoc flow run', href: `${DOCS}/ci/` },
+            rapiflow: { verdict: 'yes' },
             usearazzo: { verdict: 'yes' },
             redocly: { verdict: 'yes' },
             jentic: { verdict: 'yes' },
