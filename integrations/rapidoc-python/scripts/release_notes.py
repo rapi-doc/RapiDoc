@@ -1,6 +1,6 @@
 """Writes release-notes.md for the version in pyproject.toml, and prints its tag for GitHub Actions.
 
-The notes are the README's "Upgrading to <version>" section, under a line with the PyPI link. Run from
+The notes are the version's section of CHANGELOG.md ("## <version>"), under a line with the PyPI link. Run from
 integrations/rapidoc-python: ``python scripts/release_notes.py`` prints ``version=...`` and ``tag=...``.
 """
 
@@ -14,21 +14,19 @@ ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/rapi-doc/RapiDoc/tree/master/integrations/rapidoc-python"
 
 
-def upgrade_notes(readme: str, version: str) -> str | None:
-    """The body of the README's "## Upgrading to <version>" section, without its heading."""
-    match = re.search(
-        rf"^## Upgrading to {re.escape(version)}\n(.*?)(?=^## |\Z)", readme, re.M | re.S
-    )
+def upgrade_notes(changelog: str, version: str) -> str | None:
+    """The body of CHANGELOG.md's "## <version>" section, without its heading."""
+    match = re.search(rf"^## {re.escape(version)}\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
     return match.group(1).strip() if match else None
 
 
 def absolute_links(markdown: str) -> str:
-    """The README's own links (``#django``, ``./examples/app.py``) point at the README on GitHub."""
+    """Links to the README (``#django``) and the package's files (``./examples/app.py``) on GitHub."""
     markdown = re.sub(r"\]\(#", f"]({REPO}#", markdown)
     return re.sub(r"\]\(\./", f"]({REPO}/", markdown)
 
 
-def release_notes(readme: str, version: str) -> str:
+def release_notes(changelog: str, version: str) -> str:
     lines = [
         "RapiDoc for Python web frameworks, on PyPI: "
         f"[`rapidoc` {version}](https://pypi.org/project/rapidoc/{version}/).",
@@ -38,7 +36,7 @@ def release_notes(readme: str, version: str) -> str:
         "```",
         "",
     ]
-    notes = upgrade_notes(readme, version)
+    notes = upgrade_notes(changelog, version)
     if notes:
         lines += [absolute_links(notes), ""]
     lines.append(
@@ -55,10 +53,10 @@ def package_version() -> str:
 
 def main() -> None:
     version = package_version()
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    if upgrade_notes(readme, version) is None:
-        print(f'::warning::README.md has no "Upgrading to {version}" section', file=sys.stderr)
-    (ROOT / "release-notes.md").write_text(release_notes(readme, version), encoding="utf-8")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    if upgrade_notes(changelog, version) is None:
+        print(f'::warning::CHANGELOG.md has no "## {version}" section', file=sys.stderr)
+    (ROOT / "release-notes.md").write_text(release_notes(changelog, version), encoding="utf-8")
     print(f"version={version}")
     print(f"tag=rapidoc-python@{version}")
 
