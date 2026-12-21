@@ -1,5 +1,22 @@
 # @rapidoc/portal
 
+## 1.2.0
+
+### Minor Changes
+
+- e67e485: A header menu now opens anywhere in the bar's height over its label, and stays open for a moment when the pointer slips off it. `footer.copyright` can contain `{year}`, which becomes the year of the build.
+- 61ca756: A header menu's `footer` takes a list: links, and rows of links after a label, such as `{ label: Try in your browser, items: [...] }`, shown on one line under the menu and with its items on narrow screens. A single link still works as before.
+- 9f1e58c: `<rapi-flow>`: `spec-url` is now `openapi-url`, `allow-run` is `allow-try`, `workflow-list` is `workflow-picker` (`dropdown`, `sidebar`, `none`), and the events `flow-loaded`, `step-end` and `workflow-run` are `after-load`, `after-step` and `after-workflow`. `show-view-toggle` is `show-view-picker` (part `view-picker`), and with the new `show-source-panel` (part `source-panel`, was `document`) both are hidden unless set to `true`. Its CSS parts are named by area (`arazzo-url-*`, `workflow-header`, `workflow-picker`, `workflow-select`, `workflow-title`, `workflow-description`, `back-button`, `run-panel`, `run-log-toggle`), and, as on `<rapi-doc>`, buttons also have the parts `btn` and `btn-primary` or `btn-outline`, text fields `textbox`, and headings `heading heading-N`. Upgrade `@rapidoc/portal` and `@rapidoc/cli` together with `rapidoc`: their 1.1 releases write the old names.
+
+### Patch Changes
+
+- Updated dependencies [2c1c38c]
+- Updated dependencies [60801ff]
+- Updated dependencies [9f1e58c]
+  - rapidoc@15.3.0
+  - @rapidoc/prerender@1.2.0
+  - @rapidoc/mcp@1.2.0
+
 ## 1.1.3
 
 ### Patch Changes
