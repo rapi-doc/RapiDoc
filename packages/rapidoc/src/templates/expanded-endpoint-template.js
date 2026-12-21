@@ -26,6 +26,7 @@ function headingRenderer(tagElementId) {
 
 export function expandedEndpointBodyTemplate(
   path,
+  // The heading above the operation in focused mode: the tag's display name
   tagName = "",
   tagDescription = "",
   isFirst = false,

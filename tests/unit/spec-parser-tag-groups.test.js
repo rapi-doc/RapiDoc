@@ -307,6 +307,50 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     );
   });
 
+  it("titles a focused operation with its tag's display name, as the navigation does (#1294)", async () => {
+    const focusedEndpointTemplate = (
+      await import("../../packages/rapidoc/src/templates/focused-endpoint-template.js")
+    ).default;
+    // x-displayName, else the OpenAPI 3.2 summary, else the name
+    for (const [tag, shown] of [
+      [{ name: "AdminTag", summary: "Tags" }, "Tags"],
+      [{ name: "AdminTag", "x-displayName": "Tags", summary: "Other" }, "Tags"],
+      [{ name: "AdminTag" }, "AdminTag"],
+    ]) {
+      const parsed = await ProcessSpec(
+        {
+          openapi: "3.2.0",
+          info: { title: "Test", version: "1.0.0" },
+          tags: [tag],
+          paths: {
+            "/tags": {
+              get: {
+                tags: ["AdminTag"],
+                summary: "List tags",
+                responses: { 200: { description: "OK" } },
+              },
+            },
+          },
+        },
+        false,
+      );
+      const context = (focusedElementId) => ({
+        resolvedSpec: parsed,
+        renderStyle: "focused",
+        focusedElementId,
+        layout: "column",
+        config: { renderStyle: "focused", schemaStyle: "table" },
+        shadowRoot: { getElementById: () => null },
+      });
+      // The operation selected, and the first one shown when nothing is
+      for (const id of [parsed.tags[0].paths[0].elementId, ""]) {
+        const out = renderTemplateToString(focusedEndpointTemplate.call(context(id)));
+        const heading = out.match(/<h2 class="rapidoc-heading upper"[^>]*>([^<]*)<\/h2>/);
+        assert.equal(heading?.[1], shown, `${JSON.stringify(tag)}, focused on "${id}"`);
+      }
+    }
+  });
+
   it('should apply overflow-ellipsis by default and overflow-wrap when nav-item-overflow="wrap"', async () => {
     const navbarTemplate = (await import("../../packages/rapidoc/src/templates/navbar-template.js"))
       .default;

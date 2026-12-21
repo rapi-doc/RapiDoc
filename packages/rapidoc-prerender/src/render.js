@@ -405,7 +405,8 @@ export async function renderEndpoint(options) {
     );
     if (foundIdx !== -1) {
       matchedPath = tag.paths[foundIdx];
-      matchedTagName = tag.name;
+      // The heading shows what the navigation shows: x-displayName, the 3.2 summary, else the name
+      matchedTagName = tag.displayName || tag.name;
       matchedTagDescription = tag.description || "";
       isFirstOperation = foundIdx === 0;
       break;
