@@ -105,12 +105,6 @@ export default class RapiDocMini extends LitElement {
   @property({ type: String, attribute: "default-schema-tab" })
   defaultSchemaTab: "schema" | "example" = "example";
   /**
-   * Height of the response panel, as a CSS length.
-   * @group Layout & Scrolling
-   */
-  @property({ type: String, attribute: "response-area-height" })
-  responseAreaHeight = "300px";
-  /**
    * Shows the summary on a collapsed operation.
    * @group Layout & Scrolling
    */
@@ -439,8 +433,16 @@ export default class RapiDocMini extends LitElement {
           letter-spacing: normal;
           color: var(--foreground);
           background: var(--background);
+          /* The card's own corners (endpoint-styles.js): a square background would show outside
+             them wherever the page behind is another color */
+          border-radius: min(var(--radius), 1rem);
           font-family: var(--font-sans);
           container-type: inline-size;
+        }
+        /* An expanded operation's bottom margin separates it from the next one: after the last,
+           it would only leave a strip of background under the card */
+        .section-tag-body > .m-endpoint:last-child {
+          margin-bottom: 0;
         }
 
         @container (min-width: 768px) {
@@ -520,9 +522,6 @@ export default class RapiDocMini extends LitElement {
     }
     if (!this.persistAuth || !"true, false,".includes(`${this.persistAuth},`)) {
       this.persistAuth = "false";
-    }
-    if (!this.responseAreaHeight) {
-      this.responseAreaHeight = "300px";
     }
 
     // "true", "false", or filter-operations terms (utils/try-filter.js)

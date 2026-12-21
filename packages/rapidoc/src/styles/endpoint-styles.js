@@ -1,5 +1,21 @@
 import { css } from "lit";
 
+// --endpoint-body-left-border-width as a typed <length> (CSS @property), so a value that is not a
+// length falls back to 5px rather than to the browser's medium border. @property is ignored inside
+// a shadow root, so it is registered here, once per page; there is no CSS in Node (prerender).
+if (typeof CSS !== "undefined" && typeof CSS.registerProperty === "function") {
+  try {
+    CSS.registerProperty({
+      name: "--endpoint-body-left-border-width",
+      syntax: "<length>",
+      inherits: true,
+      initialValue: "5px",
+    });
+  } catch {
+    // registered already, by another copy of RapiDoc on the page
+  }
+}
+
 export default css`
   .only-large-screen {
     display: none;
@@ -124,15 +140,15 @@ export default css`
   }
 
   /* The mini element has no padding of its own: a tag's description lines up with the method
-     badges below it (5px row border + 16px row padding) */
+     badges below it (the row's left border + 16px row padding) */
   /* show-tags: a tag's name, smaller than the full reference's section headings and lined up with the
      method badges; two classes, to win over the shared .rapidoc-heading:is(h2) sizes */
   .rapidoc-heading.mini-tag-title {
-    margin: 12px 16px 4px 21px;
+    margin: 12px 16px 4px calc(16px + clamp(1px, var(--endpoint-body-left-border-width), 5px));
     font-size: var(--h4-font-size);
   }
   .mini-tag-descr {
-    padding: 0 16px 12px 21px;
+    padding: 0 16px 12px calc(16px + clamp(1px, var(--endpoint-body-left-border-width), 5px));
   }
   .m-endpoint {
     border-radius: min(var(--radius), 1rem);
@@ -141,8 +157,10 @@ export default css`
   .m-endpoint.expanded {
     margin-bottom: 16px;
   }
+  /* View mode: the method-colored stripe on the left of an operation, head and body alike. Its
+     width is --endpoint-body-left-border-width, kept between 1px and 5px */
   .m-endpoint > .endpoint-head {
-    border-width: 1px 1px 1px 5px;
+    border-width: 1px 1px 1px clamp(1px, var(--endpoint-body-left-border-width), 5px);
     border-style: solid;
     border-color: transparent;
     border-top-color: var(--border);
@@ -218,7 +236,7 @@ export default css`
   .m-endpoint .endpoint-body {
     flex-wrap: wrap;
     padding: 16px 0px 0 0px;
-    border-width: 0px 1px 1px 5px;
+    border-width: 0px 1px 1px clamp(1px, var(--endpoint-body-left-border-width), 5px);
     border-style: solid;
     border-color: var(--method-color, var(--method-default));
     border-bottom-left-radius: min(var(--radius), 1rem);
