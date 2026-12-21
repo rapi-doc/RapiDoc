@@ -39,6 +39,16 @@ Build one HTML file that shows RapiDoc's interactive reference for an OpenAPI sp
 
 For production, pin a major version (`https://unpkg.com/rapidoc@15/dist/rapidoc-min.js`), so a new major version can't change attributes under you, or serve the file from your own site.
 
+### A fix that isn't released yet
+
+Every change merged into RapiDoc is built at once, before it reaches npm. To try a fix ahead of its release, load the bundle from the `dist` branch:
+
+```html
+<script type="module" src="https://cdn.jsdelivr.net/gh/rapi-doc/RapiDoc@dist/rapidoc-min.js"></script>
+```
+
+`rapidoc-flow-min.js` (RapiFlow) is there too. That address changes with every merge, so use it to test, then move to the release that has the fix. The branch's [README](https://github.com/rapi-doc/RapiDoc/tree/dist) names the commit it was built from.
+
 ## Troubleshooting
 
 | What you see | What to do |

@@ -35,7 +35,7 @@
 ### Most-Used Commands (from repo root)
 
 - `npm run dev` — the four sites' dev servers (rapidocui.com on `http://localhost:4329`); `npm run dev:rapidoc-site` for rapidocui.com alone
-- `npm run build:rapidoc` — rebuild `rapidoc` bundles (never `git checkout`/`git restore` `dist/rapidoc-min.js`)
+- `npm run build:rapidoc` — rebuild `rapidoc` bundles (`packages/rapidoc/dist/`, ignored by git; unreleased builds are published to the `dist` branch by CI)
 - `npm run build:prerender` — rebuild `@rapidoc/prerender` after changing templates, components, styles or the renderer
 - `npm run build:mcp` — rebuild `@rapidoc/mcp` after changing MCP or Arazzo code the portal or server uses
 - `npm run test:unit` — run before and after parser/schema changes

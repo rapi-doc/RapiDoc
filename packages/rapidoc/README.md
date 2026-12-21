@@ -62,6 +62,8 @@ Include the script in your HTML page and use the `<rapi-doc>` custom element:
 </html>
 ```
 
+To try a change that is merged but not released yet, load `https://cdn.jsdelivr.net/gh/rapi-doc/RapiDoc@dist/rapidoc-min.js`: the `dist` branch holds the latest build of `master` (`.github/workflows/dist-branch.yml`). Use a release from npm for anything that must not change.
+
 ---
 
 ## Repository Architecture

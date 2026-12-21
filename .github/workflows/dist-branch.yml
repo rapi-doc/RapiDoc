@@ -1,0 +1,99 @@
+name: Publish the dist branch
+
+# Builds rapidoc's browser bundles from master and puts them on the `dist` branch, so a fix or a
+# feature can be used before it is released to npm:
+#   https://cdn.jsdelivr.net/gh/rapi-doc/RapiDoc@dist/rapidoc-min.js
+#   https://cdn.jsdelivr.net/gh/rapi-doc/RapiDoc@dist/rapidoc-flow-min.js
+# The branch holds the latest build and nothing else: one commit, replaced by every run, so no
+# bundle is ever committed to master. Releases still go to npm through release.yml.
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      # what the bundles are built from
+      - 'packages/rapidoc/**'
+      - 'scripts/rapidoc-api.js'
+      - 'scripts/rapidoc-metadata.js'
+      - 'scripts/third-party-licenses.js'
+      - 'package-lock.json'
+      - '.github/workflows/dist-branch.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One run at a time; a newer push replaces one that is waiting, never one that is pushing
+concurrency:
+  group: dist-branch
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and push the dist branch
+    runs-on: ubuntu-latest
+    if: github.repository == 'rapi-doc/RapiDoc'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the bundles
+        run: npm run build:rapidoc
+
+      - name: Push to the dist branch
+        env:
+          OUT: ${{ runner.temp }}/dist-branch
+        run: |
+          mkdir -p "$OUT"
+          # The bundles, their license notices, and the types and metadata built with them
+          cp packages/rapidoc/dist/*.js packages/rapidoc/dist/*.LICENSE.txt \
+             packages/rapidoc/dist/*.d.ts packages/rapidoc/dist/*.json \
+             packages/rapidoc/dist/oauth-receiver.html "$OUT/"
+          test -s "$OUT/rapidoc-min.js"
+          test -s "$OUT/rapidoc-flow-min.js"
+
+          version=$(node -p "require('./packages/rapidoc/package.json').version")
+          built=$(date -u +"%Y-%m-%d %H:%M UTC")
+          cat > "$OUT/README.md" <<TEXT
+          # RapiDoc: unreleased build
+
+          rapidoc's browser bundles built from master at
+          [${GITHUB_SHA::7}](https://github.com/rapi-doc/RapiDoc/commit/${GITHUB_SHA}), ${built}.
+          They hold every change merged since the last release, so they are not a release: the
+          version in their header is the last one released (${version}), and this branch is replaced
+          by the next build. For a page that must not change, use a release from npm.
+
+          \`\`\`html
+          <script type="module" src="https://cdn.jsdelivr.net/gh/rapi-doc/RapiDoc@dist/rapidoc-min.js"></script>
+          \`\`\`
+
+          Do not edit the files here. They are built and pushed by the workflow "Publish the dist
+          branch" of the RapiDoc repository; the source is
+          [packages/rapidoc](https://github.com/rapi-doc/RapiDoc/tree/master/packages/rapidoc).
+          TEXT
+
+          cd "$OUT"
+          git init -q -b dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Build rapidoc from rapi-doc/RapiDoc@${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" dist
+
+      - name: Refresh the jsDelivr cache
+        # jsDelivr keeps a branch's files for up to 12 hours; a failed purge only delays the update
+        continue-on-error: true
+        run: |
+          for f in rapidoc-min.js rapidoc-flow-min.js README.md; do
+            curl -fsS "https://purge.jsdelivr.net/gh/rapi-doc/RapiDoc@dist/$f" > /dev/null
+          done
