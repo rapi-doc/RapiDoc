@@ -433,6 +433,9 @@ export default class RapiDocMini extends LitElement {
           letter-spacing: normal;
           color: var(--foreground);
           background: var(--background);
+          /* The card's own corners (endpoint-styles.js): a square background would show outside
+             them wherever the page behind is another color */
+          border-radius: min(var(--radius), 1rem);
           font-family: var(--font-sans);
           container-type: inline-size;
         }
