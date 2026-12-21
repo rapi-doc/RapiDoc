@@ -204,6 +204,16 @@ export default class RapiFlow extends LitElement {
   @property({ type: String, attribute: "workflow-picker" })
   workflowPicker: "dropdown" | "sidebar" | "none" = "dropdown";
   /**
+   * Shows the workflow's title (its summary, else its id) and description above the diagram. With
+   * <span class="mono yellow">false</span>, for a page that has its own heading, they go; the
+   * picker stays (<span class="mono yellow">workflow-picker="none"</span> hides it), and with
+   * neither, nor another control above the diagram, nothing is left there.
+   * @summary Show the workflow's title and description
+   * @group Workflow
+   */
+  @property({ type: String, attribute: "show-info" })
+  showInfo: "true" | "false" = "true";
+  /**
    * <span class="mono yellow">true</span> keeps the shown workflow and the selected step in the
    * page's address as query parameters, <span class="mono yellow">?workflow=&lt;id&gt;&amp;step=&lt;id&gt;</span>,
    * so a link opens that workflow with that step selected and scrolled into view. It uses the query
@@ -3682,19 +3692,27 @@ export default class RapiFlow extends LitElement {
     const shown = this.problems.filter(
       (p) => p.level === "error" || p.path.startsWith("sourceDescriptions"),
     );
+    // show-info="false" drops the title and description; the header goes when nothing is left in it
+    const info = this.showInfo !== "false";
+    const picker = ids.length > 1 && this.workflowPicker !== "none";
+    const mcpButton = this.mcp === "true" && this.mcpWorkflowCount > 0;
+    const header =
+      info || picker || mcpButton || this.showViewPicker === "true" || this.openedFrom.length > 0;
     return html`
       ${
         graph
           ? this.withWorkflowList(
               graph,
               ids,
-              html`<div class="flow-header" part="workflow-header">
+              html`${
+                header
+                  ? html`<div class="flow-header" part="workflow-header">
               ${this.renderBackLink()}
               <div class="flow-toolbar">
                 ${
                   // Which workflow: the picker when there are several (it shows the id), else the id;
                   // the id is the title when the workflow has no summary
-                  ids.length > 1 && this.workflowPicker !== "none"
+                  picker
                     ? html`<label class="flow-picker" part="workflow-picker">
                     <span class="flow-picker-label">Workflow</span>
                     <select
@@ -3711,18 +3729,18 @@ export default class RapiFlow extends LitElement {
                     </select>
                     ${this.renderReportTally(ids)}
                   </label>`
-                    : graph.summary
+                    : graph.summary && info
                       ? html`<span class="flow-id">${graph.workflowId}</span>`
                       : nothing
                 }
                 ${
-                  graph.summary
+                  graph.summary || !info
                     ? nothing
                     : html`<h2 class="flow-title" part="heading heading-2 workflow-title">${graph.workflowId}</h2>`
                 }
                 <div class="flow-controls">
                   ${
-                    this.mcp === "true" && this.mcpWorkflowCount > 0
+                    mcpButton
                       ? html`<button
                           type="button"
                           class="btn btn-outline"
@@ -3737,13 +3755,15 @@ export default class RapiFlow extends LitElement {
                   ${this.renderViewPicker()}
                 </div>
               </div>
-              ${graph.summary ? html`<h2 class="flow-title" part="heading heading-2 workflow-title">${graph.summary}</h2>` : nothing}
+              ${info && graph.summary ? html`<h2 class="flow-title" part="heading heading-2 workflow-title">${graph.summary}</h2>` : nothing}
               ${
-                graph.description
+                info && graph.description
                   ? html`<p class="flow-description" part="workflow-description">${graph.description}</p>`
                   : nothing
               }
-            </div>
+            </div>`
+                  : nothing
+              }
             ${this.renderNotRunNote(graph)}
             ${this.renderAnimation()}
             <div class="flow-diagram" part="diagram" @click=${this.onDiagramEvent} @keydown=${this.onDiagramEvent} @mouseover=${this.onDiagramHover} @mouseleave=${this.onDiagramHover}>

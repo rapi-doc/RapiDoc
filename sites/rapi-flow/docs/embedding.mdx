@@ -35,7 +35,7 @@ Each attribute in the example takes away part of the interactive element. The so
 | `view="minimal"` | Smaller boxes, with each step's name, method and path, so more of the workflow fits the column. `compact` and `expanded` show more of each step. |
 | `color-scheme="auto"` | Follows the page's light or dark theme (the default is `dark`). |
 
-The workflow's description under its title can be hidden with CSS, when the post says the same in its own words (`workflow-title` is the part of the title):
+When the post has its own heading for the workflow, `show-info="false"` hides the workflow's title and description too. With `workflow-picker="none"` as well, nothing is left above the diagram but the animation's control. To hide only the description, use CSS (`workflow-title` is the part of the title):
 
 ```css
 rapi-flow::part(workflow-description) {

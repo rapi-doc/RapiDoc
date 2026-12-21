@@ -442,6 +442,46 @@ describe("E2E: <rapi-flow> recorded runs", () => {
     assert.equal(id, "browse");
   });
 
+  it('hides the title and description with show-info="false", and the header with no picker either', async () => {
+    await open();
+    const read = () =>
+      page.evaluate(async () => {
+        const flow = document.getElementById("flow");
+        await flow.updateComplete;
+        const root = flow.shadowRoot;
+        return {
+          header: Boolean(root.querySelector('[part~="workflow-header"]')),
+          picker: Boolean(root.querySelector('[part~="workflow-picker"]')),
+          title: Boolean(root.querySelector('[part~="workflow-title"]')),
+          description: Boolean(root.querySelector('[part~="workflow-description"]')),
+          id: Boolean(root.querySelector(".flow-id")),
+          diagram: Boolean(root.querySelector('[part~="diagram"] svg')),
+        };
+      });
+    const shown = await read();
+    assert.equal(shown.title, true);
+    await page.evaluate(() => document.getElementById("flow").setAttribute("show-info", "false"));
+    assert.deepEqual(await read(), {
+      header: true,
+      picker: true,
+      title: false,
+      description: false,
+      id: false,
+      diagram: true,
+    });
+    await page.evaluate(() =>
+      document.getElementById("flow").setAttribute("workflow-picker", "none"),
+    );
+    assert.deepEqual(await read(), {
+      header: false,
+      picker: false,
+      title: false,
+      description: false,
+      id: false,
+      diagram: true,
+    });
+  });
+
   it("raises no page errors, also when workflows switch with entries just opened", async () => {
     await open("?list=sidebar");
     // Open an entry and switch workflow at once: its toggle event comes after the log changed
