@@ -1,0 +1,918 @@
+---
+import ExampleLayout from '../../layouts/ExampleLayout.astro';
+import T from '../../components/SiteText.astro';
+import Icon from '../../components/Icon.astro';
+
+// Eight kinds of site, each one screen, with a real <rapi-doc-mini> in it styled to match. The
+// site's own text is written once (SiteText) and drawn as bars, lorem ipsum or the real text:
+// each screen starts with one, and the switcher in the corner changes it. The
+// spec is small on purpose (one input, a short response, so a Mini fits a screen), and the
+// in-browser mock answers every Try.
+const mini = {
+  'spec-url': '/specs/mini-skins.yaml',
+  'mock-server': 'true',
+  'mock-server-status-code': '', // the first 2xx of each operation (201 for POST /users)
+};
+const open = { ...mini, 'paths-expanded': 'true' };
+const skins = [
+  { id: 'blog', label: 'Blog post' },
+  { id: 'tutorial', label: 'Tutorial' },
+  { id: 'onboarding', label: 'Onboarding' },
+  { id: 'admin', label: 'Admin dashboard' },
+  { id: 'changelog', label: 'Changelog' },
+  { id: 'help', label: 'Help center' },
+  { id: 'reference', label: 'API reference' },
+  { id: 'landing', label: 'Landing page' },
+];
+const modes = [
+  { id: 'bars', label: 'Bars' },
+  { id: 'lorem', label: 'Lorem' },
+  { id: 'real', label: 'Text' },
+];
+const signups = [
+  ['Grace H.', '2 min ago'],
+  ['Alan T.', '9 min ago'],
+  ['Katherine J.', '25 min ago'],
+  ['Linus P.', '1 h ago'],
+  ['Margaret H.', '2 h ago'],
+  ['Edsger D.', '3 h ago'],
+  ['Barbara L.', '5 h ago'],
+];
+---
+
+<ExampleLayout
+  title="RapiDoc Mini in eight sites"
+  description="One rapi-doc-mini in a blog post, a tutorial, an onboarding wizard, an admin dashboard, a changelog, a help center, an API reference and a landing page, a screen each, expanded or collapsed, styled to match the site with theme, color-scheme, radius, scale and CSS variables. The site's text is drawn as bars, lorem ipsum or real text. The in-browser mock answers Try."
+>
+  <link
+    slot="head"
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Space+Grotesk:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Nunito:wght@400;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+  />
+
+  <nav class="dots" aria-label="Sites">
+    {
+      skins.map((s, i) => (
+        <a href={`#${s.id}`} data-for={s.id} class={i === 0 ? 'on' : ''}>
+          <span>{s.label}</span>
+        </a>
+      ))
+    }
+  </nav>
+  <div class="corner">
+    <div class="modes" role="group" aria-label="The site's text">
+      {modes.map((m) => <button type="button" data-mode={m.id} aria-pressed="false">{m.label}</button>)}
+    </div>
+    <a class="back" href="/examples" aria-label="Back to examples">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3.5M7.5 3.5 3 8l4.5 4.5" /></svg><span>Examples</span>
+    </a>
+  </div>
+
+  <main>
+    <!-- 1. Blog post: warm paper, serif, one operation in the middle of the article -->
+    <section id="blog" class="screen" data-text="real">
+      <header class="b-top">
+        <T kind="strong" t="Field Notes" class="logo-text" />
+        <span class="b-links"><T t="Articles" /><T t="Newsletter" /><T t="About" /></span>
+      </header>
+      <article class="b-article">
+        <T kind="title" t="Fetching a user, one request at a time" lines={[70]} />
+        <T t="Ada Ng · 6 min read · December 2026" lines={[20]} class="meta" />
+        <T as="p" lines={[100, 95, 60]} t="Every user in the Example API has a numeric id. Put it in the path and you get back the user's name and plan, or a 404 when there is no such user. Try it below: the request goes to a mock, so change the id as you like." />
+        <rapi-doc-mini {...open} filter-operations="GET /users/{userId}" theme="#0f766e" color-scheme="light" radius="md"></rapi-doc-mini>
+        <T as="p" lines={[100, 90, 70]} t="The response is small on purpose. A user's teams and billing history have endpoints of their own, which keeps this one fast enough to call on every page load, and cheap enough to cache for a minute." />
+        <T as="p" lines={[95, 80, 40]} t="Next time: creating users, and what the 400 response tells you when a field is missing or a plan name is wrong." />
+      </article>
+    </section>
+
+    <!-- 2. Tutorial: dark docs with a sidebar and numbered steps -->
+    <section id="tutorial" class="screen" data-text="lorem">
+      <aside class="t-side">
+        <T kind="strong" t="Getting started" lines={[60]} />
+        <ul>
+          <li><T t="Introduction" lines={[70]} /></li>
+          <li><T t="Install the SDK" lines={[80]} /></li>
+          <li class="on"><T t="Your first request" lines={[60]} /></li>
+          <li><T t="Authentication" lines={[70]} /></li>
+          <li><T t="Webhooks" lines={[50]} /></li>
+          <li><T t="Errors" lines={[40]} /></li>
+        </ul>
+      </aside>
+      <div class="t-main">
+        <T t="Tutorial · Step 2 of 3" lines={[20]} class="eyebrow" />
+        <T kind="title" t="Build your first integration" lines={[50]} />
+        <ol class="t-steps">
+          <li class="done"><span class="num">✓</span><T kind="strong" t="Get a test key" lines={[25]} /></li>
+          <li class="now">
+            <span class="num">2</span><T kind="strong" t="Create a user" lines={[30]} />
+            <rapi-doc-mini {...open} filter-operations="POST /users" theme="#8b5cf6" color-scheme="dark" radius="md"></rapi-doc-mini>
+          </li>
+          <li class="next"><span class="num">3</span><T kind="strong" t="Fetch the user back" lines={[30]} /></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 3. Onboarding: a light wizard with a checklist; this step is a real call -->
+    <section id="onboarding" class="screen" data-text="bars">
+      <header class="o-top"><span class="logo"><Icon name="rocket-launch" size={16} class="ri" /></span><T kind="strong" t="Example" class="logo-text" /><T t="Help" class="push" /></header>
+      <div class="o-body">
+        <aside class="o-check">
+          <T kind="sub" t="Set up your account" lines={[60]} />
+          <T t="2 of 4 done" lines={[30]} />
+          <div class="progress"><span></span></div>
+          <ul>
+            <li class="done"><span class="box"></span><T t="Create a workspace" /></li>
+            <li class="done"><span class="box"></span><T t="Invite your team" /></li>
+            <li class="now"><span class="box"></span><T kind="strong" t="Check your API key" /></li>
+            <li><span class="box"></span><T t="Send a first request" /></li>
+          </ul>
+        </aside>
+        <div class="o-main">
+          <T kind="title" t="Check your API key" lines={[50]} />
+          <T t="Your test key is filled in already. Press Try to see which account it belongs to." lines={[70]} />
+          <rapi-doc-mini {...open} filter-operations="GET /me" theme="#db2777" color-scheme="light" radius="full"></rapi-doc-mini>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Admin dashboard: dense, dark, small scale -->
+    <section id="admin" class="screen" data-text="bars">
+      <aside class="a-rail">
+        <span class="logo"><Icon name="cube" size={18} class="ri" /></span>
+        {['squares-four', 'users', 'chart-line-up', 'credit-card', 'gear-six'].map((name, i) => (
+          <span class={i ? 'ic' : 'ic on'}><Icon name={name} size={18} class="ri" /></span>
+        ))}
+      </aside>
+      <div class="a-main">
+        <header class="a-top"><T kind="strong" t="Overview" lines={['120px']} /><span class="search"><Icon name="magnifying-glass" size={16} class="ri" /><span class="ri">Search</span></span><span class="avatar"><Icon name="user" size={18} class="ri" /></span></header>
+        <div class="a-stats">
+          <div class="stat"><T t="Sign-ups this week" lines={[40]} /><T kind="num" t="1,284" lines={[30]} /><svg viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 20 L12 16 L24 18 L36 10 L48 13 L60 7 L72 9 L84 4 L100 6" /></svg></div>
+          <div class="stat"><T t="Monthly churn" lines={[50]} /><T kind="num" t="1.8%" lines={[25]} /><svg viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 8 L12 12 L24 9 L36 14 L48 11 L60 16 L72 13 L84 18 L100 15" /></svg></div>
+          <div class="stat"><T t="Active users" lines={[35]} /><T kind="num" t="8,902" lines={[35]} /><svg viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 18 L12 17 L24 12 L36 14 L48 8 L60 10 L72 6 L84 8 L100 3" /></svg></div>
+        </div>
+        <div class="a-grid">
+          <div class="a-panel">
+            <rapi-doc-mini {...open} filter-operations="GET /stats" theme="cobalt" color-scheme="dark" radius="sm" scale="sm"></rapi-doc-mini>
+          </div>
+          <div class="a-table">
+            <T kind="strong" t="Recent sign-ups" lines={[40]} />
+            {signups.map(([name, when]) => (
+              <div class="row"><span class="av"></span><T t={name} lines={['40%']} /><T t={when} lines={['20%']} class="when" /></div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Changelog: plain, monochrome, square corners -->
+    <section id="changelog" class="screen" data-text="real">
+      <div class="c-wrap">
+        <T kind="title" t="Changelog" lines={[25]} />
+        <div class="c-entry">
+          <div class="c-date"><T t="Dec 18, 2026" lines={[80]} /><span class="pill">New</span></div>
+          <div class="c-body">
+            <T kind="sub" t="A status endpoint" lines={[40]} />
+            <T as="p" lines={[90, 60]} t="GET /status says whether the API is up and which version is deployed. It needs no key, so your monitoring can call it as often as it likes." />
+            <rapi-doc-mini {...open} filter-operations="GET /status" theme="carbon" color-scheme="light" radius="none"></rapi-doc-mini>
+          </div>
+        </div>
+        <div class="c-entry dim">
+          <div class="c-date"><T t="Dec 9, 2026" lines={[80]} /><span class="pill grey">Fix</span></div>
+          <div class="c-body"><T kind="sub" t="Clearer 400 errors" lines={[35]} /><T as="p" lines={[90, 50]} t="Validation errors now name the field that failed and the rule it broke." /></div>
+        </div>
+        <div class="c-entry dim">
+          <div class="c-date"><T t="Nov 28, 2026" lines={[80]} /><span class="pill grey">Fix</span></div>
+          <div class="c-body"><T kind="sub" t="Faster user lookups" lines={[30]} /><T as="p" lines={[80]} t="GET /users/{userId} answers in under 50 ms at the 99th percentile." /></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Help center: friendly, light green, an article with its table of contents -->
+    <section id="help" class="screen" data-text="lorem">
+      <header class="h-hero">
+        <T kind="strong" t="Example Help" class="logo-text" />
+        <span class="h-search"><span class="ic"><Icon name="magnifying-glass" size={16} class="ri" /></span><T t="Search articles" lines={[40]} /></span>
+      </header>
+      <div class="h-body">
+        <div class="h-article">
+          <span class="crumbs"><T t="Help" lines={['64px']} />›<T t="Developers" lines={['64px']} />›<T t="Colors" lines={['64px']} /></span>
+          <T kind="title" t="Looking up a brand color" lines={[55]} />
+          <T as="p" lines={[90, 55]} t="Every brand color has a name. Ask for one by name to get its hex value, ready for your stylesheet." />
+          <rapi-doc-mini {...open} filter-operations="GET /colors/{name}" theme="jade" color-scheme="light" radius="lg" layout="column"></rapi-doc-mini>
+          <T as="p" lines={[95, 70]} t="Names are lowercase. An unknown name returns 404 rather than a guess, so a typo never turns into the wrong color." />
+        </div>
+        <aside class="h-toc">
+          <T kind="strong" t="On this page" lines={[50]} />
+          <T t="Overview" lines={[80]} /><T t="Try it" lines={[70]} class="on" /><T t="Naming rules" lines={[60]} /><T t="Errors" lines={[75]} />
+          <div class="h-help"><T kind="strong" t="Still stuck?" lines={[70]} /><T t="Our team answers within a day." lines={[90]} /><span class="btn">Contact us</span></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 7. API reference: a docs index, every operation collapsed until opened -->
+    <section id="reference" class="screen" data-text="lorem">
+      <aside class="r-side">
+        <T kind="strong" t="Example API" class="logo-text" />
+        <T t="Reference" lines={[40]} class="r-group" />
+        <ul>
+          <li class="on"><T t="Users" lines={[50]} /></li>
+          <li><T t="Account" lines={[60]} /></li>
+          <li><T t="Service" lines={[55]} /></li>
+          <li><T t="Colors" lines={[45]} /></li>
+        </ul>
+        <T t="Guides" lines={[40]} class="r-group" />
+        <ul>
+          <li><T t="Pagination" lines={[65]} /></li>
+          <li><T t="Rate limits" lines={[60]} /></li>
+        </ul>
+      </aside>
+      <div class="r-main">
+        <T t="v2.4 · REST" lines={[12]} class="eyebrow" />
+        <T kind="title" t="API reference" lines={[35]} />
+        <T as="p" lines={[85, 50]} t="Every operation of the Example API, grouped by what it works on. Open one to see its parameters and try it against the mock." />
+        <div class="r-group-block">
+          <T kind="sub" t="Users" lines={[14]} />
+          <rapi-doc-mini {...mini} filter-operations="getUser createUser" theme="amber" color-scheme="dark" radius="sm"></rapi-doc-mini>
+        </div>
+        <div class="r-group-block">
+          <T kind="sub" t="Account and service" lines={[24]} />
+          <rapi-doc-mini {...mini} filter-operations="getMe getStatus getColor" theme="amber" color-scheme="dark" radius="sm"></rapi-doc-mini>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. Landing page: a product hero with one collapsed operation as the call to action -->
+    <section id="landing" class="screen" data-text="real">
+      <header class="l-top">
+        <span class="logo"></span><T kind="strong" t="Example" class="logo-text" />
+        <span class="l-links"><T t="Product" /><T t="Docs" /><T t="Pricing" /></span>
+        <span class="l-signin">Sign in</span>
+      </header>
+      <div class="l-hero">
+        <span class="l-pill"><T t="New: a status endpoint" lines={['150px']} /></span>
+        <T kind="title" t="An API your users never notice" lines={[60]} class="l-title" />
+        <T as="p" lines={[80, 45]} t="Small responses, errors that say what went wrong, and a test mode that never bills. Open the request below and press Try." class="l-lead" />
+        <rapi-doc-mini {...mini} filter-operations="GET /status" theme="indigo" color-scheme="light" radius="lg"></rapi-doc-mini>
+        <div class="l-cards">
+          <div><span class="ic"><Icon name="lightning" size={18} class="ri" /></span><T kind="strong" t="Small responses" lines={[60]} /><T t="Only the fields you asked for." lines={[85]} /></div>
+          <div><span class="ic"><Icon name="warning-circle" size={18} class="ri" /></span><T kind="strong" t="Clear errors" lines={[50]} /><T t="Each one names the field at fault." lines={[90]} /></div>
+          <div><span class="ic"><Icon name="flask" size={18} class="ri" /></span><T kind="strong" t="Test mode" lines={[45]} /><T t="Real responses, no charges." lines={[80]} /></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const screens = [...document.querySelectorAll<HTMLElement>('.screen')];
+    const dots = [...document.querySelectorAll<HTMLAnchorElement>('.dots a')];
+    const modeButtons = [...document.querySelectorAll<HTMLButtonElement>('.modes [data-mode]')];
+    let current = screens[0];
+
+    // The switcher shows how the text of the screen in view is drawn, and changes it
+    const showMode = () => {
+      for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === current.dataset.text));
+    };
+    for (const b of modeButtons) {
+      b.addEventListener('click', () => {
+        current.dataset.text = b.dataset.mode;
+        showMode();
+        fit(current);
+      });
+    }
+    showMode();
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          current = e.target as HTMLElement;
+          dots.forEach((d) => d.classList.toggle('on', d.dataset.for === current.id));
+          showMode();
+        }
+      },
+      { threshold: 0.6 },
+    );
+    screens.forEach((s) => io.observe(s));
+
+    // A screen does not scroll, so the wheel and the keys move a whole screen. When its content
+    // grows past the bottom (an operation opened, a response shown), it scrolls from then on.
+    const fit = (screen: HTMLElement) => {
+      const over = screen.scrollHeight > screen.clientHeight + 1;
+      screen.classList.toggle('live', over);
+      if (!over) screen.scrollTop = 0;
+    };
+    const ro = new ResizeObserver((entries) => {
+      for (const e of entries) {
+        const screen = (e.target as HTMLElement).closest<HTMLElement>('.screen');
+        if (screen) fit(screen);
+      }
+    });
+    document.querySelectorAll('rapi-doc-mini').forEach((m) => ro.observe(m));
+
+    // After Try, show the response if it ends below the screen
+    document.addEventListener('after-try', (e) => {
+      const screen = (e.target as HTMLElement).closest?.('.screen') as HTMLElement | null;
+      const req = e.composedPath()[0] as HTMLElement;
+      if (!screen || !req?.getBoundingClientRect) return;
+      setTimeout(() => {
+        fit(screen);
+        const below = req.getBoundingClientRect().bottom - screen.getBoundingClientRect().bottom + 56;
+        if (below > 0) screen.scrollBy({ top: below, behavior: 'smooth' });
+      }, 120);
+    });
+  </script>
+
+  <style is:global>
+    html {
+      scroll-snap-type: y mandatory;
+      scroll-behavior: smooth;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+    body {
+      margin: 0;
+      background: #05070d;
+    }
+    /* The request body and the response are textareas, 220px tall at least: short ones here.
+       Global: Astro's scoped form of a ::part rule does not reach the Mini. */
+    rapi-doc-mini::part(textarea) {
+      min-height: 96px;
+    }
+    /* The Try response box: 400px by default */
+    rapi-doc-mini {
+      --resp-area-height: 150px;
+    }
+
+    /* ---------- The site's text (components/SiteText.astro), four ways ---------- */
+    .ph {
+      display: block;
+      margin: 0;
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .ph-bar {
+      flex: none;
+      display: block;
+      max-width: 100%;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--bar);
+    }
+    .ph.strong { color: var(--text-strong); font-weight: 600; }
+    .ph.strong .ph-bar { background: var(--bar-strong); height: 11px; }
+    .ph.title { color: var(--text-strong); font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+    .ph.title .ph-bar { background: var(--bar-strong); height: 24px; border-radius: 8px; }
+    .ph.sub { color: var(--text-strong); font-size: 18px; font-weight: 600; line-height: 1.35; }
+    .ph.sub .ph-bar { background: var(--bar-strong); height: 14px; }
+    .ph.num { color: var(--text-strong); font-size: 24px; font-weight: 700; line-height: 1.2; }
+    .ph.num .ph-bar { background: var(--bar-strong); height: 18px; border-radius: 5px; }
+
+    /* bars: one per line, a paragraph's bars stacked; lorem: the lorem ipsum; real: the text */
+    [data-text='bars'] .ph-real,
+    [data-text='bars'] .ph-lorem { display: none; }
+    [data-text='bars'] .ph:has(.ph-bar + .ph-bar) { display: flex; flex-direction: column; gap: 10px; }
+    .screen:not([data-text='bars']) .ph-bar { display: none; }
+    [data-text='real'] .ph-lorem,
+    [data-text='lorem'] .ph-real { display: none; }
+  </style>
+
+  <!-- Global: the rules style SiteText's elements too, which Astro's scoping would miss -->
+  <style is:global>
+    /* ---------- A screen is one whole site ---------- */
+    .screen {
+      height: 100vh;
+      height: 100dvh;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      box-sizing: border-box;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      background: var(--site-bg);
+      font-family: var(--site-font);
+    }
+    .screen.live {
+      overflow-y: auto;
+    }
+    .logo-text { white-space: nowrap; }
+    .logo-text .ph-bar { width: 120px !important; }
+
+    /* Top right: the switcher for the site's text, then the way back to the examples. A light
+       border keeps both visible on a dark site. */
+    .corner {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      z-index: 5;
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .modes,
+    .back {
+      box-sizing: border-box;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      background: rgba(10, 14, 24, 0.86);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+    }
+    .modes {
+      display: flex;
+      gap: 2px;
+      padding: 3px;
+    }
+    .modes button {
+      font: 500 11.5px/1 Inter, sans-serif;
+      color: #94a3b8;
+      background: none;
+      border: 0;
+      padding: 6px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .modes button:hover { color: #e2e8f0; }
+    .modes button[aria-pressed='true'] { background: #e2e8f0; color: #0b1020; }
+
+    .w-6 { width: 44px; }
+
+    /* The Mini draws its own card (corners, border, method color): no border of ours around it */
+    rapi-doc-mini {
+      display: block;
+      flex: none;
+      min-width: 0;
+      max-width: 100%;
+      /* The Mini is height: 100% and paints its background: in a column with a set height it
+         would fill the rest of the screen under its card */
+      height: auto;
+    }
+    rapi-doc-mini:not(:defined) {
+      min-height: 260px;
+    }
+
+    /* ---------- 1. Blog ---------- */
+    #blog {
+      --accent: #0f766e;
+      --site-bg: #faf7f1;
+      --site-font: 'Source Serif 4', Georgia, serif;
+      --bar: #e9e3d8;
+      --bar-strong: #3b352d;
+      --text: #57514a;
+      --text-strong: #24201b;
+      flex-direction: column;
+      align-items: center;
+    }
+    .b-top {
+      width: 100%;
+      box-sizing: border-box;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 40px;
+      border-bottom: 1px solid #ece6db;
+    }
+    .b-top .logo-text { font-size: 19px; font-style: italic; }
+    .b-links { display: flex; gap: 24px; }
+    .b-links .ph { font-size: 14px; }
+    .b-links .ph-bar { width: 44px !important; }
+    .b-article {
+      width: min(920px, 100% - 48px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding-top: 36px;
+    }
+    .b-article > .ph:not(.title) { font-size: 16.5px; }
+    .b-article .meta { font-size: 13.5px !important; color: #8a8175; }
+    .b-article .meta .ph-bar { background: #d8d0c3; }
+    #blog rapi-doc-mini {
+      margin: 8px 0;
+      --method-get: #0f766e;
+      --background: #fffdf9;
+      --card: #f6f1e8;
+      --border: #e7dfd1;
+      --font-sans: 'Source Serif 4', Georgia, serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+    }
+
+    /* ---------- 2. Tutorial ---------- */
+    #tutorial {
+      --accent: #8b5cf6;
+      --site-bg: #0f0e1a;
+      --site-font: 'Space Grotesk', Inter, sans-serif;
+      --bar: #26243a;
+      --bar-strong: #c9c5e6;
+      --text: #8e8aad;
+      --text-strong: #ece9ff;
+    }
+    .t-side {
+      width: 220px;
+      flex: none;
+      box-sizing: border-box;
+      padding: 30px 26px;
+      border-right: 1px solid #1f1d31;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .t-side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+    .t-side li .ph { font-size: 14px; }
+    .t-side li.on .ph { color: #c4b5fd; font-weight: 600; }
+    .t-side li.on .ph-bar { background: #8b5cf6; }
+    .t-main {
+      flex: 1;
+      min-width: 0;
+      max-width: 1060px;
+      padding: 30px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .t-main .eyebrow { color: #a78bfa; font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+    .t-main .eyebrow .ph-bar { background: #8b5cf6; height: 7px; }
+    .t-steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+    .t-steps li { display: grid; grid-template-columns: 34px 1fr; column-gap: 16px; row-gap: 16px; align-items: center; }
+    .t-steps .num {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: grid; place-items: center;
+      font: 600 13px Inter, sans-serif;
+      border: 2px solid #8b5cf6; color: #c4b5fd;
+    }
+    .t-steps .done .num { background: #8b5cf6; color: #fff; }
+    .t-steps .next { opacity: 0.4; }
+    .t-steps .next .num { border-color: #3a3654; color: #6b6890; }
+    .t-steps .ph.strong { font-size: 17px; }
+    .t-steps rapi-doc-mini {
+      grid-column: 2;
+      --method-post: #a78bfa;
+      --background: #15132a;
+      --card: #1b1933;
+      --border: #2c2947;
+      --font-sans: 'Space Grotesk', Inter, sans-serif;
+    }
+
+    /* ---------- 3. Onboarding ---------- */
+    #onboarding {
+      --accent: #db2777;
+      --site-bg: #f6f5fa;
+      --site-font: 'Plus Jakarta Sans', Inter, sans-serif;
+      --bar: #e4e2ec;
+      --bar-strong: #26233a;
+      --text: #6b6880;
+      --text-strong: #1f1c33;
+      flex-direction: column;
+    }
+    .o-top {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 36px; background: #fff; border-bottom: 1px solid #ecebf2;
+    }
+    .o-top .logo { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #ec4899, #8b5cf6); }
+    .o-top .logo-text { font-size: 17px; }
+    .o-top .push { margin-left: auto; font-size: 14px; }
+    .o-top .push .ph-bar { width: 44px !important; }
+    .o-body { flex: 1; display: flex; gap: 36px; padding: 40px 48px; max-width: 1280px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+    .o-check {
+      width: 270px; flex: none; align-self: flex-start; box-sizing: border-box;
+      background: #fff; border-radius: 18px; padding: 24px;
+      box-shadow: 0 8px 30px rgba(40, 30, 80, 0.07);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .o-check > .ph:not(.sub) { font-size: 13.5px; }
+    .o-check .progress { height: 6px; border-radius: 99px; background: #eeedf3; margin: 6px 0 8px; }
+    .o-check .progress span { display: block; width: 50%; height: 100%; border-radius: inherit; background: #db2777; }
+    .o-check ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 16px; }
+    .o-check li { display: flex; align-items: center; gap: 12px; }
+    .o-check li .ph { flex: 1; font-size: 14px; }
+    .o-check .box { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #d9d7e3; flex: none; box-sizing: border-box; }
+    .o-check .done .box { background: #db2777 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/14px no-repeat; border-color: #db2777; }
+    .o-check .done .ph { opacity: 0.55; text-decoration: line-through; }
+    .o-check .now .box { border-color: #db2777; }
+    .o-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+    #onboarding rapi-doc-mini {
+      margin-top: 10px;
+      --endpoint-body-left-border-width: 1px;
+      --method-get: #db2777;
+      --background: #ffffff;
+      --card: #fbf8fb;
+      --border: #f0e4ec;
+      --font-sans: 'Plus Jakarta Sans', Inter, sans-serif;
+    }
+
+    /* ---------- 4. Admin ---------- */
+    #admin {
+      --accent: #3a6cb0;
+      --site-bg: #111720;
+      --site-font: 'IBM Plex Sans', Inter, sans-serif;
+      --bar: #232c3a;
+      --bar-strong: #aab6c7;
+      --text: #7d8a9c;
+      --text-strong: #e3e9f2;
+    }
+    .a-rail {
+      width: 64px; flex: none; background: #0c1118; border-right: 1px solid #1d2532;
+      display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 20px 0;
+    }
+    .a-rail .logo { width: 30px; height: 30px; border-radius: 7px; background: #7aa2d6; margin-bottom: 8px; }
+    .a-rail .ic { width: 20px; height: 20px; border-radius: 5px; background: #222b39; }
+    .a-rail .ic.on { background: #3a6cb0; box-shadow: 0 0 0 6px rgba(58, 108, 176, 0.18); }
+    .a-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; padding: 20px 28px; }
+    .a-main .ph { font-size: 13px; }
+    .a-main .ph.strong { font-size: 15px; }
+    .a-main .ph.num { font-size: 24px; }
+    .a-top { display: flex; align-items: center; gap: 16px; }
+    .a-top .search { margin-left: auto; width: 240px; height: 32px; border-radius: 6px; background: #0c1118; border: 1px solid #1f2836; }
+    .a-top .avatar { width: 32px; height: 32px; border-radius: 50%; background: #2a3a52; }
+
+    /* Icons: in Text mode the placeholders hold real (Phosphor) icons */
+    .ri { display: none; }
+    [data-text='real'] .ri { display: block; }
+    .logo, .ic, .a-top .search, .a-top .avatar { display: flex; align-items: center; justify-content: center; }
+    .logo .ri { color: #fff; }
+    [data-text='real'] .a-rail .ic { width: 32px; height: 32px; margin: -6px 0; border-radius: 7px; background: none; color: #64748b; }
+    [data-text='real'] .a-rail .ic.on { background: rgba(58, 108, 176, 0.22); box-shadow: none; color: #93b4e0; }
+    [data-text='real'] .a-top .search { justify-content: flex-start; gap: 8px; padding: 0 10px; color: #5b6676; font: 13px Inter, sans-serif; }
+    [data-text='real'] .a-top .avatar { color: #aab6c7; }
+    [data-text='real'] .h-search .ic { border: 0; width: 16px; height: 16px; color: #94a3b8; }
+    [data-text='real'] .l-cards .ic { color: #4f46e5; }
+    .a-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .stat { background: #161e2a; border: 1px solid #1f2836; border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .stat svg { width: 100%; height: 28px; }
+    .stat path { fill: none; stroke: #7aa2d6; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+    .a-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(220px, 1fr); gap: 16px; align-items: start; }
+    .a-panel { background: #161e2a; border: 1px solid #1f2836; border-radius: 6px; padding: 12px; }
+    .a-table { background: #161e2a; border: 1px solid #1f2836; border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .a-table .row { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid #1f2836; }
+    .a-table .row .ph { flex: 1; min-width: 0; color: #c5cfdc; }
+    .a-table .row .when { flex: none; color: var(--text); font-size: 12px; text-align: right; }
+    .a-table .row .when .ph-bar { width: 44px !important; }
+    .a-table .av { width: 22px; height: 22px; border-radius: 50%; background: #2a3a52; flex: none; }
+    #admin rapi-doc-mini {
+      --background: #161e2a;
+      --card: #111720;
+      --border: #243041;
+      --font-sans: 'IBM Plex Sans', Inter, sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+    }
+
+    /* ---------- 5. Changelog ---------- */
+    #changelog {
+      --accent: #18181b;
+      --site-bg: #ffffff;
+      --site-font: Inter, sans-serif;
+      --bar: #ececee;
+      --bar-strong: #18181b;
+      --text: #52525b;
+      --text-strong: #09090b;
+    }
+    .c-wrap { width: min(1080px, 100% - 48px); margin: 0 auto; padding: 40px 0; display: flex; flex-direction: column; gap: 28px; }
+    .c-entry { display: grid; grid-template-columns: 120px 1fr; gap: 28px; }
+    .c-date { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding-top: 2px; }
+    .c-date .ph { font-size: 13px; color: #71717a; white-space: nowrap; }
+    .c-date .ph-bar { width: 90px !important; }
+    .pill { font: 600 11px Inter, sans-serif; padding: 3px 9px; border: 1px solid #18181b; color: #18181b; }
+    .pill.grey { border-color: #a1a1aa; color: #71717a; }
+    .c-body { display: flex; flex-direction: column; gap: 12px; border-left: 1px solid #e4e4e7; padding-left: 28px; }
+    .c-entry.dim { opacity: 0.6; }
+    #changelog rapi-doc-mini {
+      --method-get: #18181b;
+      --font-sans: Inter, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    /* ---------- 6. Help center ---------- */
+    #help {
+      --accent: #047857;
+      --site-bg: #f7faf8;
+      --site-font: Nunito, Inter, sans-serif;
+      --bar: #e1ebe5;
+      --bar-strong: #1a2e26;
+      --text: #4d6159;
+      --text-strong: #12241d;
+      flex-direction: column;
+    }
+    .h-hero {
+      display: flex; align-items: center; gap: 32px; padding: 14px 40px;
+      background: linear-gradient(90deg, #047857, #0d9488);
+    }
+    .h-hero .logo-text { color: #ecfdf5; font-size: 18px; font-weight: 800; }
+    .h-hero .logo-text .ph-bar { background: #ecfdf5; }
+    .h-search { flex: 1; max-width: 480px; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 99px; padding: 9px 18px; }
+    .h-search .ph { flex: 1; color: #94a3b8; font-size: 14px; line-height: 1.4; }
+    .h-search .ic { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #94a3b8; flex: none; }
+    .h-body { flex: 1; display: flex; gap: 40px; padding: 16px 40px; max-width: 1280px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+    .h-article { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+    .crumbs { display: flex; align-items: center; gap: 8px; color: #94a3b8; font-size: 12px; }
+    .crumbs .ph { font-size: 13px; color: #047857; font-weight: 600; }
+    .h-toc { width: 230px; flex: none; display: flex; flex-direction: column; gap: 12px; }
+    .h-toc .ph { font-size: 14px; }
+    .h-toc .on { color: #047857; font-weight: 700; }
+    .h-toc .on .ph-bar { background: #047857; }
+    .h-help { margin-top: 16px; background: #ecfdf5; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+    .h-help .btn { align-self: flex-start; font: 700 13px Nunito, sans-serif; color: #fff; padding: 7px 16px; border-radius: 99px; background: #047857; margin-top: 4px; }
+    [data-text='bars'] .h-help .btn,
+    [data-text='bars'] .l-signin { color: transparent; }
+    #help rapi-doc-mini {
+      --method-get: #047857;
+      --background: #ffffff;
+      --card: #f3f8f5;
+      --border: #dbe8e0;
+      --font-sans: Nunito, Inter, sans-serif;
+    }
+
+    /* ---------- 7. API reference ---------- */
+    #reference {
+      --accent: #d97706;
+      --site-bg: #121110;
+      --site-font: Inter, sans-serif;
+      --bar: #2a2622;
+      --bar-strong: #d6cfc4;
+      --text: #9a9188;
+      --text-strong: #f5efe6;
+    }
+    .r-side {
+      width: 240px;
+      flex: none;
+      box-sizing: border-box;
+      padding: 26px 24px;
+      background: #0d0c0b;
+      border-right: 1px solid #24201c;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .r-side .logo-text { font-size: 16px; margin-bottom: 14px; }
+    .r-side .r-group { font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #6f675e; margin-top: 8px; }
+    .r-side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+    .r-side li { padding: 6px 10px; border-radius: 6px; }
+    .r-side li .ph { font-size: 14px; }
+    .r-side li.on { background: rgba(217, 119, 6, 0.14); }
+    .r-side li.on .ph { color: #fbbf24; font-weight: 600; }
+    .r-side li.on .ph-bar { background: #d97706; }
+    .r-main {
+      flex: 1;
+      min-width: 0;
+      max-width: 1000px;
+      padding: 36px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .r-main .eyebrow { font: 500 12.5px 'JetBrains Mono', monospace; color: #d97706; }
+    .r-main .eyebrow .ph-bar { background: #d97706; height: 7px; }
+    .r-group-block { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+    #reference rapi-doc-mini {
+      --background: #121110;
+      --card: #1a1816;
+      --border: #2c2824;
+      --font-sans: Inter, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    /* ---------- 8. Landing page ---------- */
+    #landing {
+      --accent: #4f46e5;
+      --site-bg: radial-gradient(1200px 520px at 50% -120px, #e0e7ff, #f8f9ff 60%, #ffffff);
+      --site-font: Manrope, Inter, sans-serif;
+      --bar: #e3e5f3;
+      --bar-strong: #1e1b4b;
+      --text: #5b5f7a;
+      --text-strong: #14123a;
+      flex-direction: column;
+      align-items: center;
+    }
+    .l-top {
+      width: min(1160px, 100% - 48px);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 20px 0;
+    }
+    .l-top .logo { width: 26px; height: 26px; border-radius: 50%; background: conic-gradient(from 200deg, #4f46e5, #a855f7, #4f46e5); }
+    .l-top .logo-text { font-size: 18px; font-weight: 800; }
+    .l-links { display: flex; gap: 28px; margin: 0 auto; }
+    .l-links .ph { font-size: 14.5px; font-weight: 500; }
+    .l-links .ph-bar { width: 52px !important; }
+    .l-signin { font: 600 14px Manrope, sans-serif; color: #fff; background: #14123a; padding: 8px 16px; border-radius: 99px; }
+    .l-hero {
+      width: min(960px, 100% - 48px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 18px;
+      padding-top: 40px;
+    }
+    .l-pill { padding: 6px 14px; border-radius: 99px; background: #fff; border: 1px solid #e0e3f5; box-shadow: 0 2px 10px rgba(79, 70, 229, 0.08); }
+    .l-pill .ph { font-size: 13px; font-weight: 600; color: #4f46e5; line-height: 1.3; }
+    .l-pill .ph-bar { background: #c7d2fe; }
+    .ph.l-title { font-size: 52px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.08; }
+    .ph.l-title .ph-bar { height: 44px; border-radius: 12px; margin: 0 auto; }
+    .ph.l-lead { font-size: 18px; max-width: 640px; }
+    [data-text='bars'] .l-lead { align-items: center; width: 640px; max-width: 100%; }
+    #landing rapi-doc-mini {
+      width: 100%;
+      margin-top: 12px;
+      text-align: left;
+      --font-sans: Manrope, Inter, sans-serif;
+      filter: drop-shadow(0 18px 40px rgba(79, 70, 229, 0.16));
+    }
+    .l-cards { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 18px; text-align: left; }
+    .l-cards > div { display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.7); border: 1px solid #e6e8f6; }
+    .l-cards .ic { width: 28px; height: 28px; border-radius: 8px; background: #eef0ff; border: 1px solid #dfe3ff; margin-bottom: 4px; }
+    .l-cards .ph { font-size: 14px; }
+    .l-cards .ph.strong { font-size: 15.5px; }
+
+    /* ---------- Page furniture ---------- */
+    .dots {
+      position: fixed;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 10px 7px;
+      border-radius: 99px;
+      background: rgba(10, 14, 24, 0.7);
+      backdrop-filter: blur(6px);
+    }
+    .dots a {
+      position: relative;
+      display: block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: rgba(203, 213, 225, 0.45);
+      transition: transform 0.2s, background 0.2s;
+    }
+    .dots a.on { background: #f6a821; transform: scale(1.3); }
+    .dots span {
+      position: absolute;
+      right: 22px;
+      top: 50%;
+      transform: translateY(-50%);
+      white-space: nowrap;
+      font: 500 12px Inter, sans-serif;
+      color: #e2e8f0;
+      background: #141a29;
+      padding: 4px 8px;
+      border-radius: 5px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+    }
+    .dots a:hover span, .dots a:focus-visible span { opacity: 1; }
+    .back {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font: 500 12.5px/1 Inter, sans-serif;
+      color: #e2e8f0;
+      text-decoration: none;
+      padding: 0 12px 0 9px;
+    }
+    .back svg {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .back:hover { color: #fff; background: rgba(10, 14, 24, 0.96); }
+    /* Room for the corner at the end of the site headers it would cover */
+    .b-top, .o-top { padding-right: 300px; }
+    .a-top { padding-right: 272px; }
+    .l-top { box-sizing: border-box; padding-right: max(0px, 300px - (100vw - min(1160px, 100vw - 48px)) / 2); }
+
+    @media (max-width: 900px) {
+      .t-side, .o-check, .h-toc, .a-rail, .a-stats, .a-table, .b-links, .l-links, .l-cards, .r-side, .h-search { display: none; }
+      .b-top, .o-top, .h-hero { padding: 14px 18px; }
+      .b-top, .o-top, .h-hero, .l-top { padding-right: 230px; }
+      /* Only the arrow: its label stays for screen readers (aria-label) */
+      .back span { display: none; }
+      .back { padding: 0 9px; }
+      .b-article, .c-wrap { width: calc(100% - 36px); padding-top: 22px; }
+      .t-main, .o-body, .h-body, .a-main, .r-main { padding: 22px 18px; }
+      .a-grid { grid-template-columns: 1fr; }
+      .t-steps li { grid-template-columns: 1fr; }
+      .t-steps .num { display: none; }
+      .t-steps rapi-doc-mini { grid-column: 1; }
+      .c-entry { grid-template-columns: 1fr; gap: 10px; }
+      .c-date { flex-direction: row; align-items: center; }
+      .c-body { border-left: 0; padding-left: 0; }
+      .ph.title { font-size: 26px; }
+      .ph.l-title { font-size: 34px; }
+      .l-hero { padding-top: 16px; }
+      .l-signin { margin-left: auto; }
+      /* The corner takes the right of each header: what sat there goes, and the tutorial,
+         with no header, starts below it */
+      .o-top .push, .l-signin { display: none; }
+      .t-main { padding-top: 64px; }
+      .dots { right: 6px; }
+    }
+  </style>
+</ExampleLayout>

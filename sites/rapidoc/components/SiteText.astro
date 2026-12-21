@@ -1,0 +1,56 @@
+---
+// A piece of a mock site's text, written once and drawn three ways; the screen around it picks
+// one with data-text (bars, lorem or real; the styles are the page's):
+//   bars   a skeleton bar per line
+//   lorem  lorem ipsum of about the same length
+//   real   the text itself
+// Used by the RapiDoc Mini example pages, whose sites are only a backdrop for the Mini.
+interface Props {
+  /** The real text */
+  t: string;
+  /** Bar widths, one bar per line: a number is a percentage, a string any CSS width. Default: one
+   * bar as long as the text. */
+  lines?: (number | string)[];
+  /** strong (a label), title, sub (a subheading) or num (a figure) */
+  kind?: 'strong' | 'title' | 'sub' | 'num';
+  /** p for a paragraph, else span */
+  as?: 'p' | 'span';
+  class?: string;
+}
+const { t, lines, kind, as: Tag = 'span', class: cls } = Astro.props;
+
+const LOREM = (
+  'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut ' +
+  'labore et dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation ullamco laboris ' +
+  'nisi ut aliquip ex ea commodo consequat duis aute irure dolor in reprehenderit in voluptate ' +
+  'velit esse cillum dolore eu fugiat nulla pariatur excepteur sint occaecat cupidatat non ' +
+  'proident sunt in culpa qui officia deserunt mollit anim id est laborum'
+).split(' ');
+
+// Lorem ipsum about as long as the text, starting at a word picked from the text, so two
+// pieces of the same length differ
+function lorem(text: string): string {
+  let hash = 0;
+  for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const words: string[] = [];
+  let length = 0;
+  for (let i = hash % LOREM.length; length < text.length * 0.92 || words.length === 0; i++) {
+    const word = LOREM[i % LOREM.length];
+    words.push(word);
+    length += word.length + 1;
+  }
+  let out = words.join(' ');
+  if (/^[A-Z0-9]/.test(text)) out = out[0].toUpperCase() + out.slice(1);
+  const end = text.match(/[.!?:]$/)?.[0];
+  return end ? out + end : out;
+}
+
+const width = (w: number | string) => (typeof w === 'number' ? `${w}%` : w);
+const bars = lines?.map(width) ?? [`min(100%, ${(t.length * 0.5).toFixed(1)}em)`];
+---
+
+<Tag class:list={['ph', kind, cls]}>
+  {bars.map((w) => <b class="ph-bar" style={`width:${w}`} />)}
+  <span class="ph-real">{t}</span>
+  <span class="ph-lorem" aria-hidden="true">{lorem(t)}</span>
+</Tag>

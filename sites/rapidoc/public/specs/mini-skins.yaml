@@ -1,0 +1,211 @@
+openapi: 3.1.0
+info:
+  title: Example API
+  version: "1.0"
+  description: |-
+    A small synthetic API for the "RapiDoc Mini in six sites" example (/examples/mini-in-the-wild).
+    Each operation has at most one input and a short response, so one rapi-doc-mini fits a screen;
+    the page answers every Try from the in-browser mock (`mock-server="true"`), using the examples here.
+    Request and response examples are named (`examples:`), not a single `example:` object.
+servers:
+  - url: https://api.example.com/v1
+paths:
+  /users/{userId}:
+    get:
+      operationId: getUser
+      summary: Get a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: The user's id
+          schema:
+            type: integer
+          example: 42
+      responses:
+        "200":
+          description: The user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+              examples:
+                default:
+                  value:
+                    id: 42
+                    name: Ada Lovelace
+                    plan: pro
+        "404":
+          description: No user with this id
+
+  /users:
+    post:
+      operationId: createUser
+      summary: Create a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUser"
+            examples:
+              default:
+                value:
+                  name: Ada Lovelace
+                  plan: pro
+      responses:
+        "201":
+          description: The user, with its id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+              examples:
+                default:
+                  value:
+                    id: 1043
+                    name: Ada Lovelace
+                    plan: pro
+        "400":
+          description: A field is missing
+
+  /me:
+    get:
+      operationId: getMe
+      summary: Check your API key
+      parameters:
+        - name: x-api-key
+          in: header
+          required: true
+          description: Your test key, from the dashboard
+          schema:
+            type: string
+          example: ex_test_7f3a9c
+      responses:
+        "200":
+          description: The account the key belongs to
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  account:
+                    type: string
+                  mode:
+                    type: string
+                    enum: [test, live]
+              examples:
+                default:
+                  value:
+                    account: Example Labs
+                    mode: test
+        "401":
+          description: The key is missing or wrong
+
+  /stats:
+    get:
+      operationId: getStats
+      summary: Sign-ups this week
+      parameters:
+        - name: days
+          in: query
+          description: How many days to count back
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+          example: 7
+      responses:
+        "200":
+          description: Sign-ups and the change on the week before
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  signups:
+                    type: integer
+                  change:
+                    type: number
+              examples:
+                default:
+                  value:
+                    signups: 1284
+                    change: 0.12
+
+  /status:
+    get:
+      operationId: getStatus
+      summary: Service status
+      description: New in 2.4. No key needed.
+      responses:
+        "200":
+          description: Up, with the version deployed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  version:
+                    type: string
+              examples:
+                default:
+                  value:
+                    status: ok
+                    version: 2.4.0
+
+  /colors/{name}:
+    get:
+      operationId: getColor
+      summary: Look up a color
+      parameters:
+        - name: name
+          in: path
+          required: true
+          description: A color's name
+          schema:
+            type: string
+          example: jade
+      responses:
+        "200":
+          description: The color
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  hex:
+                    type: string
+              examples:
+                default:
+                  value:
+                    name: jade
+                    hex: "#00a86b"
+        "404":
+          description: No color with this name
+
+components:
+  schemas:
+    NewUser:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        plan:
+          type: string
+          enum: [free, pro]
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        plan:
+          type: string
+          enum: [free, pro]

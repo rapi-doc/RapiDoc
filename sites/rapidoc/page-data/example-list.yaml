@@ -69,6 +69,14 @@ examples:
       icon: puzzle-piece
       elements: [rapi-doc-mini]
 
+  - RapiDoc Mini in Eight Sites:
+      img: /assets/images/terminal.png
+      href: /examples/mini-in-the-wild
+      description: One rapi-doc-mini in a blog post, a tutorial, an onboarding wizard, an admin dashboard, a changelog, a help center, an API reference and a landing page, a screen each, expanded or collapsed and styled to match the site with theme, color-scheme, radius, scale and CSS variables. Switch the site's text between bars, lorem ipsum and real text. The in-browser mock answers Try.
+      category: Theming & Branding
+      icon: browsers
+      elements: [rapi-doc-mini]
+
   - OpenAPI to PDF:
       img: /assets/images/terminal.png
       href: /rapipdf/#demo
