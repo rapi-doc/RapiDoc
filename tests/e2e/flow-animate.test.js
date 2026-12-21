@@ -686,6 +686,30 @@ describe("E2E: <rapi-flow> animation", () => {
     assert.equal(r.index, 0);
   });
 
+  it("takes removing animate and animate-loop as their defaults", async () => {
+    await open("animate=happy&speed=10&loop=infinite");
+    const r = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
+      // Lit sets a property to null when its attribute is removed
+      flow.removeAttribute("animate-loop");
+      await flow.updateComplete;
+      await frame();
+      const loop = flow.animator.loop;
+      flow.removeAttribute("animate");
+      await flow.updateComplete;
+      await frame();
+      return {
+        loop,
+        control: Boolean(flow.shadowRoot.querySelector('[part~="animation"]')),
+        pointer: Boolean(flow.shadowRoot.querySelector('[part~="animation-pointer"]')),
+      };
+    });
+    assert.equal(r.loop, 1);
+    assert.equal(r.control, false);
+    assert.equal(r.pointer, false);
+  });
+
   it("raised no page errors", () => {
     assert.deepEqual(pageErrors, []);
   });

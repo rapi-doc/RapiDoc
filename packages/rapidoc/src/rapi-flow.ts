@@ -2681,16 +2681,16 @@ export default class RapiFlow extends LitElement {
    */
   private updateAnimation(changed) {
     const a = this.animator;
-    const loop = this.animateLoop.trim().toLowerCase();
+    const loop = this.animateLoopValue.toLowerCase();
     a.loop = loop === "infinite" ? Infinity : Math.max(1, parseInt(loop, 10) || 1);
     a.speed = this.animSpeed;
     // Selecting a step pauses it, as the pause button does: Play clears the selection and goes on
     if (changed.has("selectedStepId") && this.selectedStepId) a.pause();
     const inputs = ["animate", "doc", "workflowId", "sources", "report"];
     if (inputs.some((k) => changed.has(k))) {
-      const graph = this.animate.trim() ? this.graph : null;
+      const graph = this.animateValue ? this.graph : null;
       const path = graph
-        ? buildAnimationPath(graph, this.animate, {
+        ? buildAnimationPath(graph, this.animateValue, {
             responses: (step) => this.documentedResponses(step),
             graphOf: (id) =>
               this.workflowIds.includes(id)
@@ -2730,6 +2730,16 @@ export default class RapiFlow extends LitElement {
     return [];
   }
 
+  /** animate, trimmed: empty when the attribute is removed (Lit sets the property to null then). */
+  private get animateValue(): string {
+    return (this.animate ?? "").trim();
+  }
+
+  /** animate-loop, trimmed: its default, 1, when the attribute is removed. */
+  private get animateLoopValue(): string {
+    return (this.animateLoop ?? "").trim() || "1";
+  }
+
   /** animate-speed as a number: 1 for anything that is not above 0. */
   private get animSpeed() {
     const speed = Number(this.animateSpeed);
@@ -2738,7 +2748,7 @@ export default class RapiFlow extends LitElement {
 
   /** The animation's control and caption, over the diagram. */
   private renderAnimation() {
-    if (!this.animate.trim()) return nothing;
+    if (!this.animateValue) return nothing;
     const state = this.animState;
     const playing = state === "playing";
     const speed = this.animSpeed;
@@ -3629,7 +3639,7 @@ export default class RapiFlow extends LitElement {
   render() {
     // The edge pointer is fixed to the viewport, so it is outside the layout: a container (the
     // sidebar layout is one) can make itself the reference of fixed elements inside it
-    const pointer = this.animate.trim()
+    const pointer = this.animateValue
       ? html`<button type="button" class="flow-anim-pointer" part="animation-pointer" hidden></button>`
       : nothing;
     return html`<slot name="header"></slot>${this.renderSourcePanel()}${this.renderBody()}${pointer}<slot
