@@ -121,12 +121,20 @@ function codesIn(criteria) {
 }
 
 /**
- * A step's default status: the first 2xx its operation documents, or that its criteria name, that
- * meets its success criteria; 200 when none does.
+ * A step's default status: the first status that meets its success criteria, of the 2xx its
+ * operation documents or its criteria name, 200, then the other codes its criteria name (a step
+ * that expects a 404 or a 302) and its operation documents. When none does, the first of them.
  */
 function defaultStatus(step, documented) {
-  const twoXX = (codes) => codes.filter((c) => c >= 200 && c < 300);
-  const candidates = [...twoXX(documented), ...twoXX(codesIn(step.criteria)), 200];
+  const ok = (c) => c >= 200 && c < 300;
+  const named = codesIn(step.criteria);
+  const candidates = [
+    ...documented.filter(ok),
+    ...named.filter(ok),
+    200,
+    ...named.filter((c) => !ok(c)),
+    ...documented.filter((c) => !ok(c)),
+  ];
   return candidates.find((c) => stepPasses(step, c)) ?? candidates[0];
 }
 
@@ -447,6 +455,11 @@ function walk(graph, forced, options, warnings, depth) {
       break;
     }
     const target = action.stepId || step.stepId;
+    // A retry of a step this workflow doesn't have: no line to follow, the run fails there
+    if (!stepIds.has(target)) {
+      moves.push({ kind: "end", outcome: "failed" });
+      break;
+    }
     line(target, lineIndexOf(step, stepIds, action));
     index = indexOf(target);
     retryRun = tried;

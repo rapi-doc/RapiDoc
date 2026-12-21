@@ -23,6 +23,9 @@ const esc = (text) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
   );
 
+/** CSS as the text of a `<style>` in an SVG: a step id in a selector may hold `&` or `<`. */
+const cssText = (css) => css.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
 function lengthOf(points) {
   let total = 0;
   for (let i = 1; i < points.length; i++)
@@ -240,7 +243,7 @@ export function animationLayer(path, geo, options = {}) {
     ...styles,
   ].join("");
   return {
-    markup: `<g class="rf-anim ${prefix}-layer" aria-hidden="true"><style>${css}</style>${parts.join("")}</g>`,
+    markup: `<g class="rf-anim ${prefix}-layer" aria-hidden="true"><style>${cssText(css)}</style>${parts.join("")}</g>`,
     extraHeight,
   };
 }

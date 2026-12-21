@@ -386,11 +386,15 @@ export default class RapiFlow extends LitElement {
   @state() private animEmpty = false;
   /** The animation path being played, as JSON: a rebuilt path that is the same keeps playing */
   private animKey = "";
+  /** A live run stopped the animation: it starts again only when asked (Play, a new path) */
+  private animStoppedByRun = false;
   private animator = new FlowAnimator(this, {
     onChange: () => (this.animState = this.animator.state),
     reveal: (box: Element) => this.scrollToCenter(box.getBoundingClientRect()),
     onVisible: () => {
-      if (this.animateStart === "visible" && this.animator.state === "idle") this.animator.play();
+      if (this.animateStart !== "visible" || this.animator.state !== "idle") return;
+      // Not after a live run stopped it: it would play over the run's results
+      if (!this.animStoppedByRun) this.animator.play();
     },
     onStep: (m) =>
       this.emit("animate-step", {
@@ -484,6 +488,8 @@ export default class RapiFlow extends LitElement {
   private givenDocs: Map<string, any> = new Map();
   /** The source each paired mini was handed a given document for, by URL (a mini keeps no URL for it). */
   private handedOver: WeakMap<any, string> = new WeakMap();
+  /** The given document (of loadArazzo) each paired element was handed last */
+  private handedDocs: WeakMap<any, object> = new WeakMap();
   /** Why the last load from the URL box failed, and the URL that was typed; the diagram stays. */
   @state() private boxError = "";
   @state() private boxValue: string | null = null;
@@ -1731,6 +1737,8 @@ export default class RapiFlow extends LitElement {
     const id = ++this.loadId;
     if (!this.arazzoUrl) {
       this.doc = null;
+      // A load this one replaces no longer clears it
+      this.loading = false;
       return;
     }
     this.loading = true;
@@ -1921,18 +1929,26 @@ export default class RapiFlow extends LitElement {
     const given = this.givenDocs.get(url);
     const mini = el.tagName === "RAPI-DOC-MINI";
     if (given) {
+      this.handedDocs.set(el, given);
       if (mini) this.handedOver.set(el, url);
       // A copy: the element may resolve its spec in place, and this element indexes the given one
       el.loadSpec?.(structuredClone(given), { url });
       return;
     }
     this.handedOver.delete(el);
+    this.handedDocs.delete(el);
     if (mini) el.setAttribute("spec-url", url);
     else el.loadSpec?.(url);
   }
 
-  /** Whether a paired element shows a source already: its spec-url, or the document handed over. */
+  /**
+   * Whether a paired element shows a source already: its spec-url, or the document handed over.
+   * A given document counts only when it is the one handed over: loadArazzo() again with the
+   * same address and another document hands that one over.
+   */
   private showsSource(el, url: string) {
+    const given = this.givenDocs.get(url);
+    if (given && this.handedDocs.get(el) !== given) return false;
     return this.elementSpecUrl(el) === url || this.handedOver.get(el) === url;
   }
 
@@ -2503,6 +2519,7 @@ export default class RapiFlow extends LitElement {
   private async executeRun(graph) {
     // A real run replaces the animation, which doesn't resume by itself
     this.animator.stop();
+    this.animStoppedByRun = true;
     const prepared = this.prepareRun(graph);
     // A run here replaces the last one's log, or the report's
     this.clearLog();
@@ -2612,11 +2629,15 @@ export default class RapiFlow extends LitElement {
    * @public
    */
   playAnimation() {
-    if (this.selectedStepId) {
-      this.selectedStepId = "";
-      this.writeRoute();
-    }
+    this.clearSelectedStep();
     this.animator.play();
+  }
+
+  /** A selected step pauses the animation: playing starts from no selection. */
+  private clearSelectedStep() {
+    if (!this.selectedStepId) return;
+    this.selectedStepId = "";
+    this.writeRoute();
   }
 
   /**
@@ -2632,6 +2653,7 @@ export default class RapiFlow extends LitElement {
    * @public
    */
   replayAnimation() {
+    this.clearSelectedStep();
     this.animator.restart();
   }
 
@@ -2666,6 +2688,7 @@ export default class RapiFlow extends LitElement {
         for (const w of path?.warnings || []) console.warn(`<rapi-flow> ${w}`);
         const wasPlaying = a.state === "playing";
         this.animKey = key;
+        this.animStoppedByRun = false;
         a.setPath(path);
         if (path && (wasPlaying || this.animateStart === "load")) a.play();
         else if (path && this.animateStart === "visible" && !a.held.has("offscreen")) a.play();

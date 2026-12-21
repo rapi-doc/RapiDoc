@@ -57,8 +57,9 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   evaluated (with `evaluateCondition` of `../mcp/workflow-runtime.js`); any other part is unclear,
   and counts as met in success criteria and as not met in action criteria. A step with no success
   criteria passes on a 2xx.
-- A step's default status is the first 2xx that its documented responses, then its criteria,
-  name and that passes its success criteria; else 200. A scenario's status list is used in turn
+- A step's default status is the first status that passes its success criteria: of the 2xx its
+  documented responses, then its criteria, name; 200; then the other codes its criteria name (a
+  step that expects a 404) and its responses document. When none passes, the first of them. A scenario's status list is used in turn
   per attempt and wraps around; `random:` is ignored with a warning. A scenario naming an action
   takes it on every attempt, with a status that makes it run.
 - Line indexes follow `svg.js`'s drawing order (a step's goto and retry lines, success first,

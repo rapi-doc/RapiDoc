@@ -419,6 +419,22 @@ describe("E2E: <rapi-flow> animation", () => {
       };
     });
     assert.deepEqual(r, { state: "idle", marks: 0, dot: false, chips: 0, dimmed: false });
+    // Nor when the element leaves the screen and comes back (animate-start is "visible")
+    const back = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      flow.style.marginTop = "3000px";
+      await wait(300);
+      const held = [...flow.animator.held];
+      flow.style.marginTop = "";
+      await wait(400);
+      const state = flow.animator.state;
+      // Play starts it again
+      flow.playAnimation();
+      await wait(100);
+      return { held, state, played: flow.animator.state };
+    });
+    assert.deepEqual(back, { held: ["offscreen"], state: "idle", played: "playing" });
   });
 
   it("pauses when a step is selected, Play resumes it, and it carries on when the view switches", async () => {

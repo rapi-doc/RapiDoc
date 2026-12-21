@@ -95,6 +95,23 @@ describe("E2E: <rapi-flow> loadArazzo", () => {
     assert.deepEqual(givenRequests, []);
   });
 
+  it("hands a paired element a newer document given at the same address", async () => {
+    await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const [arazzo, shop] = await Promise.all(
+        ["/flow/shop.arazzo.yaml", "/flow/shop.yaml"].map((u) => fetch(u).then((r) => r.text())),
+      );
+      await flow.loadArazzo(arazzo, {
+        url: "/given/shop.arazzo.yaml",
+        sources: { shop: shop.replace(/^(\s*title:).*$/m, "$1 Edited shop") },
+      });
+    });
+    await page.waitForFunction(() =>
+      document.getElementById("doc").shadowRoot?.textContent.includes("Edited shop"),
+    );
+    assert.deepEqual(givenRequests, []);
+  });
+
   it("fetches a source that was not given, as before", async () => {
     const problems = await page.evaluate(async () => {
       const flow = document.getElementById("flow");

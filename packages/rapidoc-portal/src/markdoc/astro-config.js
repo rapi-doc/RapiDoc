@@ -126,7 +126,7 @@ export function portalMarkdocConfig({ base = "" } = {}) {
         attributes: {
           document: { type: String, required: true },
           id: { type: String },
-          view: { type: String, matches: ["expanded", "compact"] },
+          view: { type: String, matches: ["expanded", "compact", "minimal"] },
           title: { type: String },
         },
       },

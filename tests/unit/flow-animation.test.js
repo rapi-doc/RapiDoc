@@ -249,7 +249,10 @@ describe("flow animation: the path walker", () => {
       },
       {
         workflowId: "child",
-        steps: [{ stepId: "c", operationId: "addPet", successCriteria: [status(418)] }],
+        // No status meets both, so the called workflow fails
+        steps: [
+          { stepId: "c", operationId: "addPet", successCriteria: [status(418), status(419)] },
+        ],
       },
     ]);
     const options = { graphOf: (id) => buildFlowGraph(doc, id) };
@@ -700,4 +703,59 @@ describe("flow animation: the walker and runWorkflow take the same path", () => 
       assert.deepEqual(walkerTrail(scenario), await runnerTrail(scenario));
     });
   }
+});
+
+describe("flow animation: documents that are unusual or wrong", () => {
+  const step = (stepId, more = {}) => ({ stepId, operationId: "getPetById", ...more });
+  const svgOf = (steps, animate) =>
+    renderArazzoWorkflow(arazzoOf([{ workflowId: "w", steps }]), {
+      sources: { petstore },
+      animate,
+    }).svg;
+
+  it("plays a step that expects a non-2xx status as passed", () => {
+    const gone = graphOf({
+      workflowId: "gone",
+      steps: [step("check", { successCriteria: [status(404)] }), step("next")],
+    });
+    assert.deepEqual(trail(gone, "happy").text.slice(0, 3), [
+      "check#1 404 passed",
+      "→ next",
+      "next#1 200 passed",
+    ]);
+    const moved = graphOf({
+      workflowId: "moved",
+      steps: [
+        step("follow", {
+          successCriteria: [{ condition: "$statusCode == 302 || $statusCode == 304" }],
+        }),
+      ],
+    });
+    assert.equal(trail(moved, "happy").text[0], "follow#1 302 passed");
+  });
+
+  it("ends a retry of a step the workflow doesn't have as failed, without throwing", () => {
+    const steps = [
+      step("a"),
+      step("b", { onFailure: [{ name: "again", type: "retry", stepId: "nope", retryLimit: 2 }] }),
+    ];
+    const graph = graphOf({ workflowId: "w", steps });
+    assert.deepEqual(trail(graph, "b:503").text.slice(-2), ["b#1 503 failed", "end failed"]);
+    assert.ok(buildAnimationPath(graph, "tour").variants.length >= 1);
+    assert.match(svgOf(steps, "tour"), /rf-anim-dot/);
+  });
+
+  it("keeps the animated SVG well-formed when a step id holds markup", () => {
+    const id = 'a&b<c</style><script>alert(1)</script>"';
+    const svg = svgOf(
+      [step(id, { onFailure: [{ name: "again", type: "retry", retryLimit: 1 }] }), step("z")],
+      "tour",
+    );
+    assert.doesNotMatch(svg, /<script/);
+    const style = svg.match(/<style>([\s\S]*?)<\/style>/)[1];
+    assert.doesNotMatch(style, /<|&(?!amp;|lt;)/);
+    // The selector still names the line, once the style's text is read
+    const css = style.replaceAll("&lt;", "<").replaceAll("&amp;", "&");
+    assert.ok(css.includes('path[data-line="a&b<c</style><script>alert(1)</script>\\":0"]'));
+  });
 });

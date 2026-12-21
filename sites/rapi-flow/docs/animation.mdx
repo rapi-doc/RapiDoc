@@ -29,7 +29,7 @@ Try each mode on the Petstore workflow in the [animated workflow example](https:
 
 ### The default path
 
-Each step gets a default status: the first 2xx response its OpenAPI operation documents that passes the step's success criteria, or 200 when no OpenAPI spec is loaded. The workflow's rules then decide each move, as a run would: the step's success criteria, then its success or failure actions, the first whose criteria are met.
+Each step gets a default status: the first 2xx response its OpenAPI operation documents that passes the step's success criteria, or 200 when no OpenAPI spec is loaded. A step whose success criteria expect another status, such as `$statusCode == 404` for an item that should be gone, gets that status. The workflow's rules then decide each move, as a run would: the step's success criteria, then its success or failure actions, the first whose criteria are met.
 
 Some conditions can't be decided without a real response, such as one on the response body or a header. The animation decides them by rule:
 

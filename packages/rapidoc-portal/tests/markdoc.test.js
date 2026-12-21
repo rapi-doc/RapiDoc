@@ -48,6 +48,12 @@ describe("the portal's Markdoc tags (src/markdoc/astro-config.js)", () => {
       problems('{% workflow document="track-a-shipment" id="trackShipment" view="compact" /%}'),
       [],
     );
+    assert.deepEqual(problems('{% workflow document="track-a-shipment" view="minimal" /%}'), []);
+    assert.ok(
+      problems('{% workflow document="track-a-shipment" view="tiny" /%}').some((p) =>
+        p.includes("view"),
+      ),
+    );
     const old = problems('{% workflow file="track-a-shipment" id="trackShipment" /%}');
     assert.ok(old.includes("Invalid attribute: 'file'"), old.join("; "));
     assert.ok(old.includes("Missing required attribute: 'document'"), old.join("; "));
