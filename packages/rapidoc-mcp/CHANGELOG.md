@@ -1,5 +1,11 @@
 # @rapidoc/mcp
 
+## 1.2.0
+
+### Minor Changes
+
+- 2c1c38c: `<rapi-flow>` can animate a workflow: with `animate="happy"` a dot travels the diagram and step boxes light up as they run, on a layer marked "Simulated" (nothing is sent). `animate="tour"` plays the default path, then each branch a run could take once (a retry twice: recovering, and running out), with a caption. A scenario tells one story: `animate="pay:503,200"` gives a step its status codes in turn, `animate="pay:bigOrder"` has it take one of its actions. `animate-loop`, `animate-speed`, `animate-start` and `animate-controls` set how it plays, `playAnimation()`, `pauseAnimation()` and `replayAnimation()` control it, and `animate-step`, `animate-path` and `after-animate` events follow it. It pauses off-screen, follows `prefers-reduced-motion`, and shows a pointer at the edge when the playing step is out of view, without scrolling the page. `animate="report"` replays the run of a loaded report as it happened. While it plays, each step shows a status chip (RUN, then ✓ 200, ✕ 503 or ↻ 503 for a retry), and lines are dimmed until the dot has travelled them. The row above the diagram shows a short label for what plays (Happy path, Retry · recovers, Goto · pickAnother), with play, pause, replay and a speed button (1×, 1.5×, 0.5×); selecting a step pauses it, and Play goes on. A new `view="minimal"` shows only each step's name, method and path, in smaller boxes. `renderArazzoWorkflow` of `@rapidoc/prerender` takes `animate` too, and writes an SVG that plays the workflow by itself, with CSS keyframes and no script, for READMEs and docs. The portal's `{% workflow %}` tag takes `view="minimal"` too.
+
 ## 1.1.3
 
 No changes in this release.
