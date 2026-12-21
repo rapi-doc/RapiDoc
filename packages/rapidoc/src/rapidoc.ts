@@ -336,14 +336,6 @@ export default class RapiDoc extends LitElement {
   layout: "row" | "column" = "row";
 
   /**
-   * <span class="yellow-dim">Allowed: </span>Any valid CSS height value (e.g. 400px, 50%,
-   * 60vh).<br/> Controls the vertical height of the interactive response payload viewer.
-   * @group Layout & Scrolling
-   */
-  @property({ type: String, attribute: "response-area-height" })
-  responseAreaHeight = "400px";
-
-  /**
    * Text direction of the page.
    * @group Layout & Scrolling
    * @hidden
@@ -1085,9 +1077,6 @@ export default class RapiDoc extends LitElement {
     }
     if (!this.persistAuth || !"true, false,".includes(`${this.persistAuth},`)) {
       this.persistAuth = "false";
-    }
-    if (!this.responseAreaHeight) {
-      this.responseAreaHeight = "400px";
     }
 
     if (!this.allowSearch || !"true, false,".includes(`${this.allowSearch},`)) {

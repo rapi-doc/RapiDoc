@@ -105,12 +105,6 @@ export default class RapiDocMini extends LitElement {
   @property({ type: String, attribute: "default-schema-tab" })
   defaultSchemaTab: "schema" | "example" = "example";
   /**
-   * Height of the response panel, as a CSS length.
-   * @group Layout & Scrolling
-   */
-  @property({ type: String, attribute: "response-area-height" })
-  responseAreaHeight = "300px";
-  /**
    * Shows the summary on a collapsed operation.
    * @group Layout & Scrolling
    */
@@ -520,9 +514,6 @@ export default class RapiDocMini extends LitElement {
     }
     if (!this.persistAuth || !"true, false,".includes(`${this.persistAuth},`)) {
       this.persistAuth = "false";
-    }
-    if (!this.responseAreaHeight) {
-      this.responseAreaHeight = "300px";
     }
 
     // "true", "false", or filter-operations terms (utils/try-filter.js)

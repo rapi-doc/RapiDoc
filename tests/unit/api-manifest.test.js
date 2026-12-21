@@ -443,7 +443,7 @@ describe("rapidoc metadata", () => {
       listAttributes(byTag["rapi-doc-mini"].manifest).map((a) => [a.name, a]),
     );
     assert.equal(mini.layout.default, "row", "its own default, not <rapi-doc>'s");
-    assert.equal(mini["response-area-height"].default, "300px");
+    assert.equal(mini["response-area-height"], undefined, "removed: --resp-area-height sets it");
     assert.equal(mini["show-header"], undefined, "it has no header");
     // every attribute of the mini element that <rapi-doc> also has takes the same values
     for (const attribute of Object.values(mini)) {

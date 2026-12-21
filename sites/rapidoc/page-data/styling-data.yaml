@@ -606,7 +606,7 @@ variables:
         description: "Corner radius of buttons, inputs, badges; cards and dialogs use min(var(--radius), 0.5rem) (shadcn/ui token)."
       - name: "--resp-area-height"
         default: "400px"
-        description: "Maximum height of response and multi-line text areas."
+        description: "Height of the Try response box (it can be dragged taller), and the most height of multi-line values and image responses. Replaces the removed response-area-height attribute."
       - name: "--table-schema-key-width"
         default: "240px"
         description: "Width of the property-name column in table schema style."
