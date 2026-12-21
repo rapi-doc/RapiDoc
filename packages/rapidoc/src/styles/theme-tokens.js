@@ -390,6 +390,7 @@ export default css`
     --font-size-mono: 13px;
     --font-size-regular: 14px;
     --resp-area-height: 400px;
+    --endpoint-body-left-border-width: 5px; /* view mode's method stripe, 1px to 5px */
     --table-schema-key-width: 240px;
     --table-schema-key-text-overflow: ellipsis;
     --table-schema-key-whitespace: nowrap;
