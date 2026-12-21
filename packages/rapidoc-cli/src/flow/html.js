@@ -237,7 +237,7 @@ ${errors ? `    <ul class="workflows">\n${errors}\n    </ul>` : ""}
 ${rows}
   </nav>
   <main>
-    <rapi-flow allow-try="false" workflow-picker="none" show-view-toggle="false"></rapi-flow>
+    <rapi-flow allow-try="false" workflow-picker="none"></rapi-flow>
   </main>
 </div>
 <script type="application/json" id="rapiflow-report">${scriptJson(ctrf)}</script>

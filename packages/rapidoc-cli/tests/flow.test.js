@@ -777,10 +777,7 @@ test("rapidoc flow run: mock and replay", async (t) => {
       assert.match(script("rapidoc-flow-licenses"), /lit/i);
       assert.ok(!/src="[^"]+\.js"/.test(page));
       // the cards are the only picker, and a report is always read expanded
-      assert.match(
-        page,
-        /<rapi-flow allow-try="false" workflow-picker="none" show-view-toggle="false">/,
-      );
+      assert.match(page, /<rapi-flow allow-try="false" workflow-picker="none">/);
       // the workflows in a column beside the viewer, which a pick brings into view
       assert.match(page, /<nav aria-label="Workflows">\s*<ul class="workflows">/);
       assert.match(page, /<\/nav>\s*<main>\s*<rapi-flow/);

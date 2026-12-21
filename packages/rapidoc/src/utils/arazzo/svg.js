@@ -937,9 +937,17 @@ export function renderFlowDiagram(graph, options = {}) {
     const s = n.step;
     const op = s.operation;
     const clickable = interactive && (op || s.kind === "workflow");
+    // A line cut to fit the box is written in full at the top of its tooltip
+    const cut = [];
+    const fit = (text, maxChars, full = text) => {
+      const shown = truncate(text, maxChars);
+      if (shown !== String(text ?? "")) cut.push(full);
+      return shown;
+    };
     let sub;
     if (s.kind === "workflow") {
-      sub = `<text class="rf-sub" x="${boxX + PAD}" y="${n.y + 44}">workflow ▸ ${escapeXml(truncate(s.workflowLabel || s.workflowId, boxChars - 11))}</text>`;
+      const name = s.workflowLabel || s.workflowId;
+      sub = `<text class="rf-sub" x="${boxX + PAD}" y="${n.y + 44}">workflow ▸ ${escapeXml(fit(name, boxChars - 11, `workflow ▸ ${name}`))}</text>`;
     } else if (s.external) {
       // x-operation: a call to an endpoint no source describes; not clickable, no operation to show
       const ext = s.external;
@@ -956,12 +964,15 @@ export function renderFlowDiagram(graph, options = {}) {
       const pathChars = Math.floor((boxW - 32 - methodW) / MONO_W);
       sub =
         `<text class="rf-method rf-method-${op.method}" x="${boxX + PAD}" y="${n.y + 44}">${method}</text>` +
-        `<text class="rf-path" x="${boxX + PAD + methodW}" y="${n.y + 44}">${escapeXml(truncate(op.path, pathChars))}</text>`;
+        `<text class="rf-path" x="${boxX + PAD + methodW}" y="${n.y + 44}">${escapeXml(fit(op.path, pathChars, `${method} ${op.path}`))}</text>`;
     } else {
       const note = graph.operationsKnown ? " (not found)" : "";
-      sub = `<text class="rf-sub rf-unresolved" x="${boxX + PAD}" y="${n.y + 44}">${escapeXml(truncate(s.operationRef, boxChars - note.length))}${note}</text>`;
+      sub = `<text class="rf-sub rf-unresolved" x="${boxX + PAD}" y="${n.y + 44}">${escapeXml(fit(s.operationRef, boxChars - note.length))}${note}</text>`;
     }
+    const badge = stepBadges[s.stepId] || "";
+    const title = fit(s.stepId, boxChars - 10 - (badge ? badge.length + 3 : 0));
     const tip = [
+      ...cut.reverse(),
       s.description,
       op?.summary,
       s.inputs.length ? `Inputs: ${s.inputs.join(", ")}` : "",
@@ -972,7 +983,6 @@ export function renderFlowDiagram(graph, options = {}) {
     const label = op ? `${s.stepId}: ${op.method.toUpperCase()} ${op.path}` : s.stepId;
     const kindCls = s.external ? "rf-step-external" : "";
     // Top right: the number of checks (compact view), and a note such as "3 attempts" after a run
-    const badge = stepBadges[s.stepId] || "";
     const checks =
       s.successCriteria && view === "compact"
         ? `${s.successCriteria} check${s.successCriteria > 1 ? "s" : ""}`
@@ -983,7 +993,7 @@ export function renderFlowDiagram(graph, options = {}) {
       `<g class="${["rf-node rf-step", kindCls, clickable ? "rf-clickable" : "", ...(stepClasses[s.stepId] || [])].filter(Boolean).join(" ")}" data-step-id="${escapeXml(s.stepId)}"${attrs}>`,
       tip ? `<title>${escapeXml(tip)}</title>` : "",
       `<rect x="${boxX}" y="${n.y}" width="${boxW}" height="${n.h}" rx="8"/>`,
-      `<text class="rf-title" x="${boxX + PAD}" y="${n.y + 24}">${escapeXml(truncate(s.stepId, boxChars - 10 - (badge ? badge.length + 3 : 0)))}</text>`,
+      `<text class="rf-title" x="${boxX + PAD}" y="${n.y + 24}">${escapeXml(title)}</text>`,
       sub,
       corner
         ? `<text class="rf-criteria" x="${boxR - 12}" y="${n.y + 24}" text-anchor="end">${escapeXml(corner)}</text>`

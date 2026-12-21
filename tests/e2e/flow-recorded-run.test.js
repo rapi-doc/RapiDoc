@@ -25,9 +25,9 @@ function readFlow() {
     ),
     log: [...root.querySelectorAll(".run-trace summary")].map((s) => t(s)),
     open: [...root.querySelectorAll(".run-trace details")].map((d) => d.open),
-    logToggle: t(root.querySelector('[part~="log-toggle"]')),
-    options: [...root.querySelectorAll('[part~="select"] option')].map((o) => t(o)),
-    selectShown: shown(root.querySelector('[part~="select"]')),
+    logToggle: t(root.querySelector('[part~="run-log-toggle"]')),
+    options: [...root.querySelectorAll('[part~="workflow-select"] option')].map((o) => t(o)),
+    selectShown: shown(root.querySelector('[part~="workflow-select"]')),
     list: [...root.querySelectorAll('[part~="workflow-list"] button')].map((b) => ({
       text: t(b),
       current: b.getAttribute("aria-current") === "true",
@@ -102,7 +102,7 @@ describe("E2E: <rapi-flow> recorded runs", () => {
   it("opens and closes every entry with one button, and one entry with its own", async () => {
     await open();
     assert.equal((await page.evaluate(readFlow)).logToggle, "Expand all");
-    await click('[part~="log-toggle"]');
+    await click('[part~="run-log-toggle"]');
     await settle();
     let flow = await page.evaluate(readFlow);
     assert.deepEqual(flow.open, [true, true, true]);
@@ -112,9 +112,9 @@ describe("E2E: <rapi-flow> recorded runs", () => {
     flow = await page.evaluate(readFlow);
     assert.deepEqual(flow.open, [true, false, true]);
     assert.equal(flow.logToggle, "Expand all");
-    await click('[part~="log-toggle"]');
+    await click('[part~="run-log-toggle"]');
     await settle();
-    await click('[part~="log-toggle"]');
+    await click('[part~="run-log-toggle"]');
     await settle();
     assert.deepEqual((await page.evaluate(readFlow)).open, [false, false, false]);
   });
@@ -281,7 +281,9 @@ describe("E2E: <rapi-flow> recorded runs", () => {
     // the marks are glyphs: each option says its result in words to a screen reader
     const spoken = await page.evaluate(() =>
       [
-        ...document.getElementById("flow").shadowRoot.querySelectorAll('[part~="select"] option'),
+        ...document
+          .getElementById("flow")
+          .shadowRoot.querySelectorAll('[part~="workflow-select"] option'),
       ].map((o) => o.getAttribute("aria-label")),
     );
     assert.deepEqual(spoken, [
@@ -295,7 +297,7 @@ describe("E2E: <rapi-flow> recorded runs", () => {
       () =>
         document
           .getElementById("flow")
-          .shadowRoot.querySelector('[part~="select"]')
+          .shadowRoot.querySelector('[part~="workflow-select"]')
           .labels[0]?.querySelector(".flow-picker-label").textContent,
     );
     assert.equal(label, "Workflow");

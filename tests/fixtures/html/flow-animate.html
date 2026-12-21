@@ -11,13 +11,15 @@
   <script>
     // Attributes from the query string, set before the element upgrades: ?animate=happy&speed=20
     // (animate-speed), &start=, &loop=, &controls=, &view=, &report= (a file in /flow/), &arazzo=
-    // (default animate.arazzo.yaml), &above=<px> (space above the element)
+    // (default animate.arazzo.yaml), &picker= (show-view-picker), &panel=
+    // (show-source-panel), &url= (allow-arazzo-url-load), &openapi= (openapi-url), &above=<px> (space above the element)
     const q = new URLSearchParams(location.search);
     const flow = document.getElementById("flow");
     flow.setAttribute("arazzo-url", `/flow/${q.get("arazzo") || "animate.arazzo.yaml"}`);
     const set = { animate: "animate", speed: "animate-speed", start: "animate-start",
       loop: "animate-loop", controls: "animate-controls", view: "view", report: "report-url",
-      workflow: "workflow-id" };
+      workflow: "workflow-id", picker: "show-view-picker", panel: "show-source-panel",
+      url: "allow-arazzo-url-load", openapi: "openapi-url" };
     for (const [key, attr] of Object.entries(set)) {
       const value = q.get(key);
       if (value !== null) flow.setAttribute(attr, key === "report" ? `/flow/${value}` : value);

@@ -126,7 +126,7 @@ describe("E2E: <rapi-flow> animation", () => {
   });
 
   it("plays in the minimal view, with its chips", async () => {
-    await open("animate=read:503,200&speed=10&view=minimal");
+    await open("animate=read:503,200&speed=10&view=minimal&picker=true");
     const r = await page.evaluate(record, 8000);
     assert.deepEqual(r.seen, ["list", "read", "read ×2", "check"]);
     const svg = await page.evaluate(() => {
@@ -138,7 +138,7 @@ describe("E2E: <rapi-flow> animation", () => {
         cls: s.getAttribute("class"),
         rows: s.querySelectorAll(".rf-step .rf-row").length,
         inside: chip.x > box.x && chip.x + chip.width < box.x + box.width,
-        toggle: [...root.querySelectorAll('[part~="view-toggle"] button')].map(
+        picker: [...root.querySelectorAll('[part~="view-picker"] button')].map(
           (b) => b.textContent,
         ),
       };
@@ -146,7 +146,108 @@ describe("E2E: <rapi-flow> animation", () => {
     assert.match(svg.cls, /rf-minimal/);
     assert.equal(svg.rows, 0);
     assert.ok(svg.inside, "the chip sits inside the box");
-    assert.deepEqual(svg.toggle, ["Minimal", "Compact", "Expanded"]);
+    assert.deepEqual(svg.picker, ["Minimal", "Compact", "Expanded"]);
+  });
+
+  it("hides the view picker and the source panel unless asked", async () => {
+    const parts = () => {
+      const root = document.getElementById("flow").shadowRoot;
+      const panel = root.querySelector('[part~="source-panel"]');
+      return {
+        picker: !!root.querySelector('[part~="view-picker"]'),
+        panel: !!panel,
+        url: !!panel?.querySelector('[part~="arazzo-url"], [part~="arazzo-url-form"]'),
+        sources: !!panel?.querySelector('[part~="sources"]'),
+      };
+    };
+    await open("view=minimal");
+    assert.deepEqual(await page.evaluate(parts), {
+      picker: false,
+      panel: false,
+      url: false,
+      sources: false,
+    });
+    await open("view=minimal&picker=true&panel=true");
+    assert.deepEqual(await page.evaluate(parts), {
+      picker: true,
+      panel: true,
+      url: true,
+      sources: true,
+    });
+    // The box that loads a URL shows without the panel's sources
+    await open("view=minimal&url=true");
+    assert.deepEqual(await page.evaluate(parts), {
+      picker: false,
+      panel: true,
+      url: true,
+      sources: false,
+    });
+  });
+
+  it("shows one Arazzo spec and one OpenAPI spec as a pair, several APIs as a list", async () => {
+    const panel = () => {
+      const p = document.getElementById("flow").shadowRoot.querySelector('[part~="source-panel"]');
+      return {
+        pair: p.classList.contains("flow-doc-pair"),
+        rows: [...p.querySelectorAll("dt")].map((dt) => [
+          dt.textContent.trim(),
+          dt.nextElementSibling.textContent.trim(),
+        ]),
+        list: !!p.querySelector(".flow-sources"),
+      };
+    };
+    // The OpenAPI row shows the file actually loaded, taken relative to the Arazzo spec
+    await open("view=minimal&panel=true");
+    assert.deepEqual(await page.evaluate(panel), {
+      pair: true,
+      rows: [
+        ["Arazzo", "/flow/animate.arazzo.yaml"],
+        ["OpenAPI", "/flow/shop.yaml"],
+      ],
+      list: false,
+    });
+    // openapi-url replaces the file's own URL, and the pair says so
+    await open("view=minimal&panel=true&openapi=/flow/shop.yaml?copy=1");
+    assert.deepEqual((await page.evaluate(panel)).rows[1], ["OpenAPI", "/flow/shop.yaml?copy=1"]);
+    // Two OpenAPI sources: the Arazzo URL above the list of API sources
+    await open("view=minimal&panel=true");
+    await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const api = (path) => ({
+        openapi: "3.1.0",
+        info: { title: path, version: "1" },
+        paths: { [path]: { get: { operationId: path.slice(1), responses: {} } } },
+      });
+      await flow.loadArazzo(
+        {
+          arazzo: "1.0.1",
+          info: { title: "two", version: "1" },
+          sourceDescriptions: [
+            { name: "rates", url: "./rates.yaml", type: "openapi" },
+            { name: "orders", url: "./orders.yaml", type: "openapi" },
+          ],
+          workflows: [
+            {
+              workflowId: "w",
+              steps: [
+                { stepId: "a", operationId: "$sourceDescriptions.rates.rate" },
+                { stepId: "b", operationId: "$sourceDescriptions.orders.order" },
+              ],
+            },
+          ],
+        },
+        { url: "/flow/two.arazzo.yaml", sources: { rates: api("/rate"), orders: api("/order") } },
+      );
+      await flow.updateComplete;
+    });
+    assert.deepEqual(await page.evaluate(panel), {
+      pair: false,
+      rows: [
+        ["rates", "/flow/rates.yaml"],
+        ["orders", "/flow/orders.yaml"],
+      ],
+      list: true,
+    });
   });
 
   it("fails the step once its retries run out", async () => {
@@ -449,7 +550,7 @@ describe("E2E: <rapi-flow> animation", () => {
   });
 
   it("points to the playing step when it is out of sight, without scrolling", async () => {
-    await open("animate=read:503&speed=0.5&loop=infinite", { height: 420 });
+    await open("animate=read:503&speed=0.5&loop=infinite", { height: 300 });
     const r = await page.evaluate(async () => {
       const root = document.getElementById("flow").shadowRoot;
       const pointer = root.querySelector('[part~="animation-pointer"]');

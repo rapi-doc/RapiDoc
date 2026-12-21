@@ -7,7 +7,7 @@ description: How <rapi-flow> finds the APIs an Arazzo workflow calls, pairs with
 
 ## API sources
 
-An Arazzo spec names the APIs its steps call in `sourceDescriptions`. `<rapi-flow>` lists them in the card above the diagram, under the Arazzo spec's URL (or the box that loads one): **API sources**, with each one's name and URL (and its type when it is not `openapi`, such as another Arazzo spec). The diagram's first box then holds the workflow's **Inputs** alone. A diagram drawn without the element (the portal's `{% workflow %}` tag, `renderArazzoWorkflow`) lists them at the top of its first box instead, unless `showSources: false` is passed.
+An Arazzo spec names the APIs its steps call in `sourceDescriptions`. With `show-source-panel="true"`, `<rapi-flow>` shows where its documents come from, above the workflow. With one OpenAPI source, the usual case, the Arazzo spec and the OpenAPI spec are a pair of rows, **Arazzo** above **OpenAPI**. With several, the Arazzo spec's URL is above the list of **API sources**, each with its name (and its type when it is not `openapi`, such as another Arazzo spec). Each URL is the one actually read: `openapi-url`, the spec of the paired `<rapi-doc>`, or the source's URL taken relative to the Arazzo spec; a URL on the page's own site shows as its path. The panel is hidden by default; the box of `allow-arazzo-url-load` shows either way. The diagram's first box holds the workflow's **Inputs** alone. A diagram drawn without the element (the portal's `{% workflow %}` tag, `renderArazzoWorkflow`) lists them at the top of its first box instead, unless `showSources: false` is passed.
 
 A document can name several sources (Rapid Parcels' `ship-a-parcel` uses `rates`, `shipments` and `tracking`). Then:
 

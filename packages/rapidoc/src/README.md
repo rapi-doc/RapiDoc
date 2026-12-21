@@ -60,12 +60,14 @@ other member is internal; templates call internal members freely through `this`.
   first source's), merge every element's credentials, set the per-operation mock status codes on
   each element whose `mock-server` is on for the steps of its source only (put back afterwards),
   and mark a step mocked when its source's element mocks it), `view` (`expanded`, the default, `compact` or `minimal`;
-  the header's Minimal / Compact / Expanded switch sets it), `show-view-toggle` (`"false"` hides that
-  switch), `theme`, `color-scheme`; method `load`; events `after-load` (`detail: { doc,
+  the header's Minimal / Compact / Expanded picker sets it), `show-view-picker` (`"true"` shows that
+  picker; hidden by default), `show-source-panel` (`"true"` shows the source panel, the Arazzo
+  URL and the API sources, part `source-panel`; hidden by default, but the URL box of
+  `allow-arazzo-url-load` shows either way), `theme`, `color-scheme`; method `load`; events `after-load` (`detail: { doc,
   problems }`), `step-click` (`detail: { workflowId, stepId, operation, workflowRef }`) and
-  `view-change` (`detail: { view }`, fired only by the switch), all bubbling and composed;
+  `view-change` (`detail: { view }`, fired only by the picker), all bubbling and composed;
   getter `arazzoDocument` (the parsed document, null until loaded); slots `header` (above the
-  document card) and `footer` (below the run panel), both `display: block` with no spacing of
+  source panel) and `footer` (below the run panel), both `display: block` with no spacing of
   their own. `animate` (`happy`, `tour`, `report` (the run of a loaded report), or a scenario such as `pay:503,200; ship:409`,
   `pay:bigOrder`)
   plays the shown workflow on the diagram, with `animate-loop`, `animate-speed`, `animate-start`
@@ -93,9 +95,16 @@ other member is internal; templates call internal members freely through `this`.
   on its `spec-loaded` or right away), so it is fetched once; it can start without a `spec-url`.
   Without the box the page decides what the elements show. A box load that fails keeps
   the document shown (and so the `<rapi-doc>`, which only follows one that loaded), puts the
-  previous `arazzo-url` back, and says why under the box. Without the box, the URL shows as text. The
-  box (or that text) sits in a card above the diagram (part `document`) with the document's API
-  sources below it (part `sources`; the diagram is drawn with `showSources: false`). The
+  previous `arazzo-url` back, and says why under the box. With `show-source-panel="true"`, the
+  URL shows as text when there is no box. The box (or that text) sits in the source panel above
+  the diagram (part `source-panel`): with one OpenAPI source, as a pair of rows with the
+  OpenAPI spec's URL (part `sources`); with several, above the list of API sources (part `sources`).
+  Each URL is the one read (`openapi-url`, a paired `<rapi-doc>`'s spec, or the source's URL
+  against the Arazzo spec; a same-origin URL as its path), and the diagram is drawn with
+  `showSources: false`; without `show-source-panel`, only the box
+  shows. Parts are named by area (`arazzo-url-*`, `workflow-*`, `run-*`, `animation-*`), and
+  as on `<rapi-doc>` every button also has `btn` with `btn-primary` or `btn-outline`, every text
+  field `textbox`, and every heading `heading heading-N`. The
   element does not store the chosen view; a page that wants it remembered listens for
   `view-change`. There is no legend: next-step arrows and gotos on success are green, gotos on
   failure red, retries orange, and every goto or retry line carries a label. Hovering a step, one of its value lines or its rows in the outputs box highlights all of

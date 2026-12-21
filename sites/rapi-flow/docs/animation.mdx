@@ -113,7 +113,7 @@ The Arazzo document's `x-mock-server-status-code` belongs to real runs against a
 
 While it plays, every line except the one into the first step is dimmed, keeping its color, and each line the dot has travelled is lit. A tour's paths and each loop start dimmed again. When the animation ends, the path it took stays lit until it plays again; Run workflow, or removing `animate`, brings every line back.
 
-The same path plays in every view, and switching view while it plays carries on in the new layout. `view="minimal"` suits it best: each box shows only the step's name, method and path, so the boxes are smaller and more of the workflow fits on screen.
+The same path plays in every view, and changing `view` while it plays (or the reader's choice, with `show-view-picker="true"`) carries on in the new layout. `view="minimal"` suits it best: each box shows only the step's name, method and path, so the boxes are smaller and more of the workflow fits on screen.
 
 ```html
 <rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml" view="minimal" animate="tour"></rapi-flow>

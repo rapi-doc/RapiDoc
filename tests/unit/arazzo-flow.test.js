@@ -892,6 +892,47 @@ describe("arazzo: SVG rendering", () => {
     assert.ok(!hidden.includes("rf-src-url"));
   });
 
+  it("writes a cut step name and path in full in the step's tooltip, and only then", () => {
+    const longPath = `/stores/{storeId}/orders/{orderId}/${"items/".repeat(20)}{itemId}`;
+    const longId = `ship${"TheParcel".repeat(10)}`;
+    const api = {
+      openapi: "3.1.0",
+      info: { title: "t", version: "1" },
+      paths: {
+        [longPath]: { get: { operationId: "long", summary: "Get the item", responses: {} } },
+        "/short": { get: { operationId: "short", responses: {} } },
+      },
+    };
+    const doc = {
+      arazzo: "1.0.1",
+      info: { title: "t", version: "1" },
+      sourceDescriptions: [{ name: "api", url: "./api.yaml", type: "openapi" }],
+      workflows: [
+        {
+          workflowId: "w",
+          steps: [
+            { stepId: longId, operationId: "long" },
+            { stepId: "plain", operationId: "short" },
+          ],
+        },
+      ],
+    };
+    const { svg } = renderArazzoWorkflow(doc, { sources: { api } });
+    // The box's own tooltip: the title right after its group opens (rows have their own)
+    const stepTip = (id) => {
+      const start = svg.indexOf(`data-step-id="${id}"`);
+      const open = svg.slice(start, svg.indexOf(">", start) + 1);
+      const after = svg.slice(start + open.length);
+      return after.startsWith("<title>") ? after.slice(7, after.indexOf("</title>")) : null;
+    };
+    const tip = stepTip(longId).split("\n");
+    assert.equal(tip[0], longId);
+    assert.equal(tip[1], `GET ${longPath}`);
+    assert.equal(tip[2], "Get the item", "the summary follows");
+    assert.ok(svg.includes("…</text>"), "the box shows the cut text");
+    assert.equal(stepTip("plain"), null, "nothing cut, no tooltip of its own");
+  });
+
   it("lets the diagram shrink only down to minScale, then scroll", () => {
     const plain = renderArazzoWorkflow(arazzoText).svg;
     assert.ok(!plain.slice(0, plain.indexOf(">")).includes("style="));
