@@ -1,71 +1,136 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 620" width="760" height="620" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 116 640 552" width="640" height="552" role="img" aria-labelledby="t d">
 <title id="t">RapiDoc Mini in an article</title>
-<desc id="d">A blueprint of a web page: the article drawn as bars, and in it an amber rapi-doc-mini card showing one operation. Labels with right-angled leaders: your page and your styles; the rapi-doc-mini element; filter-operations set to POST /users; the request body and schema from the spec; Try sends a real request from the page; no iframe, the page's own layout.</desc>
+<desc id="d">A web page drawn as bars. Its text splits in the middle and a rapi-doc-mini card slides into the gap, with the article continuing below it. The card shows one operation, POST /users: the request body and the Fill Example and Try buttons on the left, the 201 response on the right. A label marks it: one operation, in place.</desc>
 <defs>
-<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<filter id="soft" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="10"/></filter>
+<filter id="soft" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="14"/></filter>
 <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.1" fill="rgba(148,163,184,0.10)"/></pattern>
-<linearGradient id="panelFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1528"/><stop offset="1" stop-color="#080d1a"/></linearGradient>
-<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="rgba(148,163,184,0.45)"/></marker>
-<marker id="ahAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#f6a821"/></marker>
-<marker id="ahGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#34d399"/></marker>
-<marker id="ahRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#f87171"/></marker>
-<marker id="ahCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#38bdf8"/></marker>
+<linearGradient id="seam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6a821" stop-opacity="0"/><stop offset=".5" stop-color="#f6a821"/><stop offset="1" stop-color="#f6a821" stop-opacity="0"/></linearGradient>
+<linearGradient id="titlebar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2a42"/><stop offset="1" stop-color="#141d31"/></linearGradient>
+<linearGradient id="fadeGrad" gradientUnits="userSpaceOnUse" x1="0" y1="560" x2="0" y2="664"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<mask id="fade" maskUnits="userSpaceOnUse" x="0" y="116" width="640" height="552"><rect x="0" y="116" width="640" height="552" fill="url(#fadeGrad)"/></mask>
+<clipPath id="page"><rect x="31" y="167" width="578" height="540"/></clipPath>
 </defs>
 <style>
 text{font-family:Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif}
-.mono{font-family:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+.mono,.mono text{font-family:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
 .fb{transform-box:fill-box;transform-origin:center}
-.fl{transform-box:fill-box;transform-origin:left center}
-.spin{animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.flow{animation:flow 1.4s linear infinite}
-@keyframes flow{to{stroke-dashoffset:-20}}
 
+/* One run, no loop: the text splits, the card slides in, the label appears, Try is pressed. */
+.seam{opacity:0;animation:seam 1s ease-out 1.2s both}
+@keyframes seam{0%{opacity:1;transform:scaleX(0)}45%{opacity:1;transform:scaleX(1)}100%{opacity:0;transform:scaleX(1)}}
+.lower{animation:split .9s cubic-bezier(.65,0,.35,1) 1.6s both}
+@keyframes split{from{transform:translateY(-230px)}to{transform:none}}
+.card{animation:cardIn .7s cubic-bezier(.2,.8,.2,1) 2.45s both}
+@keyframes cardIn{from{opacity:0;transform:translateY(-14px) scale(.97)}to{opacity:1;transform:none}}
+.halo{animation:fade 1.2s ease-out 2.55s both}
+.lbl{animation:fade .5s ease-out 3.1s both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.press{animation:press .32s ease-in-out 3.8s both}
+@keyframes press{50%{transform:scale(.9)}}
+.ph{opacity:0;animation:phOut .25s ease-out 4s both}
+@keyframes phOut{from{opacity:1}to{opacity:0}}
+.resp{animation:resp .5s ease-out 4.15s both}
+@keyframes resp{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 
-@media (prefers-reduced-motion:reduce){*{animation:none!important}.rm0{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 
+<rect x="0" y="116" width="640" height="552" fill="url(#dots)"/>
 
-<rect width="760" height="620" fill="url(#dots)"/>
+<!-- The page: a skeleton that fades out at the bottom -->
+<g mask="url(#fade)">
+<rect x="30" y="130" width="580" height="620" rx="14" fill="#0a0f1c" stroke="rgba(226,232,240,0.55)" stroke-width="1.4"/>
+<line x1="30" y1="166" x2="610" y2="166" stroke="rgba(255,255,255,0.10)"/>
+<circle cx="52" cy="148" r="6" fill="none" stroke="rgba(226,232,240,0.55)" stroke-width="1.4"/>
+<rect x="66" y="145" width="90" height="7" rx="3.5" fill="rgba(226,232,240,0.45)"/>
+<rect x="452" y="146" width="40" height="6" rx="3" fill="rgba(148,163,184,0.22)"/><rect x="504" y="146" width="40" height="6" rx="3" fill="rgba(148,163,184,0.22)"/><rect x="556" y="146" width="34" height="6" rx="3" fill="rgba(148,163,184,0.22)"/>
+<g fill="rgba(148,163,184,0.22)">
+<rect x="80" y="186" width="70" height="5" rx="2.5"/>
+<rect x="80" y="200" width="230" height="13" rx="6.5" fill="rgba(226,232,240,0.55)"/>
+<rect x="80" y="226" width="440" height="6" rx="3"/><rect x="80" y="239" width="350" height="6" rx="3"/>
+<rect x="80" y="262" width="150" height="9" rx="4.5" fill="rgba(226,232,240,0.40)"/>
+<rect x="80" y="282" width="420" height="6" rx="3"/><rect x="80" y="295" width="300" height="6" rx="3"/>
+</g>
 
-<rect x="40" y="150" width="520" height="490" rx="14" fill="#0a0f1c" stroke="rgba(226,232,240,0.55)" stroke-width="1.4"/>
-<line x1="40" y1="186" x2="560" y2="186" stroke="rgba(255,255,255,0.10)"/>
-<circle cx="62" cy="168" r="6" fill="none" stroke="rgba(226,232,240,0.55)" stroke-width="1.4"/>
-<rect x="76" y="165" width="90" height="7" rx="3.5" fill="rgba(226,232,240,0.45)"/>
-<rect x="400" y="166" width="40" height="6" rx="3" fill="rgba(148,163,184,0.22)"/><rect x="452" y="166" width="40" height="6" rx="3" fill="rgba(148,163,184,0.22)"/><rect x="504" y="166" width="34" height="6" rx="3" fill="rgba(148,163,184,0.22)"/>
-<rect x="90" y="206" width="70" height="5" rx="2.5" fill="rgba(148,163,184,0.22)"/>
-<rect x="90" y="220" width="230" height="13" rx="6.5" fill="rgba(226,232,240,0.55)"/>
-<rect x="90" y="246" width="400" height="6" rx="3" fill="rgba(148,163,184,0.22)"/><rect x="90" y="259" width="330" height="6" rx="3" fill="rgba(148,163,184,0.22)"/>
-<rect x="90" y="282" width="150" height="9" rx="4.5" fill="rgba(226,232,240,0.40)"/>
-<rect x="90" y="302" width="380" height="6" rx="3" fill="rgba(148,163,184,0.22)"/>
-<rect x="90" y="546" width="300" height="6" rx="3" fill="rgba(148,163,184,0.22)"/><rect x="90" y="559" width="220" height="6" rx="3" fill="rgba(148,163,184,0.22)"/><rect x="90" y="582" width="360" height="6" rx="3" fill="rgba(148,163,184,0.22)"/>
+<!-- The rest of the article: starts right under the paragraph above, then moves down to make room -->
+<g clip-path="url(#page)">
+<g class="lower" fill="rgba(148,163,184,0.22)">
+<rect x="80" y="538" width="420" height="6" rx="3"/><rect x="80" y="551" width="360" height="6" rx="3"/><rect x="80" y="564" width="250" height="6" rx="3"/>
+<rect x="80" y="588" width="400" height="6" rx="3"/><rect x="80" y="601" width="330" height="6" rx="3"/>
+<rect x="80" y="624" width="150" height="9" rx="4.5" fill="rgba(226,232,240,0.40)"/>
+<rect x="80" y="644" width="440" height="6" rx="3"/><rect x="80" y="657" width="380" height="6" rx="3"/><rect x="80" y="670" width="290" height="6" rx="3"/>
+<rect x="80" y="694" width="410" height="6" rx="3"/><rect x="80" y="707" width="320" height="6" rx="3"/>
+<rect x="80" y="730" width="380" height="6" rx="3"/><rect x="80" y="743" width="260" height="6" rx="3"/>
+<rect x="80" y="766" width="150" height="9" rx="4.5" fill="rgba(226,232,240,0.40)"/>
+<rect x="80" y="786" width="420" height="6" rx="3"/><rect x="80" y="799" width="340" height="6" rx="3"/>
+<rect x="80" y="822" width="400" height="6" rx="3"/><rect x="80" y="835" width="300" height="6" rx="3"/>
+<rect x="80" y="858" width="430" height="6" rx="3"/><rect x="80" y="871" width="280" height="6" rx="3"/>
+<rect x="80" y="894" width="380" height="6" rx="3"/><rect x="80" y="907" width="320" height="6" rx="3"/><rect x="80" y="920" width="220" height="6" rx="3"/>
+</g>
+</g>
+</g>
 
-<rect x="90" y="322" width="420" height="206" rx="8" fill="rgba(246,168,33,0.03)" stroke="#f6a821" stroke-width="1.6"/>
-<line x1="90" y1="350" x2="510" y2="350" stroke="rgba(246,168,33,0.35)"/>
-<rect x="102" y="329" width="34" height="14" rx="3" fill="none" stroke="#34d399" stroke-width="1.4"/>
-<rect x="144" y="333" width="70" height="6" rx="3" fill="rgba(226,232,240,0.45)"/>
-<rect x="102" y="362" width="120" height="9" rx="4.5" fill="rgba(226,232,240,0.45)"/>
-<rect x="102" y="378" width="80" height="5" rx="2.5" fill="rgba(148,163,184,0.22)"/>
-<line x1="90" y1="392" x2="510" y2="392" stroke="rgba(255,255,255,0.08)"/>
-<rect x="102" y="404" width="60" height="6" rx="3" fill="rgba(226,232,240,0.35)"/>
-<rect x="102" y="418" width="40" height="5" rx="2.5" fill="#f6a821"/><rect x="102" y="427" width="40" height="1.6" fill="#f6a821"/>
-<rect x="150" y="418" width="40" height="5" rx="2.5" fill="rgba(148,163,184,0.22)"/>
-<rect x="102" y="435" width="396" height="58" rx="5" fill="rgba(0,0,0,0.25)" stroke="rgba(255,255,255,0.12)"/>
-<rect x="112" y="446" width="8" height="4" rx="2" fill="rgba(148,163,184,0.22)"/><rect x="122" y="457" width="80" height="4" rx="2" fill="rgba(148,163,184,0.22)"/><rect x="122" y="468" width="64" height="4" rx="2" fill="rgba(148,163,184,0.22)"/><rect x="112" y="479" width="8" height="4" rx="2" fill="rgba(148,163,184,0.22)"/>
-<rect x="378" y="502" width="44" height="16" rx="3" fill="none" stroke="rgba(255,255,255,0.25)"/>
-<rect x="428" y="502" width="34" height="16" rx="3" fill="none" stroke="rgba(255,255,255,0.25)"/>
-<rect x="468" y="502" width="30" height="16" rx="3" fill="#f6a821"/>
+<!-- Where the text splits -->
+<rect class="seam fb" x="70" y="307.5" width="500" height="1.6" fill="url(#seam)"/>
 
-<line x1="68" y1="322" x2="68" y2="528" stroke="#fcd9a0" stroke-opacity=".8"/>
-<line x1="62" y1="322" x2="74" y2="322" stroke="#fcd9a0" stroke-opacity=".8"/>
-<line x1="62" y1="528" x2="74" y2="528" stroke="#fcd9a0" stroke-opacity=".8"/>
-<text transform="translate(58 425) rotate(-90)" font-size="10" fill="#fcd9a0" text-anchor="middle" class="mono">one operation, in place</text>
+<!-- <rapi-doc-mini>: drawn as it renders -->
+<rect class="halo" x="95" y="330" width="450" height="180" rx="20" fill="rgba(246,168,33,0.10)" filter="url(#soft)"/>
+<g class="card fb">
+<rect x="80" y="316" width="480" height="206" rx="9" fill="#0e1526" stroke="#f6a821" stroke-opacity=".9" stroke-width="1.5"/>
+<path d="M80.75 325 a8.25 8.25 0 0 1 8.25 -8.25 h462 a8.25 8.25 0 0 1 8.25 8.25 V350 H80.75 Z" fill="url(#titlebar)"/>
+<line x1="80" y1="350" x2="560" y2="350" stroke="rgba(246,168,33,0.35)"/>
+<rect x="92" y="325" width="40" height="16" rx="3.5" fill="rgba(52,211,153,0.12)" stroke="#34d399" stroke-width="1.2"/>
+<text x="112" y="336.5" font-size="9" font-weight="700" fill="#34d399" text-anchor="middle" class="mono">POST</text>
+<text x="141" y="337" font-size="11" fill="#e2e8f0" class="mono">/users</text>
+<text x="548" y="337" font-size="9" fill="#64748b" text-anchor="end" class="mono">createUser</text>
 
-<circle cx="320" cy="226" r="3" fill="rgba(226,232,240,0.55)"/><path d="M320 226 V98 H330" fill="none" stroke="rgba(226,232,240,0.55)" stroke-width="1"/><text x="335" y="102" font-size="11.5" fill="#e2e8f0" class="mono">your page, your styles</text>
-<circle cx="510" cy="322" r="3" fill="#fcd9a0"/><path d="M510 322 V62 H520" fill="none" stroke="#fcd9a0" stroke-width="1"/><text x="525" y="66" font-size="11.5" fill="#fcd9a0" class="mono">&lt;rapi-doc-mini&gt;</text>
-<circle cx="214" cy="336" r="3" fill="#fcd9a0"/><path d="M214 336 H590" fill="none" stroke="#fcd9a0" stroke-width="1"/><path d="M590 330 V342" stroke="#fcd9a0" stroke-width="1"/><text x="598" y="340" font-size="11.5" fill="#fcd9a0" class="mono">filter-operations=</text><text x="598" y="355" font-size="11.5" fill="#fcd9a0" class="mono">"POST /users"</text>
-<circle cx="498" cy="464" r="3" fill="#fcd9a0"/><path d="M498 464 H590" fill="none" stroke="#fcd9a0" stroke-width="1"/><path d="M590 458 V470" stroke="#fcd9a0" stroke-width="1"/><text x="598" y="468" font-size="11.5" fill="#fcd9a0" class="mono">request body and</text><text x="598" y="483" font-size="11.5" fill="#fcd9a0" class="mono">schema, from the spec</text>
-<circle cx="498" cy="510" r="3" fill="#fcd9a0"/><path d="M498 510 H590" fill="none" stroke="#fcd9a0" stroke-width="1"/><path d="M590 504 V516" stroke="#fcd9a0" stroke-width="1"/><text x="598" y="514" font-size="11.5" fill="#fcd9a0" class="mono">Try: a real request,</text><text x="598" y="529" font-size="11.5" fill="#fcd9a0" class="mono">from this page</text>
-<circle cx="560" cy="170" r="3" fill="rgba(226,232,240,0.55)"/><path d="M560 170 H590" fill="none" stroke="rgba(226,232,240,0.55)" stroke-width="1"/><path d="M590 164 V176" stroke="rgba(226,232,240,0.55)" stroke-width="1"/><text x="598" y="174" font-size="11.5" fill="rgba(226,232,240,0.55)" class="mono">no iframe: the</text><text x="598" y="189" font-size="11.5" fill="rgba(226,232,240,0.55)" class="mono">page's own layout</text>
+<!-- Request -->
+<text x="92" y="372" font-size="13" font-weight="600" fill="#f1f5f9">Create a user</text>
+<text x="92" y="387" font-size="9.5" fill="#94a3b8">Adds a user to the workspace.</text>
+<text x="92" y="408" font-size="7.5" font-weight="600" letter-spacing="1.2" fill="#94a3b8">REQUEST</text>
+<rect x="92" y="415" width="238" height="68" rx="5" fill="#080d18" stroke="rgba(255,255,255,0.09)"/>
+<g font-size="9" class="mono">
+<text x="100" y="428" fill="#94a3b8">{</text>
+<text x="108" y="440"><tspan fill="#fcd9a0">"name"</tspan><tspan fill="#94a3b8">: </tspan><tspan fill="#9ee6b8">"Ada Lovelace"</tspan><tspan fill="#94a3b8">,</tspan></text>
+<text x="108" y="452"><tspan fill="#fcd9a0">"email"</tspan><tspan fill="#94a3b8">: </tspan><tspan fill="#9ee6b8">"ada@example.com"</tspan><tspan fill="#94a3b8">,</tspan></text>
+<text x="108" y="464"><tspan fill="#fcd9a0">"plan"</tspan><tspan fill="#94a3b8">: </tspan><tspan fill="#9ee6b8">"pro"</tspan></text>
+<text x="100" y="476" fill="#94a3b8">}</text>
+</g>
+<rect x="210" y="493" width="76" height="18" rx="3.5" fill="none" stroke="rgba(255,255,255,0.22)"/>
+<text x="248" y="505" font-size="7.5" font-weight="600" letter-spacing=".6" fill="#cbd5e1" text-anchor="middle">FILL EXAMPLE</text>
+<g class="press fb">
+<rect x="292" y="493" width="38" height="18" rx="3.5" fill="#f6a821"/>
+<text x="311" y="505" font-size="7.5" font-weight="700" letter-spacing=".6" fill="#1a1206" text-anchor="middle">TRY</text>
+</g>
+
+<line x1="342" y1="360" x2="342" y2="512" stroke="rgba(255,255,255,0.10)" stroke-dasharray="3 3"/>
+
+<!-- Response -->
+<text x="354" y="372" font-size="7.5" font-weight="600" letter-spacing="1.2" fill="#94a3b8">RESPONSE</text>
+<rect x="354" y="415" width="194" height="96" rx="5" fill="#080d18" stroke="rgba(255,255,255,0.09)"/>
+<text class="ph" x="451" y="467" font-size="8.5" fill="#64748b" text-anchor="middle">Press Try to send the request</text>
+<g class="resp">
+<rect x="354" y="382" width="58" height="18" rx="4" fill="none" stroke="rgba(255,255,255,0.14)"/>
+<rect x="354" y="382" width="29" height="18" rx="4" fill="#34d399"/>
+<text x="368.5" y="394.5" font-size="8.5" font-weight="700" fill="#052e1c" text-anchor="middle" class="mono">201</text>
+<text x="397.5" y="394.5" font-size="8.5" font-weight="600" fill="#94a3b8" text-anchor="middle" class="mono">400</text>
+<text x="548" y="394.5" font-size="8" fill="#64748b" text-anchor="end" class="mono">184 ms</text>
+<g font-size="9" class="mono">
+<text x="362" y="430" fill="#94a3b8">{</text>
+<text x="370" y="442"><tspan fill="#fcd9a0">"id"</tspan><tspan fill="#94a3b8">: </tspan><tspan fill="#e2e8f0">42</tspan><tspan fill="#94a3b8">,</tspan></text>
+<text x="370" y="454"><tspan fill="#fcd9a0">"name"</tspan><tspan fill="#94a3b8">: </tspan><tspan fill="#9ee6b8">"Ada Lovelace"</tspan><tspan fill="#94a3b8">,</tspan></text>
+<text x="370" y="466"><tspan fill="#fcd9a0">"plan"</tspan><tspan fill="#94a3b8">: </tspan><tspan fill="#9ee6b8">"pro"</tspan><tspan fill="#94a3b8">,</tspan></text>
+<text x="370" y="478"><tspan fill="#fcd9a0">"created"</tspan><tspan fill="#94a3b8">: </tspan><tspan fill="#9ee6b8">"2026-12-12"</tspan></text>
+<text x="362" y="490" fill="#94a3b8">}</text>
+</g>
+</g>
+</g>
+
+<!-- The card's label: appears once it is in place -->
+<g class="lbl">
+<line x1="56" y1="316" x2="56" y2="522" stroke="#fcd9a0" stroke-opacity=".8"/>
+<line x1="50" y1="316" x2="62" y2="316" stroke="#fcd9a0" stroke-opacity=".8"/>
+<line x1="50" y1="522" x2="62" y2="522" stroke="#fcd9a0" stroke-opacity=".8"/>
+<text transform="translate(46 419) rotate(-90)" font-size="10" fill="#fcd9a0" text-anchor="middle" class="mono">one operation, in place</text>
+</g>
 </svg>
