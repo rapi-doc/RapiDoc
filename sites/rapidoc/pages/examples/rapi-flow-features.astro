@@ -1,4 +1,5 @@
 ---
+import { Code } from 'astro:components';
 import ExampleLayout from '../../layouts/ExampleLayout.astro';
 
 // Six screens, one RapiFlow feature each: the <rapi-flow> on the left, what it shows on the right.
@@ -161,7 +162,7 @@ const screens: Screen[] = [
             </p>
             <h2>{s.title}</h2>
             {s.text.map((t) => <p set:html={t} />)}
-            <pre><code set:text={s.code} /></pre>
+            <Code code={s.code} lang="html" theme="github-dark" />
           </div>
         </section>
       ))
@@ -254,7 +255,7 @@ const screens: Screen[] = [
       letter-spacing: -0.01em;
       color: #f4f4f5;
     }
-    .text-side :global(code) {
+    .text-side p :global(code) {
       font-family: 'JetBrains Mono', ui-monospace, monospace;
       font-size: 0.86em;
       color: #fdba74;
@@ -263,17 +264,18 @@ const screens: Screen[] = [
       font-weight: 600;
       color: #e4e4e7;
     }
-    pre {
+    /* The tag, highlighted at build time (Shiki's github-dark), on the page's own box */
+    .text-side :global(pre.astro-code) {
       margin-top: 6px;
       padding: 14px 16px;
       overflow-x: auto;
-      background: rgba(0, 0, 0, 0.28);
+      background: rgba(0, 0, 0, 0.28) !important;
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 6px;
     }
-    pre code {
-      color: #e4e4e7 !important;
-      font-size: 13px !important;
+    .text-side :global(pre.astro-code code) {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 13px;
       line-height: 1.55;
     }
 
