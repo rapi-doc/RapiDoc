@@ -101,10 +101,9 @@ packages/rapidoc/src/
 8. **Declarative Shadow DOM (DSD) Hydration Hygiene**:
    - When pre-rendering with DSD (`outputMode: 'dsd'`), `_clearDsdIfNeeded()` must replace all children (`this.shadowRoot.replaceChildren()`) and reset render options before Lit mounts its dynamic template result.
    - Whenever changes are made to `src/rapidoc.ts` or static rendering logic, execute `npm run build:rapidoc` and `npm run build:prerender` (root) to keep `dist/rapidoc-min.js` and `@rapidoc/prerender`'s `dist/index.js` in sync.
-9. **NEVER Revert `dist/rapidoc-min.js` via Git Checkout**:
-   - `packages/rapidoc/dist/rapidoc-min.js` is tracked in git at an older commit (`4ff07e3f`).
-   - **DO NOT** run `git checkout packages/rapidoc/dist/rapidoc-min.js` or `git restore` to clean up `git status`. Doing so restores the obsolete pre-slugger bundle and breaks navigation/scrolling across all portal pages.
-   - Always keep `dist/rapidoc-min.js` compiled via `npm run build:rapidoc`.
+9. **`dist/` Is Never Committed**:
+   - `dist/` is ignored by git: build it with `npm run build:rapidoc` before anything that uses it (the component and e2e tests, the portal, the sites).
+   - Unreleased builds reach users through the `dist` branch, which `.github/workflows/dist-branch.yml` replaces on every push to `master` that changes this package (`https://cdn.jsdelivr.net/gh/rapi-doc/RapiDoc@dist/rapidoc-min.js`); releases through npm.
 10. **Folder Contracts (`src/**/README.md`)**:
     - Each code folder under `src/` has a `README.md` contract: what the folder owns, its public interface, invariants callers rely on, side effects, and the tests that cover it.
     - A change that alters a documented interface, invariant or side effect updates that folder's `README.md` in the same commit.

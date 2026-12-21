@@ -9,6 +9,13 @@ import pkg from "./package.json" with { type: "json" };
 import { thirdPartyLicenses, LICENSE_FILE_SUFFIX } from "../../scripts/third-party-licenses.js";
 import { rapidocMetadata } from "../../scripts/rapidoc-metadata.js";
 
+// The version the banner and the license notices name: package.json's, with build metadata when
+// RAPIDOC_BUILD_LABEL is set ("master.256e7bb" gives 15.3.0+master.256e7bb). Only the dist branch's
+// workflow sets it, so its builds can't be taken for a release; integration.json keeps the plain
+// version, which integrations compare.
+const label = process.env.RAPIDOC_BUILD_LABEL?.trim();
+const version = label ? `${pkg.version}+${label}` : pkg.version;
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
@@ -28,7 +35,7 @@ export default defineConfig(({ mode }) => {
         fileName.endsWith(".js")
           ? `/*!
  * @license
- * ${pkg.name} v${pkg.version}
+ * ${pkg.name} v${version}
  * (c) ${new Date().getFullYear()} ${pkg.author}
  * SPDX-License-Identifier: ${pkg.license}
  * Bundled third-party code and its licenses: ${fileName}${LICENSE_FILE_SUFFIX}
@@ -36,7 +43,7 @@ export default defineConfig(({ mode }) => {
           : null,
       ),
       // <bundle>.LICENSE.txt: notices of the npm packages bundled in, which minification strips.
-      thirdPartyLicenses({ owner: `${pkg.name} ${pkg.version}` }),
+      thirdPartyLicenses({ owner: `${pkg.name} ${version}` }),
       // Schema, custom elements manifest, types, oauth-receiver.html and integration.json (after the bundle is written).
       rapidocMetadata(),
       ...(!isDev
