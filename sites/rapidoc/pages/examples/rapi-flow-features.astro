@@ -1,0 +1,388 @@
+---
+import ExampleLayout from '../../layouts/ExampleLayout.astro';
+
+// Six screens, one RapiFlow feature each: the <rapi-flow> on the left, what it shows on the right.
+// Every screen draws the same short workflow (coffee-order.arazzo.yaml: pick a drink, order it, pay,
+// check the order), so only the attributes change. Nothing is sent: allow-try="false" hides the run
+// panel, and the animations are simulated from the workflow's own rules.
+const flow = {
+  'arazzo-url': '/specs/coffee-order.arazzo.yaml',
+  'workflow-id': 'orderCoffee',
+  'allow-try': 'false',
+  'show-info': 'false',
+  view: 'minimal',
+  theme: 'amber',
+  'color-scheme': 'dark',
+};
+const looping = { ...flow, 'animate-loop': 'infinite' };
+
+interface Screen {
+  id: string;
+  label: string;
+  title: string;
+  /** Paragraphs, as HTML */
+  text: string[];
+  /** The attributes this screen sets, beyond the shared ones */
+  attrs: Record<string, string>;
+  /** The tag as shown beside it */
+  code: string;
+}
+
+const screens: Screen[] = [
+  {
+    id: 'diagram',
+    label: 'A workflow as a diagram',
+    title: 'An Arazzo workflow, drawn',
+    text: [
+      'Give <code>&lt;rapi-flow&gt;</code> an Arazzo file and it draws the workflow: each step a box with the operation it calls, the arrows in the order they run, the inputs at the top and the outputs at the bottom.',
+      'It reads the OpenAPI files the Arazzo file names too, so each box knows its method and path. A dashed line is a retry, a line that leaves a box is a jump to another step: <b>soldOut</b> goes back to <b>pickDrink</b>, and <b>pay</b> tries again while the terminal is busy.',
+      'The minimal view keeps each step to its name, method and path, so a whole workflow fits a column.',
+    ],
+    attrs: { ...flow, 'show-info': 'true' },
+    code: `<rapi-flow
+  arazzo-url="coffee-order.arazzo.yaml"
+  view="minimal"
+></rapi-flow>`,
+  },
+  {
+    id: 'expanded',
+    label: 'Expanded steps',
+    title: 'Every step, opened up',
+    text: [
+      'The same workflow with <code>view="expanded"</code>: each box now lists what the step sends (its parameters and body, and where their values come from), what counts as success, and what happens when it fails.',
+      'Values that come from earlier steps or the inputs say so: <b>placeOrder</b> takes the drink <b>pickDrink</b> found, and the size from the inputs. A failure action names its condition: <b>409</b> goes back to the menu, <b>503</b> waits a second and retries, up to three times.',
+      '<code>compact</code> sits between the two: the operation, the values that come from the inputs or earlier steps, and the gotos and retries, without the criteria.',
+    ],
+    attrs: { ...flow, view: 'expanded' },
+    code: `<rapi-flow
+  arazzo-url="coffee-order.arazzo.yaml"
+  view="expanded"
+></rapi-flow>`,
+  },
+  {
+    id: 'animate',
+    label: 'Animation',
+    title: 'The workflow, playing',
+    text: [
+      'With <code>animate="happy"</code> a dot travels the workflow the way a run would: each step lights up as it runs, its chip reads <b>RUN</b>, then the status it got, <b>✓ 200</b> or <b>✓ 201</b>.',
+      'The default path is the one every step takes when its call succeeds, with the first 2xx status its OpenAPI operation documents. Nothing is sent: the layer is marked <b>Simulated</b>.',
+      'It starts when the diagram scrolls into view and pauses while it is out of sight. The control over the diagram pauses, replays and changes the speed; <code>animate-controls="false"</code> hides it.',
+    ],
+    attrs: { ...looping, animate: 'happy' },
+    code: `<rapi-flow
+  arazzo-url="coffee-order.arazzo.yaml"
+  view="minimal"
+  animate="happy"
+  animate-loop="infinite"
+></rapi-flow>`,
+  },
+  {
+    id: 'retry',
+    label: 'A failure and a retry',
+    title: 'A busy terminal, and a retry',
+    text: [
+      'A scenario sets what each step answers. Here <code>pay:503,503,200</code>: the payment terminal is busy twice, then takes the payment.',
+      'Each 503 matches <b>terminalBusy</b>, a retry action (wait a second, up to three times), so <b>pay</b> runs again, and its chip counts the attempts: <b>↻ 503</b>, <b>↻ 503 ×2</b>, then <b>✓ 200 ×3</b>. The workflow carries on to <b>checkOrder</b>.',
+      'With <code>pay:503,503,503,503</code> the retries run out: three retries is the limit, so the fourth answer fails the step, <b>✕ 503 ×4</b>, and the run ends at <b>pay</b>.',
+    ],
+    attrs: { ...looping, animate: 'pay:503,503,200' },
+    code: `<rapi-flow
+  arazzo-url="coffee-order.arazzo.yaml"
+  view="minimal"
+  animate="pay:503,503,200"
+  animate-loop="infinite"
+></rapi-flow>`,
+  },
+  {
+    id: 'goto',
+    label: 'A failure that branches',
+    title: 'Sold out: back to the menu',
+    text: [
+      'Not every failure is retried. With <code>placeOrder:409,201</code> the drink sold out between reading the menu and ordering it: <b>placeOrder</b> answers 409, <b>✕ 409</b>.',
+      'That matches <b>soldOut</b>, a goto action, so the dot takes the line back to <b>pickDrink</b>, which reads the menu again. This time the order goes through, 201, and the run goes on to pay and check.',
+      'A scenario can set several steps at once, separated by a semicolon: <code>placeOrder:409,201; pay:503,200</code> plays both failures in one run.',
+    ],
+    attrs: { ...looping, animate: 'placeOrder:409,201' },
+    code: `<rapi-flow
+  arazzo-url="coffee-order.arazzo.yaml"
+  view="minimal"
+  animate="placeOrder:409,201"
+  animate-loop="infinite"
+></rapi-flow>`,
+  },
+  {
+    id: 'tour',
+    label: 'A tour of every branch',
+    title: 'Every branch, one after another',
+    text: [
+      'You don\'t have to write a scenario for each failure: <code>animate="tour"</code> plays the default path, then one short path for every branch a real run could take, each with its caption over the diagram.',
+      'For this workflow that is four: the happy path; the order that sold out and goes back to the menu; the retry that recovers; and the retry that gives up. The caption names each one and counts them: <b>Retry · recovers 3/4</b>.',
+      'A tour is how a workflow explains itself in a post or a docs page, with no code on the page. A recorded run plays too: <code>animate="report"</code> with the <code>report-url</code> of a run from <code>rapidoc flow run</code>.',
+    ],
+    attrs: { ...looping, animate: 'tour' },
+    code: `<rapi-flow
+  arazzo-url="coffee-order.arazzo.yaml"
+  view="minimal"
+  animate="tour"
+  animate-loop="infinite"
+></rapi-flow>`,
+  },
+];
+---
+
+<ExampleLayout
+  title="RapiFlow, feature by feature"
+  description="Six screens of one short Arazzo workflow in rapi-flow: the diagram, its expanded steps, the animated default path, a failure and its retry, a failure that branches back, and a tour of every branch, each explained beside it."
+>
+  <nav class="dots" aria-label="Features">
+    {
+      screens.map((s, i) => (
+        <a href={`#${s.id}`} data-for={s.id} class={i === 0 ? 'on' : ''}>
+          <span>{s.label}</span>
+        </a>
+      ))
+    }
+  </nav>
+  <a class="back" href="/examples" aria-label="Back to examples">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3.5M7.5 3.5 3 8l4.5 4.5" /></svg><span>Examples</span>
+  </a>
+
+  <main>
+    {
+      screens.map((s, i) => (
+        <section id={s.id} class="screen">
+          <div class="flow-side">
+            <rapi-flow {...s.attrs} />
+          </div>
+          <div class="text-side">
+            {i === 0 && <img class="flow-logo" src="/assets/images/rapi-flow-lockup-dark.svg" alt="RapiFlow" height="26" />}
+            <p class="step-no">
+              {i + 1} / {screens.length} · {s.label}
+            </p>
+            <h2>{s.title}</h2>
+            {s.text.map((t) => <p set:html={t} />)}
+            <pre><code set:text={s.code} /></pre>
+          </div>
+        </section>
+      ))
+    }
+  </main>
+
+  <script>
+    import 'rapidoc/flow';
+
+    // The dot of the screen in view
+    const dots = [...document.querySelectorAll<HTMLAnchorElement>('.dots a')];
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          dots.forEach((d) => d.classList.toggle('on', d.dataset.for === e.target.id));
+        }
+      },
+      { threshold: 0.6 },
+    );
+    document.querySelectorAll('.screen').forEach((s) => io.observe(s));
+  </script>
+
+  <style is:global>
+    html {
+      scroll-snap-type: y mandatory;
+      scroll-behavior: smooth;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+    }
+    body {
+      margin: 0;
+      background: #30333c;
+    }
+  </style>
+
+  <style>
+    /* A screen: rapi-flow on its own background (amber's, dark) on the left, the text on the right */
+    .screen {
+      box-sizing: border-box;
+      height: 100vh;
+      height: 100dvh;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      background: #30333c;
+      font-family: Inter, system-ui, sans-serif;
+    }
+    /* A tall workflow (the expanded view) scrolls inside its half */
+    .flow-side {
+      overflow-y: auto;
+      padding: 24px 12px 24px 16px;
+    }
+    .text-side {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      padding: 48px 72px 48px 48px;
+      color: #c4c7cf;
+      font-size: 15.5px;
+      line-height: 1.65;
+      background: #272a31;
+      border-left: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .text-side > * {
+      margin: 0;
+      max-width: 34rem;
+    }
+    .flow-logo {
+      align-self: flex-start;
+      height: 26px;
+      margin-bottom: 18px;
+    }
+    .step-no {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #f6a821;
+    }
+    h2 {
+      font-size: 30px;
+      line-height: 1.2;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #f4f4f5;
+    }
+    .text-side :global(code) {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.86em;
+      color: #fdba74;
+    }
+    .text-side :global(b) {
+      font-weight: 600;
+      color: #e4e4e7;
+    }
+    pre {
+      margin-top: 6px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+    }
+    pre code {
+      color: #e4e4e7 !important;
+      font-size: 13px !important;
+      line-height: 1.55;
+    }
+
+    /* ---------- Page furniture, as in the RapiDoc Mini example ---------- */
+    .dots {
+      position: fixed;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 10px 7px;
+      border-radius: 99px;
+      background: rgba(10, 14, 24, 0.7);
+      backdrop-filter: blur(6px);
+    }
+    .dots a {
+      position: relative;
+      display: block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: rgba(203, 213, 225, 0.45);
+      transition:
+        transform 0.2s,
+        background 0.2s;
+    }
+    .dots a.on {
+      background: #f6a821;
+      transform: scale(1.3);
+    }
+    .dots span {
+      position: absolute;
+      right: 22px;
+      top: 50%;
+      transform: translateY(-50%);
+      white-space: nowrap;
+      font: 500 12px Inter, sans-serif;
+      color: #e2e8f0;
+      background: #141a29;
+      padding: 4px 8px;
+      border-radius: 5px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+    }
+    .dots a:hover span,
+    .dots a:focus-visible span {
+      opacity: 1;
+    }
+    .back {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      box-sizing: border-box;
+      padding: 0 12px 0 9px;
+      font: 500 12.5px/1 Inter, sans-serif;
+      color: #e2e8f0;
+      text-decoration: none;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      background: rgba(10, 14, 24, 0.86);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+    }
+    .back svg {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .back:hover {
+      color: #fff;
+      background: rgba(10, 14, 24, 0.96);
+    }
+
+    /* Narrow: the text above the diagram, and a screen grows with its content */
+    @media (max-width: 900px) {
+      .screen {
+        height: auto;
+        min-height: 100dvh;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .text-side {
+        order: -1;
+        padding: 64px 40px 20px 20px;
+        border-left: 0;
+      }
+      h2 {
+        font-size: 24px;
+      }
+      .back span {
+        display: none;
+      }
+      .back {
+        padding: 0 9px;
+      }
+      .dots {
+        right: 6px;
+      }
+    }
+  </style>
+</ExampleLayout>

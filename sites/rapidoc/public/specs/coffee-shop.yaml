@@ -1,0 +1,104 @@
+openapi: 3.1.0
+info:
+  title: Coffee Shop API
+  version: 1.0.0
+  description: >-
+    A small API for the RapiFlow tour example (coffee-order.arazzo.yaml): list the drinks, order
+    one, pay for it and check the order.
+servers:
+  - url: https://coffee.example.com
+paths:
+  /drinks:
+    get:
+      operationId: listDrinks
+      summary: List the drinks on the menu
+      responses:
+        "200":
+          description: The drinks, those in stock first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Drink"
+  /orders:
+    post:
+      operationId: placeOrder
+      summary: Order a drink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [drinkId]
+              properties:
+                drinkId:
+                  type: string
+                size:
+                  type: string
+                  enum: [small, medium, large]
+      responses:
+        "201":
+          description: The order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "409":
+          description: The drink sold out since the menu was read
+  /orders/{orderId}/payment:
+    post:
+      operationId: payOrder
+      summary: Pay for an order
+      parameters:
+        - $ref: "#/components/parameters/orderId"
+      responses:
+        "200":
+          description: Paid
+        "503":
+          description: The card terminal is busy; try again
+  /orders/{orderId}:
+    get:
+      operationId: getOrder
+      summary: Check an order
+      parameters:
+        - $ref: "#/components/parameters/orderId"
+      responses:
+        "200":
+          description: The order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+components:
+  parameters:
+    orderId:
+      name: orderId
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    Drink:
+      type: object
+      properties:
+        id:
+          type: string
+          examples: [flat-white]
+        name:
+          type: string
+          examples: [Flat white]
+        inStock:
+          type: boolean
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+          examples: [ord_42]
+        drinkId:
+          type: string
+        status:
+          type: string
+          enum: [paid, preparing, ready]

@@ -1,0 +1,79 @@
+arazzo: 1.0.1
+info:
+  title: Coffee order
+  version: 1.0.0
+  description: >-
+    One short workflow for the RapiFlow tour example: pick a drink, order it, pay, and check the
+    order. Ordering can fail (the drink sold out: pick again), and so can paying (the terminal is
+    busy: try again).
+sourceDescriptions:
+  - name: coffee
+    url: ./coffee-shop.yaml
+    type: openapi
+workflows:
+  - workflowId: orderCoffee
+    summary: Order a coffee
+    description: Picks a drink from the menu, orders it, pays and checks that the order is in.
+    inputs:
+      type: object
+      properties:
+        size:
+          type: string
+          enum: [small, medium, large]
+          default: medium
+    steps:
+      - stepId: pickDrink
+        description: Read the menu and take the first drink in stock.
+        operationId: listDrinks
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          drinkId: $response.body#/0/id
+      - stepId: placeOrder
+        description: Order the drink.
+        operationId: placeOrder
+        requestBody:
+          contentType: application/json
+          payload:
+            drinkId: $steps.pickDrink.outputs.drinkId
+            size: $inputs.size
+        successCriteria:
+          - condition: $statusCode == 201
+        onFailure:
+          - name: soldOut
+            type: goto
+            stepId: pickDrink
+            criteria:
+              - condition: $statusCode == 409
+        outputs:
+          orderId: $response.body#/id
+      - stepId: pay
+        description: Pay for the order. The terminal is sometimes busy.
+        operationId: payOrder
+        parameters:
+          - name: orderId
+            in: path
+            value: $steps.placeOrder.outputs.orderId
+        successCriteria:
+          - condition: $statusCode == 200
+        onFailure:
+          - name: terminalBusy
+            type: retry
+            retryAfter: 1
+            retryLimit: 3
+            criteria:
+              - condition: $statusCode == 503
+      - stepId: checkOrder
+        description: Check that the order is in.
+        operationId: getOrder
+        parameters:
+          - name: orderId
+            in: path
+            value: $steps.placeOrder.outputs.orderId
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          status: $response.body#/status
+    outputs:
+      orderId: $steps.placeOrder.outputs.orderId
+      status: $steps.checkOrder.outputs.status

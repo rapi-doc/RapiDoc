@@ -116,6 +116,14 @@ examples:
       icon: play-circle
       elements: [rapi-flow]
 
+  - RapiFlow, Feature by Feature:
+      img: /assets/images/terminal.png
+      href: /examples/rapi-flow-features
+      description: Six screens of one short Arazzo workflow (order a coffee, pay, check the order) in rapi-flow, each explained beside it - the diagram, its expanded steps, the animated default path, a payment that fails with 503 and is retried, an order that sold out and goes back to the menu, and a tour of every branch. Scrolling snaps a screen at a time; nothing is sent.
+      category: Console & Interactive
+      icon: steps
+      elements: [rapi-flow]
+
   - Arazzo Workflow Across APIs:
       img: /assets/images/terminal.png
       href: /examples/arazzo-multi
