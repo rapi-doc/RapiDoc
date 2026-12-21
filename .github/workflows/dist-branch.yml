@@ -48,7 +48,8 @@ jobs:
         run: npm ci
 
       - name: Build the bundles
-        run: npm run build:rapidoc
+        # The bundles name themselves 15.3.0+master.256e7bb: the last release, plus master at that commit
+        run: RAPIDOC_BUILD_LABEL="master.${GITHUB_SHA::7}" npm run build:rapidoc
 
       - name: Push to the dist branch
         env:
@@ -69,9 +70,9 @@ jobs:
 
           rapidoc's browser bundles built from master at
           [${GITHUB_SHA::7}](https://github.com/rapi-doc/RapiDoc/commit/${GITHUB_SHA}), ${built}.
-          They hold every change merged since the last release, so they are not a release: the
-          version in their header is the last one released (${version}), and this branch is replaced
-          by the next build. For a page that must not change, use a release from npm.
+          They hold every change merged since the last release (${version}), so they are not a
+          release: their header names them \`${version}+master.${GITHUB_SHA::7}\`, and this branch is
+          replaced by the next build. For a page that must not change, use a release from npm.
 
           \`\`\`html
           <script type="module" src="https://cdn.jsdelivr.net/gh/rapi-doc/RapiDoc@dist/rapidoc-min.js"></script>
