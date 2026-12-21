@@ -111,7 +111,7 @@ examples:
   - Animated Arazzo Workflow:
       img: /assets/images/terminal.png
       href: /examples/arazzo-animate
-      description: Play a workflow through its diagram with rapi-flow's animate attribute - the default path, a tour of every branch with captions, a scenario such as "placeOrder:503,503,200", or the run recorded in CI. Shown in the minimal view, a dot follows the lines and lights each one it travels, and each step's chip reads RUN, then its result (✓ 200, ↻ 503 for a retry); nothing is sent.
+      description: Play a workflow through its diagram with rapi-flow's animate attribute - the default path, a tour of every branch with captions, or the run recorded in CI, picked in Options with the element's other attributes. Shown in the minimal view, a dot follows the lines and lights each one it travels, and each step's chip reads RUN, then its result (✓ 200, ↻ 503 for a retry); nothing is sent.
       category: Console & Interactive
       icon: play-circle
       elements: [rapi-flow]

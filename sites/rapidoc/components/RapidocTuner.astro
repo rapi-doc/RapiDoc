@@ -1,10 +1,8 @@
 ---
 import Icon from './Icon.astro';
 import {
-  CONTROL_REGISTRY,
   CATEGORY_TITLES,
-  PRESETS,
-  TUNER_SECTIONS,
+  tunerData,
   resolveActiveControls,
   resolveActiveSlots,
   normalizePresets,
@@ -16,11 +14,14 @@ import {
   type ToggleControl,
   type ControlDef,
   type ControllerPreset,
+  type TunerElement,
 } from './controller-registry';
 
 export type { ControlOption, ControlCategory, SegmentedControl, ToggleControl, ControlDef, ControllerPreset };
 
 interface Props {
+  /** The element the controls are for: its attributes and sections. */
+  element?: TunerElement;
   targetId?: string;
   preset?: ControllerPreset[] | ControllerPreset;
   controls?: string[];
@@ -36,13 +37,14 @@ interface Props {
 }
 
 const {
+  element = 'rapi-doc',
   targetId = 'thedoc',
   preset = ['minimal'],
   controls: propControls,
   initialAttrs = {},
   specUrl,
   title = 'Options',
-  subtitle = 'RapiDoc properties',
+  subtitle = element === 'rapi-flow' ? 'RapiFlow properties' : 'RapiDoc properties',
   showMethods,
   showSlots,
   defaultOpen = false,
@@ -62,17 +64,20 @@ if (size != null) {
 
 // Determine active controls and slots
 const normalizedPresetList = normalizePresets(preset);
-const activeControls = resolveActiveControls(propControls, preset);
-const groupedControls = groupControlsByCategory(activeControls);
-const activeSlots = resolveActiveSlots(propControls, preset);
+const { sections: TUNER_SECTIONS } = tunerData(element);
+const activeControls = resolveActiveControls(propControls, preset, element);
+const groupedControls = groupControlsByCategory(activeControls, false, element);
+// The demo slots and the spec switcher are <rapi-doc>'s
+const activeSlots = element === 'rapi-doc' ? resolveActiveSlots(propControls, preset) : [];
 
-const effectiveShowMethods = showMethods !== undefined
+// The methods and slots sections call <rapi-doc>'s methods and fill its slots
+const effectiveShowMethods = element === 'rapi-doc' && (showMethods !== undefined
   ? showMethods
-  : (normalizedPresetList.includes('all') || normalizedPresetList.includes('demo'));
+  : (normalizedPresetList.includes('all') || normalizedPresetList.includes('demo')));
 
-const effectiveShowSlots = showSlots !== undefined
+const effectiveShowSlots = element === 'rapi-doc' && (showSlots !== undefined
   ? showSlots
-  : (activeSlots.length > 0);
+  : (activeSlots.length > 0));
 
 const slotsToRender = activeSlots.length > 0 ? activeSlots : ['nav-logo', 'fixed-header', 'default'];
 
@@ -106,6 +111,7 @@ const instanceId = `rd-pretty-${targetId}-${Math.random().toString(36).slice(2, 
   class="rd-pretty-controller-root"
   id={instanceId}
   data-target={targetId}
+  data-element={element}
   data-initial-attrs={initialAttrsJson}
   data-default-open={defaultOpen ? 'true' : 'false'}
   style={`--rd-ctrl-font-size: ${baseFontSize};`}
@@ -116,7 +122,7 @@ const instanceId = `rd-pretty-${targetId}-${Math.random().toString(36).slice(2, 
       <button
         type="button"
         class="rd-pretty-edge-tab"
-        aria-label="Open RapiDoc Options Drawer"
+        aria-label={`Open ${element === 'rapi-flow' ? 'RapiFlow' : 'RapiDoc'} Options Drawer`}
         title={`Open ${title} (Cmd+K)`}
       >
         <Icon name="sliders-horizontal" size={15} aria-hidden="true" />
@@ -947,6 +953,14 @@ const instanceId = `rd-pretty-${targetId}-${Math.random().toString(36).slice(2, 
           return;
         }
 
+        // Reset returns a control's attribute to what the page's markup set, too, not only to initialAttrs
+        root.querySelectorAll('.rd-radio-input, .rd-select-input, .rd-toggle-input').forEach((input) => {
+          const attr = input.getAttribute('data-attr');
+          if (attr && target.hasAttribute(attr) && !Object.prototype.hasOwnProperty.call(initialAttrs, attr)) {
+            initialAttrs[attr] = target.getAttribute(attr);
+          }
+        });
+
         initialSlots = {
           'nav-logo': Boolean(getSlotElement(target, 'nav-logo')),
           'fixed-header': Boolean(getSlotElement(target, 'fixed-header')),
@@ -981,7 +995,7 @@ const instanceId = `rd-pretty-${targetId}-${Math.random().toString(36).slice(2, 
 
         syncControllerState();
         if (customElements?.whenDefined) {
-          customElements.whenDefined('rapi-doc').then(() => {
+          customElements.whenDefined(root.getAttribute('data-element') || 'rapi-doc').then(() => {
             syncControllerState();
           });
         }

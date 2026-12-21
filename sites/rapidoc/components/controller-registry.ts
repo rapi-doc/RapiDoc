@@ -3,7 +3,16 @@
 // read through page-data/rapidoc-api). Written here is only what the element does not declare: which
 // attributes get a control, the presets, sample values for free-form attributes, swatch colours, and the
 // controls that are not attributes (fonts, slots).
-import { rapidocApiData, type RapidocAttribute } from "../page-data/rapidoc-api";
+import {
+  rapidocApiData,
+  readElementApi,
+  API_ELEMENTS,
+  type RapidocApi,
+  type RapidocAttribute,
+} from "../page-data/rapidoc-api";
+
+/** The elements the tuner has controls for. */
+export type TunerElement = "rapi-doc" | "rapi-flow";
 
 export interface ControlOption {
   /** The value as written in HTML; `default` for the empty value. Font options show the family name. */
@@ -208,16 +217,22 @@ const TUNER_CONTROLS: Record<string, ControlDef> = {
 
 const isNote = (value: unknown) => /^\(.*\)$/s.test(String(value).trim());
 
-/** The element's attributes by name, each with its group. */
-const ATTRIBUTES = new Map<string, RapidocAttribute & { group: string }>();
-/** The element's attribute groups, in the order of the /api page. */
-const ATTRIBUTE_GROUPS: string[] = [];
-for (const entry of rapidocApiData.Attributes) {
-  const [title, items] = Object.entries(entry)[0];
-  const group = title.replace(/ Attributes$/, "");
-  ATTRIBUTE_GROUPS.push(group);
-  for (const item of items) ATTRIBUTES.set(item.name, { ...item, group });
+type DeclaredAttributes = Map<string, RapidocAttribute & { group: string }>;
+
+/** An element's attributes by name, each with its group, and its groups in the order of its reference. */
+function declaredAttributes(api: RapidocApi): { attributes: DeclaredAttributes; groups: string[] } {
+  const attributes: DeclaredAttributes = new Map();
+  const groups: string[] = [];
+  for (const entry of api.Attributes) {
+    const [title, items] = Object.entries(entry)[0];
+    const group = title.replace(/ Attributes$/, "");
+    groups.push(group);
+    for (const item of items) attributes.set(item.name, { ...item, group });
+  }
+  return { attributes, groups };
 }
+
+const { attributes: ATTRIBUTES, groups: ATTRIBUTE_GROUPS } = declaredAttributes(rapidocApiData);
 
 const plainText = (html: string) =>
   html
@@ -234,10 +249,15 @@ function firstSentence(html: string): string {
   return /^(.*?[^.])\.(?=\s+[A-Z(]|$)/.exec(text)?.[1] ?? text;
 }
 
-function attributeControl(attr: string, extra: AttributeControl): ControlDef {
-  const declared = ATTRIBUTES.get(attr);
+function attributeControl(
+  attr: string,
+  extra: AttributeControl,
+  attributes: DeclaredAttributes = ATTRIBUTES,
+  tag: TunerElement = "rapi-doc",
+): ControlDef {
+  const declared = attributes.get(attr);
   if (!declared) {
-    throw new Error(`controller-registry: <rapi-doc> has no attribute "${attr}"`);
+    throw new Error(`controller-registry: <${tag}> has no attribute "${attr}"`);
   }
   const allowed = (declared.allowed ?? []).map(String).filter((value) => !isNote(value));
   const initial =
@@ -324,6 +344,72 @@ export const CATEGORY_TITLES: Record<ControlCategory, string> = Object.fromEntri
   CATEGORIES.map((category) => [category, category]),
 );
 
+// <rapi-flow>: its controls, read from its own declaration (packages/rapidoc/src/rapi-flow.ts) the same
+// way. Like <rapi-doc>'s, they work on any page: no value names a page's workflow or steps. Of the
+// attributes that take a URL or an id, only report-url has a control, with the site's sample report
+// (the run of petstore.arazzo.yaml), for animate="report"; arazzo-url, openapi-url, for, server-url
+// and workflow-id belong to the page.
+const FLOW_API = readElementApi(API_ELEMENTS.find((element) => element.tag === "rapi-flow")!);
+const { attributes: FLOW_ATTRIBUTES, groups: FLOW_GROUPS } = declaredAttributes(FLOW_API);
+
+const FLOW_ATTRIBUTE_CONTROLS: Record<string, AttributeControl> = {
+  theme: { swatches: ATTRIBUTE_CONTROLS.theme.swatches, extraValues: ["#8EA66B"] },
+  "color-scheme": {},
+  view: {},
+  "show-info": {},
+  "workflow-picker": {},
+  "show-view-picker": {},
+  "show-source-panel": {},
+  "allow-arazzo-url-load": {},
+  "update-route": {},
+  // A scenario (pay:503,200) names a workflow's steps, so the control has none
+  animate: { values: ["", "happy", "tour", "report"] },
+  "animate-start": {},
+  "animate-loop": { values: ["1", "2", "infinite"] },
+  "animate-speed": { values: ["0.5", "1", "2"] },
+  "animate-controls": {},
+  "allow-try": {},
+  "server-is-mock": {},
+  "report-url": { values: ["", "/specs/flow-report/report.json"] },
+  "allow-report-drop": {},
+  mcp: {},
+};
+
+export const FLOW_CONTROL_REGISTRY: Record<string, ControlDef> = Object.fromEntries(
+  Object.entries(FLOW_ATTRIBUTE_CONTROLS).map(([attr, extra]) => [
+    attr,
+    attributeControl(attr, extra, FLOW_ATTRIBUTES, "rapi-flow"),
+  ]),
+);
+
+/** <rapi-flow>'s sections, most used first; a group of the element not listed here goes last. */
+const FLOW_SECTION_ORDER: ControlCategory[] = [
+  "Theme",
+  "Live Run",
+  "Workflow",
+  "Animation",
+  "Recorded Run",
+  "MCP",
+];
+export const FLOW_TUNER_SECTIONS: ControlCategory[] = [
+  ...FLOW_SECTION_ORDER,
+  ...FLOW_GROUPS.filter((group) => !FLOW_SECTION_ORDER.includes(group)),
+];
+
+export const FLOW_PRESETS: Record<string, string[]> = {
+  all: Object.keys(FLOW_CONTROL_REGISTRY),
+  demo: Object.keys(FLOW_CONTROL_REGISTRY),
+  minimal: ["theme", "color-scheme", "view"],
+  none: [],
+};
+
+/** What the tuner reads for one element. */
+export function tunerData(element: TunerElement = "rapi-doc") {
+  return element === "rapi-flow"
+    ? { registry: FLOW_CONTROL_REGISTRY, sections: FLOW_TUNER_SECTIONS, presets: FLOW_PRESETS }
+    : { registry: CONTROL_REGISTRY, sections: TUNER_SECTIONS, presets: PRESETS };
+}
+
 export const PRESET_ALIASES: Record<string, string> = {
   color: "colors",
   slot: "slots",
@@ -404,21 +490,23 @@ export function normalizePresets(
 export function resolveControlKeys(
   propControls?: string[],
   preset: ControllerPreset[] | ControllerPreset | string[] | string = "minimal",
+  element: TunerElement = "rapi-doc",
 ): string[] {
+  const presets = tunerData(element).presets;
   if (propControls && propControls.length > 0) {
     return Array.from(new Set(propControls.map((k) => ATTRIBUTE_ALIASES[k] || k)));
   }
   const presetNames = normalizePresets(preset);
   const combined: string[] = [];
   for (const name of presetNames) {
-    const list = PRESETS[name];
+    const list = presets[name];
     if (list) {
       combined.push(...list);
     }
   }
   const isNone = presetNames.length === 1 && presetNames[0] === "none";
   if (combined.length === 0 && !isNone) {
-    combined.push(...(PRESETS.minimal || []));
+    combined.push(...(presets.minimal || []));
   }
   return Array.from(new Set(combined.map((k) => ATTRIBUTE_ALIASES[k] || k)));
 }
@@ -426,9 +514,11 @@ export function resolveControlKeys(
 export function resolveActiveControls(
   propControls?: string[],
   preset: ControllerPreset[] | ControllerPreset | string[] | string = "minimal",
+  element: TunerElement = "rapi-doc",
 ): ControlDef[] {
-  const activeKeys = resolveControlKeys(propControls, preset);
-  return activeKeys.map((k) => CONTROL_REGISTRY[k]).filter((c): c is ControlDef => Boolean(c));
+  const activeKeys = resolveControlKeys(propControls, preset, element);
+  const registry = tunerData(element).registry;
+  return activeKeys.map((k) => registry[k]).filter((c): c is ControlDef => Boolean(c));
 }
 
 export function resolveActiveSlots(
@@ -446,12 +536,14 @@ export function resolveActiveSlots(
 export function groupControlsByCategory(
   controls: ControlDef[],
   includeSlots: boolean = false,
+  element: TunerElement = "rapi-doc",
 ): { id: ControlCategory; title: string; controls: ControlDef[] }[] {
-  const categories = includeSlots ? CATEGORIES : CATEGORIES.filter((c) => c !== "Slots");
+  const sections = element === "rapi-flow" ? FLOW_TUNER_SECTIONS : CATEGORIES;
+  const categories = includeSlots ? sections : sections.filter((c) => c !== "Slots");
   return categories
     .map((cat) => ({
       id: cat,
-      title: CATEGORY_TITLES[cat],
+      title: CATEGORY_TITLES[cat] ?? cat,
       controls: controls.filter((c) => c.category === cat),
     }))
     .filter((g) => g.controls.length > 0);

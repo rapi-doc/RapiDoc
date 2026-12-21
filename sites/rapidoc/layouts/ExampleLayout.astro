@@ -4,7 +4,7 @@ import GlobalLayout from '../layouts/GlobalLayout.astro';
 import RapidocTuner from '../components/RapidocTuner.astro';
 import { getSpecUrl, isTestPath } from '../utils/getSpecUrl';
 import { findTestBySlug, findExampleBySlug } from '../utils/pageMeta';
-import type { ControllerPreset } from '../components/controller-registry';
+import type { ControllerPreset, TunerElement } from '../components/controller-registry';
 
 interface Props {
   title?: string;
@@ -20,6 +20,9 @@ interface Props {
   controllerSize?: 'small' | 'medium' | 'large' | (string & {}) | number;
   showMethods?: boolean;
   showSlots?: boolean;
+  /** The element the Options panel controls, and its id (default: the page's <rapi-doc>, `thedoc`). */
+  controllerElement?: TunerElement;
+  controllerTarget?: string;
 }
 
 const {
@@ -36,6 +39,8 @@ const {
   controllerSize = 'medium',
   showMethods,
   showSlots,
+  controllerElement = 'rapi-doc',
+  controllerTarget,
 } = Astro.props;
 
 const pathname = Astro.url.pathname;
@@ -116,7 +121,8 @@ if (isAuto || (!propPreset && shouldShowController)) {
   {
     shouldShowController && (
       <RapidocTuner
-        targetId={rapidocProps?.id || 'thedoc'}
+        element={controllerElement}
+        targetId={controllerTarget || rapidocProps?.id || 'thedoc'}
         preset={effectivePreset as any}
         controls={effectiveControls}
         initialAttrs={rapidocProps}
