@@ -451,7 +451,12 @@ describe("rapidoc metadata", () => {
       if (same?.values) assert.deepEqual(attribute.values, same.values, attribute.name);
     }
     const flow = listAttributes(byTag["rapi-flow"].manifest).map((a) => a.name);
-    assert.deepEqual(flow.slice(0, 4), ["arazzo-url", "allow-arazzo-url-load", "openapi-url", "for"]);
+    assert.deepEqual(flow.slice(0, 4), [
+      "arazzo-url",
+      "allow-arazzo-url-load",
+      "openapi-url",
+      "for",
+    ]);
   });
 
   it("lists the files of a build with size and SRI hash", () => {

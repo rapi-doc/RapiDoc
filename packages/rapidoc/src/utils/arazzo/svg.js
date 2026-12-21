@@ -701,7 +701,7 @@ function headerWidth(step) {
  *   container (the flow CSS sets max-width: 100%), 0.85 for 85%; below that, the container
  *   scrolls. 0 lets it shrink to any size.
  * @param {boolean} [options.showSources=true] list the document's API sources in the first box;
- *   `false` leaves them out (`<rapi-flow>` shows them in its document card instead)
+ *   `false` leaves them out (`<rapi-flow>` shows them in its source panel instead)
  * @param {string} [options.animate] animates the diagram with CSS keyframes, looping, as
  *   `<rapi-flow animate>` plays it: `happy`, `tour`, `report` or a scenario (see
  *   utils/flow-animation). The SVG needs the flow CSS and theme tokens, as without it.

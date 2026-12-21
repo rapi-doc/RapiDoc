@@ -157,7 +157,7 @@ describe("E2E: <rapi-flow> animation", () => {
         picker: !!root.querySelector('[part~="view-picker"]'),
         panel: !!panel,
         url: !!panel?.querySelector('[part~="arazzo-url"], [part~="arazzo-url-form"]'),
-        sources: !!panel?.querySelector('[part~="sources"]'),
+        sources: !!panel?.querySelector('[part~="openapi-url"]'),
       };
     };
     await open("view=minimal");
@@ -194,6 +194,12 @@ describe("E2E: <rapi-flow> animation", () => {
           dt.nextElementSibling.textContent.trim(),
         ]),
         list: !!p.querySelector(".flow-sources"),
+        // Each part is one thing in both layouts: a URL's text, or the list
+        parts: ["arazzo-url", "openapi-url", "source-list"].map((name) =>
+          [...p.querySelectorAll(`[part~="${name}"]`)].map((el) =>
+            name === "source-list" ? el.className : el.textContent.trim(),
+          ),
+        ),
       };
     };
     // The OpenAPI row shows the file actually loaded, taken relative to the Arazzo spec
@@ -205,6 +211,7 @@ describe("E2E: <rapi-flow> animation", () => {
         ["OpenAPI", "/flow/shop.yaml"],
       ],
       list: false,
+      parts: [["/flow/animate.arazzo.yaml"], ["/flow/shop.yaml"], []],
     });
     // openapi-url replaces the file's own URL, and the pair says so
     await open("view=minimal&panel=true&openapi=/flow/shop.yaml?copy=1");
@@ -247,6 +254,11 @@ describe("E2E: <rapi-flow> animation", () => {
         ["orders", "/flow/orders.yaml"],
       ],
       list: true,
+      parts: [
+        ["/flow/two.arazzo.yaml"],
+        ["/flow/rates.yaml", "/flow/orders.yaml"],
+        ["flow-sources"],
+      ],
     });
   });
 
@@ -359,7 +371,8 @@ describe("E2E: <rapi-flow> animation", () => {
         document.getElementById("flow").shadowRoot.querySelector('[part~="animation-label"]')
           ?.textContent,
     );
-    assert.equal(label, "Simulated");
+    // What a screen reader says: the tooltip's point is in its text too
+    assert.equal(label, "Simulated: no requests are sent");
   });
 
   it("cycles the speed with its button, keeping the dot where it is", async () => {

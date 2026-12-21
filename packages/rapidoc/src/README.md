@@ -98,7 +98,8 @@ other member is internal; templates call internal members freely through `this`.
   previous `arazzo-url` back, and says why under the box. With `show-source-panel="true"`, the
   URL shows as text when there is no box. The box (or that text) sits in the source panel above
   the diagram (part `source-panel`): with one OpenAPI source, as a pair of rows with the
-  OpenAPI spec's URL (part `sources`); with several, above the list of API sources (part `sources`).
+  OpenAPI spec's URL; with several, above the list of API sources (part `source-list`). In both,
+  the Arazzo URL as text is part `arazzo-url` and each OpenAPI URL part `openapi-url`.
   Each URL is the one read (`openapi-url`, a paired `<rapi-doc>`'s spec, or the source's URL
   against the Arazzo spec; a same-origin URL as its path), and the diagram is drawn with
   `showSources: false`; without `show-source-panel`, only the box

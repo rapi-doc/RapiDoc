@@ -27,7 +27,7 @@ export {
  * @param {string} [options.workflowId] defaults to the first workflow
  * @param {Record<string, string|object>} [options.sources] OpenAPI documents (text or object) by
  *   source description name; operations are looked up in them
- * @param {'expanded'|'compact'} [options.view] defaults to expanded
+ * @param {'expanded'|'compact'|'minimal'} [options.view] defaults to expanded
  * @param {string} [options.idPrefix]
  * @param {boolean} [options.interactive]
  * @param {string} [options.animate] animates the SVG with CSS keyframes (`happy`, `tour`, a

@@ -916,7 +916,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "description": "Referenced by the workflow tag (file=). Default: the file name without .arazzo.yaml. The file is published at /workflows/<id>.arazzo<ext>.",
+            "description": "Referenced by the workflow tag (document=). Default: the file name without .arazzo.yaml. The file is published at /workflows/<id>.arazzo<ext>.",
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]*$"
           },

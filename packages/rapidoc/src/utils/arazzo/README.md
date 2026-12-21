@@ -187,7 +187,7 @@ package) stays out of it.
   (`{ name, type, url }`, type defaulting to `openapi`). The first box lists them under "API
   sources" (`rf-src-type`, `rf-src-url`), with the inputs below a rule under an "Inputs" heading;
   without sources the box is the inputs under its own "Inputs" title. `showSources: false`
-  (`[svg.js:renderFlowDiagram]`) leaves them out: `<rapi-flow>` lists them in its document card,
+  (`[svg.js:renderFlowDiagram]`) leaves them out: `<rapi-flow>` lists them in its source panel,
   under the Arazzo URL, instead.
 - **Step outputs.** Each step's `usedOutputs` are its outputs that a later step or the workflow
   reads. Expanded boxes end with an Outputs section listing them, the source shortened

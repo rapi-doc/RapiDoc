@@ -51,7 +51,7 @@ const openapiSources = (doc): any[] =>
     (s) => s?.name && s?.url && (!s.type || s.type === "openapi"),
   );
 
-/** The animation's controls: play, pause and replay */
+/** The icons of the animation's control: play, pause and replay */
 const PLAY_ICON = html`<svg class="flow-anim-icon" viewBox="0 0 24 24" aria-hidden="true">
   <path class="flow-anim-fill" d="M7 4.5v15l12-7.5z" />
 </svg>`;
@@ -75,7 +75,7 @@ const FILE_ICON = html`<svg class="flow-tally-icon" viewBox="0 0 24 24" aria-hid
 
 /**
  * How a workflow ended in a recorded run, in the order the tally lists them: its mark (the
- * dropdown, the side list, the tally) and its label (the run panel, and what a screen reader says
+ * dropdown, the sidebar, the tally) and its label (the run panel, and what a screen reader says
  * for the mark); the tally's word is the label in lower case ("2 could not run"). A log entry uses
  * the first two for its step.
  */
@@ -139,7 +139,7 @@ const formatDuration = (ms?: number) =>
  * <span class="mono yellow">caption</span> the whole sentence.
  * @fires after-animate - The animation's last loop finished. <span class="mono
  * yellow">e.detail</span> is <span class="mono yellow">{ loops }</span>.
- * @slot header - Markup shown at the top, above the Arazzo spec card: a logo, a title, or
+ * @slot header - Markup shown at the top, above the source panel: a logo, a title, or
  * controls such as a mock / real server switch. It stays in the page's DOM, so page styles and
  * scripts reach it.
  * @slot footer - Markup shown at the bottom, below the run panel: links, notes, or legal text.
@@ -328,7 +328,7 @@ export default class RapiFlow extends LitElement {
    * yellow">happy</span> plays the default path: each step gets the first 2xx its operation
    * documents, a condition on the response body counts as met in success criteria and as not met
    * in an action's criteria. <span class="mono yellow">tour</span> plays the default path, then
-   * each branch a run could take once (one variant per action, two for a retry), with a caption.
+   * each branch a run could take once (one path per action, two for a retry), with a caption.
    * <span class="mono yellow">report</span> replays the run of a loaded report (<span
    * class="mono yellow">report-url</span> or a dropped file) as it happened. A scenario tells one
    * story: <span class="mono
@@ -343,7 +343,7 @@ export default class RapiFlow extends LitElement {
   @property({ type: String, attribute: "animate" })
   animate: "happy" | "tour" | "report" | (string & {}) = "";
   /**
-   * When the animation starts: <span class="mono yellow">visible</span> when the diagram scrolls
+   * When the animation starts: <span class="mono yellow">visible</span> when the element scrolls
    * into view, <span class="mono yellow">load</span> at once, <span class="mono
    * yellow">manual</span> only from <span class="mono yellow">playAnimation()</span> or the play control.
    * @group Animation
@@ -366,7 +366,7 @@ export default class RapiFlow extends LitElement {
   @property({ type: String, attribute: "animate-speed" })
   animateSpeed = "1";
   /**
-   * Shows the play, pause and replay control over the diagram. With <span class="mono
+   * Shows the play, pause, replay and speed control over the diagram. With <span class="mono
    * yellow">false</span>, an animation that plays for more than 5 seconds needs a way to pause it
    * on the page (WCAG 2.2.2): call <span class="mono yellow">pauseAnimation()</span>.
    * @group Animation
@@ -549,7 +549,7 @@ export default class RapiFlow extends LitElement {
         border-radius: var(--radius);
         overflow: hidden;
       }
-      /* The URL row: darker than the card, so the box and the Load button stand out */
+      /* The URL row: darker than the panel, so the box and the Load button stand out */
       .flow-doc-url {
         padding: 0.5rem;
         background: var(--background);
@@ -898,7 +898,7 @@ export default class RapiFlow extends LitElement {
       .flow-toolbar .flow-title {
         margin: 0;
       }
-      /* WORKFLOW before the dropdown, in the document card's label style */
+      /* WORKFLOW before the dropdown, in the source panel's label style */
       .flow-picker {
         display: inline-flex;
         align-items: center;
@@ -922,15 +922,13 @@ export default class RapiFlow extends LitElement {
         gap: 0.5rem;
         margin-left: auto;
       }
-      /* Two outline buttons joined into one control; the pressed one is filled */
+      /* Outline buttons joined into one control; the pressed one is filled */
       .view-picker {
         display: inline-flex;
       }
-      .view-picker .btn {
-        font-weight: 400;
-      }
       /* Segmented: only the outer corners are rounded, whatever the number of buttons */
       .view-picker .btn {
+        font-weight: 400;
         border-radius: 0;
       }
       .view-picker .btn:first-child {
@@ -977,6 +975,15 @@ export default class RapiFlow extends LitElement {
         margin: 0.25rem 0;
         font-size: var(--font-size-small);
         color: var(--muted-foreground);
+      }
+      /* For screen readers only: what a tooltip says */
+      .flow-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
       /* Simulated stands out, in the status chips' style: nothing is sent */
       .flow-anim-label {
@@ -2724,7 +2731,7 @@ export default class RapiFlow extends LitElement {
         class="flow-anim-label"
         part="animation-label"
         title="Simulated from the workflow's rules: no requests are sent"
-        >Simulated</span
+        >Simulated<span class="flow-sr">: no requests are sent</span></span
       >
       ${
         this.animEmpty
@@ -3156,7 +3163,7 @@ export default class RapiFlow extends LitElement {
 
   /**
    * What the loaded report holds of the listed workflows, so a report of a few of a file's
-   * workflows does not read as the rest failing. In the side list, under WORKFLOWS: "Workflow run
+   * workflows does not read as the rest failing. In the sidebar, under WORKFLOWS: "Workflow run
    * report", the report's file, then a row per result with its mark ("✓ 4 passed"). After the
    * dropdown, on one line: the file, then the counts.
    */
@@ -3206,7 +3213,7 @@ export default class RapiFlow extends LitElement {
     </div>`;
   }
 
-  /** Shows another workflow, from the dropdown or the side list. */
+  /** Shows another workflow, from the dropdown or the sidebar. */
   private pickWorkflow(id: string) {
     if (id === this.graph?.workflowId) return;
     this.workflowId = id;
@@ -3217,7 +3224,7 @@ export default class RapiFlow extends LitElement {
     this.emit("workflow-change", { workflowId: id });
   }
 
-  /** The workflow's content, with the side list beside it when `workflow-picker="sidebar"`. */
+  /** The workflow's content, with the sidebar beside it when `workflow-picker="sidebar"`. */
   private withWorkflowList(graph, ids: string[], content) {
     if (this.workflowPicker !== "sidebar" || ids.length < 2) return content;
     return html`<div class="flow-layout">
@@ -3228,7 +3235,7 @@ export default class RapiFlow extends LitElement {
     </div>`;
   }
 
-  /** The side list: every workflow, its summary, and its result in the loaded report. */
+  /** The sidebar: every workflow, its summary, and its result in the loaded report. */
   private renderWorkflowList(graph, ids: string[]) {
     return html`<nav class="flow-list" part="workflow-list" aria-labelledby="flow-list-heading">
       <div class="flow-list-head">
@@ -3493,20 +3500,20 @@ export default class RapiFlow extends LitElement {
    */
   private renderSourcePanel() {
     const shown = this.showSourcePanel === "true";
-    if (!shown && this.allowArazzoUrlLoad !== "true") return nothing;
-    const url = this.renderUrlBox();
+    const form = this.renderUrlForm();
     const sources = shown ? (this.doc?.sourceDescriptions || []).filter((s) => s?.name) : [];
-    if (url === nothing && !sources.length) return nothing;
-    const box = this.allowArazzoUrlLoad === "true";
+    if (!shown) {
+      return form === nothing
+        ? nothing
+        : html`<section class="flow-doc" part="source-panel"><div class="flow-doc-url">${form}</div></section>`;
+    }
+    if (form === nothing && !this.arazzoUrl && !sources.length) return nothing;
+    const isOpenapi = (s) => !s.type || s.type === "openapi";
     // A source's type, when it is not openapi (another Arazzo spec), and the URL it is read from
     const value = (s) =>
-      html`${
-        s.type && s.type !== "openapi"
-          ? html`<span class="flow-src-type">${s.type}</span>`
-          : nothing
-      }<span title=${s.name}>${this.sourceShownUrl(s)}</span>`;
-    if (!shown)
-      return html`<section class="flow-doc" part="source-panel"><div class="flow-doc-url">${url}</div></section>`;
+      html`<dd part=${isOpenapi(s) ? "openapi-url" : nothing}>${
+        isOpenapi(s) ? nothing : html`<span class="flow-src-type">${s.type}</span>`
+      }<span title=${s.name}>${this.sourceShownUrl(s)}</span></dd>`;
     const apis = openapiSources(this.doc);
     if (apis.length <= 1) {
       // The usual case: one Arazzo spec, one OpenAPI spec, drawn as a pair
@@ -3515,20 +3522,27 @@ export default class RapiFlow extends LitElement {
         <dl class="flow-pair">
           <dt>Arazzo</dt>
           ${
-            box
-              ? html`<dd class="flow-pair-box">${url}</dd>`
-              : html`<dd part="arazzo-url">${this.arazzoUrl}</dd>`
+            form === nothing
+              ? html`<dd part="arazzo-url">${this.arazzoUrl}</dd>`
+              : html`<dd class="flow-pair-box">${form}</dd>`
           }
-          ${apis.length ? html`<dt>OpenAPI</dt><dd part="sources">${value(apis[0])}</dd>` : nothing}
-          ${others.map((s) => html`<dt>${s.name}</dt><dd>${value(s)}</dd>`)}
+          ${apis.length ? html`<dt>OpenAPI</dt>${value(apis[0])}` : nothing}
+          ${others.map((s) => html`<dt>${s.name}</dt>${value(s)}`)}
         </dl>
       </section>`;
     }
+    // Without the box, the Arazzo spec's URL as text, so a reader knows what is drawn
+    const top =
+      form !== nothing
+        ? form
+        : this.arazzoUrl
+          ? html`<p class="flow-source"><span class="flow-source-label">Arazzo</span><span class="flow-source-url" part="arazzo-url">${this.arazzoUrl}</span></p>`
+          : nothing;
     return html`<section class="flow-doc" part="source-panel">
-      ${url === nothing ? nothing : html`<div class="flow-doc-url">${url}</div>`}
-      <div class="flow-sources" part="sources">
+      ${top === nothing ? nothing : html`<div class="flow-doc-url">${top}</div>`}
+      <div class="flow-sources" part="source-list">
         <h3 class="flow-doc-title" part="heading heading-3">API sources</h3>
-        <dl>${sources.map((s) => html`<dt>${s.name}</dt><dd>${value(s)}</dd>`)}</dl>
+        <dl>${sources.map((s) => html`<dt>${s.name}</dt>${value(s)}`)}</dl>
       </div>
     </section>`;
   }
@@ -3557,14 +3571,9 @@ export default class RapiFlow extends LitElement {
     }
   }
 
-  /** The box that loads an Arazzo spec by URL (allow-arazzo-url-load). */
-  private renderUrlBox() {
-    // Without the box, the document's URL as text, so a reader knows what is drawn
-    if (this.allowArazzoUrlLoad !== "true") {
-      return this.arazzoUrl
-        ? html`<p class="flow-source" part="arazzo-url"><span class="flow-source-label">Arazzo</span><span class="flow-source-url">${this.arazzoUrl}</span></p>`
-        : nothing;
-    }
+  /** The box that loads an Arazzo spec by URL (allow-arazzo-url-load); nothing without it. */
+  private renderUrlForm() {
+    if (this.allowArazzoUrlLoad !== "true") return nothing;
     const submit = (e: Event) => {
       e.preventDefault();
       const input = (e.target as HTMLFormElement).querySelector("input");
@@ -3634,7 +3643,7 @@ export default class RapiFlow extends LitElement {
       stepBadges: marks.badges,
       // Shrink to fit the pane down to 85%, so the text stays readable; past that, scroll
       minScale: 0.85,
-      // In the document card above, with the URL
+      // In the source panel above, with the URL
       showSources: false,
     });
     // Only problems a reader can't miss; the graph's authoring warnings are left to tooling

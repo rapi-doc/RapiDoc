@@ -132,7 +132,7 @@ export class FlowAnimator {
     this.setState("idle");
   }
 
-  /** Holds playback for a reason (off-screen, tab hidden, a step selected), or lets it go on. */
+  /** Holds playback for a reason (off-screen, tab hidden), or lets it go on. */
   hold(reason, on) {
     if (on) this.held.add(reason);
     else this.held.delete(reason);
@@ -144,8 +144,13 @@ export class FlowAnimator {
   /** Puts the dot and the box classes back on a redrawn diagram. Call after each render. */
   sync() {
     if (this.state === "idle") return;
+    // A new svg gets the marks in attach(); the same one may have lost them to the redraw
+    const svg = this.svg;
     this.attach();
-    this.applyMarks();
+    if (svg === this.svg) this.applyMarks();
+    // The caption's elements may be new too (the workflow picker moved)
+    const seg = this.segments[this.index];
+    this.caption(this.variant, seg?.kind === "end" && seg.started ? endNote(seg) : "");
     if (this.state !== "playing" || this.held.size) this.drawCurrent();
   }
 

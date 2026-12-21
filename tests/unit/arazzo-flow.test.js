@@ -886,7 +886,7 @@ describe("arazzo: SVG rendering", () => {
       ],
     }).svg;
     assert.ok(plain.includes(">Inputs</text>") && !plain.includes("API sources"));
-    // showSources: false (<rapi-flow>, which lists them in its document card) leaves them out
+    // showSources: false (<rapi-flow>, which lists them in its source panel) leaves them out
     const hidden = renderArazzoWorkflow(arazzoText, { workflowId: ORDER, showSources: false }).svg;
     assert.ok(hidden.includes(">Inputs</text>") && !hidden.includes("API sources"));
     assert.ok(!hidden.includes("rf-src-url"));

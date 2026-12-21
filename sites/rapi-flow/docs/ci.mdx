@@ -247,7 +247,7 @@ CI systems that read JUnit XML show the run as tests: GitLab (`artifacts:reports
 
 `report.html` shows the run in a browser, with nothing else to install or serve: download the CI artifact and open the file. At the top are the run's result, under the heading **RapiFlow report**, and its servers (and how many Arazzo files it ran, when more than one). A card per workflow, failed ones first, with the check that failed, is in a column on the left; a run of several Arazzo files groups the cards under each file's name, the files with failures first, (above the viewer on a narrow screen), and stays in view as the page scrolls; the cards are how you pick a workflow, and picking one scrolls the viewer into view when its top is out of sight. Beside it, `<rapi-flow>` draws the chosen workflow, always in the expanded view, with its recorded run: each step passed (green), failed (red) or not reached (faded), with its number of attempts, and the run panel lists the request and response of every attempt. Clicking a step opens its entries.
 
-The page holds everything it shows: the report, each Arazzo file with its OpenAPI documents as the run read them, and the `<rapi-flow>` bundle with its license notices, about 300 KB in all. It sends no requests and runs nothing. The same view is in any page with `<rapi-flow>`: see [Viewing a recorded run](/docs/running/#viewing-a-recorded-run).
+The page holds everything it shows: the report, each Arazzo file with its OpenAPI documents as the run read them, and the `<rapi-flow>` bundle with its license notices, about 400 KB in all. It sends no requests and runs nothing. The same view is in any page with `<rapi-flow>`: see [Viewing a recorded run](/docs/running/#viewing-a-recorded-run).
 
 ## Replaying a run
 
