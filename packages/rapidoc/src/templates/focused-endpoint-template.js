@@ -45,7 +45,7 @@ function defaultContentTemplate() {
         expandedEndpointBodyTemplate.call(
           this,
           selectedPathObj,
-          selectedTagObj.name || "",
+          selectedTagObj.displayName || selectedTagObj.name || "",
           selectedTagObj.description || "",
           true,
         ),
@@ -133,7 +133,7 @@ export default function focusedEndpointTemplate() {
         expandedEndpointBodyTemplate.call(
           this,
           selectedPathObj,
-          selectedTagObj.name || "",
+          selectedTagObj.displayName || selectedTagObj.name || "",
           selectedTagObj.description || "",
           isFirst,
         ),

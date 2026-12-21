@@ -633,6 +633,31 @@ describe("Static rendering of untrusted spec text", () => {
 });
 
 describe("Static Isolated Endpoint Pre-Rendering (renderEndpoint)", () => {
+  it("titles a focused endpoint with its tag's display name (#1294)", async () => {
+    const htmlOutput = await renderEndpoint({
+      spec: {
+        openapi: "3.2.0",
+        info: { title: "Test", version: "1.0.0" },
+        tags: [{ name: "AdminTag", summary: "Tags" }],
+        paths: {
+          "/tags": {
+            get: {
+              tags: ["AdminTag"],
+              summary: "List tags",
+              responses: { 200: { description: "OK" } },
+            },
+          },
+        },
+      },
+      path: "/tags",
+      method: "get",
+      renderStyle: "focused",
+      includeStyles: false,
+    });
+    const heading = htmlOutput.match(/<h2 class="rapidoc-heading upper"[^>]*>([^<]*)<\/h2>/);
+    assert.equal(heading?.[1], "Tags");
+  });
+
   it("should render an isolated endpoint card with parameters and path", async () => {
     const htmlOutput = await renderEndpoint({
       spec: sampleSpec,
