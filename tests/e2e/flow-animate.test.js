@@ -333,6 +333,64 @@ describe("E2E: <rapi-flow> animation", () => {
     assert.deepEqual(r.events.at(-1), ["after-animate", { loops: 1 }]);
   });
 
+  it("plays animate-loop times, then fires after-animate with the count", async () => {
+    await open("animate=happy&speed=20&loop=2&start=manual");
+    const r = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      let passes = 0;
+      flow.addEventListener("animate-step", (e) => e.detail.stepId === "list" && passes++);
+      const ended = new Promise((res) =>
+        flow.addEventListener("after-animate", (e) => res(e.detail), { once: true }),
+      );
+      flow.playAnimation();
+      return { detail: await ended, passes, state: flow.animator.state };
+    });
+    assert.deepEqual(r, { detail: { loops: 2 }, passes: 2, state: "ended" });
+  });
+
+  it("plays the new path when animate changes while it plays", async () => {
+    await open("animate=happy&speed=1&loop=infinite");
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const before = flow.animator.path.variants[0].label;
+      flow.setAttribute("animate", "read:503");
+      await flow.updateComplete;
+      await new Promise((res) => setTimeout(res, 100));
+      return { before, after: flow.animator.path.variants[0].label, state: flow.animator.state };
+    });
+    assert.deepEqual(r, { before: "Happy path", after: "Scenario", state: "playing" });
+  });
+
+  it("stops watching when it is removed from the page, and goes on when it is put back", async () => {
+    await open("animate=happy&speed=1&loop=infinite");
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      const parent = flow.parentNode;
+      const next = flow.nextSibling;
+      flow.remove();
+      const removed = { observer: flow.animator.observer, frame: flow.animator.frame };
+      await wait(200);
+      parent.insertBefore(flow, next);
+      await wait(600);
+      const root = flow.shadowRoot;
+      return {
+        removed,
+        state: flow.animator.state,
+        frame: flow.animator.frame > 0,
+        dot: !!root.querySelector("svg.rf-svg .rf-anim-dot"),
+      };
+    });
+    assert.deepEqual(r, {
+      removed: { observer: null, frame: 0 },
+      state: "playing",
+      frame: true,
+      dot: true,
+    });
+  });
+
   it("waits for play() with animate-start=manual, and pause() holds it", async () => {
     await open("animate=happy&speed=2&start=manual");
     await page.waitForTimeout(400);

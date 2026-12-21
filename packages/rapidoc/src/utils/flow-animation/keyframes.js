@@ -10,7 +10,7 @@
  * Positions come from the diagram's geometry, which renderFlowDiagram passes in: every line is
  * made of straight segments, so its length is known without a browser.
  */
-import { END_MS, FAST, STEP_MS, VARIANT_MS, endNote, lineMs, segmentsOf } from "./timing.js";
+import { FAST, endNote, endRest, segmentMs, segmentsOf } from "./timing.js";
 import { CHIP_CSS, chipMarkup, chipOf } from "./chip.js";
 
 const CAPTION_H = 30;
@@ -37,7 +37,7 @@ function lengthOf(points) {
  * @param {object} path from buildAnimationPath
  * @param {object} geo the diagram's geometry: `boxes` (`{ x, y, w, h }` by step id, `inputs`,
  *   `outputs`), `seq` (the next-step arrow below each box, as points, by box key), `lines` (each
- *   step's goto and retry lines, as points, in drawing order, by step id), `width`, `height`
+ *   step's goto and retry lines, as points, in drawing order, by step id), `height`
  * @param {object} [options]
  * @param {string} [options.idPrefix] makes the keyframe names unique in a page
  * @param {number} [options.speed] 2 plays twice as fast
@@ -60,14 +60,7 @@ export function animationLayer(path, geo, options = {}) {
   // ---- The timeline: when each segment starts, in ms ----
   let t = 0;
   for (const seg of segments) {
-    const base =
-      seg.kind === "step"
-        ? STEP_MS
-        : seg.kind === "line"
-          ? lineMs(lengthOf(lineOf(seg) || []))
-          : seg.kind === "variant"
-            ? VARIANT_MS
-            : END_MS;
+    const base = segmentMs(seg, seg.kind === "line" ? lengthOf(lineOf(seg) || []) : 0);
     seg.start = t;
     seg.duration = base / speed / (seg.fast ? FAST : 1);
     t += seg.duration;
@@ -78,12 +71,11 @@ export function animationLayer(path, geo, options = {}) {
   // ---- The dot: where it is, and whether it shows, at each moment ----
   const dot = [];
   let last = [0, 0];
-  let lastStep = "";
   const at = (ms, p, opacity) => {
     if (p) last = p;
     dot.push({ ms, p: last, opacity });
   };
-  // ---- Each box's state over time, and the badges and captions ----
+  // ---- Each box's state over time, and the chips and captions ----
   const states = {};
   const setState = (key, ms, state) => (states[key] ||= [{ ms: 0, state: "" }]).push({ ms, state });
   const clearAll = (ms) => {
@@ -103,7 +95,6 @@ export function animationLayer(path, geo, options = {}) {
       at(end, null, 0);
       captions.push({ text: `${seg.index + 1}/${seg.count} ${seg.caption}`, from: seg.start });
     } else if (seg.kind === "step") {
-      lastStep = seg.stepId;
       setState(seg.stepId, seg.start, "running");
       setState(seg.stepId, end, seg.outcome);
       at(seg.start, topOf(seg.stepId), 1);
@@ -137,11 +128,11 @@ export function animationLayer(path, geo, options = {}) {
       }
       (lit[`${seg.from}:${seg.line}`] ||= []).push({ from: end, to: clearAfter(end) });
     } else {
-      const passed = seg.outcome === "passed";
-      if (passed && geo.boxes.outputs) setState("outputs", seg.start, "passed");
-      const p = topOf(passed && geo.boxes.outputs ? "outputs" : lastStep);
+      const rest = endRest(seg, segments, Boolean(geo.boxes.outputs));
+      if (rest.box === "outputs") setState("outputs", seg.start, "passed");
+      const p = topOf(rest.box);
       at(seg.start, p, 1);
-      at(end, p, passed ? 1 : 0);
+      at(end, p, rest.fades ? 0 : 1);
       const note = endNote(seg);
       if (note) {
         const variant = segments.find((s) => s.kind === "variant" && s.index === seg.variant);

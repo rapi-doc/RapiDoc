@@ -11,6 +11,13 @@ import {
   buildAnimationPath,
   parseAnimateValue,
 } from "../../packages/rapidoc/src/utils/flow-animation/index.js";
+import { MAX_RETRIES_SHOWN } from "../../packages/rapidoc/src/utils/flow-animation/walker.js";
+import {
+  endRest,
+  segmentMs,
+  segmentsOf,
+} from "../../packages/rapidoc/src/utils/flow-animation/timing.js";
+import { chipOf } from "../../packages/rapidoc/src/utils/flow-animation/chip.js";
 import { renderArazzoWorkflow } from "../../packages/rapidoc/src/utils/arazzo/index.js";
 import {
   findRecordedRun,
@@ -530,6 +537,36 @@ describe("flow animation: report", () => {
     assert.deepEqual(none.variants, []);
     assert.deepEqual(none.moves, []);
   });
+
+  it("ends a run where a goto left for another workflow, or an end action stopped it", () => {
+    const graph = graphOf({
+      workflowId: "w",
+      steps: [
+        {
+          stepId: "a",
+          operationId: "getPetById",
+          onSuccess: [{ name: "go", type: "goto", workflowId: "other" }],
+          onFailure: [{ name: "stop", type: "end" }],
+        },
+        { stepId: "b", operationId: "getPetById" },
+      ],
+    });
+    const run = (outcome, action, status) => ({
+      status,
+      log: [{ stepId: "a", attempt: 1, outcome, response: { status: 200 }, action }],
+    });
+    const left = run("success", { type: "goto", name: "go", workflowId: "other" }, "passed");
+    assert.deepEqual(buildAnimationPath(graph, "report", { run: left }).moves.at(-1), {
+      kind: "end",
+      outcome: "passed",
+      workflow: "other",
+    });
+    const stopped = run("failure", { type: "end", name: "stop" }, "failed");
+    assert.deepEqual(
+      buildAnimationPath(graph, "report", { run: stopped }).moves.map((m) => m.kind),
+      ["step", "end"],
+    );
+  });
 });
 
 describe("flow animation: the animated SVG (renderFlowDiagram's animate)", () => {
@@ -757,5 +794,76 @@ describe("flow animation: documents that are unusual or wrong", () => {
     // The selector still names the line, once the style's text is read
     const css = style.replaceAll("&lt;", "<").replaceAll("&amp;", "&");
     assert.ok(css.includes('path[data-line="a&b<c</style><script>alert(1)</script>\\":0"]'));
+  });
+
+  it("plays at most MAX_RETRIES_SHOWN retries of an action, whatever its retryLimit", () => {
+    const graph = graphOf({
+      workflowId: "w",
+      steps: [step("a", { onFailure: [{ name: "again", type: "retry", retryLimit: 100000 }] })],
+    });
+    const { moves } = buildAnimationPath(graph, "a:503");
+    assert.equal(moves.filter((m) => m.kind === "step").length, MAX_RETRIES_SHOWN + 1);
+    assert.deepEqual(moves.at(-1), { kind: "end", outcome: "failed" });
+  });
+
+  it("walks a workflow that calls itself once", () => {
+    const doc = arazzoOf([
+      {
+        workflowId: "self",
+        steps: ["a", "b", "c", "d"].map((stepId) => ({ stepId, workflowId: "self" })),
+      },
+    ]);
+    let built = 0;
+    const options = { graphOf: (id) => (built++, buildFlowGraph(doc, id)) };
+    const { text } = trail(buildFlowGraph(doc, "self"), "happy", options);
+    assert.equal(text.at(-1), "end passed");
+    assert.equal(built, 1);
+  });
+});
+
+describe("flow animation: what the element and the animated SVG share", () => {
+  const step = (stepId, more = {}) => ({ stepId, operationId: "getPetById", ...more });
+
+  it("shows a retry chip when the retry is of another step", () => {
+    const graph = graphOf({
+      workflowId: "w",
+      steps: [
+        step("a"),
+        step("b", { onFailure: [{ name: "again", type: "retry", stepId: "a", retryLimit: 1 }] }),
+      ],
+    });
+    const segments = segmentsOf(buildAnimationPath(graph, "b:503,200"));
+    const chips = segments
+      .filter((s) => s.kind === "step")
+      .map((s) => `${s.stepId} ${chipOf(s, segments).text}`);
+    assert.deepEqual(chips, ["a ✓ 200", "b ↻ 503", "a ✓ 200 ×2", "b ✓ 200 ×2"]);
+  });
+
+  it("rests the dot on the outputs after a pass, else on the last step, fading only on a failure", () => {
+    const steps = [{ kind: "step", stepId: "a" }, { kind: "line" }, { kind: "step", stepId: "b" }];
+    const rest = (end, hasOutputs) => endRest(end, [...steps, end], hasOutputs);
+    assert.deepEqual(rest({ kind: "end", outcome: "passed" }), { box: "outputs", fades: false });
+    assert.deepEqual(rest({ kind: "end", outcome: "passed" }, false), { box: "b", fades: false });
+    assert.deepEqual(rest({ kind: "end", outcome: "failed" }), { box: "b", fades: true });
+    assert.deepEqual(rest({ kind: "end", outcome: "loop" }), { box: "b", fades: false });
+  });
+
+  it("gives each kind of segment its duration, a line by its length", () => {
+    assert.equal(segmentMs({ kind: "step" }), 1000);
+    assert.equal(segmentMs({ kind: "line" }, 500), 2000);
+    assert.equal(segmentMs({ kind: "line" }, 10), segmentMs({ kind: "line" }));
+    assert.ok(segmentMs({ kind: "variant" }) < segmentMs({ kind: "end" }));
+  });
+
+  it("plays the SVG twice as fast with animateSpeed 2", () => {
+    const seconds = (animateSpeed) =>
+      Number(
+        renderArazzoWorkflow(arazzoOf([{ workflowId: "w", steps: [step("a"), step("b")] }]), {
+          sources: { petstore },
+          animate: "happy",
+          animateSpeed,
+        }).svg.match(/animation:rf-anim-dot ([\d.]+)s/)[1],
+      );
+    assert.equal(seconds(2), seconds(1) / 2);
   });
 });

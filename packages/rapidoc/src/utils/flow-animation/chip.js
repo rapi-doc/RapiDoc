@@ -19,7 +19,8 @@ const H = 20;
 export function chipOf(seg, segments) {
   const times = seg.attempt > 1 ? ` ×${seg.attempt}` : "";
   const next = segments.slice(segments.indexOf(seg) + 1).find((s) => s.kind !== "line");
-  const retried = seg.outcome === "failed" && next?.kind === "step" && next.stepId === seg.stepId;
+  // A retry follows: of this step, or of the step its retry action names
+  const retried = seg.outcome === "failed" && next?.kind === "step" && next.retry > 0;
   const state = seg.outcome === "passed" ? "passed" : retried ? "retry" : "failed";
   const status = seg.status ? ` ${seg.status}` : "";
   return { running: `RUN${times}`, state, text: `${MARKS[state]}${status}${times}` };

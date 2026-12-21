@@ -13,15 +13,7 @@
  * nothing special: the dot and the box classes are put back on the new diagram.
  */
 
-import {
-  END_MS,
-  FAST,
-  STEP_MS,
-  VARIANT_MS,
-  endNote,
-  lineMs,
-  segmentsOf,
-} from "../utils/flow-animation/timing.js";
+import { FAST, endNote, endRest, segmentMs, segmentsOf } from "../utils/flow-animation/timing.js";
 import { chipMarkup, chipOf } from "../utils/flow-animation/chip.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -314,8 +306,8 @@ export class FlowAnimator {
 
   begin(seg) {
     seg.started = true;
+    seg.duration = segmentMs(seg, seg.kind === "line" ? this.lineOf(seg)?.getTotalLength() : 0);
     if (seg.kind === "variant") {
-      seg.duration = VARIANT_MS;
       this.clearMarks();
       // Kept for the edge pointer too: the caption is off-screen exactly when the pointer shows
       const { index, count, label, caption } = seg;
@@ -323,16 +315,10 @@ export class FlowAnimator {
       this.caption(this.variant);
       this.hooks.onVariant?.({ ...this.variant });
     } else if (seg.kind === "step") {
-      seg.duration = STEP_MS;
       this.chips.set(seg.stepId, { state: "running", text: chipOf(seg, this.segments).running });
       this.mark(seg.stepId, "running");
       this.hooks.onStep?.(seg);
-    } else if (seg.kind === "line") {
-      const path = this.lineOf(seg);
-      const length = path ? path.getTotalLength() : 0;
-      seg.duration = lineMs(length);
-    } else {
-      seg.duration = END_MS;
+    } else if (seg.kind === "end") {
       if (seg.outcome === "passed") this.mark("outputs", "passed");
       const note = endNote(seg);
       if (note) this.caption(this.variant, note);
@@ -367,9 +353,10 @@ export class FlowAnimator {
       const path = this.lineOf(seg);
       if (path) point = path.getPointAtLength(t * path.getTotalLength());
     } else if (seg.kind === "end") {
-      const r = this.boxRect(seg.outcome === "passed" ? "outputs" : this.lastStep(seg));
+      const rest = this.endRest(seg);
+      const r = this.boxRect(rest.box);
       if (r) point = { x: r.x + r.width / 2, y: r.y };
-      if (seg.outcome === "failed") opacity = 1 - t;
+      if (rest.fades) opacity = 1 - t;
     }
     const show = point && !this.reduced;
     this.dot.style.display = show ? "" : "none";
@@ -380,11 +367,9 @@ export class FlowAnimator {
     }
   }
 
-  lastStep(seg) {
-    const i = this.segments.indexOf(seg);
-    for (let j = i; j >= 0; j--)
-      if (this.segments[j].kind === "step") return this.segments[j].stepId;
-    return "";
+  /** Where the dot rests at an end, on this diagram (which may have no outputs box). */
+  endRest(seg) {
+    return endRest(seg, this.segments, Boolean(this.box("outputs")));
   }
 
   /** The step the reader should be able to see: the one playing, or the one the dot goes to. */
@@ -393,7 +378,7 @@ export class FlowAnimator {
     if (!seg || seg.kind === "variant") return "";
     if (seg.kind === "step") return seg.stepId;
     if (seg.kind === "line") return seg.to;
-    return seg.outcome === "passed" ? "outputs" : this.lastStep(seg);
+    return this.endRest(seg).box;
   }
 
   /**

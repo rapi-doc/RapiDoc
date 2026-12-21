@@ -1771,22 +1771,17 @@ export default class RapiFlow extends LitElement {
       const following = fromBox || this.allowArazzoUrlLoad === "true";
       const pairs = this.pairElements(doc, arazzoUrl);
       await Promise.all(
-        openapiSources(doc).map(async (s, i) => {
+        openapiSources(doc).map(async (s) => {
           // A <rapi-doc>'s source is its own (loaded already, or loaded once this load is done;
           // its spec-loaded indexes it), so it is fetched once
           if (this.suppliesSpec(doc, s.name, pairs.get(s.name))) return;
-          const url = i === 0 && this.openapiUrl ? this.openapiUrl : s.url;
-          try {
-            const openapi = await this.readDocument(this.sourceUrl(doc, s, arazzoUrl));
-            sources.set(s.name, indexOperations(openapi));
-            specObjects.set(s.name, openapi);
-          } catch (err) {
+          const read = await this.readSource(doc, s, arazzoUrl);
+          if (read.problem) {
             unloadable.add(s.name);
-            problems.push({
-              level: "warning",
-              path: `sourceDescriptions.${s.name}`,
-              message: `could not load ${url}: ${err.message}`,
-            });
+            problems.push(read.problem);
+          } else {
+            sources.set(s.name, indexOperations(read.openapi));
+            specObjects.set(s.name, read.openapi);
           }
         }),
       );
@@ -2021,9 +2016,32 @@ export default class RapiFlow extends LitElement {
 
   /** Where an OpenAPI source is fetched from: openapi-url for the first, else its URL. */
   private sourceUrl(doc, source, arazzoUrl: string) {
-    if (this.openapiUrl && openapiSources(doc)[0] === source)
-      return new URL(this.openapiUrl, document.baseURI).href;
+    if (this.overridesUrl(doc, source)) return new URL(this.openapiUrl, document.baseURI).href;
     return new URL(source.url, arazzoUrl).href;
+  }
+
+  /** Whether openapi-url replaces a source's own URL: it does for the first OpenAPI source. */
+  private overridesUrl(doc, source) {
+    return Boolean(this.openapiUrl) && openapiSources(doc)[0] === source;
+  }
+
+  /**
+   * Reads an OpenAPI source: its document, or the problem to show when it can't be loaded (which
+   * names the URL as the page wrote it: openapi-url, or the source's own).
+   */
+  private async readSource(doc, source, arazzoUrl: string) {
+    try {
+      return { openapi: await this.readDocument(this.sourceUrl(doc, source, arazzoUrl)) };
+    } catch (err) {
+      const url = this.overridesUrl(doc, source) ? this.openapiUrl : source.url;
+      return {
+        problem: {
+          level: "warning",
+          path: `sourceDescriptions.${source.name}`,
+          message: `could not load ${url}: ${err.message}`,
+        },
+      };
+    }
   }
 
   /**
@@ -2115,24 +2133,15 @@ export default class RapiFlow extends LitElement {
     await Promise.all(
       missing.map(async (s) => {
         this.fetching.add(s.name);
-        try {
-          const openapi = await this.readDocument(this.sourceUrl(doc, s, arazzoUrl));
-          if (this.doc !== doc) return;
-          this.specObjects = new Map(this.specObjects).set(s.name, openapi);
-          this.sources = new Map(this.sources).set(s.name, indexOperations(openapi));
-        } catch (err) {
-          if (this.doc !== doc) return;
+        const read = await this.readSource(doc, s, arazzoUrl);
+        this.fetching.delete(s.name);
+        if (this.doc !== doc) return;
+        if (read.problem) {
           this.unloadable.add(s.name);
-          this.problems = [
-            ...this.problems,
-            {
-              level: "warning",
-              path: `sourceDescriptions.${s.name}`,
-              message: `could not load ${s.url}: ${err.message}`,
-            },
-          ];
-        } finally {
-          this.fetching.delete(s.name);
+          this.problems = [...this.problems, read.problem];
+        } else {
+          this.specObjects = new Map(this.specObjects).set(s.name, read.openapi);
+          this.sources = new Map(this.sources).set(s.name, indexOperations(read.openapi));
         }
       }),
     );
@@ -2273,6 +2282,11 @@ export default class RapiFlow extends LitElement {
     // Its element may still be loading its spec: show the operation on its spec-loaded then
     if (!(await this.showOperation(step))) this.linkedFocus = stepId;
     await this.updateComplete;
+    this.scrollToStep(stepId);
+  }
+
+  /** Scrolls a step's box to the middle of the view. */
+  private scrollToStep(stepId: string) {
     const box = this.renderRoot.querySelector(`.rf-step[data-step-id="${CSS.escape(stepId)}"]`);
     if (box) this.scrollToCenter(box.getBoundingClientRect());
   }
@@ -2370,11 +2384,7 @@ export default class RapiFlow extends LitElement {
       const stepId = el.getAttribute("data-from-step") || "";
       this.selectStep(stepId);
       // Selecting redraws the diagram, so scroll to the new step box once it is drawn
-      this.updateComplete.then(() => {
-        const sel = `.rf-step[data-step-id="${CSS.escape(stepId)}"]`;
-        const box = this.renderRoot.querySelector(sel);
-        if (box) this.scrollToCenter(box.getBoundingClientRect());
-      });
+      this.updateComplete.then(() => this.scrollToStep(stepId));
       return;
     }
     this.selectStep(el.getAttribute("data-step-id") || "");
@@ -2673,7 +2683,7 @@ export default class RapiFlow extends LitElement {
     const a = this.animator;
     const loop = this.animateLoop.trim().toLowerCase();
     a.loop = loop === "infinite" ? Infinity : Math.max(1, parseInt(loop, 10) || 1);
-    a.speed = Number(this.animateSpeed) > 0 ? Number(this.animateSpeed) : 1;
+    a.speed = this.animSpeed;
     // Selecting a step pauses it, as the pause button does: Play clears the selection and goes on
     if (changed.has("selectedStepId") && this.selectedStepId) a.pause();
     const inputs = ["animate", "doc", "workflowId", "sources", "report"];
@@ -2720,12 +2730,18 @@ export default class RapiFlow extends LitElement {
     return [];
   }
 
-  /** The animation's control, caption and edge pointer, over the diagram. */
+  /** animate-speed as a number: 1 for anything that is not above 0. */
+  private get animSpeed() {
+    const speed = Number(this.animateSpeed);
+    return speed > 0 ? speed : 1;
+  }
+
+  /** The animation's control and caption, over the diagram. */
   private renderAnimation() {
     if (!this.animate.trim()) return nothing;
     const state = this.animState;
     const playing = state === "playing";
-    const speed = Number(this.animateSpeed) > 0 ? Number(this.animateSpeed) : 1;
+    const speed = this.animSpeed;
     return html`<div class="flow-anim" part="animation">
       <span
         class="flow-anim-label"
@@ -2778,7 +2794,6 @@ export default class RapiFlow extends LitElement {
               </button>
             </span>`
       }
-      <button type="button" class="flow-anim-pointer" part="animation-pointer" hidden></button>
     </div>`;
   }
 
@@ -3564,6 +3579,8 @@ export default class RapiFlow extends LitElement {
         return href ? short(href) : `from <${el.localName}${el.id ? ` id="${el.id}"` : ""}>`;
       }
       const base = this.arazzoHref || document.baseURI;
+      // A source description with no URL (not valid Arazzo) has nothing to show
+      if (typeof source.url !== "string" && !this.overridesUrl(this.doc, source)) return "";
       if (source.type && source.type !== "openapi") return short(new URL(source.url, base).href);
       return short(this.sourceUrl(this.doc, source, base));
     } catch {
@@ -3610,7 +3627,12 @@ export default class RapiFlow extends LitElement {
   }
 
   render() {
-    return html`<slot name="header"></slot>${this.renderSourcePanel()}${this.renderBody()}<slot
+    // The edge pointer is fixed to the viewport, so it is outside the layout: a container (the
+    // sidebar layout is one) can make itself the reference of fixed elements inside it
+    const pointer = this.animate.trim()
+      ? html`<button type="button" class="flow-anim-pointer" part="animation-pointer" hidden></button>`
+      : nothing;
+    return html`<slot name="header"></slot>${this.renderSourcePanel()}${this.renderBody()}${pointer}<slot
         name="footer"
       ></slot>`;
   }

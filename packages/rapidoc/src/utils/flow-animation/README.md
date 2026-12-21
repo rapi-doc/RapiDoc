@@ -44,9 +44,10 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   `chipOf(seg, segments)` (RUN, then ✓ / ✕ / ↻ with the status and, after the first attempt, ×n;
   ↻ when the next step move is the same step), `chipMarkup(box, state, text)` (its SVG, at the
   box's top right) and `CHIP_CSS` (its look, from the theme tokens).
-- timing.js: each move's duration (`STEP_MS`, `lineMs(length)`, `END_MS`, `VARIANT_MS`, `FAST`),
-  `segmentsOf(path)` (the variants' moves in turn, each tour variant led by a `variant` segment)
-  and `endNote(move)`.
+- timing.js: `segmentMs(seg, lineLength)` (each segment's duration, a line's by its length; `FAST`
+  speeds up later retries), `segmentsOf(path)` (the variants' moves in turn, each tour variant led
+  by a `variant` segment), `endRest(seg, segments, hasOutputs)` (where the dot rests at an end, and
+  whether it fades) and `endNote(move)`.
 
 ## Invariants
 
@@ -68,6 +69,9 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   line.
 - The walk ends: a state (the step, each step's place in its status list, the retries counted)
   seen before ends it with `outcome: "loop"`.
+- Bounds, for documents that would make a path without end: a path plays at most
+  `MAX_RETRIES_SHOWN` retries of one action, whatever its `retryLimit`; a workflow a step calls
+  is walked once per path, and counts as passed where it calls itself.
 - `tour` [walker.js:tourVariants]: the default path, then one variant per action a run could
   take, each the default path with that one step forced to take it (a retry gets two: it
   recovers after one retry; its status every time, so its retries run out). The forced status is

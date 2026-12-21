@@ -196,6 +196,8 @@ export function lineIndexOf(step, stepIds, action) {
 }
 
 const MAX_DEPTH = 8;
+/** The retries of one action a path plays: a larger retryLimit runs out after this many */
+export const MAX_RETRIES_SHOWN = 10;
 
 /**
  * The animation path of one workflow.
@@ -223,7 +225,9 @@ const MAX_DEPTH = 8;
  *   `outcome` is "passed", "failed" or "loop" (the walk came back to a state it had been in, so
  *   it stopped: `loopsBackTo` is the step it went back to), `workflow` the workflow a goto went to.
  */
-export function buildAnimationPath(graph, value, options = {}) {
+export function buildAnimationPath(graph, value, given = {}) {
+  // The outcome of each workflow a step calls, walked once for this path
+  const options = { ...given, outcomes: new Map() };
   const parsed = parseAnimateValue(value);
   const { warnings } = parsed;
   let variants;
@@ -242,7 +246,7 @@ export function buildAnimationPath(graph, value, options = {}) {
       const forced = via ? new Map([...via.forced, ...v.forced]) : v.forced;
       const { moves } = walk(graph, forced, options, warnings, 0);
       // What the reader sees: the boxes and lines, not the status codes
-      const key = JSON.stringify(moves.map(({ status: _status, ...seen }) => seen));
+      const key = JSON.stringify(moves.map(({ status: _status, ...shown }) => shown));
       if (seen.has(key)) continue;
       seen.add(key);
       played.push({ forced, moves });
@@ -450,7 +454,7 @@ function walk(graph, forced, options, warnings, depth) {
     const key = `${step.stepId}:${action.name}`;
     const tried = (retries.get(key) || 0) + 1;
     retries.set(key, tried);
-    if (tried > (action.retryLimit ?? 1)) {
+    if (tried > Math.min(action.retryLimit ?? 1, MAX_RETRIES_SHOWN)) {
       moves.push({ kind: "end", outcome: "failed" });
       break;
     }
@@ -467,10 +471,20 @@ function walk(graph, forced, options, warnings, depth) {
   return { moves };
 }
 
-/** The outcome of the workflow a step calls, walked with no scenario: "passed" or "failed". */
+/**
+ * The outcome of the workflow a step calls, walked with no scenario: "passed" or "failed". Each
+ * workflow is walked once for a path; one that calls itself, directly or through others, counts
+ * as passed where it does.
+ */
 function calledOutcome(step, options, warnings, depth) {
-  const called = depth < MAX_DEPTH ? options.graphOf?.(step.workflowId) : null;
+  const { outcomes } = options;
+  const id = step.workflowId;
+  if (outcomes.has(id)) return outcomes.get(id);
+  const called = depth < MAX_DEPTH ? options.graphOf?.(id) : null;
   if (!called) return "passed";
+  outcomes.set(id, "passed");
   const { moves } = walk(called, new Map(), options, warnings, depth + 1);
-  return moves.at(-1)?.outcome === "failed" ? "failed" : "passed";
+  const outcome = moves.at(-1)?.outcome === "failed" ? "failed" : "passed";
+  outcomes.set(id, outcome);
+  return outcome;
 }

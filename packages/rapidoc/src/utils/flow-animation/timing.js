@@ -5,16 +5,40 @@
  */
 /** A step box: long enough to read the chip's RUN before its result */
 export const STEP_MS = 1000;
-export const LINE_MS_PER_100PX = 400;
-export const MIN_LINE_MS = 250;
-export const END_MS = 1200;
+const LINE_MS_PER_100PX = 400;
+const MIN_LINE_MS = 250;
+const END_MS = 1200;
 /** The pause before each variant of a tour, with the boxes cleared and its caption shown */
-export const VARIANT_MS = 700;
+const VARIANT_MS = 700;
 /** Retries after the first that ran out, and their lines, play this many times faster */
 export const FAST = 6;
 
 /** A line's duration from its length in px. */
-export const lineMs = (length) => Math.max(MIN_LINE_MS, (length / 100) * LINE_MS_PER_100PX);
+const lineMs = (length) => Math.max(MIN_LINE_MS, (length / 100) * LINE_MS_PER_100PX);
+
+/**
+ * How long a segment plays at speed 1, before `fast` (see FAST) is applied.
+ * @param {object} seg a segment of segmentsOf(path)
+ * @param {number} [lineLength] for a line segment: its length in px
+ */
+export function segmentMs(seg, lineLength = 0) {
+  if (seg.kind === "step") return STEP_MS;
+  if (seg.kind === "line") return lineMs(lineLength);
+  return seg.kind === "variant" ? VARIANT_MS : END_MS;
+}
+
+/**
+ * Where the dot rests while an end segment plays: on the outputs when the path passed and the
+ * diagram has them, else on the last step that ran; it fades out there when the path failed.
+ * @returns {{ box: string, fades: boolean }} `box` is a step id or "outputs" ("" when no step ran)
+ */
+export function endRest(seg, segments, hasOutputs = true) {
+  if (seg.outcome === "passed" && hasOutputs) return { box: "outputs", fades: false };
+  let box = "";
+  for (let i = segments.indexOf(seg); i >= 0 && !box; i--)
+    if (segments[i].kind === "step") box = segments[i].stepId;
+  return { box, fades: seg.outcome === "failed" };
+}
 
 /**
  * The segments one pass plays: each variant's moves in turn, a tour's variants each led by a
