@@ -101,7 +101,7 @@ npx -p @rapidoc/cli -p @rapidoc/mock rapidoc mock petstore.yaml   # serves it un
 
 const mockServerHtmlSnippet = `<rapi-flow
   arazzo-url="/specs/petstore.arazzo.yaml"
-  spec-url="/specs/petstore.yaml"
+  openapi-url="/specs/petstore.yaml"
   server-url="http://localhost:4010/petstore"
 ></rapi-flow>`;
 ---
@@ -306,8 +306,8 @@ const mockServerHtmlSnippet = `<rapi-flow
           <div class="feature-card">
             <div class="feature-icon"><Icon name="list-dashes" size={24} weight="duotone" /></div>
             <div>
-              <h4>Compact and expanded</h4>
-              <p>Expanded shows each step's inputs and actions in its box; compact keeps only the operation, for long workflows.</p>
+              <h4>Minimal, compact and expanded</h4>
+              <p>Expanded shows each step's inputs and actions in its box; compact keeps the operation and the values it sends; minimal only the operation, for long workflows and animations.</p>
             </div>
           </div>
           <div class="feature-card">

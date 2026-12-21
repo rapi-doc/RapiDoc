@@ -44,6 +44,22 @@ The `before-try`, `after-try`, `request-aborted`, `try-dialog-open`, `try-dialog
 `try-dialog-setup-auth`, `change` and `input` events are all
 `bubbles: true, composed: true`. Property lists, CSS parts and event detail fields are in the code.
 
+- `FlowAnimator` [flow-animator.js:FlowAnimator] — not an element: the playback engine of
+  `<rapi-flow>`'s `animate`. Plays an animation path (`../utils/flow-animation/`) on the element's
+  rendered diagram with one `requestAnimationFrame` loop, reading line and box positions every
+  frame, so a redrawn diagram (selection, view switch) needs only `sync()`. Owns the `rf-anim-*`
+  box classes, the overlay dot and the status chips (`.rf-anim-chips`, from
+  `../utils/flow-animation/chip.js`) in the svg, `rf-anim-on` on the svg while it plays (lines
+  dimmed) and `rf-anim-lit` on each line travelled, the caption text and the edge pointer; never
+  the run-state classes. Holds playback off-screen (IntersectionObserver), while the tab is
+  hidden, and for whatever reason the element passes to `hold()` (a selected step pauses it
+  instead: the element calls `pause()`, and its `playAnimation()` clears the selection). `rf-anim-paused`
+  on the svg while paused fades the dot and the chips. Plays a path's variants in turn, clearing
+  the boxes before each; the caption shows its label, its position in a tour and, as
+  its tooltip, the whole caption;
+  tells the element through its hooks (`onStep`, `onVariant`, `onEnd`), which fires the events
+  (`animate-step`, `animate-path`, `after-animate`; a variant is what the events call a path).
+
 ## Invariants
 
 - Flags passed from `<rapi-doc>` are strings, compared with `=== "true"` / `=== "false"`, not

@@ -27,7 +27,7 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
 
     // "Run this workflow": the run panel is below the diagram, so take the reader there
     document.querySelector('.run-jump')?.addEventListener('click', () => {
-      const run = document.querySelector('rapi-flow')?.shadowRoot?.querySelector('[part~="run"]');
+      const run = document.querySelector('rapi-flow')?.shadowRoot?.querySelector('[part~="run-panel"]');
       run?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       run?.querySelector<HTMLButtonElement>('[part~="run-button"]')?.focus({ preventScroll: true });
     });
@@ -56,6 +56,8 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
         arazzo-url="/specs/petstore.arazzo.yaml"
         for="thedoc"
         allow-arazzo-url-load="true"
+        show-source-panel="true"
+        show-view-picker="true"
         update-route="true"
         mcp="true"
         theme = "amber"

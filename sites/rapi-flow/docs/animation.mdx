@@ -1,0 +1,225 @@
+---
+title: Animating Workflows
+description: Play an Arazzo workflow through its diagram with <rapi-flow animate>, its success path, a tour of every branch or a story of your choosing, with retries, gotos and failures, without sending a request.
+---
+
+import { Aside } from '@rapidoc/portal/components';
+
+`animate` plays the shown workflow through its diagram: a dot travels the lines, and step boxes light up as they run, with a chip that reads RUN and then the result: ✓ 200, ✕ 503 or ↻ 503 for a retry. Lines are dimmed while it plays and light up as the dot travels them. Retries go round their line, gotos follow their line, and a failure that ends the workflow stops there. Nothing is sent: the path comes from the workflow's own rules, so the animation works without a server, a mock or credentials.
+
+```html
+<rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml" animate="happy"></rapi-flow>
+```
+
+The animation plays over the diagram on a layer of its own, marked **Simulated**, so it is never taken for a real run. A loaded run report keeps its colors underneath, and **Run workflow** stops the animation and runs the workflow as usual.
+
+Try each mode on the Petstore workflow in the [animated workflow example](https://rapidocui.com/examples/arazzo-animate).
+
+## What plays
+
+`animate` takes a mode or a scenario.
+
+| Value | Plays |
+| :--- | :--- |
+| `happy` | The default path |
+| `tour` | The default path, then each branch once, with a caption |
+| `report` | The run of a loaded report, as it happened |
+| A scenario, `pay:503,200; ship:409` | One story you choose |
+| empty, or no attribute | Nothing: the element has no animation |
+
+### The default path
+
+Each step gets a default status: the first 2xx response its OpenAPI operation documents that passes the step's success criteria, or 200 when no OpenAPI spec is loaded. A step whose success criteria expect another status, such as `$statusCode == 404` for an item that should be gone, gets that status. The workflow's rules then decide each move, as a run would: the step's success criteria, then its success or failure actions, the first whose criteria are met.
+
+Some conditions can't be decided without a real response, such as one on the response body or a header. The animation decides them by rule:
+
+- In a step's **success criteria**, such a condition counts as **met**, so the step passes.
+- In an **action's criteria**, it counts as **not met**, so the action listed after it is checked, and the ordinary branch plays rather than the special case.
+
+A condition that mixes the two, such as `$statusCode == 503 || $response.body#/busy == true`, is split at its `&&` and `||`: the status parts are evaluated, the others decided by the rule above.
+
+So `happy` shows the path the workflow takes when every call succeeds in the ordinary way. To show the other branches, use `tour`, or a scenario for one of them.
+
+### A tour of the branches
+
+`tour` plays the default path, then one short **path** for each action a real run could take: the default path with one step changed so that its action runs. Each path starts on clean boxes, with a short label above the diagram and its place in the tour: `Retry · recovers  3/5`. Hovering the label shows the whole caption, in the wording the diagram uses: `pay: status 503 → retry 3×, then succeeds`.
+
+| Path | Label |
+| :--- | :--- |
+| The default path | Happy path |
+| A retry that recovers, one that runs out | Retry · recovers, Retry · gives up |
+| A goto | Goto · *the action's name* |
+| An `end` action | Ends early · *the action's name* |
+
+Other values have one label: **Happy path** for `happy`, **Scenario** for a scenario, **Recorded run** for `report`.
+
+```html
+<rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml" animate="tour" animate-loop="infinite"></rapi-flow>
+```
+
+- **The status** that makes an action run comes from its condition: `$statusCode == 503` gives 503. Otherwise the action gets the first status that makes it run and that an earlier action with the same outcome doesn't take first: a code named in its criteria, then the step's documented error statuses, then 500, 400, and last its documented success statuses.
+- **A condition on the body or a header** counts as met for the action the path shows, so a branch like `bigOrder`, which the default path never takes, is played too.
+- **A retry plays twice**: once recovering (one retry, then the step passes), once running out (all its retries, then the step fails).
+- **A step the default path never reaches**, such as one only a goto leads to, gets its branches played on the first path that reaches it.
+- **Each branch plays once**, not every combination of them: a workflow with five actions plays about six paths, plus one per retry. A path that would look the same as an earlier one is left out.
+- **An action that can never run**, such as one listed after an action with no criteria, or one an earlier action's status condition always takes first, is not played; the element names it in the browser console of a development build.
+
+A workflow's own `successActions` and `failureActions` apply to every step (the diagram marks them **Inherited**), so a tour plays them on each step: a long tour. For one story, use a scenario.
+
+### A recorded run
+
+`report` replays the run of the report the element shows, from `report-url` or a dropped file ([Viewing a recorded run](/docs/running/#viewing-a-recorded-run)): its steps in the order they ran, with their attempts, retries and gotos, and how it ended. Each workflow plays its own run; for a workflow the report has no run of, the element says **No recorded run to play**. The steps of a workflow a step calls aren't boxes of this diagram: the calling step plays as one box.
+
+```html
+<rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml"
+           report-url="/ci/flow-results/report.json" animate="report"></rapi-flow>
+```
+
+The recorded run's own green and red marks stay on the diagram underneath, as with every animation.
+
+### Scenarios
+
+A scenario gives some steps their outcome; every other step takes its default status. Entries are separated by `;`, each a step id, a colon, and either status codes or an action name.
+
+```html
+<!-- pay answers 503, retries, then 200 -->
+<rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml" animate="pay:503,200"></rapi-flow>
+
+<!-- pay takes its bigOrder action; ship fails with 409 -->
+<rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml" animate="pay:bigOrder; ship:409"></rapi-flow>
+```
+
+- **Status codes** are used in turn, one per attempt, and start again after the last, as the [Mock Response Status](/docs/running/#the-in-browser-mock) fields of a run read them: `pay:503,200` answers 503, then 200; `pay:503` answers 503 every time, so a retrying step runs out of retries and fails. A `cycle:` prefix means the same; a `random:` list is ignored, so the animation is the same every time it plays.
+- **An action name** has the step take that action, with a status that makes it run: a success action passes the step, a failure action fails it. Use it for a branch whose condition reads the response body, which the default path never takes.
+
+A step or action the workflow doesn't have is ignored, and so is a `random:` list; the element names them in the browser console of a development build.
+
+The Arazzo document's `x-mock-server-status-code` belongs to real runs against a mock and never changes an animation: the story to play is in the page, in `animate`.
+
+### What the animation shows
+
+| In the workflow | On the diagram |
+| :--- | :--- |
+| A step runs | Its box is outlined and glows; its chip spins with RUN; the dot sits on its top edge |
+| It passes, the next step runs | The box turns green and its chip shows ✓ and the status; the dot travels the arrow down, which lights up |
+| A retry | The chip shows ↻ and the status; the dot goes round the retry line; the next attempt's chip counts it (RUN ×2) |
+| Retries run out | The first retry plays at the normal pace, the others quickly; then the box turns red and its chip shows ✕ |
+| A goto | The dot follows the goto's line to its step |
+| A goto back to an earlier step | The loop plays once, then the animation ends with "Loops back to *step*" |
+| A goto to another workflow | The animation ends with "Goes on in workflow *id*" |
+| A failure that ends the workflow | The box turns red and the dot fades out |
+| The workflow ends | The outputs box turns green |
+| A step that calls another workflow | One box: that workflow's default path decides whether it passes |
+
+While it plays, every line except the one into the first step is dimmed, keeping its color, and each line the dot has travelled is lit. A tour's paths and each loop start dimmed again. When the animation ends, the path it took stays lit until it plays again; Run workflow, or removing `animate`, brings every line back.
+
+The same path plays in every view, and changing `view` while it plays (or the reader's choice, with `show-view-picker="true"`) carries on in the new layout. `view="minimal"` suits it best: each box shows only the step's name, method and path, so the boxes are smaller and more of the workflow fits on screen.
+
+```html
+<rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml" view="minimal" animate="tour"></rapi-flow>
+```
+
+## How it plays
+
+| Attribute | Values | Sets |
+| :--- | :--- | :--- |
+| `animate-loop` | a whole number, or `infinite`; default `1` | How many times it plays |
+| `animate-speed` | a number; default `1` | How fast: `2` is twice as fast, `0.5` half |
+| `animate-start` | `visible` (default), `load`, `manual` | When it starts: when the diagram scrolls into view, at once, or only from the play control or `playAnimation()` |
+| `animate-controls` | `true` (default), `false` | Whether the play, replay and speed buttons show above the diagram; the **Simulated** label and the caption show either way |
+
+Each attribute sets one thing, and none changes what another does. They do nothing while `animate` is empty.
+
+The page can control playback with the element's methods:
+
+```js
+const flow = document.querySelector("rapi-flow");
+flow.playAnimation();   // starts, or resumes after a pause (and clears the selected step)
+flow.pauseAnimation();  // holds it where it is
+flow.replayAnimation(); // plays again from the start
+```
+
+### The controls
+
+A row above the diagram holds the animation's controls, from left to right:
+
+| Control | What it shows or does |
+| :--- | :--- |
+| **Simulated** | A filled label, so the animation is never taken for a real run. Hovering it says the path comes from the workflow's rules and no request is sent. |
+| The caption | The short label of what plays: Happy path, Retry · recovers, Goto · *action*, Scenario, Recorded run (see [the labels](#a-tour-of-the-branches)). In a tour it is followed by the path's place, such as 3/5. Hovering it shows the whole caption, such as `pay: status 503 → retry 3×, then succeeds`. When an animation ends early, the reason follows the label: "Loops back to *step*". |
+| Play / Pause | Starts, pauses and resumes. Its icon shows what a press does. |
+| Replay | Plays again from the start. |
+| Speed | Shows the speed, such as 1×. Each press goes to the next of 1×, 1.5× and 0.5×, and the dot keeps its place. It starts from `animate-speed`; from any other value, such as 2, the first press goes to 1×. |
+
+The buttons are 2rem high, each named for screen readers (`Play animation`, `Pause animation`, `Replay`, `Speed 1×, change`). While the animation is paused, the dot and the chips fade, and the running box loses its glow, so a paused diagram doesn't look like one that is still playing.
+
+With `animate="report"` and no loaded report, the row shows "No recorded run to play" and no buttons. `animate-controls="false"` hides the three buttons; the label and the caption stay.
+
+### Events
+
+Each bubbles and crosses the shadow boundary, like the element's other events.
+
+| Event | `detail` | When |
+| :--- | :--- | :--- |
+| `animate-step` | `{ workflowId, stepId, attempt, outcome, path }` | The animation enters a step's box. `outcome` is how the step ends, `passed` or `failed`; `path` the index of the tour's path, 0 otherwise. |
+| `animate-path` | `{ index, count, label, caption }` | Each path of `tour` starts: the default path, then each branch. `label` is its short name, `caption` the whole sentence. |
+| `after-animate` | `{ loops }` | The last loop finishes (never with `animate-loop="infinite"`) |
+
+`animate-step` lets a page follow the animation, such as highlighting its paragraph about the step being played:
+
+```js
+flow.addEventListener("animate-step", (e) => {
+  document.querySelectorAll(".step-note").forEach((p) =>
+    p.classList.toggle("playing", p.dataset.step === e.detail.stepId),
+  );
+});
+```
+
+### While it plays
+
+- **It pauses by itself** while the diagram is off-screen or the browser tab is hidden, and goes on when they're back.
+- **Selecting a step pauses it.** The dot and the chips fade, and the selected step is outlined in the text color, so it isn't taken for the running one. Play clears the selection and goes on from where it stopped.
+- **It never scrolls the page.** A long workflow runs past the bottom of the screen: when the playing step is out of sight while part of the diagram is on screen, a pointer at the edge of the diagram names it (`↓ ship`). Clicking it scrolls to the step.
+- **Reduced motion.** When the reader's system asks for reduced motion (`prefers-reduced-motion`), the dot doesn't travel: the boxes change state in turn, at the same pace.
+
+<Aside type="caution" title="Pausing is required">
+  Movement that starts by itself and lasts more than five seconds must be possible to pause ([WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide)). The element's control does this. With `animate-controls="false"`, give the page its own way to pause, calling `pauseAnimation()`.
+</Aside>
+
+## An animated SVG
+
+The same animation can be written into an SVG file, for a README, a slide or a docs page that loads no script. `renderArazzoWorkflow` of [`@rapidoc/prerender`](https://rapidocui.com/docs/prerender/) takes `animate`, with any value the attribute takes (`report` with the run, in `run`), and `animateSpeed`. The SVG plays by itself with CSS keyframes, looping: the dot, the boxes' outlines, their status chips, the lines lit as they are travelled, and a tour's captions in a line under the diagram. Its lines are found with `:has()`, which current browsers support. When the reader's system asks for reduced motion, it shows the diagram without the animation.
+
+```js
+import { readFileSync, writeFileSync } from "node:fs";
+import { getFlowCss, getThemeTokensCss, renderArazzoWorkflow } from "@rapidoc/prerender";
+
+const { svg } = renderArazzoWorkflow(readFileSync("checkout.arazzo.yaml", "utf8"), {
+  workflowId: "checkout",
+  sources: { shop: readFileSync("shop.yaml", "utf8") },
+  view: "compact",
+  animate: "tour",
+});
+// The diagram's styles inside, so the file stands alone: an <img> gets nothing from the page.
+// CDATA, because the CSS has characters XML doesn't take as they are.
+const css = getThemeTokensCss() + getFlowCss();
+const style = `<style><![CDATA[${css}]]></style>`;
+writeFileSync("checkout.svg", svg.replace(/^<svg ([^>]*)>/, `<svg $1>${style}`));
+```
+
+The statuses come from the responses `sources` document, as on the element.
+
+## Styling
+
+The dot, the boxes' outlines, the chips and the edge pointer use the element's theme: the dot and RUN are `--primary`, a pass `--green`, a failure `--destructive`, a retry `--orange`. The CSS parts are `animation` (the row above the diagram), `animation-label` (**Simulated**), `animation-caption`, `animation-play`, `animation-replay`, `animation-speed`, `animation-pointer` and `animation-dot`:
+
+```css
+rapi-flow::part(animation-dot) {
+  fill: hotpink;
+}
+rapi-flow::part(animation-label) {
+  display: none;
+}
+```
+
+Every attribute, method and event is also on the [API reference](/docs/reference/) page.

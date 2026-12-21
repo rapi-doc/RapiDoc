@@ -17,7 +17,7 @@ import { withBase } from '../../components/base-path.js';
 interface Props {
   document: string;
   id?: string;
-  view?: 'expanded' | 'compact';
+  view?: 'expanded' | 'compact' | 'minimal';
   title?: string;
 }
 
@@ -65,7 +65,7 @@ const firstApi = entry && apis.find((a: any) => a.id === entry.apiIds[0]);
       {title && <figcaption>{title}</figcaption>}
       <rapi-flow
         arazzo-url={withBase(entry.url)}
-        spec-url={firstApi ? withBase(firstApi.specUrl) : undefined}
+        openapi-url={firstApi ? withBase(firstApi.specUrl) : undefined}
         workflow-id={workflowId || undefined}
         view={view}
         theme={themePreset}

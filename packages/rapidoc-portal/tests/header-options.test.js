@@ -91,10 +91,16 @@ describe("Header options in the config", () => {
 
   it("takes a list of footer links and labelled rows of links", () => {
     const row = { label: "Try it", items: [{ label: "Sandbox", href: "/sandbox/" }] };
-    assert.equal(link({ groups: [group], footer: [{ label: "All", href: "/all" }, row] }).success, true);
+    assert.equal(
+      link({ groups: [group], footer: [{ label: "All", href: "/all" }, row] }).success,
+      true,
+    );
     assert.equal(link({ groups: [group], footer: [row] }).success, true);
     assert.equal(link({ groups: [group], footer: [] }).success, false);
-    assert.equal(link({ groups: [group], footer: [{ label: "Try it", items: [] }] }).success, false);
+    assert.equal(
+      link({ groups: [group], footer: [{ label: "Try it", items: [] }] }).success,
+      false,
+    );
     assert.equal(link({ groups: [group], footer: [{ label: "Try it" }] }).success, false);
   });
 

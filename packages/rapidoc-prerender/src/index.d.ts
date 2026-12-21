@@ -232,8 +232,8 @@ export function renderArazzoWorkflow(
   options?: {
     workflowId?: string;
     sources?: Record<string, string | object>;
-    /** "expanded" (default) lists each step's inputs and actions in its box. */
-    view?: "expanded" | "compact";
+    /** "expanded" (default) lists each step's inputs and actions in its box; "minimal" shows only the operation. */
+    view?: "expanded" | "compact" | "minimal";
     idPrefix?: string;
     interactive?: boolean;
     /** Classes to add to step boxes, by step id. */
@@ -245,6 +245,16 @@ export function renderArazzoWorkflow(
     minScale?: number;
     /** false leaves the API sources out of the first box (default: listed above the inputs). */
     showSources?: boolean;
+    /**
+     * Animates the SVG with CSS keyframes, looping and with no script, as `<rapi-flow animate>`
+     * plays: "happy", "tour", "report" (with `run`) or a scenario ("pay:503,200; ship:409").
+     * Default statuses come from the responses `sources` document.
+     */
+    animate?: "happy" | "tour" | "report" | (string & {});
+    /** How fast the animation plays: 2 is twice as fast. Default 1. */
+    animateSpeed?: number;
+    /** For animate "report": the workflow's run, from a report of `rapidoc flow run`. */
+    run?: object | null;
   },
 ): {
   svg: string;

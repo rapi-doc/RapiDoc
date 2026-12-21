@@ -7,8 +7,8 @@ import { NAMESPACE } from "./ctrf.js";
  * every Arazzo document of the run with its OpenAPI sources (as `flow run` read them, external
  * $refs inlined) and RapiDoc's `<rapi-flow>` bundle (rapidoc/flow), with that bundle's license
  * notices. The page lists the run's workflows in a column beside the viewer (above it on a narrow
- * screen), the only picker: the chosen one is drawn by `<rapi-flow>` with `allow-run="false"`
- * and `workflow-list="none"`, always expanded, which shows the report's run of it (report-url's
+ * screen), the only picker: the chosen one is drawn by `<rapi-flow>` with `allow-try="false"`
+ * and `workflow-picker="none"`, always expanded, which shows the report's run of it (report-url's
  * showReport()). A pick with the viewer's top out of sight scrolls it into view.
  *
  * `<rapi-flow>` loads documents with fetch: `arazzo-url` is the file's path as the report names
@@ -237,7 +237,7 @@ ${errors ? `    <ul class="workflows">\n${errors}\n    </ul>` : ""}
 ${rows}
   </nav>
   <main>
-    <rapi-flow allow-run="false" workflow-list="none" show-view-toggle="false"></rapi-flow>
+    <rapi-flow allow-try="false" workflow-picker="none"></rapi-flow>
   </main>
 </div>
 <script type="application/json" id="rapiflow-report">${scriptJson(ctrf)}</script>

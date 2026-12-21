@@ -18,7 +18,7 @@ An API reference shows operations one at a time. Integrators also need the order
 ## Standalone or paired
 
 - **Paired** (`for="<id>"`): the element uses that `<rapi-doc>`'s OpenAPI spec, its selected server and the credentials entered in its Authentication section. Clicking a step scrolls the reference to the step's operation. If the `<rapi-doc>` has `mock-server="true"`, runs go to the in-browser mock. A workflow that calls several APIs can be paired with one element per API (see [one element per API](/docs/pairing/#one-element-per-api)).
-- **Standalone**: the element loads each OpenAPI source of the Arazzo spec itself (`spec-url` replaces the first one's URL) and shows its own credentials fields, one per security scheme of the loaded specs. Values typed there stay in the page. A paired element's sources get no fields: it has its own.
+- **Standalone**: the element loads each OpenAPI source of the Arazzo spec itself (`openapi-url` replaces the first one's URL) and shows its own credentials fields, one per security scheme of the loaded specs. Values typed there stay in the page. A paired element's sources get no fields: it has its own.
 
 ## In a developer portal
 
@@ -34,6 +34,7 @@ The same Arazzo file is an API test. [`rapidoc flow run`](/docs/ci/) runs its wo
   <LinkCard title="Quickstart" href="/docs/quickstart/" description="One HTML file: a workflow drawn next to its reference, run against the in-browser mock." />
   <LinkCard title="Pairing with <rapi-doc>" href="/docs/pairing/" description="API sources, one element per API, and links to a step." />
   <LinkCard title="Running workflows" href="/docs/running/" description="Run a workflow from the page, against the API or a mock, and what runs." />
+  <LinkCard title="Animating workflows" href="/docs/animation/" description="Play a workflow through its diagram, its success path or a story you choose, without sending a request." />
   <LinkCard title="Running in CI" href="/docs/ci/" description="Workflows as API tests: rapidoc flow run, response checks, reports, the GitHub action." />
   <LinkCard title="Validating Arazzo" href="/docs/validating/" description="What rapidoc validate checks in an Arazzo file, before a request is sent." />
   <LinkCard title="Standards and conformance" href="/docs/conformance/" description="Arazzo 1.0 and 1.1, CTRF, JUnit, HAR, SARIF, and the conformance suite's results." />

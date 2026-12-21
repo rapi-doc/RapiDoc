@@ -1,0 +1,38 @@
+arazzo: 1.0.1
+info:
+  title: Animation workflows
+  version: 1.0.0
+sourceDescriptions:
+  - name: shop
+    url: ./shop.yaml
+    type: openapi
+workflows:
+  - workflowId: order
+    summary: List, read with retries, check
+    steps:
+      - stepId: list
+        operationId: listItems
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          first: $response.body#/0
+      - stepId: read
+        operationId: getItem
+        parameters:
+          - name: id
+            in: path
+            value: 1
+        successCriteria:
+          - condition: $statusCode == 200
+        onFailure:
+          - name: busy
+            type: retry
+            retryLimit: 3
+            criteria:
+              - condition: $statusCode == 503
+      - stepId: check
+        operationId: listItems
+        successCriteria:
+          - condition: $statusCode == 200
+    outputs:
+      first: $steps.list.outputs.first

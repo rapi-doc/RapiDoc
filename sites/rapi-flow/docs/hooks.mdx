@@ -92,7 +92,7 @@ Set the module on the element's `hooks` property:
 A page that prefers events gets the same calls as two events, with the context as `e.detail`. Both are fired after the `hooks` property's functions:
 
 - `before-step`: before each request. `e.preventDefault()` stops the run, like `beforeRequest` returning `false`.
-- `step-end`: after each response and its success criteria.
+- `after-step`: after each response and its success criteria.
 
 ```js
 const flow = document.querySelector("rapi-flow");

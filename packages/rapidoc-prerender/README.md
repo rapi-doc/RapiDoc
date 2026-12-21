@@ -4,7 +4,7 @@ Renders RapiDoc API documentation to HTML at build time, in Node, Bun or any fra
 
 - **`renderRapiDoc({ spec, ...options })`**: a pre-rendered `<rapi-doc>`, as Declarative Shadow DOM (the element hydrates over it) or as plain light-DOM HTML. Also `renderEndpoint` and `renderSchema` for single pieces.
 - **`getNavBarHtml(spec, options)`**, **`getNavCss()`**, **`getThemeTokensCss()`**: a static sidebar to place beside a headless `<rapi-doc>`, as `@rapidoc/portal` does.
-- **`renderArazzoWorkflow(arazzo, options)`** and **`getFlowCss()`**: an Arazzo workflow as an SVG diagram.
+- **`renderArazzoWorkflow(arazzo, options)`** and **`getFlowCss()`**: an Arazzo workflow as an SVG diagram; with `animate`, one that plays the workflow by itself (CSS keyframes, no script).
 - **`methodPathSlug`**, **`operationAnchorSource`**, **`toKebabCase`**: the anchors `<rapi-doc>` uses, for links into it.
 
 It renders the same templates as the `rapidoc` web component, so the HTML matches what the element shows.

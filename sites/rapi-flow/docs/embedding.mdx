@@ -1,0 +1,89 @@
+---
+title: Embedding in Posts and Tutorials
+description: Put an Arazzo workflow in a blog post, a tutorial or any web page with <rapi-flow>, as a diagram that matches the page or an animation that tells the workflow's story, and as an animated SVG where a page can't run scripts.
+---
+
+import { Aside } from '@rapidoc/portal/components';
+
+`<rapi-flow>` is a web component, so a workflow goes into a blog post, a tutorial or a docs page as one script and one tag, in any site that lets a page load a script. It needs no `<rapi-doc>` on the page: it fetches the Arazzo spec and the OpenAPI specs it names itself. Set to show just the diagram, it reads as a figure in the article, and with `animate` it plays the workflow's story: each call, a retry, the branch a failure takes.
+
+```html
+<script type="module" src="https://unpkg.com/rapidoc/dist/rapidoc-flow-min.js"></script>
+
+<rapi-flow
+  arazzo-url="https://rapidocui.com/specs/petstore.arazzo.yaml"
+  workflow-id="adoptPet"
+  workflow-picker="none"
+  allow-try="false"
+  view="minimal"
+  color-scheme="auto"
+  animate="happy"
+></rapi-flow>
+```
+
+The script is `rapidoc-flow-min.js`, the whole element in one file with nothing else to load (344 KB minified, about a third of that compressed). Load it once per page, wherever the post's platform takes a script: the page's `<head>`, or before the first `<rapi-flow>`.
+
+## A diagram for an article
+
+Each attribute in the example takes away part of the interactive element. The source panel (the Arazzo spec's URL and its API sources) and the Minimal / Compact / Expanded picker are hidden by default; `show-source-panel="true"` and `show-view-picker="true"` show them.
+
+| Attribute | In a post |
+| :--- | :--- |
+| `workflow-id="adoptPet"` | Shows the one workflow the post is about. |
+| `workflow-picker="none"` | Hides the dropdown of the Arazzo spec's other workflows. |
+| `allow-try="false"` | Hides the run panel: the inputs form, the Run button and the Execution Log. The reader can't send a request, and the element never does. |
+| `view="minimal"` | Smaller boxes, with each step's name, method and path, so more of the workflow fits the column. `compact` and `expanded` show more of each step. |
+| `color-scheme="auto"` | Follows the page's light or dark theme (the default is `dark`). |
+
+The workflow's description under its title can be hidden with CSS, when the post says the same in its own words (`workflow-title` is the part of the title):
+
+```css
+rapi-flow::part(workflow-description) {
+  display: none;
+}
+```
+
+Clicking a step still shows its details: its operation, parameters, success criteria and actions.
+
+## Matching the page
+
+- **Colors.** `color-scheme="auto"` reads the page's CSS `color-scheme` and follows it when the reader switches theme; a page that declares none gets the reader's system setting. `theme` takes one of the presets (`amber`, `cobalt`, `jade`, `indigo`, `ember`, `carbon`) or the site's brand color as a hex code, such as `theme="#2563eb"`.
+- **Size.** The element is a block as wide as the post's column, and as tall as its diagram. To keep a long workflow from taking over the page, cap the diagram, which then scrolls inside: `rapi-flow::part(diagram) { max-height: 32rem; }`.
+- **The page's own markup.** `slot="header"` and `slot="footer"` put the post's markup inside the element, such as a caption under the figure. It stays in the page's DOM, so the post's CSS styles it ([Slots & Styling](/docs/styling/)).
+
+## Telling the story with animation
+
+With `animate`, the workflow plays through its diagram: a dot travels the lines, and each step's box lights up with its result. Nothing is sent, so it works without a server, a mock or credentials, and it starts when the diagram scrolls into view, which suits a long post. The play, replay and speed buttons above the diagram let the reader pause it.
+
+| `animate` | For a post that |
+| :--- | :--- |
+| `happy` | Walks through the workflow as it is meant to go |
+| `tour` | Explains how it handles failures: the default path, then each branch, each with a label such as Retry · recovers |
+| A scenario, such as `pay:503,200` | Tells one story: here, the payment fails once with 503, the retry succeeds |
+| `report` with `report-url` | Shows a real run: the one a CI job recorded |
+
+A tutorial can follow along: the `animate-step` event names each step as it plays, so the page can highlight the paragraph about it ([Animating Workflows](/docs/animation/#events)).
+
+<Aside type="note">
+  The animation is in `rapidoc` 15.3 and later. A post that pins a version, such as `https://unpkg.com/rapidoc@15.3/dist/rapidoc-flow-min.js`, keeps the element it was written for when RapiFlow changes.
+</Aside>
+
+## Where the files come from
+
+The element fetches the Arazzo spec and the OpenAPI specs it names, from the URLs in `sourceDescriptions`, taken relative to the Arazzo spec.
+
+- **On the same site as the post**, they load as they are: put them next to the post, such as `/posts/checkout/checkout.arazzo.yaml`.
+- **On another site**, that site must allow the post's site to read them (CORS: `Access-Control-Allow-Origin`). GitHub Pages and the raw files of a GitHub repository do; many other hosts don't.
+- **Inline**, with no file to host: a script on the page hands the documents to the element with `loadArazzo(arazzo, { sources })` ([Quickstart](/docs/quickstart/)).
+
+A live run, if `allow-try` is left on, calls the API from the reader's browser, so the API must allow that too. For most posts the animation tells the story without one.
+
+## Where a page can't run scripts
+
+Medium, dev.to, GitHub READMEs and most hosted Markdown strip `<script>`, so the element can't run there. Write the workflow into an animated SVG instead, with `renderArazzoWorkflow` of `@rapidoc/prerender`, and add it as an image: it plays the same animation with CSS, with no script ([An animated SVG](/docs/animation/#an-animated-svg)).
+
+```md
+![The checkout workflow: pay, then ship](./checkout.svg)
+```
+
+A RapiDoc Portal page has the `{% workflow %}` Markdoc tag, which shows the diagram even before the script loads ([the workflow tag](https://portal.rapidocui.com/docs/writing/markdoc/#workflow)).

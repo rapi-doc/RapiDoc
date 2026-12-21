@@ -175,7 +175,7 @@ flow.addEventListener('step-click', (e) => {
 });
 
 // A run finished: one trace entry per step attempt
-flow.addEventListener('workflow-run', (e) => {
+flow.addEventListener('after-workflow', (e) => {
   console.table(e.detail.trace);
 });`,
   },

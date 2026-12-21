@@ -429,7 +429,7 @@ export const WorkflowSchema = z.strictObject({
     .regex(/^[a-z0-9][a-z0-9-]*$/, "use lowercase letters, digits and dashes")
     .optional()
     .describe(
-      "Referenced by the workflow tag (file=). Default: the file name without .arazzo.yaml. The file is published at /workflows/<id>.arazzo<ext>.",
+      "Referenced by the workflow tag (document=). Default: the file name without .arazzo.yaml. The file is published at /workflows/<id>.arazzo<ext>.",
     ),
   file: z.string().min(1).describe("Arazzo 1.x file (relative to this config)."),
   sources: z

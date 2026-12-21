@@ -396,13 +396,16 @@ describe("rapidoc metadata", () => {
     assert.deepEqual(
       flow.events.map((event) => event.name),
       [
-        "flow-loaded",
+        "after-load",
         "step-click",
         "workflow-change",
         "view-change",
         "before-step",
-        "step-end",
-        "workflow-run",
+        "after-step",
+        "after-workflow",
+        "animate-step",
+        "animate-path",
+        "after-animate",
       ],
     );
     assert.deepEqual(cem.modules[1].exports[0].declaration, {
@@ -424,8 +427,8 @@ describe("rapidoc metadata", () => {
 
     const flow = buildFlowTypes(elements);
     assert.match(flow, /export interface RapiFlowAttributes \{/);
-    assert.match(flow, /"view"\?: "expanded" \| "compact";/);
-    assert.match(flow, /"workflow-run": CustomEvent;/);
+    assert.match(flow, /"view"\?: "expanded" \| "compact" \| "minimal";/);
+    assert.match(flow, /"after-workflow": CustomEvent;/);
     assert.match(flow, /"rapi-flow": RapiFlowElement;/);
 
     for (const text of [buildReactTypes(), buildVueTypes()]) {
@@ -448,7 +451,12 @@ describe("rapidoc metadata", () => {
       if (same?.values) assert.deepEqual(attribute.values, same.values, attribute.name);
     }
     const flow = listAttributes(byTag["rapi-flow"].manifest).map((a) => a.name);
-    assert.deepEqual(flow.slice(0, 4), ["arazzo-url", "spec-url", "workflow-id", "for"]);
+    assert.deepEqual(flow.slice(0, 4), [
+      "arazzo-url",
+      "allow-arazzo-url-load",
+      "openapi-url",
+      "for",
+    ]);
   });
 
   it("lists the files of a build with size and SRI hash", () => {

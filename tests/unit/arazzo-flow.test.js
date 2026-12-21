@@ -423,8 +423,42 @@ describe("arazzo: SVG rendering", () => {
     assert.equal(placeOrder.actions[0].type, "end");
     assert.equal((svg.match(/class="rf-goto rf-success"/g) || []).length, 2);
     // inputs → checkInventory, readPet → placeOrder, findPending → markWanted, markWanted → outputs
-    assert.equal((svg.match(/class="rf-seq"/g) || []).length, 4);
+    assert.equal((svg.match(/class="rf-seq[ "]/g) || []).length, 4);
     assert.ok(readPet.operation.path === "/pet/{petId}");
+  });
+
+  it("shows only the operation in a smaller box, lines and labels kept (minimal)", () => {
+    const render = (view) =>
+      renderArazzoWorkflow(arazzoText, {
+        workflowId: ORDER,
+        view,
+        sources: { petstore: petstoreText },
+      }).svg;
+    const svg = render("minimal");
+    const compact = render("compact");
+    const size = (s) =>
+      s
+        .match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)
+        .slice(1)
+        .map(Number);
+    assert.match(svg, /class="rf-svg rf-minimal"/);
+    const place = svg.slice(
+      svg.indexOf('data-step-id="placeOrder"'),
+      svg.indexOf('data-step-id="retrieveOrderedPetDetails"'),
+    );
+    // name, method and path; no sections, no checks in the corner
+    assert.ok(place.includes(">placeOrder</text>") && place.includes(">POST</text>"));
+    assert.ok(!place.includes('class="rf-row"') && !place.includes('class="rf-sep"'));
+    assert.ok(!place.includes("check"));
+    // the retry line and its label stay
+    assert.ok(
+      svg.includes('class="rf-goto rf-retry"') && svg.includes('class="rf-goto-label rf-retry"'),
+    );
+    // shorter and narrower than compact
+    assert.ok(size(svg)[1] < size(compact)[1] * 0.8);
+    assert.ok(size(svg)[0] <= size(compact)[0]);
+    // an unknown view draws expanded
+    assert.match(render("nope"), /class="rf-svg rf-expanded"/);
   });
 
   it("lists each step's values, and draws no value lines (compact)", () => {
@@ -852,10 +886,51 @@ describe("arazzo: SVG rendering", () => {
       ],
     }).svg;
     assert.ok(plain.includes(">Inputs</text>") && !plain.includes("API sources"));
-    // showSources: false (<rapi-flow>, which lists them in its document card) leaves them out
+    // showSources: false (<rapi-flow>, which lists them in its source panel) leaves them out
     const hidden = renderArazzoWorkflow(arazzoText, { workflowId: ORDER, showSources: false }).svg;
     assert.ok(hidden.includes(">Inputs</text>") && !hidden.includes("API sources"));
     assert.ok(!hidden.includes("rf-src-url"));
+  });
+
+  it("writes a cut step name and path in full in the step's tooltip, and only then", () => {
+    const longPath = `/stores/{storeId}/orders/{orderId}/${"items/".repeat(20)}{itemId}`;
+    const longId = `ship${"TheParcel".repeat(10)}`;
+    const api = {
+      openapi: "3.1.0",
+      info: { title: "t", version: "1" },
+      paths: {
+        [longPath]: { get: { operationId: "long", summary: "Get the item", responses: {} } },
+        "/short": { get: { operationId: "short", responses: {} } },
+      },
+    };
+    const doc = {
+      arazzo: "1.0.1",
+      info: { title: "t", version: "1" },
+      sourceDescriptions: [{ name: "api", url: "./api.yaml", type: "openapi" }],
+      workflows: [
+        {
+          workflowId: "w",
+          steps: [
+            { stepId: longId, operationId: "long" },
+            { stepId: "plain", operationId: "short" },
+          ],
+        },
+      ],
+    };
+    const { svg } = renderArazzoWorkflow(doc, { sources: { api } });
+    // The box's own tooltip: the title right after its group opens (rows have their own)
+    const stepTip = (id) => {
+      const start = svg.indexOf(`data-step-id="${id}"`);
+      const open = svg.slice(start, svg.indexOf(">", start) + 1);
+      const after = svg.slice(start + open.length);
+      return after.startsWith("<title>") ? after.slice(7, after.indexOf("</title>")) : null;
+    };
+    const tip = stepTip(longId).split("\n");
+    assert.equal(tip[0], longId);
+    assert.equal(tip[1], `GET ${longPath}`);
+    assert.equal(tip[2], "Get the item", "the summary follows");
+    assert.ok(svg.includes("…</text>"), "the box shows the cut text");
+    assert.equal(stepTip("plain"), null, "nothing cut, no tooltip of its own");
   });
 
   it("lets the diagram shrink only down to minScale, then scroll", () => {

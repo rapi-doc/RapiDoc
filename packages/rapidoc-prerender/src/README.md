@@ -39,7 +39,8 @@ Public (`index.js`):
   `getThemeTokensCss`, `getFlowCss` (`../../rapidoc/src/styles/css-bundle.js`); `toKebabCase`,
   `methodPathSlug`, `operationAnchorSource` (`../../rapidoc/src/utils/slugger.js`);
   `renderArazzoWorkflow` (`../../rapidoc/src/utils/arazzo/index.js`: one Arazzo workflow as an SVG
-  string; `getFlowCss` is that diagram's stylesheet, and the page also needs `getThemeTokensCss`).
+  string; `getFlowCss` is that diagram's stylesheet, and the page also needs `getThemeTokensCss`;
+  with `animate`, the SVG animates itself with CSS keyframes, as `<rapi-flow animate>` plays).
 
 Internal (`internal.js`):
 

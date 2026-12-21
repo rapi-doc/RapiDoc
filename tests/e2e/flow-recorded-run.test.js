@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createTestServer, launchTestBrowser } from "../helpers/test-harness.js";
 
 // <rapi-flow> showing a recorded run of `rapidoc flow run` (report-url): the diagram's marks, the
-// log, Run live, the result marks in the dropdown, and the side list (workflow-list="side").
+// log, Run live, the result marks in the dropdown, and the side list (workflow-picker="sidebar").
 // Fixtures: tests/fixtures/flow/ (an Arazzo file, its API, a CTRF report.json), page
 // tests/fixtures/html/flow-viewer.html.
 
@@ -25,9 +25,9 @@ function readFlow() {
     ),
     log: [...root.querySelectorAll(".run-trace summary")].map((s) => t(s)),
     open: [...root.querySelectorAll(".run-trace details")].map((d) => d.open),
-    logToggle: t(root.querySelector('[part~="log-toggle"]')),
-    options: [...root.querySelectorAll('[part~="select"] option')].map((o) => t(o)),
-    selectShown: shown(root.querySelector('[part~="select"]')),
+    logToggle: t(root.querySelector('[part~="run-log-toggle"]')),
+    options: [...root.querySelectorAll('[part~="workflow-select"] option')].map((o) => t(o)),
+    selectShown: shown(root.querySelector('[part~="workflow-select"]')),
     list: [...root.querySelectorAll('[part~="workflow-list"] button')].map((b) => ({
       text: t(b),
       current: b.getAttribute("aria-current") === "true",
@@ -102,7 +102,7 @@ describe("E2E: <rapi-flow> recorded runs", () => {
   it("opens and closes every entry with one button, and one entry with its own", async () => {
     await open();
     assert.equal((await page.evaluate(readFlow)).logToggle, "Expand all");
-    await click('[part~="log-toggle"]');
+    await click('[part~="run-log-toggle"]');
     await settle();
     let flow = await page.evaluate(readFlow);
     assert.deepEqual(flow.open, [true, true, true]);
@@ -112,9 +112,9 @@ describe("E2E: <rapi-flow> recorded runs", () => {
     flow = await page.evaluate(readFlow);
     assert.deepEqual(flow.open, [true, false, true]);
     assert.equal(flow.logToggle, "Expand all");
-    await click('[part~="log-toggle"]');
+    await click('[part~="run-log-toggle"]');
     await settle();
-    await click('[part~="log-toggle"]');
+    await click('[part~="run-log-toggle"]');
     await settle();
     assert.deepEqual((await page.evaluate(readFlow)).open, [false, false, false]);
   });
@@ -281,7 +281,9 @@ describe("E2E: <rapi-flow> recorded runs", () => {
     // the marks are glyphs: each option says its result in words to a screen reader
     const spoken = await page.evaluate(() =>
       [
-        ...document.getElementById("flow").shadowRoot.querySelectorAll('[part~="select"] option'),
+        ...document
+          .getElementById("flow")
+          .shadowRoot.querySelectorAll('[part~="workflow-select"] option'),
       ].map((o) => o.getAttribute("aria-label")),
     );
     assert.deepEqual(spoken, [
@@ -295,14 +297,14 @@ describe("E2E: <rapi-flow> recorded runs", () => {
       () =>
         document
           .getElementById("flow")
-          .shadowRoot.querySelector('[part~="select"]')
+          .shadowRoot.querySelector('[part~="workflow-select"]')
           .labels[0]?.querySelector(".flow-picker-label").textContent,
     );
     assert.equal(label, "Workflow");
   });
 
-  it('lists the workflows beside the diagram with workflow-list="side"', async () => {
-    await open("?list=side");
+  it('lists the workflows beside the diagram with workflow-picker="sidebar"', async () => {
+    await open("?list=sidebar");
     let flow = await page.evaluate(readFlow);
     assert.equal(flow.listShown, true);
     assert.equal(flow.selectShown, false, "the list replaces the dropdown");
@@ -378,7 +380,7 @@ describe("E2E: <rapi-flow> recorded runs", () => {
   });
 
   it("marks a workflow that could not run apart from a failed one: an orange ⚠", async () => {
-    await open("?list=side");
+    await open("?list=sidebar");
     const marks = await page.evaluate(async () => {
       const flow = document.getElementById("flow");
       const report = await (await fetch("/flow/report.json")).json();
@@ -423,13 +425,13 @@ describe("E2E: <rapi-flow> recorded runs", () => {
   });
 
   it("falls back to the dropdown where the element is narrow", async () => {
-    await open("?list=side", 600);
+    await open("?list=sidebar", 600);
     const flow = await page.evaluate(readFlow);
     assert.equal(flow.listShown, false);
     assert.equal(flow.selectShown, true);
   });
 
-  it("shows no picker with workflow-list=none, only the workflow's id", async () => {
+  it("shows no picker with workflow-picker=none, only the workflow's id", async () => {
     await open("?list=none");
     const flow = await page.evaluate(readFlow);
     assert.equal(flow.selectShown, false);
@@ -441,7 +443,7 @@ describe("E2E: <rapi-flow> recorded runs", () => {
   });
 
   it("raises no page errors, also when workflows switch with entries just opened", async () => {
-    await open("?list=side");
+    await open("?list=sidebar");
     // Open an entry and switch workflow at once: its toggle event comes after the log changed
     await page.evaluate(async () => {
       const flow = document.getElementById("flow");

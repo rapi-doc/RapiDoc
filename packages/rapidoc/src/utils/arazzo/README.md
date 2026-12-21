@@ -22,7 +22,11 @@ and the values that carry data into the step (from an input or an earlier step, 
 reading `$inputs` or `$steps` included; constants are counted in one "+N const values" line), plus
 the actions that draw a line (gotos and retries) under their On
 success / On failure heading; no checks, ends or outputs. Neither view draws lines for
-values passed between steps: each value names the step it comes from. Used by `<rapi-flow>` (`src/rapi-flow.ts`, bundled as `dist/rapidoc-flow-min.js`) and by
+values passed between steps: each value names the step it comes from. `minimal` shows only each
+step's name, method and path (gotos and retries leave below the title, still labelled), in boxes
+whose width the content sets (`BOX_MIN_MINIMAL`). An unknown view draws expanded. Lines carry
+`data-line="<from>:seq"` or `"<from>:<n>"` (the n-th action line of a step), and the line from the
+inputs box `rf-from-inputs`, for the animation. Used by `<rapi-flow>` (`src/rapi-flow.ts`, bundled as `dist/rapidoc-flow-min.js`) and by
 the build-time renderer (`@rapidoc/prerender`: `renderArazzoWorkflow`, `getFlowCss`).
 
 Not owned here: running workflows (nothing here makes a request), the element's loading and
@@ -91,7 +95,11 @@ package) stays out of it.
   their schemes (`bearer, apiKey header X-Key`); `stepClasses` adds classes to step boxes by step id (`<rapi-flow>` marks the selected step and
   the running one, `rf-selected` / `rf-running`, and after a run `rf-passed` / `rf-failed` /
   `rf-skipped`, this way); `stepBadges` puts a short note at the top right of a step's box, after
-  the compact view's number of checks (`<rapi-flow>`: "3 attempts");
+  the compact view's number of checks (`<rapi-flow>`: "3 attempts"); `animate` (`happy`, `tour`,
+  `report` or a scenario, with `animateSpeed` and `animateOptions`: `responses`, `graphOf`, `run`)
+  adds a CSS keyframes layer that plays the animation path of `../flow-animation/`, looping, with
+  no script (`renderArazzoWorkflow` passes `animate`, `animateSpeed` and `run` on, and the
+  documented responses of `sources`);
   `legend` names the kinds of lines drawn (`seq`, `success`, `failure`, `retry`). Neither
   `<rapi-flow>` nor the portal shows a legend: the colors (next step and goto on success green, goto
   on failure red, retry orange) and the line labels say it;
@@ -179,7 +187,7 @@ package) stays out of it.
   (`{ name, type, url }`, type defaulting to `openapi`). The first box lists them under "API
   sources" (`rf-src-type`, `rf-src-url`), with the inputs below a rule under an "Inputs" heading;
   without sources the box is the inputs under its own "Inputs" title. `showSources: false`
-  (`[svg.js:renderFlowDiagram]`) leaves them out: `<rapi-flow>` lists them in its document card,
+  (`[svg.js:renderFlowDiagram]`) leaves them out: `<rapi-flow>` lists them in its source panel,
   under the Arazzo URL, instead.
 - **Step outputs.** Each step's `usedOutputs` are its outputs that a later step or the workflow
   reads. Expanded boxes end with an Outputs section listing them, the source shortened

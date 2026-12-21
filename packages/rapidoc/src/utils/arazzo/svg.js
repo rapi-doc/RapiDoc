@@ -14,9 +14,15 @@
  *   data into it (from an input or an earlier step; constants are counted in one line), and
  *   its actions that draw a line (gotos and retries) under their On success / On failure heading,
  *   so every line leaves from the action it belongs to.
+ * - "minimal": each step shows only its name, method and path; goto and retry lines leave below
+ *   the title, with their labels. Boxes may be narrower (BOX_MIN_MINIMAL).
  */
 
-const BOX_MIN = 360; // both views; boxes grow with their longest line up to BOX_MAX
+import { buildAnimationPath } from "../flow-animation/walker.js";
+import { animationLayer } from "../flow-animation/keyframes.js";
+
+const BOX_MIN = 360; // expanded and compact; boxes grow with their longest line up to BOX_MAX
+const BOX_MIN_MINIMAL = 240; // minimal: the content sets the width
 const BOX_MAX = 560;
 const PAD = 16;
 const ROW = 18;
@@ -683,7 +689,7 @@ function headerWidth(step) {
  *
  * @param {object} graph from buildFlowGraph()
  * @param {object} [options]
- * @param {'expanded'|'compact'} [options.view='expanded']
+ * @param {'expanded'|'compact'|'minimal'} [options.view='expanded']
  * @param {string} [options.idPrefix='rf'] prefix for marker ids, unique per page
  * @param {boolean} [options.interactive=false] make operation steps focusable buttons
  * @param {Record<string, string[]>} [options.stepClasses] more classes on a step's box, by step
@@ -695,7 +701,13 @@ function headerWidth(step) {
  *   container (the flow CSS sets max-width: 100%), 0.85 for 85%; below that, the container
  *   scrolls. 0 lets it shrink to any size.
  * @param {boolean} [options.showSources=true] list the document's API sources in the first box;
- *   `false` leaves them out (`<rapi-flow>` shows them in its document card instead)
+ *   `false` leaves them out (`<rapi-flow>` shows them in its source panel instead)
+ * @param {string} [options.animate] animates the diagram with CSS keyframes, looping, as
+ *   `<rapi-flow animate>` plays it: `happy`, `tour`, `report` or a scenario (see
+ *   utils/flow-animation). The SVG needs the flow CSS and theme tokens, as without it.
+ * @param {number} [options.animateSpeed=1] how fast it plays: 2 is twice as fast
+ * @param {object} [options.animateOptions] for the animation path: `responses`, `graphOf` and
+ *   `run` (see buildAnimationPath)
  * @returns {{ svg: string, legend: string[] }} `legend` names the kinds of lines drawn, in this
  *   order: `seq` (next step), `success` / `failure` (goto lines), `retry`. The diagram shows no
  *   legend: the lines are green, red and orange, and each goto or retry line is labelled.
@@ -709,7 +721,9 @@ export function renderFlowDiagram(graph, options = {}) {
     stepBadges = {},
     minScale = 0,
   } = options;
-  const expanded = options.view !== "compact";
+  const view = ["compact", "minimal"].includes(options.view) ? options.view : "expanded";
+  const expanded = view === "expanded";
+  const minimal = view === "minimal";
   const drawn = new Set();
 
   // ---- Nodes, top to bottom, with their rows ----
@@ -740,7 +754,9 @@ export function renderFlowDiagram(graph, options = {}) {
           ...actionSections(step, stepIds),
           stepOutputRows(step),
         ]
-      : [...bindingSections(step, { compact: true }), ...lineActionSections(step, stepIds)];
+      : minimal
+        ? []
+        : [...bindingSections(step, { compact: true }), ...lineActionSections(step, stepIds)];
     nodes.push({
       key: step.stepId,
       kind: "step",
@@ -760,7 +776,7 @@ export function renderFlowDiagram(graph, options = {}) {
     ...rowsOf(n).map((r) => rowExtent(r).end + tagWidth(r) + PAD),
     n.kind === "step" ? headerWidth(n.step) : 0,
   ]);
-  const boxW = Math.min(BOX_MAX, Math.max(BOX_MIN, ...widths));
+  const boxW = Math.min(BOX_MAX, Math.max(minimal ? BOX_MIN_MINIMAL : BOX_MIN, ...widths));
   for (const n of nodes) for (const r of rowsOf(n)) fitRow(r, boxW);
   const boxChars = Math.floor((boxW - 32) / CHAR_W);
 
@@ -831,12 +847,15 @@ export function renderFlowDiagram(graph, options = {}) {
     y += n.h + GAP;
   }
   const height = y - GAP + MARGIN;
+  // Where the boxes and lines are, for the animation (options.animate)
+  const geo = { boxes: {}, seq: {}, lines: {}, width, height };
+  for (const n of nodes) geo.boxes[n.key] = { x: boxX, y: n.y, w: boxW, h: n.h };
 
   const out = [];
   const marker = (id, cls) =>
     `<marker id="${idPrefix}-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="${cls}"/></marker>`;
   out.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" class="rf-svg rf-${expanded ? "expanded" : "compact"}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"${minScale > 0 ? ` style="min-width:${num(width * Math.min(minScale, 1))}px"` : ""} role="group" aria-label="${escapeXml(`Workflow ${graph.workflowId}`)}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" class="rf-svg rf-${view}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"${minScale > 0 ? ` style="min-width:${num(width * Math.min(minScale, 1))}px"` : ""} role="group" aria-label="${escapeXml(`Workflow ${graph.workflowId}`)}">`,
     `<defs>${marker("seq", "rf-head-seq")}${["success", "failure", "retry"].map((k) => marker(k, `rf-head rf-${k}`)).join("")}</defs>`,
   );
 
@@ -851,8 +870,12 @@ export function renderFlowDiagram(graph, options = {}) {
     if (nodes[i + 1].kind === "step" && stopsOnSuccess(nodes[i])) continue;
     const cx = boxX + boxW / 2;
     drawn.add("seq");
+    geo.seq[nodes[i].key] = [
+      [cx, nodes[i].y + nodes[i].h],
+      [cx, nodes[i + 1].y - 2],
+    ];
     out.push(
-      `<path class="rf-seq" d="M${cx} ${nodes[i].y + nodes[i].h}V${nodes[i + 1].y - 2}" marker-end="url(#${idPrefix}-seq)"/>`,
+      `<path class="rf-seq${nodes[i].key === "inputs" ? " rf-from-inputs" : ""}" data-line="${escapeXml(nodes[i].key)}:seq" d="M${cx} ${nodes[i].y + nodes[i].h}V${nodes[i + 1].y - 2}" marker-end="url(#${idPrefix}-seq)"/>`,
     );
   }
 
@@ -870,13 +893,20 @@ export function renderFlowDiagram(graph, options = {}) {
     );
     const ty = to.y + ARRIVAL_ZONE / 2;
     drawn.add(e.kind);
+    const lines = (geo.lines[from.key] ||= []);
+    lines.push([
+      [boxX, py],
+      [x, py],
+      [x, ty],
+      [boxX - 2, ty],
+    ]);
     out.push(
       `<path class="rf-goto rf-${e.kind}" data-from-step="${escapeXml(from.key)}" d="${roundedPath([
         [boxX, py],
         [x, py],
         [x, ty],
         [boxX - 2, ty],
-      ])}" marker-end="url(#${idPrefix}-${e.kind})"/>`,
+      ])}" marker-end="url(#${idPrefix}-${e.kind})" data-line="${escapeXml(from.key)}:${lines.length - 1}"/>`,
     );
     const w = textWidth(e.label, PILL_CHAR_W) + 14;
     const cx = x;
@@ -907,9 +937,17 @@ export function renderFlowDiagram(graph, options = {}) {
     const s = n.step;
     const op = s.operation;
     const clickable = interactive && (op || s.kind === "workflow");
+    // A line cut to fit the box is written in full at the top of its tooltip
+    const cut = [];
+    const fit = (text, maxChars, full = text) => {
+      const shown = truncate(text, maxChars);
+      if (shown !== String(text ?? "")) cut.push(full);
+      return shown;
+    };
     let sub;
     if (s.kind === "workflow") {
-      sub = `<text class="rf-sub" x="${boxX + PAD}" y="${n.y + 44}">workflow ▸ ${escapeXml(truncate(s.workflowLabel || s.workflowId, boxChars - 11))}</text>`;
+      const name = s.workflowLabel || s.workflowId;
+      sub = `<text class="rf-sub" x="${boxX + PAD}" y="${n.y + 44}">workflow ▸ ${escapeXml(fit(name, boxChars - 11, `workflow ▸ ${name}`))}</text>`;
     } else if (s.external) {
       // x-operation: a call to an endpoint no source describes; not clickable, no operation to show
       const ext = s.external;
@@ -926,12 +964,15 @@ export function renderFlowDiagram(graph, options = {}) {
       const pathChars = Math.floor((boxW - 32 - methodW) / MONO_W);
       sub =
         `<text class="rf-method rf-method-${op.method}" x="${boxX + PAD}" y="${n.y + 44}">${method}</text>` +
-        `<text class="rf-path" x="${boxX + PAD + methodW}" y="${n.y + 44}">${escapeXml(truncate(op.path, pathChars))}</text>`;
+        `<text class="rf-path" x="${boxX + PAD + methodW}" y="${n.y + 44}">${escapeXml(fit(op.path, pathChars, `${method} ${op.path}`))}</text>`;
     } else {
       const note = graph.operationsKnown ? " (not found)" : "";
-      sub = `<text class="rf-sub rf-unresolved" x="${boxX + PAD}" y="${n.y + 44}">${escapeXml(truncate(s.operationRef, boxChars - note.length))}${note}</text>`;
+      sub = `<text class="rf-sub rf-unresolved" x="${boxX + PAD}" y="${n.y + 44}">${escapeXml(fit(s.operationRef, boxChars - note.length))}${note}</text>`;
     }
+    const badge = stepBadges[s.stepId] || "";
+    const title = fit(s.stepId, boxChars - 10 - (badge ? badge.length + 3 : 0));
     const tip = [
+      ...cut.reverse(),
       s.description,
       op?.summary,
       s.inputs.length ? `Inputs: ${s.inputs.join(", ")}` : "",
@@ -942,9 +983,8 @@ export function renderFlowDiagram(graph, options = {}) {
     const label = op ? `${s.stepId}: ${op.method.toUpperCase()} ${op.path}` : s.stepId;
     const kindCls = s.external ? "rf-step-external" : "";
     // Top right: the number of checks (compact view), and a note such as "3 attempts" after a run
-    const badge = stepBadges[s.stepId] || "";
     const checks =
-      s.successCriteria && !expanded
+      s.successCriteria && view === "compact"
         ? `${s.successCriteria} check${s.successCriteria > 1 ? "s" : ""}`
         : "";
     const corner = [checks, badge].filter(Boolean).join(" · ");
@@ -953,7 +993,7 @@ export function renderFlowDiagram(graph, options = {}) {
       `<g class="${["rf-node rf-step", kindCls, clickable ? "rf-clickable" : "", ...(stepClasses[s.stepId] || [])].filter(Boolean).join(" ")}" data-step-id="${escapeXml(s.stepId)}"${attrs}>`,
       tip ? `<title>${escapeXml(tip)}</title>` : "",
       `<rect x="${boxX}" y="${n.y}" width="${boxW}" height="${n.h}" rx="8"/>`,
-      `<text class="rf-title" x="${boxX + PAD}" y="${n.y + 24}">${escapeXml(truncate(s.stepId, boxChars - 10 - (badge ? badge.length + 3 : 0)))}</text>`,
+      `<text class="rf-title" x="${boxX + PAD}" y="${n.y + 24}">${escapeXml(title)}</text>`,
       sub,
       corner
         ? `<text class="rf-criteria" x="${boxR - 12}" y="${n.y + 24}" text-anchor="end">${escapeXml(corner)}</text>`
@@ -968,6 +1008,18 @@ export function renderFlowDiagram(graph, options = {}) {
 
   // A dot in the line's color just inside the box's left edge, at the action line it leaves from
   out.push(...lineStarts);
+  if (options.animate) {
+    const path = buildAnimationPath(graph, options.animate, options.animateOptions);
+    const layer = animationLayer(path, geo, { idPrefix, speed: options.animateSpeed });
+    out.push(layer.markup);
+    if (layer.extraHeight) {
+      const taller = height + layer.extraHeight;
+      out[0] = out[0].replace(
+        `viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"`,
+        `viewBox="0 0 ${width} ${taller}" width="${width}" height="${taller}"`,
+      );
+    }
+  }
   out.push("</svg>");
   const legend = ["seq", "success", "failure", "retry"].filter((k) => drawn.has(k));
   return { svg: out.join(""), legend };
