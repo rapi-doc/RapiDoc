@@ -272,7 +272,8 @@ export async function splitOutput(outDir, portalConfig) {
   for (const page of pagesByZone.get(PUBLIC_ZONE) || []) {
     const html = fs.readFileSync(page.file, "utf8");
     for (const [specUrl, id] of protectedSpecs) {
-      if (html.includes(`spec-url="${specUrl}"`)) {
+      // spec-url of <rapi-doc-mini>, openapi-url of <rapi-flow>
+      if (html.includes(`spec-url="${specUrl}"`) || html.includes(`openapi-url="${specUrl}"`)) {
         warnings.push(
           `${page.url} is public but embeds an operation of the protected API "${id}"; readers without access see an error there.`,
         );

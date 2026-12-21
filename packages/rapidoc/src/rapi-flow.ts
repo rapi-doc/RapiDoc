@@ -1,4 +1,4 @@
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 
@@ -8,6 +8,7 @@ import ThemeTokens, {
   normalizeTheme,
 } from "~/styles/theme-tokens";
 import FlowStyles from "~/styles/flow-styles";
+import { CHIP_CSS } from "~/utils/flow-animation/chip.js";
 import InputStyles from "~/styles/input-styles";
 import { AutoColorSchemeController } from "~/utils/auto-color-scheme";
 import { pickStatusCode } from "~/utils/status-codes.js";
@@ -50,6 +51,22 @@ const openapiSources = (doc): any[] =>
     (s) => s?.name && s?.url && (!s.type || s.type === "openapi"),
   );
 
+/** The animation's controls: play, pause and replay */
+const PLAY_ICON = html`<svg class="flow-anim-icon" viewBox="0 0 24 24" aria-hidden="true">
+  <path class="flow-anim-fill" d="M7 4.5v15l12-7.5z" />
+</svg>`;
+const PAUSE_ICON = html`<svg class="flow-anim-icon" viewBox="0 0 24 24" aria-hidden="true">
+  <rect class="flow-anim-fill" x="6" y="4.5" width="4" height="15" rx="1" />
+  <rect class="flow-anim-fill" x="14" y="4.5" width="4" height="15" rx="1" />
+</svg>`;
+const REPLAY_ICON = html`<svg class="flow-anim-icon" viewBox="0 0 24 24" aria-hidden="true">
+  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+  <path d="M3 3v5h5" />
+</svg>`;
+
+/** The speeds the speed button goes through, in turn */
+const SPEEDS = [1, 1.5, 0.5];
+
 /** The report's file in the list's header: an outlined page with a folded corner. */
 const FILE_ICON = html`<svg class="flow-tally-icon" viewBox="0 0 24 24" aria-hidden="true">
   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -83,42 +100,44 @@ const formatDuration = (ms?: number) =>
  * read like those of `<rapi-doc>` (see the class comment in rapidoc.ts) into the custom elements
  * manifest and the types in dist/.
  *
- * @fires flow-loaded - The Arazzo spec and its sources are loaded. <span class="mono
+ * @fires after-load - The Arazzo spec and its sources are loaded (a recorded run loading does not fire it). <span class="mono
  * yellow">e.detail</span> is <span class="mono yellow">{ doc, problems }</span>; <span class="mono
  * yellow">problems</span> lists validation findings.
  * @fires step-click - A step box is clicked or activated with the keyboard. <span class="mono
  * yellow">e.detail</span> is <span class="mono yellow">{ workflowId, stepId, operation, workflowRef
  * }</span>.
- * @fires workflow-change - The reader picked another workflow, from the dropdown or the side
- * list. <span class="mono yellow">e.detail</span> is <span class="mono yellow">{ workflowId
+ * @fires workflow-change - The reader picked another workflow, from the dropdown or the
+ * sidebar. <span class="mono yellow">e.detail</span> is <span class="mono yellow">{ workflowId
  * }</span>.
- * @fires view-change - The reader switched between compact and expanded. <span class="mono
+ * @fires view-change - The reader switched the view: minimal, compact or expanded. <span class="mono
  * yellow">e.detail</span> is <span class="mono yellow">{ view }</span>.
- * @fires before-step - Before each request of a run, retries included, with the credentials
+ * @fires before-step - Before each request of a run, retries included (one event per attempt), with the credentials
  * applied. <span class="mono yellow">e.detail</span> is <span class="mono yellow">{ workflowId,
  * stepId, attempt, operation, inputs, request }</span>; changing <span class="mono
  * yellow">request</span> (url, headers, body) changes what is sent, and <span class="mono
  * yellow">e.preventDefault()</span> stops the run there.
- * @fires step-end - After each response of a run and its success criteria. <span class="mono
+ * @fires after-step - After each response of a run and its success criteria. <span class="mono
  * yellow">e.detail</span> is <span class="mono yellow">{ workflowId, stepId, attempt, operation,
  * inputs, request, response, outcome, failedCriterion, outputs, checks }</span>, copies the run
  * doesn't read back: <span class="mono yellow">outcome</span> is <span class="mono
  * yellow">success</span> or <span class="mono yellow">failure</span>, and <span class="mono
  * yellow">checks</span> lists every check made on the response, passed or not.
- * @fires workflow-run - A run finished. <span class="mono yellow">e.detail</span> is <span
+ * @fires after-workflow - A run of the workflow finished. <span class="mono yellow">e.detail</span> is <span
  * class="mono yellow">{ workflowId, inputs, result, trace }</span>: <span class="mono
  * yellow">result</span> is the MCP tool result, and <span class="mono yellow">trace</span> has one
  * entry per step attempt with its request and response.
  * @fires animate-step - The animation enters a step's box (<span class="mono
  * yellow">animate</span>). <span class="mono yellow">e.detail</span> is <span class="mono
- * yellow">{ workflowId, stepId, attempt, outcome, variant }</span>: <span class="mono
+ * yellow">{ workflowId, stepId, attempt, outcome, path }</span>: <span class="mono
  * yellow">outcome</span> is how the step ends, <span class="mono yellow">passed</span> or <span
- * class="mono yellow">failed</span>, and <span class="mono yellow">variant</span> the index of the
- * tour's variant (0 otherwise). A page can highlight its text about the step being played.
- * @fires animate-variant - A variant of <span class="mono yellow">animate="tour"</span> starts.
- * <span class="mono yellow">e.detail</span> is <span class="mono yellow">{ index, count, caption
- * }</span>.
- * @fires animate-end - The animation's last loop finished. <span class="mono
+ * class="mono yellow">failed</span>, and <span class="mono yellow">path</span> the index of the
+ * tour's path (0 otherwise). A page can highlight its text about the step being played.
+ * @fires animate-path - Each path of <span class="mono yellow">animate="tour"</span> starts: the
+ * default path, then each branch a run could take.
+ * <span class="mono yellow">e.detail</span> is <span class="mono yellow">{ index, count, label, caption
+ * }</span>: <span class="mono yellow">label</span> is its short name (Retry · recovers),
+ * <span class="mono yellow">caption</span> the whole sentence.
+ * @fires after-animate - The animation's last loop finished. <span class="mono
  * yellow">e.detail</span> is <span class="mono yellow">{ loops }</span>.
  * @slot header - Markup shown at the top, above the Arazzo spec card: a logo, a title, or
  * controls such as a mock / real server switch. It stays in the page's DOM, so page styles and
@@ -134,19 +153,23 @@ export default class RapiFlow extends LitElement {
   @property({ type: String, attribute: "arazzo-url" })
   arazzoUrl = "";
   /**
+   * <span class="mono yellow">true</span> shows a box above the diagram to load any Arazzo
+   * spec by URL (YAML or JSON; the server must allow cross-origin requests). Loading one shows
+   * its first workflow. The element then manages the Arazzo spec: with <span class="mono
+   * yellow">for</span>, whenever the Arazzo spec changes (from the box or <span class="mono
+   * yellow">arazzo-url</span>), each paired element loads its OpenAPI source, unless it already
+   * shows that OpenAPI spec, so steps resolve and runs go to that API.
+   * @group Workflow
+   */
+  @property({ type: String, attribute: "allow-arazzo-url-load" })
+  allowArazzoUrlLoad: "true" | "false" = "false";
+  /**
    * Replaces the URL of the first OpenAPI source description. Other sources are fetched relative to
    * the Arazzo spec.
    * @group Workflow
    */
-  @property({ type: String, attribute: "spec-url" })
-  specUrl = "";
-  /**
-   * The workflow to show. With several workflows, a picker in the header switches between them.
-   * @group Workflow
-   * @default (the first workflow)
-   */
-  @property({ type: String, attribute: "workflow-id" })
-  workflowId = "";
+  @property({ type: String, attribute: "openapi-url" })
+  openapiUrl = "";
   /**
    * <span class="mono yellow">id</span> of a <span class="mono yellow">&lt;rapi-doc&gt;</span> or
    * <span class="mono yellow">&lt;rapi-doc-mini&gt;</span> on the page, or several ids separated by
@@ -160,6 +183,53 @@ export default class RapiFlow extends LitElement {
    */
   @property({ type: String, attribute: "for" })
   for = "";
+  /**
+   * The workflow to show. With several workflows, a picker in the header switches between them.
+   * @group Workflow
+   * @default (the first workflow)
+   */
+  @property({ type: String, attribute: "workflow-id" })
+  workflowId = "";
+  /**
+   * How the reader picks one of the document's workflows.
+   * <span class="mono yellow">dropdown</span>: a dropdown above the diagram.
+   * <span class="mono yellow">sidebar</span>: a list of every workflow in a column beside the
+   * diagram, with its summary and, with a recorded run, its result; where the element is narrower
+   * than 720px, the dropdown instead. Either way, with a recorded run each workflow is marked
+   * with its result: ✓ passed, ✗ failed, ⚠ could not run, – skipped, ○ not in the report.
+   * <span class="mono yellow">none</span>: no picker; the page chooses the workflow with
+   * <span class="mono yellow">workflow-id</span>, and the element shows its id.
+   * @group Workflow
+   */
+  @property({ type: String, attribute: "workflow-picker" })
+  workflowPicker: "dropdown" | "sidebar" | "none" = "dropdown";
+  /**
+   * <span class="mono yellow">true</span> keeps the shown workflow and the selected step in the
+   * page's address as query parameters, <span class="mono yellow">?workflow=&lt;id&gt;&amp;step=&lt;id&gt;</span>,
+   * so a link opens that workflow with that step selected and scrolled into view. It uses the query
+   * string, not the hash, which <span class="mono yellow">&lt;rapi-doc&gt;</span> keeps for its
+   * operations; the address is replaced (no history entries) and <span class="mono
+   * yellow">history.state</span> is kept for the page's router. Set it on one element per page.
+   * @group Workflow
+   */
+  @property({ type: String, attribute: "update-route" })
+  updateRoute: "true" | "false" = "false";
+  /**
+   * <span class="mono yellow">expanded</span> shows each step's inputs and actions in its box;
+   * <span class="mono yellow">compact</span> shows the operation, the values that come from the
+   * inputs or earlier steps, and the gotos and retries whose lines leave the box;
+   * <span class="mono yellow">minimal</span> shows only each step's name, method and path, in
+   * smaller boxes.
+   * @group Workflow
+   */
+  @property({ type: String, reflect: true })
+  view: "expanded" | "compact" | "minimal" = "expanded";
+  /**
+   * <span class="mono yellow">false</span> hides the Minimal / Compact / Expanded switch.
+   * @group Workflow
+   */
+  @property({ type: String, attribute: "show-view-toggle" })
+  showViewToggle: "true" | "false" = "true";
   /**
    * Brand color preset, or a custom brand color as a hex code. Each preset defines a dark and a
    * light palette.
@@ -183,64 +253,16 @@ export default class RapiFlow extends LitElement {
   @property({ type: String, attribute: "color-scheme", reflect: true })
   colorScheme: "dark" | "light" | "system" | "auto" = "dark";
   /**
-   * <span class="mono yellow">expanded</span> shows each step's inputs and actions in its box;
-   * <span class="mono yellow">compact</span> shows the operation, the values that come from the
-   * inputs or earlier steps, and the gotos and retries whose lines leave the box.
-   * @group Workflow
+   * <span class="mono yellow">false</span> turns off live runs: no inputs form or Run button, so no
+   * request is sent. A recorded run (<span class="mono yellow">report-url</span>) still shows.
+   * @group Live Run
    */
-  @property({ type: String, reflect: true })
-  view: "expanded" | "compact" = "expanded";
-  /**
-   * <span class="mono yellow">false</span> hides the Compact / Expanded switch.
-   * @group Workflow
-   */
-  @property({ type: String, attribute: "show-view-toggle" })
-  showViewToggle: "true" | "false" = "true";
-  /**
-   * How the reader picks one of the document's workflows.
-   * <span class="mono yellow">menu</span>: a dropdown above the diagram.
-   * <span class="mono yellow">side</span>: a list of every workflow in a column beside the
-   * diagram, with its summary and, with a recorded run, its result; where the element is narrower
-   * than 720px, the dropdown instead. Either way, with a recorded run each workflow is marked
-   * with its result: ✓ passed, ✗ failed, ⚠ could not run, – skipped, ○ not in the report.
-   * <span class="mono yellow">none</span>: no picker; the page chooses the workflow with
-   * <span class="mono yellow">workflow-id</span>, and the element shows its id.
-   * @group Workflow
-   */
-  @property({ type: String, attribute: "workflow-list" })
-  workflowList: "menu" | "side" | "none" = "menu";
-  /**
-   * <span class="mono yellow">true</span> shows a box above the diagram to load any Arazzo
-   * spec by URL (YAML or JSON; the server must allow cross-origin requests). Loading one shows
-   * its first workflow. The element then manages the Arazzo spec: with <span class="mono
-   * yellow">for</span>, whenever the Arazzo spec changes (from the box or <span class="mono
-   * yellow">arazzo-url</span>), each paired element loads its OpenAPI source, unless it already
-   * shows that OpenAPI spec, so steps resolve and runs go to that API.
-   * @group Workflow
-   */
-  @property({ type: String, attribute: "allow-arazzo-url-load" })
-  allowArazzoUrlLoad: "true" | "false" = "false";
-  /**
-   * <span class="mono yellow">true</span> keeps the shown workflow and the selected step in the
-   * page's address as query parameters, <span class="mono yellow">?workflow=&lt;id&gt;&amp;step=&lt;id&gt;</span>,
-   * so a link opens that workflow with that step selected and scrolled into view. It uses the query
-   * string, not the hash, which <span class="mono yellow">&lt;rapi-doc&gt;</span> keeps for its
-   * operations; the address is replaced (no history entries) and <span class="mono
-   * yellow">history.state</span> is kept for the page's router. Set it on one element per page.
-   * @group Workflow
-   */
-  @property({ type: String, attribute: "update-route" })
-  updateRoute: "true" | "false" = "false";
-  /**
-   * <span class="mono yellow">false</span> hides the run panel: the diagram only.
-   * @group Run
-   */
-  @property({ type: String, attribute: "allow-run" })
-  allowRun: "true" | "false" = "true";
+  @property({ type: String, attribute: "allow-try" })
+  allowTry: "true" | "false" = "true";
   /**
    * Base URL the first OpenAPI source's requests go to in runs, instead of the server its paired
    * element selected or the OpenAPI spec's first server.
-   * @group Run
+   * @group Live Run
    */
   @property({ type: String, attribute: "server-url" })
   serverUrl = "";
@@ -250,7 +272,7 @@ export default class RapiFlow extends LitElement {
    * <span class="mono yellow">rapidoc mock</span> or Prism. The run panel then shows Mock Response
    * Status, sent with each step's request, and the button reads "RUN WORKFLOW (Mock)". Not needed
    * when the paired elements have <span class="mono yellow">mock-server="true"</span>; against a real API, leave it off: the header is ignored.
-   * @group Run
+   * @group Live Run
    */
   @property({ type: String, attribute: "server-is-mock" })
   serverIsMock: "true" | "false" = "false";
@@ -263,7 +285,7 @@ export default class RapiFlow extends LitElement {
    * and response of each attempt; clicking a step opens its entries. The panel then shows no
    * inputs form: Run live sets the recorded run aside and runs here, and Show recorded run brings
    * it back.
-   * @group Run
+   * @group Recorded Run
    */
   @property({ type: String, attribute: "report-url" })
   reportUrl = "";
@@ -271,7 +293,7 @@ export default class RapiFlow extends LitElement {
    * <span class="mono yellow">true</span> shows a report file (<span class="mono
    * yellow">report.json</span> or <span class="mono yellow">run.har</span>) dropped on the element
    * as <span class="mono yellow">report-url</span> does.
-   * @group Run
+   * @group Recorded Run
    */
   @property({ type: String, attribute: "allow-report-drop" })
   allowReportDrop: "true" | "false" = "false";
@@ -311,6 +333,14 @@ export default class RapiFlow extends LitElement {
   @property({ type: String, attribute: "animate" })
   animate: "happy" | "tour" | "report" | (string & {}) = "";
   /**
+   * When the animation starts: <span class="mono yellow">visible</span> when the diagram scrolls
+   * into view, <span class="mono yellow">load</span> at once, <span class="mono
+   * yellow">manual</span> only from <span class="mono yellow">playAnimation()</span> or the play control.
+   * @group Animation
+   */
+  @property({ type: String, attribute: "animate-start" })
+  animateStart: "visible" | "load" | "manual" = "visible";
+  /**
    * How many times the animation plays: a whole number, or <span class="mono
    * yellow">infinite</span>.
    * @group Animation
@@ -326,17 +356,9 @@ export default class RapiFlow extends LitElement {
   @property({ type: String, attribute: "animate-speed" })
   animateSpeed = "1";
   /**
-   * When the animation starts: <span class="mono yellow">visible</span> when the diagram scrolls
-   * into view, <span class="mono yellow">load</span> at once, <span class="mono
-   * yellow">manual</span> only from <span class="mono yellow">play()</span> or the play control.
-   * @group Animation
-   */
-  @property({ type: String, attribute: "animate-start" })
-  animateStart: "visible" | "load" | "manual" = "visible";
-  /**
    * Shows the play, pause and replay control over the diagram. With <span class="mono
    * yellow">false</span>, an animation that plays for more than 5 seconds needs a way to pause it
-   * on the page (WCAG 2.2.2): call <span class="mono yellow">pause()</span>.
+   * on the page (WCAG 2.2.2): call <span class="mono yellow">pauseAnimation()</span>.
    * @group Animation
    */
   @property({ type: String, attribute: "animate-controls" })
@@ -366,10 +388,10 @@ export default class RapiFlow extends LitElement {
         stepId: m.stepId,
         attempt: m.attempt,
         outcome: m.outcome,
-        variant: m.variant,
+        path: m.variant,
       }),
-    onVariant: (v) => this.emit("animate-variant", v),
-    onEnd: (loops) => this.emit("animate-end", { loops }),
+    onVariant: (v) => this.emit("animate-path", v),
+    onEnd: (loops) => this.emit("after-animate", { loops }),
   });
   // The OpenAPI documents this element loaded itself, by source name (sources with no paired element)
   private specObjects: Map<string, any> = new Map();
@@ -403,7 +425,7 @@ export default class RapiFlow extends LitElement {
    * beforeRequest may change `ctx.request` in place or return false to stop the run; afterResponse
    * only reads; authenticate returns a security scheme's credentials (`{ token }`, `{ apiKey }` or
    * `{ username, password }`), asked once per run and again after a 401, over those of a paired
-   * element. A hook that throws fails its step. Called before the `before-step` and `step-end`
+   * element. A hook that throws fails its step. Called before the `before-step` and `after-step`
    * events.
    */
   @property({ type: Object, attribute: false }) hooks: {
@@ -444,7 +466,8 @@ export default class RapiFlow extends LitElement {
   /** The source URL each paired element was asked to show; its other specs are ignored. */
   private awaited: Map<any, string> = new Map();
   /** What the box showed before a load from it, put back if that load fails. */
-  private beforeBoxLoad: { arazzoUrl: string; workflowId: string; specUrl: string } | null = null;
+  private beforeBoxLoad: { arazzoUrl: string; workflowId: string; openapiUrl: string } | null =
+    null;
   /** Put back after a failed box load: set the properties without loading again. */
   private skipLoad = false;
   /** Documents given to loadArazzo, parsed, by absolute URL: read from here instead of fetched. */
@@ -484,6 +507,7 @@ export default class RapiFlow extends LitElement {
     // Buttons, inputs and selects as in <rapi-doc>: .btn and its variants, one height per size
     InputStyles,
     FlowStyles,
+    unsafeCSS(CHIP_CSS),
     css`
       /* The element paints its own background, so it keeps its content off the edges; a page
          can set rapi-flow { padding: 0 } */
@@ -586,7 +610,7 @@ export default class RapiFlow extends LitElement {
       .flow-header {
         margin-bottom: 0.75rem;
       }
-      /* workflow-list="side": the list in a column beside the diagram; where the element is narrower
+      /* workflow-picker="sidebar": the list in a column beside the diagram; where the element is narrower
          than 720px, the dropdown instead */
       .flow-layout {
         container-type: inline-size;
@@ -881,23 +905,55 @@ export default class RapiFlow extends LitElement {
         font-size: var(--font-size-small);
         color: var(--muted-foreground);
       }
+      /* Simulated stands out, in the status chips' style: nothing is sent */
       .flow-anim-label {
-        border: 1px dashed var(--border);
-        border-radius: var(--radius);
-        padding: 0 0.4rem;
+        flex: none;
+        padding: 0.15rem 0.55rem;
+        border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent);
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--primary) 15%, transparent);
+        color: var(--primary);
+        font-weight: 600;
+        cursor: help;
       }
       .flow-anim-caption,
       .flow-anim-note {
         flex: 1;
+        min-width: 0;
+      }
+      .flow-anim-text {
+        color: var(--foreground);
+      }
+      .flow-anim-count {
+        margin-left: 0.6rem;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.75;
       }
       .flow-anim-controls {
         display: flex;
-        gap: 0.25rem;
+        gap: 0.375rem;
       }
       .flow-anim-btn {
-        min-width: 1.75rem;
-        padding: 0.1rem 0.4rem;
-        line-height: 1.2;
+        min-width: 2rem;
+        height: 2rem;
+        padding: 0 0.5rem;
+      }
+      .flow-anim-speed {
+        min-width: 3rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .flow-anim-icon {
+        width: 1rem;
+        height: 1rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .flow-anim-icon .flow-anim-fill {
+        fill: currentColor;
+        stroke: none;
       }
       .flow-anim-pointer {
         position: fixed;
@@ -935,18 +991,13 @@ export default class RapiFlow extends LitElement {
         fill: var(--primary);
         stroke: var(--background);
         stroke-width: 2;
-        pointer-events: none;
-      }
-      .rf-anim-badge {
-        fill: var(--primary);
-        font-size: 12px;
-        font-weight: 600;
-        text-anchor: end;
+        filter: drop-shadow(0 0 4px var(--primary));
         pointer-events: none;
       }
       .rf-node.rf-anim-running > rect:first-of-type {
         stroke: var(--primary);
         stroke-width: 2;
+        filter: drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 55%, transparent));
       }
       .rf-node.rf-anim-passed > rect:first-of-type {
         stroke: var(--green);
@@ -956,11 +1007,40 @@ export default class RapiFlow extends LitElement {
         stroke: var(--destructive);
         stroke-width: 2;
       }
-      @media (prefers-reduced-motion: no-preference) {
-        .rf-node.rf-anim-running > rect:first-of-type {
-          stroke-dasharray: 6 4;
-          animation: rf-march 1s linear infinite;
-        }
+      /* The chip takes the box's top right corner, where compact shows its checks */
+      .rf-node.rf-anim-running .rf-criteria,
+      .rf-node.rf-anim-passed .rf-criteria,
+      .rf-node.rf-anim-failed .rf-criteria {
+        visibility: hidden;
+      }
+      /* While it plays, lines are dimmed until the dot has travelled them; the colors stay. The
+         line into the first step stays as it is: every run takes it */
+      .rf-svg.rf-anim-on :is(.rf-seq, .rf-goto):not(.rf-from-inputs) {
+        opacity: 0.35;
+      }
+      .rf-svg.rf-anim-on :is(.rf-seq, .rf-goto).rf-anim-lit {
+        opacity: 1;
+        stroke-width: 2.25;
+      }
+      /* While an animation is on, the selected step is outlined in the text color: the accent is
+         the running step's */
+      .rf-svg.rf-anim-on .rf-step.rf-selected > rect:first-of-type {
+        stroke: var(--foreground);
+        stroke-width: 2;
+      }
+      /* Paused: the dot, the chips and the running glow fade, so the selected step stands out */
+      .rf-svg.rf-anim-paused .rf-anim-chips {
+        opacity: 0.4;
+      }
+      /* The dot's own opacity is set as it plays (it fades out on a failure) */
+      .rf-svg.rf-anim-paused .rf-anim-dot {
+        fill-opacity: 0.4;
+        stroke-opacity: 0.4;
+        filter: none;
+      }
+      .rf-svg.rf-anim-paused .rf-node.rf-anim-running > rect:first-of-type {
+        filter: none;
+        stroke-opacity: 0.5;
       }
       .flow-message {
         color: var(--muted-foreground);
@@ -1558,7 +1638,7 @@ export default class RapiFlow extends LitElement {
       applyCustomTheme(this, this.theme);
     }
     if (changed.has("reportUrl")) this.loadReport(this.reportUrl);
-    if (changed.has("arazzoUrl") || changed.has("specUrl")) {
+    if (changed.has("arazzoUrl") || changed.has("openapiUrl")) {
       if (this.skipLoad) this.skipLoad = false;
       else this.load();
     } else if (changed.has("for")) {
@@ -1577,7 +1657,7 @@ export default class RapiFlow extends LitElement {
 
   /**
    * Loads the Arazzo spec and its OpenAPI sources. Fires <span class="mono
-   * yellow">flow-loaded</span> when done.
+   * yellow">after-load</span> when done.
    * @public
    */
   async load() {
@@ -1613,7 +1693,7 @@ export default class RapiFlow extends LitElement {
           // A <rapi-doc>'s source is its own (loaded already, or loaded once this load is done;
           // its spec-loaded indexes it), so it is fetched once
           if (this.suppliesSpec(doc, s.name, pairs.get(s.name))) return;
-          const url = i === 0 && this.specUrl ? this.specUrl : s.url;
+          const url = i === 0 && this.openapiUrl ? this.openapiUrl : s.url;
           try {
             const openapi = await this.readDocument(this.sourceUrl(doc, s, arazzoUrl));
             sources.set(s.name, indexOperations(openapi));
@@ -1683,8 +1763,8 @@ export default class RapiFlow extends LitElement {
         this.selectedStepId = "";
         this.writeRoute();
       }
-      this.emit("flow-loaded", { doc, problems });
-      // Then the elements, as `for` names them now (a flow-loaded listener may have changed it):
+      this.emit("after-load", { doc, problems });
+      // Then the elements, as `for` names them now (an after-load listener may have changed it):
       // paired, told to load their sources, and the specs they hold already indexed
       await this.repair(following);
       // A link's step: selected (its operation shown in its element) and scrolled into view
@@ -1698,10 +1778,11 @@ export default class RapiFlow extends LitElement {
       if (fromBox && this.doc && before) {
         this.boxValue = this.arazzoUrl;
         this.boxError = `Could not load ${this.arazzoUrl}: ${err.message}. Still showing ${before.arazzoUrl}.`;
-        this.skipLoad = before.arazzoUrl !== this.arazzoUrl || before.specUrl !== this.specUrl;
+        this.skipLoad =
+          before.arazzoUrl !== this.arazzoUrl || before.openapiUrl !== this.openapiUrl;
         this.arazzoUrl = before.arazzoUrl;
         this.workflowId = before.workflowId;
-        this.specUrl = before.specUrl;
+        this.openapiUrl = before.openapiUrl;
         return;
       }
       this.doc = null;
@@ -1737,7 +1818,7 @@ export default class RapiFlow extends LitElement {
    * otherwise the page loads them, as with <span class="mono yellow">arazzo-url</span>. The
    * given documents are read from memory at those addresses until the next call, also when a step
    * opens another of them. Resolves once loaded (after <span class="mono
-   * yellow">flow-loaded</span>); rejects if a given document is not valid YAML or JSON.
+   * yellow">after-load</span>); rejects if a given document is not valid YAML or JSON.
    * @public loadArazzo(arazzo, options)
    */
   async loadArazzo(
@@ -1747,7 +1828,7 @@ export default class RapiFlow extends LitElement {
     const doc = parseDocument(arazzo);
     const address = String(options.url ?? "").trim() || "arazzo.yaml";
     const href = new URL(address, document.baseURI).href;
-    // A source's name → the address it is read from (for the first OpenAPI source, spec-url's)
+    // A source's name → the address it is read from (for the first OpenAPI source, openapi-url's)
     const byName = new Map<string, string>();
     for (const s of Array.isArray(doc.sourceDescriptions) ? doc.sourceDescriptions : []) {
       if (!s?.name || typeof s.url !== "string") continue;
@@ -1848,21 +1929,21 @@ export default class RapiFlow extends LitElement {
     this.mockObserver = null;
   }
 
-  /** Where an OpenAPI source is fetched from: spec-url for the first, else its URL. */
+  /** Where an OpenAPI source is fetched from: openapi-url for the first, else its URL. */
   private sourceUrl(doc, source, arazzoUrl: string) {
-    if (this.specUrl && openapiSources(doc)[0] === source)
-      return new URL(this.specUrl, document.baseURI).href;
+    if (this.openapiUrl && openapiSources(doc)[0] === source)
+      return new URL(this.openapiUrl, document.baseURI).href;
     return new URL(source.url, arazzoUrl).href;
   }
 
   /**
-   * Whether a paired element supplies its source's spec: a <rapi-doc> does, unless spec-url names
+   * Whether a paired element supplies its source's spec: a <rapi-doc> does, unless openapi-url names
    * the first source's. A <rapi-doc-mini> does not, since it is filtered to the shown workflow:
    * this element loads that source itself.
    */
   private suppliesSpec(doc, name: string, el: any) {
     if (!el || el.tagName === "RAPI-DOC-MINI") return false;
-    return !(this.specUrl && openapiSources(doc)[0]?.name === name);
+    return !(this.openapiUrl && openapiSources(doc)[0]?.name === name);
   }
 
   /** The URL of the spec an element shows, absolute; "" for none or a spec object. */
@@ -1909,7 +1990,7 @@ export default class RapiFlow extends LitElement {
     this.awaited = new Map();
     for (const [name, el] of pairs) {
       const source = list.find((s) => s.name === name);
-      if (!following || (this.specUrl && source === list[0])) continue;
+      if (!following || (this.openapiUrl && source === list[0])) continue;
       const url = this.sourceUrl(doc, source, arazzoUrl);
       this.awaited.set(el, url);
       if (el.tagName !== "RAPI-DOC-MINI" && !this.showsSource(el, url)) this.handOver(el, url);
@@ -2253,7 +2334,7 @@ export default class RapiFlow extends LitElement {
 
   private setView(view: string) {
     if (view === this.view) return;
-    this.view = view as "expanded" | "compact";
+    this.view = view as "expanded" | "compact" | "minimal";
     this.emit("view-change", { view });
   }
 
@@ -2351,7 +2432,7 @@ export default class RapiFlow extends LitElement {
     return inputs;
   }
 
-  /** Runs the shown workflow in the browser, logging each step, then fires `workflow-run`. */
+  /** Runs the shown workflow in the browser, logging each step, then fires `after-workflow`. */
   private async executeRun(graph) {
     // A real run replaces the animation, which doesn't resume by itself
     this.animator.stop();
@@ -2432,7 +2513,7 @@ export default class RapiFlow extends LitElement {
       },
       afterResponse: async (ctx) => {
         await hooks?.afterResponse?.(ctx);
-        this.emit("step-end", ctx);
+        this.emit("after-step", ctx);
       },
       ...(hooks?.authenticate && { authenticate: hooks.authenticate }),
       // Steps answered in the browser take their codes from the element's mock instead
@@ -2450,15 +2531,24 @@ export default class RapiFlow extends LitElement {
     this.runningStepId = "";
     this.runResult = result;
     this.runState = "done";
-    this.emit("workflow-run", { workflowId: graph.workflowId, inputs, result, trace: this.trace });
+    this.emit("after-workflow", {
+      workflowId: graph.workflowId,
+      inputs,
+      result,
+      trace: this.trace,
+    });
   }
 
   /**
-   * Starts the animation, or resumes it after a pause. Needs <span class="mono
-   * yellow">animate</span>.
+   * Starts the animation, or resumes it after a pause, clearing the selected step. Needs <span
+   * class="mono yellow">animate</span>.
    * @public
    */
-  play() {
+  playAnimation() {
+    if (this.selectedStepId) {
+      this.selectedStepId = "";
+      this.writeRoute();
+    }
     this.animator.play();
   }
 
@@ -2466,7 +2556,7 @@ export default class RapiFlow extends LitElement {
    * Pauses the animation where it is.
    * @public
    */
-  pause() {
+  pauseAnimation() {
     this.animator.pause();
   }
 
@@ -2474,7 +2564,7 @@ export default class RapiFlow extends LitElement {
    * Plays the animation again from its first move.
    * @public
    */
-  restart() {
+  replayAnimation() {
     this.animator.restart();
   }
 
@@ -2488,7 +2578,8 @@ export default class RapiFlow extends LitElement {
     const loop = this.animateLoop.trim().toLowerCase();
     a.loop = loop === "infinite" ? Infinity : Math.max(1, parseInt(loop, 10) || 1);
     a.speed = Number(this.animateSpeed) > 0 ? Number(this.animateSpeed) : 1;
-    if (changed.has("selectedStepId")) a.hold("selection", Boolean(this.selectedStepId));
+    // Selecting a step pauses it, as the pause button does: Play clears the selection and goes on
+    if (changed.has("selectedStepId") && this.selectedStepId) a.pause();
     const inputs = ["animate", "doc", "workflowId", "sources", "report"];
     if (inputs.some((k) => changed.has(k))) {
       const graph = this.animate.trim() ? this.graph : null;
@@ -2537,12 +2628,20 @@ export default class RapiFlow extends LitElement {
     if (!this.animate.trim()) return nothing;
     const state = this.animState;
     const playing = state === "playing";
+    const speed = Number(this.animateSpeed) > 0 ? Number(this.animateSpeed) : 1;
     return html`<div class="flow-anim" part="animation">
-      <span class="flow-anim-label" part="animation-label">Simulated</span>
+      <span
+        class="flow-anim-label"
+        part="animation-label"
+        title="Simulated from the workflow's rules: no requests are sent"
+        >Simulated</span
+      >
       ${
         this.animEmpty
           ? html`<span class="flow-anim-note" part="animation-caption">No recorded run to play</span>`
-          : html`<span class="flow-anim-caption" part="animation-caption" aria-live="off"></span>`
+          : html`<span class="flow-anim-caption" part="animation-caption" aria-live="off"
+              ><span class="flow-anim-text"></span><span class="flow-anim-count"></span
+            ></span>`
       }
       ${
         this.animateControls === "false" || this.animEmpty
@@ -2554,9 +2653,9 @@ export default class RapiFlow extends LitElement {
                 part="animation-play"
                 aria-label=${playing ? "Pause animation" : "Play animation"}
                 title=${playing ? "Pause" : "Play"}
-                @click=${() => (playing ? this.pause() : this.play())}
+                @click=${() => (playing ? this.pauseAnimation() : this.playAnimation())}
               >
-                ${playing ? "❚❚" : "▶"}
+                ${playing ? PAUSE_ICON : PLAY_ICON}
               </button>
               <button
                 type="button"
@@ -2564,9 +2663,21 @@ export default class RapiFlow extends LitElement {
                 part="animation-replay"
                 aria-label="Replay"
                 title="Replay"
-                @click=${() => this.restart()}
+                @click=${() => this.replayAnimation()}
               >
-                ↻
+                ${REPLAY_ICON}
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline flow-anim-btn flow-anim-speed"
+                part="animation-speed"
+                aria-label=${`Speed ${speed}×, change`}
+                title="Speed"
+                @click=${() => {
+                  this.animateSpeed = String(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]);
+                }}
+              >
+                ${speed}×
               </button>
             </span>`
       }
@@ -3012,9 +3123,9 @@ export default class RapiFlow extends LitElement {
     this.emit("workflow-change", { workflowId: id });
   }
 
-  /** The workflow's content, with the side list beside it when `workflow-list="side"`. */
+  /** The workflow's content, with the side list beside it when `workflow-picker="sidebar"`. */
   private withWorkflowList(graph, ids: string[], content) {
-    if (this.workflowList !== "side" || ids.length < 2) return content;
+    if (this.workflowPicker !== "sidebar" || ids.length < 2) return content;
     return html`<div class="flow-layout">
       <div class="flow-layout-grid">
         ${this.renderWorkflowList(graph, ids)}
@@ -3114,7 +3225,7 @@ export default class RapiFlow extends LitElement {
   /** The run panel under the diagram: the inputs form and button, then the log and the result. */
   private renderRun(graph) {
     // Without runs, the panel still shows a recorded run
-    const canRun = this.allowRun !== "false";
+    const canRun = this.allowTry !== "false";
     const recorded = !!this.reportRun;
     if (!canRun && !recorded && !this.reportError) return nothing;
     // Every response mocked: the Log heading says so once, instead of each entry
@@ -3183,13 +3294,18 @@ export default class RapiFlow extends LitElement {
     );
   }
 
+  /** The view to draw: an unknown value draws expanded. */
+  private viewName() {
+    return ["compact", "minimal"].includes(this.view) ? this.view : "expanded";
+  }
+
   private renderViewToggle() {
     if (this.showViewToggle === "false") return nothing;
-    const current = this.view === "compact" ? "compact" : "expanded";
+    const current = this.viewName();
     const button = (view, label) =>
       html`<button type="button" class="btn btn-outline" aria-pressed=${current === view ? "true" : "false"} @click=${() => this.setView(view)}>${label}</button>`;
     return html`<div class="view-toggle" part="view-toggle" role="group" aria-label="Diagram view">
-      ${button("compact", "Compact")}${button("expanded", "Expanded")}
+      ${button("minimal", "Minimal")}${button("compact", "Compact")}${button("expanded", "Expanded")}
     </div>`;
   }
 
@@ -3323,13 +3439,13 @@ export default class RapiFlow extends LitElement {
       this.beforeBoxLoad = {
         arazzoUrl: this.arazzoUrl,
         workflowId: this.workflowId,
-        specUrl: this.specUrl,
+        openapiUrl: this.openapiUrl,
       };
       this.boxError = "";
       this.followArazzo = true;
       this.workflowId = "";
-      // A page's spec-url belonged to the previous document
-      this.specUrl = "";
+      // A page's openapi-url belonged to the previous document
+      this.openapiUrl = "";
       if (url === this.arazzoUrl) this.load();
       else this.arazzoUrl = url;
     };
@@ -3367,7 +3483,7 @@ export default class RapiFlow extends LitElement {
     }
     const graph = this.graph;
     const ids = this.workflowIds;
-    const view = this.view === "compact" ? "compact" : "expanded";
+    const view = this.viewName();
     // The selected step and, during a run, the step whose request is in flight, as box classes
     const stepClasses: Record<string, string[]> = {};
     const mark = (id: string, cls: string) =>
@@ -3403,7 +3519,7 @@ export default class RapiFlow extends LitElement {
                 ${
                   // Which workflow: the picker when there are several (it shows the id), else the id;
                   // the id is the title when the workflow has no summary
-                  ids.length > 1 && this.workflowList !== "none"
+                  ids.length > 1 && this.workflowPicker !== "none"
                     ? html`<label class="flow-picker" part="select-label">
                     <span class="flow-picker-label">Workflow</span>
                     <select

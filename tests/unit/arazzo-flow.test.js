@@ -423,8 +423,42 @@ describe("arazzo: SVG rendering", () => {
     assert.equal(placeOrder.actions[0].type, "end");
     assert.equal((svg.match(/class="rf-goto rf-success"/g) || []).length, 2);
     // inputs → checkInventory, readPet → placeOrder, findPending → markWanted, markWanted → outputs
-    assert.equal((svg.match(/class="rf-seq"/g) || []).length, 4);
+    assert.equal((svg.match(/class="rf-seq[ "]/g) || []).length, 4);
     assert.ok(readPet.operation.path === "/pet/{petId}");
+  });
+
+  it("shows only the operation in a smaller box, lines and labels kept (minimal)", () => {
+    const render = (view) =>
+      renderArazzoWorkflow(arazzoText, {
+        workflowId: ORDER,
+        view,
+        sources: { petstore: petstoreText },
+      }).svg;
+    const svg = render("minimal");
+    const compact = render("compact");
+    const size = (s) =>
+      s
+        .match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)
+        .slice(1)
+        .map(Number);
+    assert.match(svg, /class="rf-svg rf-minimal"/);
+    const place = svg.slice(
+      svg.indexOf('data-step-id="placeOrder"'),
+      svg.indexOf('data-step-id="retrieveOrderedPetDetails"'),
+    );
+    // name, method and path; no sections, no checks in the corner
+    assert.ok(place.includes(">placeOrder</text>") && place.includes(">POST</text>"));
+    assert.ok(!place.includes('class="rf-row"') && !place.includes('class="rf-sep"'));
+    assert.ok(!place.includes("check"));
+    // the retry line and its label stay
+    assert.ok(
+      svg.includes('class="rf-goto rf-retry"') && svg.includes('class="rf-goto-label rf-retry"'),
+    );
+    // shorter and narrower than compact
+    assert.ok(size(svg)[1] < size(compact)[1] * 0.8);
+    assert.ok(size(svg)[0] <= size(compact)[0]);
+    // an unknown view draws expanded
+    assert.match(render("nope"), /class="rf-svg rf-expanded"/);
   });
 
   it("lists each step's values, and draws no value lines (compact)", () => {

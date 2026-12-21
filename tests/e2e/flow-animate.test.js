@@ -7,22 +7,25 @@ import { createTestServer, launchTestBrowser } from "../helpers/test-harness.js"
 // page tests/fixtures/html/flow-animate.html (attributes from the query string).
 
 /**
- * Runs in the page: the steps marked running, in order (with the retry badge), until the
- * animation ends or `ms` passes, then the boxes' final marks.
+ * Runs in the page: the steps marked running, in order (with the attempt from the chip's RUN), and
+ * every chip shown, until the animation ends or `ms` passes, then the boxes' final marks.
  */
 async function record(ms) {
   const flow = document.getElementById("flow");
   const root = flow.shadowRoot;
   const seen = [];
+  const chips = new Set();
   const t0 = performance.now();
   await new Promise((done) => {
     const tick = () => {
       const run = root.querySelector(".rf-anim-running");
-      const badge = root.querySelector(".rf-anim-badge")?.textContent || "";
+      const times = root.querySelector(".rf-chip-running text")?.textContent.match(/×\d+/);
       if (run) {
-        const s = run.dataset.stepId + (badge ? ` ${badge}` : "");
+        const s = run.dataset.stepId + (times ? ` ${times[0]}` : "");
         if (seen.at(-1) !== s) seen.push(s);
       }
+      for (const chip of root.querySelectorAll(".rf-anim-chip"))
+        chips.add(`${chip.classList[1].slice(8)} ${chip.textContent}`);
       if (flow.animator.state === "ended" || performance.now() - t0 > ms) done();
       else requestAnimationFrame(tick);
     };
@@ -32,6 +35,7 @@ async function record(ms) {
     [...root.querySelectorAll(`.${cls}`)].map((n) => n.dataset.stepId || "outputs");
   return {
     seen,
+    chips: [...chips],
     state: flow.animator.state,
     passed: marked("rf-anim-passed"),
     failed: marked("rf-anim-failed"),
@@ -88,6 +92,61 @@ describe("E2E: <rapi-flow> animation", () => {
     const r = await page.evaluate(record, 8000);
     assert.deepEqual(r.seen, ["list", "read", "read ×2", "check"]);
     assert.deepEqual(r.failed, []);
+    // The chip: RUN, then the result, with the attempt after the first
+    for (const chip of ["running RUN", "retry ↻ 503", "running RUN ×2", "passed ✓ 200 ×2"])
+      assert.ok(r.chips.includes(chip), chip);
+  });
+
+  it("dims the lines while it plays, and keeps the path it took lit at the end", async () => {
+    await open("animate=happy&speed=10&start=manual");
+    const before = await page.evaluate(() =>
+      document
+        .getElementById("flow")
+        .shadowRoot.querySelector("svg.rf-svg")
+        .classList.contains("rf-anim-on"),
+    );
+    await page.evaluate(() => document.getElementById("flow").playAnimation());
+    await page.evaluate(record, 8000);
+    const r = await page.evaluate(() => {
+      const svg = document.getElementById("flow").shadowRoot.querySelector("svg.rf-svg");
+      const opacity = (sel) =>
+        [...svg.querySelectorAll(sel)].map((p) => getComputedStyle(p).opacity);
+      return {
+        on: svg.classList.contains("rf-anim-on"),
+        lit: [...svg.querySelectorAll(".rf-anim-lit")].map((p) => p.dataset.line),
+        litOpacity: opacity(".rf-anim-lit"),
+        dimOpacity: opacity(":is(.rf-seq, .rf-goto):not(.rf-anim-lit, .rf-from-inputs)"),
+      };
+    });
+    assert.equal(before, false, "full colour until it starts");
+    assert.equal(r.on, true);
+    assert.deepEqual(r.lit, ["list:seq", "read:seq", "check:seq"]);
+    assert.ok(r.litOpacity.every((o) => o === "1"));
+    assert.ok(r.dimOpacity.length && r.dimOpacity.every((o) => o === "0.35"));
+  });
+
+  it("plays in the minimal view, with its chips", async () => {
+    await open("animate=read:503,200&speed=10&view=minimal");
+    const r = await page.evaluate(record, 8000);
+    assert.deepEqual(r.seen, ["list", "read", "read ×2", "check"]);
+    const svg = await page.evaluate(() => {
+      const root = document.getElementById("flow").shadowRoot;
+      const s = root.querySelector("svg.rf-svg");
+      const box = s.querySelector('[data-step-id="read"] rect').getBBox();
+      const chip = s.querySelector(".rf-anim-chip rect").getBBox();
+      return {
+        cls: s.getAttribute("class"),
+        rows: s.querySelectorAll(".rf-step .rf-row").length,
+        inside: chip.x > box.x && chip.x + chip.width < box.x + box.width,
+        toggle: [...root.querySelectorAll('[part~="view-toggle"] button')].map(
+          (b) => b.textContent,
+        ),
+      };
+    });
+    assert.match(svg.cls, /rf-minimal/);
+    assert.equal(svg.rows, 0);
+    assert.ok(svg.inside, "the chip sits inside the box");
+    assert.deepEqual(svg.toggle, ["Minimal", "Compact", "Expanded"]);
   });
 
   it("fails the step once its retries run out", async () => {
@@ -98,37 +157,51 @@ describe("E2E: <rapi-flow> animation", () => {
     assert.ok(!r.passed.includes("outputs"));
   });
 
-  it("tours each branch once with captions, and fires animate-variant, animate-step, animate-end", async () => {
+  it("tours each branch once with captions, and fires animate-path, animate-step, after-animate", async () => {
     await open("animate=tour&speed=10&start=manual");
     const r = await page.evaluate(async () => {
       const flow = document.getElementById("flow");
       const events = [];
       const captions = new Set();
-      for (const name of ["animate-variant", "animate-step", "animate-end"]) {
+      const titles = new Set();
+      for (const name of ["animate-path", "animate-step", "after-animate"]) {
         flow.addEventListener(name, (e) => events.push([name, e.detail]));
       }
       const caption = flow.shadowRoot.querySelector('[part~="animation-caption"]');
-      flow.play();
+      flow.playAnimation();
       while (flow.animator.state !== "ended") {
         if (caption.textContent) captions.add(caption.textContent);
+        if (caption.title) titles.add(caption.title);
         await new Promise((res) => requestAnimationFrame(res));
       }
-      return { events, captions: [...captions] };
+      return { events, captions: [...captions], titles: [...titles] };
     });
-    const variants = r.events.filter(([n]) => n === "animate-variant").map(([, d]) => d);
+    const variants = r.events.filter(([n]) => n === "animate-path").map(([, d]) => d);
     assert.deepEqual(variants, [
-      { index: 0, count: 3, caption: "Default path" },
-      { index: 1, count: 3, caption: "read: status 503 → retry 3×, then succeeds" },
-      { index: 2, count: 3, caption: "read: status 503 → retry 3×, until retries run out" },
+      { index: 0, count: 3, label: "Happy path", caption: "Default path" },
+      {
+        index: 1,
+        count: 3,
+        label: "Retry · recovers",
+        caption: "read: status 503 → retry 3×, then succeeds",
+      },
+      {
+        index: 2,
+        count: 3,
+        label: "Retry · gives up",
+        caption: "read: status 503 → retry 3×, until retries run out",
+      },
     ]);
-    assert.deepEqual(r.captions, [
-      "1/3 Default path",
-      "2/3 read: status 503 → retry 3×, then succeeds",
-      "3/3 read: status 503 → retry 3×, until retries run out",
+    // The short label, the position apart; the whole caption as the tooltip
+    assert.deepEqual(r.captions, ["Happy path1/3", "Retry · recovers2/3", "Retry · gives up3/3"]);
+    assert.deepEqual(r.titles, [
+      "Default path",
+      "read: status 503 → retry 3×, then succeeds",
+      "read: status 503 → retry 3×, until retries run out",
     ]);
     const steps = r.events
       .filter(([n]) => n === "animate-step")
-      .map(([, d]) => `${d.variant} ${d.stepId}#${d.attempt} ${d.outcome}`);
+      .map(([, d]) => `${d.path} ${d.stepId}#${d.attempt} ${d.outcome}`);
     assert.deepEqual(steps, [
       "0 list#1 passed",
       "0 read#1 passed",
@@ -144,7 +217,7 @@ describe("E2E: <rapi-flow> animation", () => {
       "2 read#4 failed",
     ]);
     assert.equal(r.events.filter(([n]) => n === "animate-step")[0][1].workflowId, "order");
-    assert.deepEqual(r.events.at(-1), ["animate-end", { loops: 1 }]);
+    assert.deepEqual(r.events.at(-1), ["after-animate", { loops: 1 }]);
   });
 
   it("waits for play() with animate-start=manual, and pause() holds it", async () => {
@@ -157,9 +230,9 @@ describe("E2E: <rapi-flow> animation", () => {
     assert.equal(idle, 0, "nothing plays before play()");
     const held = await page.evaluate(async () => {
       const flow = document.getElementById("flow");
-      flow.play();
+      flow.playAnimation();
       await new Promise((r) => setTimeout(r, 300));
-      flow.pause();
+      flow.pauseAnimation();
       const at = flow.animator.index;
       await new Promise((r) => setTimeout(r, 800));
       return { state: flow.animator.state, same: flow.animator.index === at };
@@ -177,7 +250,7 @@ describe("E2E: <rapi-flow> animation", () => {
             .shadowRoot.querySelectorAll('[part~="animation"] button:not([hidden])'),
         ].map((b) => b.getAttribute("aria-label")),
       );
-    assert.deepEqual(await labels(), ["Play animation", "Replay"]);
+    assert.deepEqual(await labels(), ["Play animation", "Replay", "Speed 1×, change"]);
     await open("animate=happy&start=manual&controls=false");
     assert.deepEqual(await labels(), []);
     const label = await page.evaluate(
@@ -186,6 +259,34 @@ describe("E2E: <rapi-flow> animation", () => {
           ?.textContent,
     );
     assert.equal(label, "Simulated");
+  });
+
+  it("cycles the speed with its button, keeping the dot where it is", async () => {
+    await open("animate=happy&speed=1&loop=infinite");
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const button = flow.shadowRoot.querySelector('[part~="animation-speed"]');
+      const seen = [];
+      for (let i = 0; i < 3; i++) {
+        flow.pauseAnimation();
+        const at = [flow.animator.index, flow.animator.elapsed];
+        button.click();
+        await flow.updateComplete;
+        seen.push({
+          text: button.textContent.trim(),
+          speed: flow.animator.speed,
+          same: flow.animator.index === at[0] && flow.animator.elapsed === at[1],
+        });
+        flow.playAnimation();
+      }
+      return seen;
+    });
+    assert.deepEqual(r, [
+      { text: "1.5×", speed: 1.5, same: true },
+      { text: "0.5×", speed: 0.5, same: true },
+      { text: "1×", speed: 1, same: true },
+    ]);
   });
 
   it("does nothing without animate", async () => {
@@ -212,12 +313,14 @@ describe("E2E: <rapi-flow> animation", () => {
         state: flow.animator.state,
         marks: root.querySelectorAll(".rf-anim-running, .rf-anim-passed, .rf-anim-failed").length,
         dot: !!root.querySelector(".rf-anim-dot"),
+        chips: root.querySelectorAll(".rf-anim-chip").length,
+        dimmed: !!root.querySelector(".rf-anim-on, .rf-anim-lit"),
       };
     });
-    assert.deepEqual(r, { state: "idle", marks: 0, dot: false });
+    assert.deepEqual(r, { state: "idle", marks: 0, dot: false, chips: 0, dimmed: false });
   });
 
-  it("holds while a step is selected, and carries on when the view switches", async () => {
+  it("pauses when a step is selected, Play resumes it, and it carries on when the view switches", async () => {
     await open("animate=happy&speed=1&loop=infinite");
     await page.waitForTimeout(300);
     const r = await page.evaluate(async () => {
@@ -230,11 +333,21 @@ describe("E2E: <rapi-flow> animation", () => {
       await flow.updateComplete;
       const at = a.index;
       await wait(800);
-      const heldWhileSelected = a.index === at;
-      flow.selectedStepId = "";
+      const svg0 = flow.shadowRoot.querySelector("svg.rf-svg");
+      const paused = a.state === "paused" && a.index === at;
+      const fadedAndNeutral = {
+        faded: svg0.classList.contains("rf-anim-paused"),
+        dot: getComputedStyle(svg0.querySelector(".rf-anim-dot")).fillOpacity,
+        chips: getComputedStyle(svg0.querySelector(".rf-anim-chips")).opacity,
+        selected: getComputedStyle(svg0.querySelector('[data-step-id="check"] > rect')).stroke,
+        text: getComputedStyle(flow).color,
+      };
+      const play = flow.shadowRoot.querySelector('[part~="animation-play"]');
+      const playLabel = play.getAttribute("aria-label");
+      play.click();
       await flow.updateComplete;
       await wait(800);
-      const resumed = a.index !== at;
+      const resumed = a.state === "playing" && a.index !== at && !flow.selectedStepId;
       const svg = flow.shadowRoot.querySelector("svg.rf-svg");
       flow.view = "compact";
       await flow.updateComplete;
@@ -242,15 +355,24 @@ describe("E2E: <rapi-flow> animation", () => {
       await wait(1000);
       const newSvg = flow.shadowRoot.querySelector("svg.rf-svg");
       return {
-        heldWhileSelected,
+        paused,
+        fadedAndNeutral,
+        playLabel,
         resumed,
         redrawn: newSvg !== svg,
         dotInNewDiagram: !!newSvg.querySelector(".rf-anim-dot"),
         advanced: a.index !== before,
       };
     });
-    assert.deepEqual(r, {
-      heldWhileSelected: true,
+    const { fadedAndNeutral, playLabel, ...rest } = r;
+    assert.equal(playLabel, "Play animation");
+    assert.equal(fadedAndNeutral.faded, true);
+    assert.equal(fadedAndNeutral.dot, "0.4");
+    assert.equal(fadedAndNeutral.chips, "0.4");
+    // The selected box is outlined in the text color, not the running step's accent
+    assert.equal(fadedAndNeutral.selected, fadedAndNeutral.text);
+    assert.deepEqual(rest, {
+      paused: true,
       resumed: true,
       redrawn: true,
       dotInNewDiagram: true,
@@ -338,7 +460,7 @@ describe("E2E: <rapi-flow> animation", () => {
       return { shown: !pointer.hidden, text: pointer.textContent, scrollY: window.scrollY };
     });
     assert.equal(r.shown, true);
-    assert.match(r.text, /^↓ read$/);
+    assert.match(r.text, /^↓ read · Scenario$/);
     assert.equal(r.scrollY, 0, "the page did not scroll");
     // Clicking it scrolls once to the step
     await page.evaluate(() =>
@@ -362,7 +484,7 @@ describe("E2E: <rapi-flow> animation", () => {
       }
       return pointer.hidden ? "" : pointer.textContent;
     });
-    assert.match(text, /^↓ \S+ · \d+\/\d+ \S/);
+    assert.match(text, /^↓ \S+ · (Happy path|Retry · recovers|Retry · gives up)$/);
   });
 
   it("pauses while off-screen", async () => {

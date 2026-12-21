@@ -14,12 +14,15 @@
  *   data into it (from an input or an earlier step; constants are counted in one line), and
  *   its actions that draw a line (gotos and retries) under their On success / On failure heading,
  *   so every line leaves from the action it belongs to.
+ * - "minimal": each step shows only its name, method and path; goto and retry lines leave below
+ *   the title, with their labels. Boxes may be narrower (BOX_MIN_MINIMAL).
  */
 
 import { buildAnimationPath } from "../flow-animation/walker.js";
 import { animationLayer } from "../flow-animation/keyframes.js";
 
-const BOX_MIN = 360; // both views; boxes grow with their longest line up to BOX_MAX
+const BOX_MIN = 360; // expanded and compact; boxes grow with their longest line up to BOX_MAX
+const BOX_MIN_MINIMAL = 240; // minimal: the content sets the width
 const BOX_MAX = 560;
 const PAD = 16;
 const ROW = 18;
@@ -686,7 +689,7 @@ function headerWidth(step) {
  *
  * @param {object} graph from buildFlowGraph()
  * @param {object} [options]
- * @param {'expanded'|'compact'} [options.view='expanded']
+ * @param {'expanded'|'compact'|'minimal'} [options.view='expanded']
  * @param {string} [options.idPrefix='rf'] prefix for marker ids, unique per page
  * @param {boolean} [options.interactive=false] make operation steps focusable buttons
  * @param {Record<string, string[]>} [options.stepClasses] more classes on a step's box, by step
@@ -718,7 +721,9 @@ export function renderFlowDiagram(graph, options = {}) {
     stepBadges = {},
     minScale = 0,
   } = options;
-  const expanded = options.view !== "compact";
+  const view = ["compact", "minimal"].includes(options.view) ? options.view : "expanded";
+  const expanded = view === "expanded";
+  const minimal = view === "minimal";
   const drawn = new Set();
 
   // ---- Nodes, top to bottom, with their rows ----
@@ -749,7 +754,9 @@ export function renderFlowDiagram(graph, options = {}) {
           ...actionSections(step, stepIds),
           stepOutputRows(step),
         ]
-      : [...bindingSections(step, { compact: true }), ...lineActionSections(step, stepIds)];
+      : minimal
+        ? []
+        : [...bindingSections(step, { compact: true }), ...lineActionSections(step, stepIds)];
     nodes.push({
       key: step.stepId,
       kind: "step",
@@ -769,7 +776,7 @@ export function renderFlowDiagram(graph, options = {}) {
     ...rowsOf(n).map((r) => rowExtent(r).end + tagWidth(r) + PAD),
     n.kind === "step" ? headerWidth(n.step) : 0,
   ]);
-  const boxW = Math.min(BOX_MAX, Math.max(BOX_MIN, ...widths));
+  const boxW = Math.min(BOX_MAX, Math.max(minimal ? BOX_MIN_MINIMAL : BOX_MIN, ...widths));
   for (const n of nodes) for (const r of rowsOf(n)) fitRow(r, boxW);
   const boxChars = Math.floor((boxW - 32) / CHAR_W);
 
@@ -848,7 +855,7 @@ export function renderFlowDiagram(graph, options = {}) {
   const marker = (id, cls) =>
     `<marker id="${idPrefix}-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="${cls}"/></marker>`;
   out.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" class="rf-svg rf-${expanded ? "expanded" : "compact"}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"${minScale > 0 ? ` style="min-width:${num(width * Math.min(minScale, 1))}px"` : ""} role="group" aria-label="${escapeXml(`Workflow ${graph.workflowId}`)}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" class="rf-svg rf-${view}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"${minScale > 0 ? ` style="min-width:${num(width * Math.min(minScale, 1))}px"` : ""} role="group" aria-label="${escapeXml(`Workflow ${graph.workflowId}`)}">`,
     `<defs>${marker("seq", "rf-head-seq")}${["success", "failure", "retry"].map((k) => marker(k, `rf-head rf-${k}`)).join("")}</defs>`,
   );
 
@@ -868,7 +875,7 @@ export function renderFlowDiagram(graph, options = {}) {
       [cx, nodes[i + 1].y - 2],
     ];
     out.push(
-      `<path class="rf-seq" d="M${cx} ${nodes[i].y + nodes[i].h}V${nodes[i + 1].y - 2}" marker-end="url(#${idPrefix}-seq)"/>`,
+      `<path class="rf-seq${nodes[i].key === "inputs" ? " rf-from-inputs" : ""}" data-line="${escapeXml(nodes[i].key)}:seq" d="M${cx} ${nodes[i].y + nodes[i].h}V${nodes[i + 1].y - 2}" marker-end="url(#${idPrefix}-seq)"/>`,
     );
   }
 
@@ -886,7 +893,8 @@ export function renderFlowDiagram(graph, options = {}) {
     );
     const ty = to.y + ARRIVAL_ZONE / 2;
     drawn.add(e.kind);
-    (geo.lines[from.key] ||= []).push([
+    const lines = (geo.lines[from.key] ||= []);
+    lines.push([
       [boxX, py],
       [x, py],
       [x, ty],
@@ -898,7 +906,7 @@ export function renderFlowDiagram(graph, options = {}) {
         [x, py],
         [x, ty],
         [boxX - 2, ty],
-      ])}" marker-end="url(#${idPrefix}-${e.kind})"/>`,
+      ])}" marker-end="url(#${idPrefix}-${e.kind})" data-line="${escapeXml(from.key)}:${lines.length - 1}"/>`,
     );
     const w = textWidth(e.label, PILL_CHAR_W) + 14;
     const cx = x;
@@ -966,7 +974,7 @@ export function renderFlowDiagram(graph, options = {}) {
     // Top right: the number of checks (compact view), and a note such as "3 attempts" after a run
     const badge = stepBadges[s.stepId] || "";
     const checks =
-      s.successCriteria && !expanded
+      s.successCriteria && view === "compact"
         ? `${s.successCriteria} check${s.successCriteria > 1 ? "s" : ""}`
         : "";
     const corner = [checks, badge].filter(Boolean).join(" · ");

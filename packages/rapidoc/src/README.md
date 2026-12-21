@@ -46,22 +46,22 @@ other member is internal; templates call internal members freely through `this`.
   loaded last.
 - `<oauth-receiver>` (`[oauth-receiver.ts:OauthReceiver]`): plain `HTMLElement` for the page named
   by the `oauth-receiver` attribute; relays the provider's reply to the opener.
-- `<rapi-flow>` (`[rapi-flow.ts:RapiFlow]`): attributes `arazzo-url`, `spec-url` (replaces the
+- `<rapi-flow>` (`[rapi-flow.ts:RapiFlow]`): attributes `arazzo-url`, `openapi-url` (replaces the
   first OpenAPI source's URL, resolved against the page), `workflow-id` (defaults to the first
   workflow), `for` (ids of `<rapi-doc>` or `<rapi-doc-mini>` elements, separated by spaces, paired
   one per OpenAPI source by `[rapi-flow.ts:RapiFlow.pairElements]`: the source an element's
   `arazzo-source` attribute names, else the source whose URL it shows, else the next free source.
   Clicking a step calls `showOperation` on a mini, `scrollToPath` on a `<rapi-doc>`. A paired
   `<rapi-doc>`'s processed spec stands in for its source, read again on each of its `spec-loaded`
-  events (not the first source's when `spec-url` is set). A paired mini gets `filter-operations`
+  events (not the first source's when `openapi-url` is set). A paired mini gets `filter-operations`
   (the shown workflow's operations of its source as `METHOD /path`, in step order, `!/**` for
   none), and its source is loaded by `<rapi-flow>` itself, since the mini's spec is filtered.
   Runs send each source's requests to its element's selected server (`server-url` replaces the
   first source's), merge every element's credentials, set the per-operation mock status codes on
   each element whose `mock-server` is on for the steps of its source only (put back afterwards),
-  and mark a step mocked when its source's element mocks it), `view` (`expanded`, the default, or `compact`;
-  the header's Compact / Expanded switch sets it), `show-view-toggle` (`"false"` hides that
-  switch), `theme`, `color-scheme`; method `load`; events `flow-loaded` (`detail: { doc,
+  and mark a step mocked when its source's element mocks it), `view` (`expanded`, the default, `compact` or `minimal`;
+  the header's Minimal / Compact / Expanded switch sets it), `show-view-toggle` (`"false"` hides that
+  switch), `theme`, `color-scheme`; method `load`; events `after-load` (`detail: { doc,
   problems }`), `step-click` (`detail: { workflowId, stepId, operation, workflowRef }`) and
   `view-change` (`detail: { view }`, fired only by the switch), all bubbling and composed;
   getter `arazzoDocument` (the parsed document, null until loaded); slots `header` (above the
@@ -69,12 +69,14 @@ other member is internal; templates call internal members freely through `this`.
   their own. `animate` (`happy`, `tour`, `report` (the run of a loaded report), or a scenario such as `pay:503,200; ship:409`,
   `pay:bigOrder`)
   plays the shown workflow on the diagram, with `animate-loop`, `animate-speed`, `animate-start`
-  and `animate-controls` (all inert while `animate` is empty) and methods `play`, `pause`,
-  `restart`: the path from `[utils/flow-animation/walker.js:buildAnimationPath]`, drawn by
+  and `animate-controls` (all inert while `animate` is empty) and methods `playAnimation`, `pauseAnimation`,
+  `replayAnimation`: the path from `[utils/flow-animation/walker.js:buildAnimationPath]`, drawn by
   `[components/flow-animator.js:FlowAnimator]` on its own layer (`rf-anim-*` classes, an overlay
   dot), never touching the run-state classes; it sends nothing, never scrolls the page, holds
   while off-screen, while the tab is hidden or a step is selected, and stops for a real run; it
-  fires `animate-step`, `animate-variant` (a tour's variant starts) and `animate-end`. With
+  fires `animate-step`, `animate-path` (each path of a tour starts) and `after-animate`. Live runs
+  (`allow-try`, default on) fire `before-step`, `after-step` and `after-workflow`; `workflow-picker`
+  (`dropdown`, `sidebar` or `none`) is how the reader picks a workflow. With
   `update-route="true"` the
   shown workflow and selected step are kept in the query string (`?workflow=&step=`, never the
   hash, which `<rapi-doc>` owns) by `history.replaceState(history.state, …)` on a pick or a step
@@ -82,9 +84,9 @@ other member is internal; templates call internal members freely through `this`.
   step whose element has not loaded yet shows its operation on that element's `spec-loaded`, 150ms
   later, after `<rapi-doc>` has gone to its own hash. With `allow-arazzo-url-load="true"` a box above the
   diagram loads any Arazzo document by URL; loading one from it resets the workflow and drops a
-  page-set `spec-url`. With the box on, every document load (from the box or `arazzo-url`) has each
+  page-set `openapi-url`. With the box on, every document load (from the box or `arazzo-url`) has each
   paired element load its source unless it already shows that URL: a `<rapi-doc>` by `loadSpec`,
-  a mini by `spec-url` once its filter is set. The elements are paired after `flow-loaded` is
+  a mini by `spec-url` once its filter is set. The elements are paired after `after-load` is
   fired, so a listener can change `for` first (the docs example adds one mini per API), and a
   `for` change after a load pairs again and fetches only sources no element supplies and not
   loaded yet. A `<rapi-doc>`'s source is then taken only from it (indexed once it holds that spec,
@@ -191,7 +193,7 @@ other member is internal; templates call internal members freely through `this`.
   URL); a source that fails to load becomes a warning, not an error. A run sends the workflow's
   requests from the browser with `fetch`, as Try-it does, so the API must allow cross-origin
   requests. A source paired with a `<rapi-doc>` is not fetched (unless it is the first and
-  `spec-url` is set); `<rapi-flow>` listens to the `spec-loaded` events and `mock-server` attribute
+  `openapi-url` is set); `<rapi-flow>` listens to the `spec-loaded` events and `mock-server` attribute
   of every element `for` names until it disconnects, and sets `filter-operations` and `spec-url`
   on paired minis.
 - `<oauth-receiver>` clears its URL with `history.replaceState`, posts the reply to

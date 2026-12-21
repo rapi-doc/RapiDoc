@@ -44,6 +44,7 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
       <rapi-flow
         arazzo-url="/specs/petstore.arazzo.yaml"
         workflow-id="adoptPet"
+        view="minimal"
         animate="tour"
         animate-loop="infinite"
         theme="amber"
@@ -64,7 +65,7 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
             The path a run takes when every step succeeds: each step's first documented 2xx status.
           </p>
           <p class="mode-note" data-animate="tour">
-            The default path, then one short variant per branch a real run could take, each with its caption:
+            The default path, then one short path per branch a real run could take, each with its caption:
             the goto back when the pet is gone, and the retry when the store is busy, once recovering and once
             running out.
           </p>

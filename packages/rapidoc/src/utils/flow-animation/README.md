@@ -24,9 +24,11 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   `report`, or `scenario` for a value with a colon (`pay:503,200; ship:409`, `pay:bigOrder`),
   its entries by step id. An empty value, `true` or an unknown word is `happy`.
 - `buildAnimationPath(graph, value, { responses?, graphOf?, run? }) -> { workflowId, mode,
-  variants, moves, warnings }` [walker.js]: `variants` (`{ caption, moves }`) are played in turn:
-  one, with no caption, for `happy`, a scenario and `report` (none for `report` without `run`);
-  for `tour` the default path then one per branch.
+  variants, moves, warnings }` [walker.js]: `variants` (`{ label, caption, moves }`) are played in
+  turn: one, with no caption, for `happy`, a scenario and `report` (none for `report` without
+  `run`); for `tour` the default path then one per branch. `label` is the short name the
+  element's caption shows (Happy path, Scenario, Recorded run; in a tour Retry · recovers, Retry ·
+  gives up, Goto · <action>, Ends early · <action>); the exported SVG shows `caption`.
   `moves` are the first variant's: `step`, `line` and a last `end` (see its doc comment).
   `responses(step)` gives the status codes the step's operation documents, for its default status;
   `graphOf(workflowId)` the graph of a workflow a step calls; `run`, for `report`, the recorded
@@ -38,6 +40,10 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
 - `animationLayer(path, geo, { idPrefix?, speed? }) -> { markup, extraHeight }` [keyframes.js]:
   the keyframes layer `renderFlowDiagram` puts last in its SVG, from the diagram's geometry
   (`geo`: boxes, next-step arrows and action lines as points), and the room the captions need.
+- chip.js: the status chip both the playback engine and the animated SVG show on a step:
+  `chipOf(seg, segments)` (RUN, then ✓ / ✕ / ↻ with the status and, after the first attempt, ×n;
+  ↻ when the next step move is the same step), `chipMarkup(box, state, text)` (its SVG, at the
+  box's top right) and `CHIP_CSS` (its look, from the theme tokens).
 - timing.js: each move's duration (`STEP_MS`, `lineMs(length)`, `END_MS`, `VARIANT_MS`, `FAST`),
   `segmentsOf(path)` (the variants' moves in turn, each tour variant led by a `variant` segment)
   and `endNote(move)`.
@@ -56,7 +62,9 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   per attempt and wraps around; `random:` is ignored with a warning. A scenario naming an action
   takes it on every attempt, with a status that makes it run.
 - Line indexes follow `svg.js`'s drawing order (a step's goto and retry lines, success first,
-  shadowed actions left out), so the playback engine finds the n-th `.rf-goto[data-from-step]`.
+  shadowed actions left out). `svg.js` names every line `data-line="<from>:<n>"` (`<from>:seq`
+  for the next-step arrow), which is how the playback engine and the animated SVG find a move's
+  line.
 - The walk ends: a state (the step, each step's place in its status list, the retries counted)
   seen before ends it with `outcome: "loop"`.
 - `tour` [walker.js:tourVariants]: the default path, then one variant per action a run could
@@ -73,7 +81,9 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
 - The animated SVG has no script and loops forever; under `prefers-reduced-motion: reduce` its
   layer stays hidden. It moves the dot with `transform` keyframes along the lines' corner points
   (their rounded corners aside), and uses the same theme tokens as the diagram (`--primary`,
-  `--green`, `--destructive`, `--muted-foreground`).
+  `--green`, `--destructive`, `--orange`, `--muted-foreground`). Its lines are the diagram's own
+  paths, dimmed and lit by rules scoped to its svg with `:has()` (`.rf-from-inputs`, the line into
+  the first step, stays as it is), inside `prefers-reduced-motion: no-preference`.
 
 ## Tests
 

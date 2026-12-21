@@ -2,14 +2,16 @@
  * An animation path as CSS keyframes in a diagram's SVG: what renderFlowDiagram's `animate` option
  * adds, so a diagram animates on its own (in an <img>, a README) with no script. It plays what the
  * playback engine of `<rapi-flow>` plays, at the same pace (timing.js), looping: a dot travels the
- * lines, a ring on each box shows it running, passed or failed, a badge counts attempts, and a
- * line under the diagram shows a tour's captions. With prefers-reduced-motion, nothing moves and
- * the diagram shows as it is.
+ * lines, a ring on each box shows it running, passed or failed, a status chip (chip.js) shows
+ * RUN and then the result, lines are dimmed until the dot has travelled them, and a line under the
+ * diagram shows a tour's captions. With prefers-reduced-motion, nothing moves and the diagram
+ * shows as it is.
  *
  * Positions come from the diagram's geometry, which renderFlowDiagram passes in: every line is
  * made of straight segments, so its length is known without a browser.
  */
 import { END_MS, FAST, STEP_MS, VARIANT_MS, endNote, lineMs, segmentsOf } from "./timing.js";
+import { CHIP_CSS, chipMarkup, chipOf } from "./chip.js";
 
 const CAPTION_H = 30;
 const COLORS = { running: "var(--primary)", passed: "var(--green)", failed: "var(--destructive)" };
@@ -84,7 +86,11 @@ export function animationLayer(path, geo, options = {}) {
   const clearAll = (ms) => {
     for (const key of Object.keys(states)) setState(key, ms, "");
   };
-  const badges = [];
+  // Boxes, chips and lines are cleared when a variant starts, and when the pass ends
+  const clears = segments.filter((s) => s.kind === "variant").map((s) => s.start);
+  const clearAfter = (ms) => Math.min(total, ...clears.filter((c) => c > ms));
+  const chips = [];
+  const lit = {};
   const captions = [];
   for (const seg of segments) {
     const end = seg.start + seg.duration;
@@ -99,8 +105,20 @@ export function animationLayer(path, geo, options = {}) {
       setState(seg.stepId, end, seg.outcome);
       at(seg.start, topOf(seg.stepId), 1);
       at(end, topOf(seg.stepId), 1);
-      if (seg.attempt > 1)
-        badges.push({ key: seg.stepId, text: `×${seg.attempt}`, from: seg.start, to: end });
+      // RUN while it runs, then the result until the step runs again or the boxes clear
+      const chip = chipOf(seg, segments);
+      const again = segments.find(
+        (s) => s.kind === "step" && s.stepId === seg.stepId && s.start >= end,
+      );
+      const until = Math.min(clearAfter(end), again ? again.start : total);
+      chips.push({
+        key: seg.stepId,
+        state: "running",
+        text: chip.running,
+        from: seg.start,
+        to: end,
+      });
+      chips.push({ key: seg.stepId, state: chip.state, text: chip.text, from: end, to: until });
     } else if (seg.kind === "line") {
       const points = lineOf(seg);
       if (points) {
@@ -114,6 +132,7 @@ export function animationLayer(path, geo, options = {}) {
         at(seg.start, null, 0);
         at(end, null, 0);
       }
+      (lit[`${seg.from}:${seg.line}`] ||= []).push({ from: end, to: clearAfter(end) });
     } else {
       const passed = seg.outcome === "passed";
       if (passed && geo.boxes.outputs) setState("outputs", seg.start, "passed");
@@ -156,15 +175,32 @@ export function animationLayer(path, geo, options = {}) {
       `<rect class="rf-anim-ring" x="${fmt(b.x - 2)}" y="${fmt(b.y - 2)}" width="${fmt(b.w + 4)}" height="${fmt(b.h + 4)}" rx="10" fill="none" stroke-width="2.5" opacity="0" style="${animation(name, "step-end")}"/>`,
     );
   }
-  // Attempt badges, above the box's top-right corner
-  for (const badge of badges) {
-    const b = geo.boxes[badge.key];
+  // Status chips, at the top right inside the box, each shown for its stretch of time
+  for (const chip of chips) {
+    const b = geo.boxes[chip.key];
+    if (!b || chip.to <= chip.from) continue;
     const name = `${prefix}-${n++}`;
     styles.push(
-      `@keyframes ${name}{0%{opacity:0}${pct(badge.from)}{opacity:1}${pct(badge.to)}{opacity:0}}`,
+      `@keyframes ${name}{0%{opacity:0}${pct(chip.from)}{opacity:1}${pct(chip.to)}{opacity:0}}`,
     );
     parts.push(
-      `<text class="rf-anim-badge" x="${fmt(b.x + b.w)}" y="${fmt(b.y - 5)}" text-anchor="end" opacity="0" style="${animation(name, "step-end")}">${esc(badge.text)}</text>`,
+      `<g opacity="0" style="${animation(name, "step-end")}">${chipMarkup(b, chip.state, chip.text)}</g>`,
+    );
+  }
+  // Lines: dimmed while it plays, each lit once the dot has travelled it. They are the diagram's
+  // own paths (data-line), outside this layer, so the rules are scoped to this svg and kept out
+  // of reduced motion, where the diagram shows as it is
+  const svgSel = `svg:has(>g.${prefix}-layer)`;
+  const lineRules = [`${svgSel} :is(.rf-seq,.rf-goto):not(.rf-from-inputs){opacity:.35}`];
+  for (const [key, windows] of Object.entries(lit)) {
+    const name = `${prefix}-${n++}`;
+    const frames = windows.flatMap((w) => [
+      `${pct(w.from)}{opacity:1;stroke-width:2.25px}`,
+      `${pct(w.to)}{opacity:.35;stroke-width:1.5px}`,
+    ]);
+    styles.push(`@keyframes ${name}{0%{opacity:.35}${frames.join("")}}`);
+    lineRules.push(
+      `${svgSel} path[data-line="${key.replace(/["\\]/g, "\\$&")}"]{${animation(name, "step-end")}}`,
     );
   }
   // Captions, under the diagram: each shows until the next
@@ -197,13 +233,14 @@ export function animationLayer(path, geo, options = {}) {
 
   const css = [
     ".rf-anim-dot{fill:var(--primary)}",
-    ".rf-anim-badge{fill:var(--primary);font-size:12px;font-weight:600}",
+    CHIP_CSS,
     ".rf-anim-caption{fill:var(--muted-foreground);font-size:13px}",
     "@media (prefers-reduced-motion:reduce){.rf-anim *{animation:none!important}}",
+    `@media (prefers-reduced-motion:no-preference){${lineRules.join("")}}`,
     ...styles,
   ].join("");
   return {
-    markup: `<g class="rf-anim" aria-hidden="true"><style>${css}</style>${parts.join("")}</g>`,
+    markup: `<g class="rf-anim ${prefix}-layer" aria-hidden="true"><style>${css}</style>${parts.join("")}</g>`,
     extraHeight,
   };
 }

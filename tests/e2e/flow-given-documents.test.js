@@ -51,7 +51,7 @@ describe("E2E: <rapi-flow> loadArazzo", () => {
           ["/flow/shop.arazzo.yaml", "/flow/shop.yaml"].map((u) => fetch(u).then((r) => r.text())),
         );
         let loaded = 0;
-        flow.addEventListener("flow-loaded", () => loaded++, { once: true });
+        flow.addEventListener("after-load", () => loaded++, { once: true });
         await flow.loadArazzo(arazzo, {
           url: "/given/shop.arazzo.yaml",
           sources: { [keyBy === "name" ? "shop" : "./shop.yaml"]: shop },
@@ -69,7 +69,7 @@ describe("E2E: <rapi-flow> loadArazzo", () => {
 
   it("shows a given document and its source keyed by name, and a paired mini gets the spec", async () => {
     const result = await loadGiven("mini", "name");
-    assert.equal(result.loaded, 1, "flow-loaded fired before loadArazzo resolved");
+    assert.equal(result.loaded, 1, "after-load fired before loadArazzo resolved");
     assert.equal(result.arazzoUrl, "/given/shop.arazzo.yaml");
     assert.deepEqual(result.workflows, ["browse", "checkout", "audit"]);
     assert.deepEqual(result.sources, ["shop"]);

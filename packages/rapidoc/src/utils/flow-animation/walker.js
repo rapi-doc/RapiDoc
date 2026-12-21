@@ -201,10 +201,12 @@ const MAX_DEPTH = 8;
  *   calls, to decide that step's outcome; without it a workflow step passes
  * @param {object|null} [options.run] for `report`: the recorded run of this workflow (a run of
  *   readRunReport); without one, `report` has no variant to play
- * @returns {{ workflowId: string, mode: string, variants: { caption: string, moves: object[] }[],
- *   moves: object[], warnings: string[] }} `variants` are played in turn: one (caption "") for
- *   `happy`, a scenario and `report` (none for `report` without a run), the default path then one
- *   per branch for `tour`, each with a caption;
+ * @returns {{ workflowId: string, mode: string,
+ *   variants: { label: string, caption: string, moves: object[] }[], moves: object[],
+ *   warnings: string[] }} `variants` are played in turn: one (caption "") for `happy`, a scenario
+ *   and `report` (none for `report` without a run), the default path then one per branch for
+ *   `tour`, each with a caption; `label` is the variant's short name ("Happy path", "Scenario",
+ *   "Recorded run"; in a tour "Retry · recovers", "Goto · pickAnother"...);
  *   `moves` are the first variant's. Moves are
  *   `{ kind: "step", stepId, attempt, status, outcome: "passed"|"failed", retry }` (a box runs;
  *   `retry` counts the retries of one action that led here), `{ kind: "line", from, to, line }`
@@ -220,7 +222,7 @@ export function buildAnimationPath(graph, value, options = {}) {
   if (parsed.mode === "report") {
     // The recorded run, as it happened; none (no report, or no run of this workflow): nothing
     const moves = pathFromRun(graph, options.run);
-    variants = moves ? [{ caption: "", moves }] : [];
+    variants = moves ? [{ label: "Recorded run", caption: "", moves }] : [];
   } else if (parsed.mode === "tour") {
     variants = [];
     const seen = new Set();
@@ -236,11 +238,12 @@ export function buildAnimationPath(graph, value, options = {}) {
       if (seen.has(key)) continue;
       seen.add(key);
       played.push({ forced, moves });
-      variants.push({ caption: v.caption, moves });
+      variants.push({ label: v.label, caption: v.caption, moves });
     }
   } else {
     const forced = forcedOf(graph, parsed.scenario, warnings);
-    variants = [{ caption: "", moves: walk(graph, forced, options, warnings, 0).moves }];
+    const label = parsed.mode === "happy" ? "Happy path" : "Scenario";
+    variants = [{ label, caption: "", moves: walk(graph, forced, options, warnings, 0).moves }];
   }
   return {
     workflowId: graph?.workflowId || "",
@@ -259,7 +262,7 @@ export function buildAnimationPath(graph, value, options = {}) {
  * a variant that looks like an earlier one (the same boxes and lines).
  */
 function tourVariants(graph, options, warnings) {
-  const variants = [{ caption: "Default path", forced: new Map() }];
+  const variants = [{ label: "Happy path", caption: "Default path", forced: new Map() }];
   for (const step of graph?.steps || []) {
     const documented = documentedCodes(options.responses?.(step));
     for (const outcome of ["success", "failure"]) {
@@ -281,14 +284,21 @@ function tourVariants(graph, options, warnings) {
         const forced = (times) => new Map([[step.stepId, { action, times }]]);
         const { stepId } = step;
         if (action.type === "retry") {
-          variants.push({ caption: `${caption}, then succeeds`, forced: forced(1), stepId });
           variants.push({
+            label: "Retry · recovers",
+            caption: `${caption}, then succeeds`,
+            forced: forced(1),
+            stepId,
+          });
+          variants.push({
+            label: "Retry · gives up",
             caption: `${caption}, until retries run out`,
             forced: forced(Infinity),
             stepId,
           });
         } else {
-          variants.push({ caption, forced: forced(Infinity), stepId });
+          const label = `${action.type === "end" ? "Ends early" : "Goto"} · ${name}`;
+          variants.push({ label, caption, forced: forced(Infinity), stepId });
         }
       }
     }

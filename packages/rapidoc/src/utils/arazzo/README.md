@@ -22,7 +22,11 @@ and the values that carry data into the step (from an input or an earlier step, 
 reading `$inputs` or `$steps` included; constants are counted in one "+N const values" line), plus
 the actions that draw a line (gotos and retries) under their On
 success / On failure heading; no checks, ends or outputs. Neither view draws lines for
-values passed between steps: each value names the step it comes from. Used by `<rapi-flow>` (`src/rapi-flow.ts`, bundled as `dist/rapidoc-flow-min.js`) and by
+values passed between steps: each value names the step it comes from. `minimal` shows only each
+step's name, method and path (gotos and retries leave below the title, still labelled), in boxes
+whose width the content sets (`BOX_MIN_MINIMAL`). An unknown view draws expanded. Lines carry
+`data-line="<from>:seq"` or `"<from>:<n>"` (the n-th action line of a step), and the line from the
+inputs box `rf-from-inputs`, for the animation. Used by `<rapi-flow>` (`src/rapi-flow.ts`, bundled as `dist/rapidoc-flow-min.js`) and by
 the build-time renderer (`@rapidoc/prerender`: `renderArazzoWorkflow`, `getFlowCss`).
 
 Not owned here: running workflows (nothing here makes a request), the element's loading and

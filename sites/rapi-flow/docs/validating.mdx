@@ -81,4 +81,4 @@ Exit code 0 means no errors, 1 means errors (warnings alone pass), and 2 a wrong
 
 ## In the page and the portal
 
-`<rapi-flow>` and the RapiDoc Portal build run the structure, expression and rule checks too, since they share the code: the element shows the errors with the diagram and gives the whole list in its `flow-loaded` event (`e.detail.problems`), and the portal build prints them as warnings. The schema and the operations of other files are checked by the command only.
+`<rapi-flow>` and the RapiDoc Portal build run the structure, expression and rule checks too, since they share the code: the element shows the errors with the diagram and gives the whole list in its `after-load` event (`e.detail.problems`), and the portal build prints them as warnings. The schema and the operations of other files are checked by the command only.

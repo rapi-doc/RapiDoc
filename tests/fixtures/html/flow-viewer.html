@@ -8,9 +8,9 @@
 <body style="margin: 0">
   <rapi-flow id="flow" arazzo-url="/flow/shop.arazzo.yaml" report-url="/flow/report.json"></rapi-flow>
   <script>
-    // ?list=side sets workflow-list before the element upgrades
+    // ?list=sidebar sets workflow-picker before the element upgrades
     const list = new URLSearchParams(location.search).get("list");
-    if (list) document.getElementById("flow").setAttribute("workflow-list", list);
+    if (list) document.getElementById("flow").setAttribute("workflow-picker", list);
   </script>
 </body>
 </html>

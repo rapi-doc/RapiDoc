@@ -1,8 +1,12 @@
 /**
  * The playback engine of `<rapi-flow>`'s animation: plays an animation path (utils/flow-animation)
- * on the rendered diagram. A dot travels the diagram's lines and step boxes take the animation's
- * own classes (`rf-anim-running`, `rf-anim-passed`, `rf-anim-failed`), never the run-state classes
- * of a live run or a report. It knows the diagram's markup, nothing about workflows.
+ * on the rendered diagram. A dot travels the diagram's lines, step boxes take the animation's own
+ * classes (`rf-anim-running`, `rf-anim-passed`, `rf-anim-failed`) and a status chip (chip.js),
+ * never the run-state classes of a live run or a report. While it plays, the svg has `rf-anim-on`,
+ * which dims the lines, and each line the dot has travelled has `rf-anim-lit`; while it is paused,
+ * `rf-anim-paused`, which fades the dot and the chips. The caption names the variant playing (its
+ * short label, the whole caption as its tooltip, a tour's position apart). It knows the
+ * diagram's markup, nothing about workflows.
  *
  * One requestAnimationFrame loop drives it. Every position is read from the rendered diagram at the
  * frame it is drawn, so a redraw (a selected step, the other view, the shrink-to-fit scale) needs
@@ -18,6 +22,7 @@ import {
   lineMs,
   segmentsOf,
 } from "../utils/flow-animation/timing.js";
+import { chipMarkup, chipOf } from "../utils/flow-animation/chip.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -35,7 +40,7 @@ export class FlowAnimator {
    * @param {() => void} [hooks.onVisible] the element came on screen
    * @param {(move: object) => void} [hooks.onStep] a step's box is entered (a `step` move, with
    *   `variant`, the index of its variant)
-   * @param {(variant: { index: number, count: number, caption: string }) => void}
+   * @param {(variant: { index: number, count: number, label: string, caption: string }) => void}
    *   [hooks.onVariant] a variant of a tour starts
    * @param {(loops: number) => void} [hooks.onEnd] the last loop finished
    */
@@ -46,13 +51,17 @@ export class FlowAnimator {
     this.state = "idle";
     this.path = null;
     this.segments = [];
-    /** The caption of the tour variant playing, "" otherwise */
-    this.variantText = "";
+    /** The variant playing (`{ index, count, label, caption }`), for the caption and the pointer */
+    this.variant = null;
     this.loop = 1;
     this.speed = 1;
-    /** Why playback is held although playing: "offscreen", "hidden", "selection" */
+    /** Why playback is held although playing: "offscreen", "hidden" */
     this.held = new Set();
     this.marks = new Map();
+    /** Each step's chip: `{ state, text }`, by step id */
+    this.chips = new Map();
+    /** The line moves played so far in this pass or variant, their lines lit */
+    this.lit = [];
     this.frame = 0;
     this.svg = null;
     this.outOfSightSince = 0;
@@ -145,6 +154,7 @@ export class FlowAnimator {
   setState(state) {
     if (this.state === state) return;
     this.state = state;
+    this.applyMarks();
     this.hooks.onChange();
   }
 
@@ -158,12 +168,15 @@ export class FlowAnimator {
     this.clearMarks();
   }
 
-  /** Clears the boxes' marks, the badge and the caption, for a new pass or variant. */
+  /** Clears the boxes' marks, chips and lit lines, and the caption, for a new pass or variant. */
   clearMarks() {
     this.marks.clear();
-    this.badge = "";
-    this.variantText = "";
-    this.caption("");
+    this.chips.clear();
+    this.lit = [];
+    // One variant (not a tour): its label shows all along
+    const only = this.path?.variants.length === 1 ? this.path.variants[0] : null;
+    this.variant = only && { index: 0, count: 1, label: only.label, caption: only.caption };
+    this.caption(this.variant);
     this.applyMarks();
   }
 
@@ -206,7 +219,7 @@ export class FlowAnimator {
     this.frame = requestAnimationFrame((t2) => this.tick(t2));
   }
 
-  /** The diagram's svg, with the animation's dot and badge in it. */
+  /** The diagram's svg, with the animation's dot in it. */
   attach() {
     const svg = this.host.renderRoot?.querySelector(".flow-diagram svg.rf-svg");
     if (!svg || svg === this.svg) return;
@@ -217,21 +230,22 @@ export class FlowAnimator {
     this.dot.setAttribute("r", "6");
     this.dot.setAttribute("aria-hidden", "true");
     this.dot.style.display = "none";
-    this.badgeEl = document.createElementNS(SVG_NS, "text");
-    this.badgeEl.setAttribute("class", "rf-anim-badge");
-    this.badgeEl.setAttribute("aria-hidden", "true");
-    svg.append(this.dot, this.badgeEl);
+    svg.append(this.dot);
     this.applyMarks();
   }
 
   clearLayer() {
-    this.svg?.querySelectorAll(".rf-anim-dot, .rf-anim-badge").forEach((n) => n.remove());
+    this.svg?.querySelectorAll(".rf-anim-dot, .rf-anim-chips").forEach((n) => n.remove());
+    this.svg?.classList.remove("rf-anim-on", "rf-anim-paused");
+    this.svg?.querySelectorAll(".rf-anim-lit").forEach((n) => n.classList.remove("rf-anim-lit"));
     this.host.renderRoot
       ?.querySelectorAll(".rf-anim-running, .rf-anim-passed, .rf-anim-failed")
       .forEach((n) => n.classList.remove(...ANIM_CLASSES));
     this.svg = null;
-    this.badge = "";
-    this.caption("");
+    this.chips.clear();
+    this.lit = [];
+    this.variant = null;
+    this.caption(null);
     this.pointer(null);
   }
 
@@ -256,6 +270,26 @@ export class FlowAnimator {
       const mark = this.marks.get(id);
       for (const c of ANIM_CLASSES) n.classList.toggle(c, c === `rf-anim-${mark}`);
     });
+    // Lines are dimmed once it has started, and lit as the dot travels them
+    this.svg.classList.toggle("rf-anim-on", this.state !== "idle");
+    this.svg.classList.toggle("rf-anim-paused", this.state === "paused");
+    const lit = new Set(this.lit.map((seg) => this.lineOf(seg)));
+    this.svg.querySelectorAll(".rf-seq, .rf-goto").forEach((p) => {
+      p.classList.toggle("rf-anim-lit", lit.has(p));
+    });
+    // The chips, in one group under the dot
+    this.svg.querySelector(".rf-anim-chips")?.remove();
+    const group = document.createElementNS(SVG_NS, "g");
+    group.setAttribute("class", "rf-anim-chips");
+    group.setAttribute("aria-hidden", "true");
+    let markup = "";
+    for (const [stepId, { state, text }] of this.chips) {
+      const r = this.boxRect(stepId);
+      if (r) markup += chipMarkup({ x: r.x, y: r.y, w: r.width }, state, text);
+    }
+    group.innerHTML = markup;
+    if (this.dot) this.dot.before(group);
+    else this.svg.append(group);
   }
 
   mark(stepId, state) {
@@ -266,17 +300,7 @@ export class FlowAnimator {
   /** The line a move travels: the next-step arrow below the box, or the step's n-th action line. */
   lineOf(seg) {
     if (!this.svg) return null;
-    if (seg.line === "seq") {
-      const from = this.boxRect(seg.from);
-      if (!from) return null;
-      const bottom = from.y + from.height;
-      return [...this.svg.querySelectorAll(".rf-seq")].find(
-        (p) => Math.abs(p.getPointAtLength(0).y - bottom) < 3,
-      );
-    }
-    return this.svg.querySelectorAll(`.rf-goto[data-from-step="${CSS.escape(seg.from)}"]`)[
-      seg.line
-    ];
+    return this.svg.querySelector(`path[data-line="${CSS.escape(`${seg.from}:${seg.line}`)}"]`);
   }
 
   get reduced() {
@@ -289,12 +313,13 @@ export class FlowAnimator {
       seg.duration = VARIANT_MS;
       this.clearMarks();
       // Kept for the edge pointer too: the caption is off-screen exactly when the pointer shows
-      this.variantText = `${seg.index + 1}/${seg.count} ${seg.caption}`;
-      this.caption(this.variantText);
-      this.hooks.onVariant?.({ index: seg.index, count: seg.count, caption: seg.caption });
+      const { index, count, label, caption } = seg;
+      this.variant = { index, count, label, caption };
+      this.caption(this.variant);
+      this.hooks.onVariant?.({ ...this.variant });
     } else if (seg.kind === "step") {
       seg.duration = STEP_MS;
-      this.badge = seg.attempt > 1 ? `×${seg.attempt}` : "";
+      this.chips.set(seg.stepId, { state: "running", text: chipOf(seg, this.segments).running });
       this.mark(seg.stepId, "running");
       this.hooks.onStep?.(seg);
     } else if (seg.kind === "line") {
@@ -305,16 +330,19 @@ export class FlowAnimator {
       seg.duration = END_MS;
       if (seg.outcome === "passed") this.mark("outputs", "passed");
       const note = endNote(seg);
-      if (note) {
-        // A tour keeps its variant's caption in front
-        const v = this.segments.find((x) => x.kind === "variant" && x.index === seg.variant);
-        this.caption(v ? `${v.index + 1}/${v.count} ${v.caption} · ${note}` : note);
-      }
+      if (note) this.caption(this.variant, note);
     }
   }
 
   finish(seg) {
-    if (seg.kind === "step") this.mark(seg.stepId, seg.outcome);
+    if (seg.kind === "step") {
+      const { state, text } = chipOf(seg, this.segments);
+      this.chips.set(seg.stepId, { state, text });
+      this.mark(seg.stepId, seg.outcome);
+    } else if (seg.kind === "line") {
+      this.lit.push(seg);
+      this.applyMarks();
+    }
   }
 
   /** Draws the segment being played where it is now (after a redraw while paused). */
@@ -327,17 +355,13 @@ export class FlowAnimator {
     if (!this.dot) return;
     let point = null;
     let opacity = 1;
-    if (seg.kind === "variant") {
-      this.drawBadge(null);
-    } else if (seg.kind === "step") {
+    if (seg.kind === "step") {
       const r = this.boxRect(seg.stepId);
       if (r) point = { x: r.x + r.width / 2, y: r.y };
-      this.drawBadge(r);
     } else if (seg.kind === "line") {
       const path = this.lineOf(seg);
       if (path) point = path.getPointAtLength(t * path.getTotalLength());
-      this.drawBadge(null);
-    } else {
+    } else if (seg.kind === "end") {
       const r = this.boxRect(seg.outcome === "passed" ? "outputs" : this.lastStep(seg));
       if (r) point = { x: r.x + r.width / 2, y: r.y };
       if (seg.outcome === "failed") opacity = 1 - t;
@@ -348,17 +372,6 @@ export class FlowAnimator {
       this.dot.setAttribute("cx", String(point.x));
       this.dot.setAttribute("cy", String(point.y));
       this.dot.style.opacity = String(opacity);
-    }
-  }
-
-  drawBadge(rect) {
-    const el = this.badgeEl;
-    if (!el) return;
-    el.textContent = rect ? this.badge : "";
-    if (rect && this.badge) {
-      // Above the box's top-right corner, clear of the text inside
-      el.setAttribute("x", String(rect.x + rect.width));
-      el.setAttribute("y", String(rect.y - 5));
     }
   }
 
@@ -378,9 +391,20 @@ export class FlowAnimator {
     return seg.outcome === "passed" ? "outputs" : this.lastStep(seg);
   }
 
-  caption(text) {
-    const el = this.host.renderRoot?.querySelector(".flow-anim-caption");
-    if (el) el.textContent = text;
+  /**
+   * The caption: the variant's label (and an end's note), its whole caption as the tooltip, and a
+   * tour's position ("2/5") apart, in muted text.
+   */
+  caption(variant, note = "") {
+    const root = this.host.renderRoot;
+    const el = root?.querySelector(".flow-anim-caption");
+    if (!el) return;
+    el.querySelector(".flow-anim-text").textContent = [variant?.label, note]
+      .filter(Boolean)
+      .join(" · ");
+    el.querySelector(".flow-anim-count").textContent =
+      variant?.count > 1 ? `${variant.index + 1}/${variant.count}` : "";
+    el.title = [variant?.caption, note].filter(Boolean).join(" · ");
   }
 
   /**
@@ -421,7 +445,7 @@ export class FlowAnimator {
     if (now - this.outOfSightSince < POINTER_DELAY) return;
     const arrow = { up: "↑", down: "↓", left: "←", right: "→" }[where];
     const name = stepId === "outputs" ? "outputs" : stepId;
-    el.textContent = `${arrow} ${name}${this.variantText ? ` · ${this.variantText}` : ""}`;
+    el.textContent = `${arrow} ${name}${this.variant ? ` · ${this.variant.label}` : ""}`;
     el.title = el.textContent;
     el.setAttribute("aria-label", `Show the playing step: ${name}`);
     el.onclick = () => this.hooks.reveal(box);

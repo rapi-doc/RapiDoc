@@ -3,7 +3,8 @@
  * of `<rapi-flow>` (components/flow-animator.js) and the animated SVG (keyframes.js), so both play
  * at the same pace. Starting values, tuned by eye.
  */
-export const STEP_MS = 700;
+/** A step box: long enough to read the chip's RUN before its result */
+export const STEP_MS = 1000;
 export const LINE_MS_PER_100PX = 400;
 export const MIN_LINE_MS = 250;
 export const END_MS = 1200;
@@ -21,9 +22,11 @@ export const lineMs = (length) => Math.max(MIN_LINE_MS, (length / 100) * LINE_MS
  */
 export function segmentsOf(path) {
   const variants = path?.variants || [];
-  return variants.flatMap(({ caption, moves }, index) => {
+  return variants.flatMap(({ label, caption, moves }, index) => {
     const lead =
-      variants.length > 1 ? [{ kind: "variant", index, count: variants.length, caption }] : [];
+      variants.length > 1
+        ? [{ kind: "variant", index, count: variants.length, label, caption }]
+        : [];
     return lead.concat(
       moves.map((m, i) => {
         const next = moves[i + 1];

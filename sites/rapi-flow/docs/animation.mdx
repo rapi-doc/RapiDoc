@@ -5,7 +5,7 @@ description: Play an Arazzo workflow through its diagram with <rapi-flow animate
 
 import { Aside } from '@rapidoc/portal/components';
 
-`animate` plays the shown workflow through its diagram: a dot travels the lines, and step boxes light up as they run, then turn green or red. Retries go round their line with an attempt count on the box, gotos follow their line, and a failure that ends the workflow stops there. Nothing is sent: the path comes from the workflow's own rules, so the animation works without a server, a mock or credentials.
+`animate` plays the shown workflow through its diagram: a dot travels the lines, and step boxes light up as they run, with a chip that reads RUN and then the result: ✓ 200, ✕ 503 or ↻ 503 for a retry. Lines are dimmed while it plays and light up as the dot travels them. Retries go round their line, gotos follow their line, and a failure that ends the workflow stops there. Nothing is sent: the path comes from the workflow's own rules, so the animation works without a server, a mock or credentials.
 
 ```html
 <rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml" animate="happy"></rapi-flow>
@@ -42,17 +42,26 @@ So `happy` shows the path the workflow takes when every call succeeds in the ord
 
 ### A tour of the branches
 
-`tour` plays the default path, then one short **variant** for each action a real run could take: the default path with one step changed so that its action runs. Each variant starts on clean boxes, with its caption above the diagram in the wording the diagram uses, numbered: `3/5 pay: status 503 → retry 3×, then succeeds`.
+`tour` plays the default path, then one short **path** for each action a real run could take: the default path with one step changed so that its action runs. Each path starts on clean boxes, with a short label above the diagram and its place in the tour: `Retry · recovers  3/5`. Hovering the label shows the whole caption, in the wording the diagram uses: `pay: status 503 → retry 3×, then succeeds`.
+
+| Path | Label |
+| :--- | :--- |
+| The default path | Happy path |
+| A retry that recovers, one that runs out | Retry · recovers, Retry · gives up |
+| A goto | Goto · *the action's name* |
+| An `end` action | Ends early · *the action's name* |
+
+Other values have one label: **Happy path** for `happy`, **Scenario** for a scenario, **Recorded run** for `report`.
 
 ```html
 <rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml" animate="tour" animate-loop="infinite"></rapi-flow>
 ```
 
 - **The status** that makes an action run comes from its condition: `$statusCode == 503` gives 503. Otherwise the action gets the first status that makes it run and that an earlier action with the same outcome doesn't take first: a code named in its criteria, then the step's documented error statuses, then 500, 400, and last its documented success statuses.
-- **A condition on the body or a header** counts as met for the action the variant shows, so a branch like `bigOrder`, which the default path never takes, is played too.
+- **A condition on the body or a header** counts as met for the action the path shows, so a branch like `bigOrder`, which the default path never takes, is played too.
 - **A retry plays twice**: once recovering (one retry, then the step passes), once running out (all its retries, then the step fails).
-- **A step the default path never reaches**, such as one only a goto leads to, gets its branches played on the first variant that reaches it.
-- **Each branch plays once**, not every combination of them: a workflow with five actions plays about six variants, plus one per retry. A variant that would look the same as an earlier one is left out.
+- **A step the default path never reaches**, such as one only a goto leads to, gets its branches played on the first path that reaches it.
+- **Each branch plays once**, not every combination of them: a workflow with five actions plays about six paths, plus one per retry. A path that would look the same as an earlier one is left out.
 - **An action that can never run**, such as one listed after an action with no criteria, or one an earlier action's status condition always takes first, is not played; the element names it in the browser console of a development build.
 
 A workflow's own `successActions` and `failureActions` apply to every step (the diagram marks them **Inherited**), so a tour plays them on each step: a long tour. For one story, use a scenario.
@@ -91,10 +100,10 @@ The Arazzo document's `x-mock-server-status-code` belongs to real runs against a
 
 | In the workflow | On the diagram |
 | :--- | :--- |
-| A step runs | Its box is outlined as running, with the dot on its top edge |
-| It passes, the next step runs | The box turns green; the dot travels the arrow down |
-| A retry | The dot goes round the retry line; the box counts its attempts (×2, ×3) |
-| Retries run out | The first retry plays at the normal pace, the others quickly; then the box turns red |
+| A step runs | Its box is outlined and glows; its chip spins with RUN; the dot sits on its top edge |
+| It passes, the next step runs | The box turns green and its chip shows ✓ and the status; the dot travels the arrow down, which lights up |
+| A retry | The chip shows ↻ and the status; the dot goes round the retry line; the next attempt's chip counts it (RUN ×2) |
+| Retries run out | The first retry plays at the normal pace, the others quickly; then the box turns red and its chip shows ✕ |
 | A goto | The dot follows the goto's line to its step |
 | A goto back to an earlier step | The loop plays once, then the animation ends with "Loops back to *step*" |
 | A goto to another workflow | The animation ends with "Goes on in workflow *id*" |
@@ -102,7 +111,13 @@ The Arazzo document's `x-mock-server-status-code` belongs to real runs against a
 | The workflow ends | The outputs box turns green |
 | A step that calls another workflow | One box: that workflow's default path decides whether it passes |
 
-The same path plays in the compact and the expanded view, and switching view while it plays carries on in the new layout.
+While it plays, every line except the one into the first step is dimmed, keeping its color, and each line the dot has travelled is lit. A tour's paths and each loop start dimmed again. When the animation ends, the path it took stays lit until it plays again; Run workflow, or removing `animate`, brings every line back.
+
+The same path plays in every view, and switching view while it plays carries on in the new layout. `view="minimal"` suits it best: each box shows only the step's name, method and path, so the boxes are smaller and more of the workflow fits on screen.
+
+```html
+<rapi-flow arazzo-url="/workflows/checkout.arazzo.yaml" view="minimal" animate="tour"></rapi-flow>
+```
 
 ## How it plays
 
@@ -110,8 +125,8 @@ The same path plays in the compact and the expanded view, and switching view whi
 | :--- | :--- | :--- |
 | `animate-loop` | a whole number, or `infinite`; default `1` | How many times it plays |
 | `animate-speed` | a number; default `1` | How fast: `2` is twice as fast, `0.5` half |
-| `animate-start` | `visible` (default), `load`, `manual` | When it starts: when the diagram scrolls into view, at once, or only from the play control or `play()` |
-| `animate-controls` | `true` (default), `false` | Whether the play, pause and replay buttons show above the diagram |
+| `animate-start` | `visible` (default), `load`, `manual` | When it starts: when the diagram scrolls into view, at once, or only from the play control or `playAnimation()` |
+| `animate-controls` | `true` (default), `false` | Whether the play, pause, replay and speed buttons show above the diagram |
 
 Each attribute sets one thing, and none changes what another does. They do nothing while `animate` is empty.
 
@@ -119,9 +134,9 @@ The page can control playback with the element's methods:
 
 ```js
 const flow = document.querySelector("rapi-flow");
-flow.play();    // starts, or resumes after a pause
-flow.pause();   // holds it where it is
-flow.restart(); // plays again from the start
+flow.playAnimation();   // starts, or resumes after a pause (and clears the selected step)
+flow.pauseAnimation();  // holds it where it is
+flow.replayAnimation(); // plays again from the start
 ```
 
 ### Events
@@ -130,9 +145,9 @@ Each bubbles and crosses the shadow boundary, like the element's other events.
 
 | Event | `detail` | When |
 | :--- | :--- | :--- |
-| `animate-step` | `{ workflowId, stepId, attempt, outcome, variant }` | The animation enters a step's box. `outcome` is how the step ends, `passed` or `failed`; `variant` the index of the tour's variant, 0 otherwise. |
-| `animate-variant` | `{ index, count, caption }` | A variant of `tour` starts |
-| `animate-end` | `{ loops }` | The last loop finishes (never with `animate-loop="infinite"`) |
+| `animate-step` | `{ workflowId, stepId, attempt, outcome, path }` | The animation enters a step's box. `outcome` is how the step ends, `passed` or `failed`; `path` the index of the tour's path, 0 otherwise. |
+| `animate-path` | `{ index, count, label, caption }` | Each path of `tour` starts: the default path, then each branch. `label` is its short name, `caption` the whole sentence. |
+| `after-animate` | `{ loops }` | The last loop finishes (never with `animate-loop="infinite"`) |
 
 `animate-step` lets a page follow the animation, such as highlighting its paragraph about the step being played:
 
@@ -146,17 +161,19 @@ flow.addEventListener("animate-step", (e) => {
 
 ### While it plays
 
-- **It pauses by itself** while the diagram is off-screen or the browser tab is hidden, and while the reader has a step selected, and goes on when they're back.
+- **It pauses by itself** while the diagram is off-screen or the browser tab is hidden, and goes on when they're back.
+- **Selecting a step pauses it.** The dot and the chips fade, and the selected step is outlined in the text color, so it isn't taken for the running one. Play clears the selection and goes on from where it stopped.
+- **The speed button** goes through 1×, 1.5× and 0.5×, starting from `animate-speed`; the dot keeps its place.
 - **It never scrolls the page.** A long workflow runs past the bottom of the screen: when the playing step is out of sight while part of the diagram is on screen, a pointer at the edge of the diagram names it (`↓ ship`). Clicking it scrolls to the step.
 - **Reduced motion.** When the reader's system asks for reduced motion (`prefers-reduced-motion`), the dot doesn't travel: the boxes change state in turn, at the same pace.
 
 <Aside type="caution" title="Pausing is required">
-  Movement that starts by itself and lasts more than five seconds must be possible to pause ([WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide)). The element's control does this. With `animate-controls="false"`, give the page its own way to pause, calling `pause()`.
+  Movement that starts by itself and lasts more than five seconds must be possible to pause ([WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide)). The element's control does this. With `animate-controls="false"`, give the page its own way to pause, calling `pauseAnimation()`.
 </Aside>
 
 ## An animated SVG
 
-The same animation can be written into an SVG file, for a README, a slide or a docs page that loads no script. `renderArazzoWorkflow` of [`@rapidoc/prerender`](https://rapidocui.com/docs/prerender/) takes `animate`, with any value the attribute takes (`report` with the run, in `run`), and `animateSpeed`. The SVG plays by itself with CSS keyframes, looping: the dot, the boxes' outlines, the attempt badges, and a tour's captions in a line under the diagram. When the reader's system asks for reduced motion, it shows the diagram without the animation.
+The same animation can be written into an SVG file, for a README, a slide or a docs page that loads no script. `renderArazzoWorkflow` of [`@rapidoc/prerender`](https://rapidocui.com/docs/prerender/) takes `animate`, with any value the attribute takes (`report` with the run, in `run`), and `animateSpeed`. The SVG plays by itself with CSS keyframes, looping: the dot, the boxes' outlines, their status chips, the lines lit as they are travelled, and a tour's captions in a line under the diagram. Its lines are found with `:has()`, which current browsers support. When the reader's system asks for reduced motion, it shows the diagram without the animation.
 
 ```js
 import { readFileSync, writeFileSync } from "node:fs";
@@ -179,7 +196,7 @@ The statuses come from the responses `sources` document, as on the element.
 
 ## Styling
 
-The dot, the boxes' outlines and the edge pointer use the element's theme: the dot is `--primary`, a passed box `--green`, a failed one `--destructive`. The CSS parts are `animation` (the row above the diagram), `animation-label` (**Simulated**), `animation-caption`, `animation-play`, `animation-replay`, `animation-pointer` and `animation-dot`:
+The dot, the boxes' outlines, the chips and the edge pointer use the element's theme: the dot and RUN are `--primary`, a pass `--green`, a failure `--destructive`, a retry `--orange`. The CSS parts are `animation` (the row above the diagram), `animation-label` (**Simulated**), `animation-caption`, `animation-play`, `animation-replay`, `animation-speed`, `animation-pointer` and `animation-dot`:
 
 ```css
 rapi-flow::part(animation-dot) {

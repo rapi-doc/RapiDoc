@@ -283,6 +283,17 @@ describe("flow animation: tour", () => {
     };
   };
 
+  it("gives each variant a short label: the kind of branch and the action's name", () => {
+    const labels = buildAnimationPath(graph, "tour").variants.map((v) => v.label);
+    assert.deepEqual(labels, [
+      "Happy path",
+      "Goto · big",
+      "Retry · recovers",
+      "Retry · gives up",
+      "Goto · gone",
+    ]);
+  });
+
   it("plays the default path, then each branch once: two for a retry, body-only ones too", () => {
     const { variants, warnings } = tour(graph);
     assert.deepEqual(variants, [
@@ -304,11 +315,15 @@ describe("flow animation: tour", () => {
     assert.deepEqual(warnings, []);
   });
 
-  it("happy and a scenario play one variant, with no caption", () => {
-    for (const value of ["happy", "order:503,200"]) {
+  it("happy and a scenario play one variant, with no caption, and a label", () => {
+    for (const [value, label] of [
+      ["happy", "Happy path"],
+      ["order:503,200", "Scenario"],
+    ]) {
       const path = buildAnimationPath(graph, value);
       assert.equal(path.variants.length, 1);
       assert.equal(path.variants[0].caption, "");
+      assert.equal(path.variants[0].label, label);
       assert.equal(path.moves, path.variants[0].moves);
     }
   });
@@ -524,7 +539,7 @@ describe("flow animation: the animated SVG (renderFlowDiagram's animate)", () =>
     const plain = svgOf("");
     assert.doesNotMatch(plain, /rf-anim/);
     const svg = svgOf("happy");
-    assert.equal(svg.slice(0, svg.indexOf('<g class="rf-anim"')), plain.slice(0, -"</svg>".length));
+    assert.equal(svg.slice(0, svg.indexOf('<g class="rf-anim ')), plain.slice(0, -"</svg>".length));
     assert.match(
       svg,
       /<circle class="rf-anim-dot"[^>]*animation:rf-anim-dot [\d.]+s linear infinite/,
@@ -554,10 +569,34 @@ describe("flow animation: the animated SVG (renderFlowDiagram's animate)", () =>
     assert.match(svgOf("tour"), /class="rf-anim-caption"[^>]*>1\/\d+ Default path</);
   });
 
-  it("counts attempts with a badge, from the documented statuses of the sources", () => {
+  it("shows a status chip: RUN, then the result, with the attempt", () => {
     const svg = svgOf("checkInventory:inStock; placeOrder:503", "expanded");
-    assert.match(svg, />×2</);
-    assert.match(svg, />×3</);
+    const chips = [...svg.matchAll(/rf-chip-(\w+)">.*?<text[^>]*>([^<]*)</g)].map(
+      (m) => `${m[1]} ${m[2]}`,
+    );
+    assert.deepEqual(chips.slice(0, 2), ["running RUN", "passed ✓ 200"]);
+    for (const chip of ["retry ↻ 503", "running RUN ×2", "retry ↻ 503 ×2", "failed ✕ 503 ×3"])
+      assert.ok(chips.includes(chip), chip);
+    assert.doesNotMatch(svg, /rf-anim-badge/);
+  });
+
+  it("dims the lines while it plays and lights each once travelled", () => {
+    const svg = svgOf("happy");
+    assert.match(svg, /<path class="rf-seq" data-line="readPet:seq"/);
+    const rules = svg.match(/prefers-reduced-motion:no-preference\)\{(.*?)\}\}/)[1];
+    // Every line but the one into the first step, which every run takes
+    assert.ok(
+      rules.startsWith(
+        "svg:has(>g.rf-anim-layer) :is(.rf-seq,.rf-goto):not(.rf-from-inputs){opacity:.35}",
+      ),
+    );
+    // Lit: the default path's soldOut goto from checkInventory, then on to markWanted and the outputs
+    for (const line of ["checkInventory:1", "findPending:seq", "markWanted:seq"])
+      assert.match(
+        rules,
+        new RegExp(`path\\[data-line="${line}"\\]\\{animation:rf-anim-\\d+`),
+        line,
+      );
   });
 });
 
