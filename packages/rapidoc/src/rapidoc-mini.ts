@@ -436,6 +436,11 @@ export default class RapiDocMini extends LitElement {
           font-family: var(--font-sans);
           container-type: inline-size;
         }
+        /* An expanded operation's bottom margin separates it from the next one: after the last,
+           it would only leave a strip of background under the card */
+        .section-tag-body > .m-endpoint:last-child {
+          margin-bottom: 0;
+        }
 
         @container (min-width: 768px) {
           .only-large-screen {
