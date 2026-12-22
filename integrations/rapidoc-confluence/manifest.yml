@@ -38,6 +38,8 @@ resources:
 permissions:
   scopes:
     - read:attachment:confluence
+    # The form's upload button
+    - write:confluence-file
   content:
     styles:
       # RapiDoc's templates set style attributes

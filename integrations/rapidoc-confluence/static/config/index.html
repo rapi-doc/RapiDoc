@@ -10,6 +10,7 @@
       button { padding: 6px 12px; font: inherit; border: 0; border-radius: 4px; color: inherit; background: var(--ds-background-neutral, #0515240f); }
       button[type="submit"] { color: var(--ds-text-inverse, #fff); background: var(--ds-background-brand-bold, #1868db); }
       button:disabled { opacity: 0.5; }
+      #upload-line { margin: -8px 0 16px; }
       label[hidden] { display: none; }
       #message:empty { display: none; }
     </style>
@@ -18,6 +19,10 @@
   <body>
     <form id="form">
       <label><span id="spec-label">Spec attached to this page</span><select id="spec" required></select></label>
+      <p id="upload-line">
+        <button type="button" id="upload" disabled>Upload a file…</button>
+        <input type="file" id="files" accept=".yaml,.yml,.json" multiple hidden />
+      </p>
       <label data-for="operation">Operation<select id="operation" required></select></label>
       <label data-for="workflow">Workflow<select id="workflow"></select></label>
       <label data-for="workflow">Detail

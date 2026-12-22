@@ -5,6 +5,7 @@ import {
   listWorkflows,
   readSpec,
   readWorkflows,
+  uploadSpec,
 } from "../shared/spec.js";
 
 const $ = (id) => document.getElementById(id);
@@ -71,7 +72,7 @@ async function start() {
   // Macros saved before there was a choice show the navigation
   if (saved.attachmentId) saved.layout ??= "focused";
   // A macro copied to another page keeps reading the page its spec is attached to
-  const pageId = saved.pageId ?? extension.content.id;
+  let pageId = saved.pageId ?? extension.content.id;
   for (const label of document.querySelectorAll("[data-for]")) {
     label.hidden = !label.dataset.for.split(" ").includes(macro.kind);
   }
@@ -79,17 +80,30 @@ async function start() {
   if (macro.label) $("spec-label").textContent = macro.label;
   // What is not saved yet starts on the control's first option
   for (const id of macro.fields) if (saved[id] !== undefined) $(id).value = saved[id];
+  const wantsArazzo = macro.kind === "workflow";
+  const NOTHING = `This page has no ${wantsArazzo ? "Arazzo" : "OpenAPI"} file yet: upload one (.yaml, .yml or .json).`;
+  let specs = [];
   let latest = 0;
+
+  /** The likely files first: the first one is picked in a new macro. */
+  function showSpecs(selected) {
+    const isLikely = ({ title }) => /arazzo/i.test(title) === wantsArazzo;
+    specs.sort((a, b) => isLikely(b) - isLikely(a) || a.title.localeCompare(b.title));
+    fill($("spec"), specs.map((s) => ({ value: s.id, text: s.title })), selected);
+  }
 
   async function readFile() {
     const load = ++latest;
+    // Reading again, after an upload, keeps what is picked
+    const picked = ["operation", "workflow"].find((id) => $(id).options.length);
+    const wanted = picked ? { [picked]: $(picked).value } : saved;
     for (const id of ["operation", "workflow"]) fill($(id), []);
     $("save").disabled = true;
     say("Reading the file…");
     try {
       const { select, options, note } = await macro.read(pageId, $("spec").value);
       if (load !== latest) return; // another file was picked meanwhile
-      if (select) fill($(select), options, saved[select]);
+      if (select) fill($(select), options, wanted[select]);
       $("save").disabled = false;
       say(note);
     } catch (err) {
@@ -97,7 +111,44 @@ async function start() {
     }
   }
 
+  /** Attaches the picked files to this page, and picks the first one this macro can show. */
+  async function upload(files) {
+    // Always to the page being edited: a copied macro's files are on another page
+    const target = extension.content.id;
+    $("upload").disabled = true;
+    $("save").disabled = true;
+    try {
+      const uploaded = [];
+      for (const file of files) {
+        say(`Uploading ${file.name}…`);
+        uploaded.push(await uploadSpec(target, file, wantsArazzo ? ["openapi", "arazzo"] : ["openapi"]));
+      }
+      const shown = uploaded.find((f) => f.kind === (wantsArazzo ? "arazzo" : "openapi"));
+      if (target !== pageId && shown) {
+        pageId = target;
+        specs = await listSpecs(pageId);
+      }
+      if (target === pageId) {
+        specs = [...specs.filter((s) => !uploaded.some((f) => f.id === s.id)), ...uploaded];
+      }
+      showSpecs(shown?.id ?? $("spec").value);
+      if ($("spec").value) await readFile();
+      else say(NOTHING);
+    } catch (err) {
+      say(err.message);
+      $("save").disabled = !$("spec").value;
+    } finally {
+      $("upload").disabled = false;
+    }
+  }
+
   $("spec").addEventListener("change", readFile);
+  $("upload").addEventListener("click", () => $("files").click());
+  $("files").addEventListener("change", async () => {
+    const files = [...$("files").files];
+    $("files").value = ""; // the same file can be picked again
+    if (files.length) await upload(files);
+  });
   $("cancel").addEventListener("click", () => view.close());
   $("form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -106,17 +157,17 @@ async function start() {
     await view.submit({ config }).catch((err) => say(`Could not save: ${err.message}`));
   });
 
-  const isArazzo = (spec) => /arazzo/i.test(spec.title);
-  const wantsArazzo = macro.kind === "workflow";
-  // The likely files first: the first one is picked in a new macro
-  const specs = (await listSpecs(pageId)).sort(
-    (a, b) => (isArazzo(b) === wantsArazzo) - (isArazzo(a) === wantsArazzo),
-  );
+  try {
+    specs = await listSpecs(pageId);
+  } finally {
+    // Also when a copied macro's page can't be read: a file on this page replaces it
+    $("upload").disabled = false;
+  }
   if (!specs.length) {
-    say(`Attach an ${wantsArazzo ? "Arazzo" : "OpenAPI"} file (.yaml, .yml or .json) to this page first.`);
+    say(NOTHING);
     return;
   }
-  fill($("spec"), specs.map((s) => ({ value: s.id, text: s.title })), saved.attachmentId);
+  showSpecs(saved.attachmentId);
   await readFile();
 }
 

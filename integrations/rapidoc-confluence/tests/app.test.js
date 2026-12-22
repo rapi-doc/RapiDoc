@@ -398,6 +398,71 @@ test("the workflow's config picks an Arazzo file and names the specs to attach",
   assert.deepEqual(page.problems, []);
 });
 
+const upload = (page, files) =>
+  page.locator("#files").setInputFiles(
+    Object.entries(files).map(([name, text]) => ({
+      name,
+      mimeType: "application/yaml",
+      buffer: Buffer.from(text),
+    })),
+  );
+const uploads = (page) => page.evaluate(() => window.forge.uploads);
+const ATTACHMENTS = "/wiki/rest/api/content/42/child/attachment";
+
+test("a file is uploaded from the form to a page without one", async () => {
+  const page = await open("config", { spec: "", isDraft: true });
+  await page.locator("#message", { hasText: "no OpenAPI file yet" }).waitFor();
+  assert.equal(await page.locator("#save").isDisabled(), true);
+  await upload(page, { "notes.yaml": "just: notes" });
+  await page.locator("#message", { hasText: "notes.yaml is not an OpenAPI file" }).waitFor();
+  await upload(page, { "order.arazzo.yaml": FLOW });
+  await page.locator("#message", { hasText: "RapiFlow workflow macro shows Arazzo" }).waitFor();
+  assert.equal(await uploads(page), undefined);
+  await upload(page, { "orders.yaml": SPEC });
+  await page.locator("#save:enabled").waitFor();
+  const sent = { url: ATTACHMENTS, name: "orders.yaml", minorEdit: "true" };
+  assert.deepEqual(await uploads(page), [sent, { ...sent, url: `${ATTACHMENTS}?status=draft` }]);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/upload.png` });
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.waitForFunction(() => window.forge.submitted);
+  const { config } = await page.evaluate(() => window.forge.submitted);
+  assert.equal(config.attachmentId, "att1");
+  assert.equal(config.operation, "GET /orders/{orderId}");
+  assert.deepEqual(page.problems, []);
+});
+
+test("uploading a new version, or a workflow's missing spec, keeps what is picked", async () => {
+  const page = await open("config", {});
+  await page.locator("#save:enabled").waitFor();
+  await page.selectOption("#operation", "DELETE /orders/{orderId}");
+  await upload(page, { "orders.yaml": SPEC.replace("Cancel an order", "Void an order") });
+  await page.locator("#operation option", { hasText: "Void an order" }).waitFor({ state: "attached" });
+  assert.equal(await page.inputValue("#operation"), "DELETE /orders/{orderId}");
+  assert.equal(await page.locator("#spec option").count(), 1);
+
+  const { "refund flow.yaml": refunds, ...files } = FLOW_PAGE.files;
+  const flow = await open("config", { ...FLOW_PAGE, files });
+  await flow.locator("#message", { hasText: "also attach refund flow.yaml" }).waitFor();
+  await flow.selectOption("#workflow", "trackOrder");
+  await upload(flow, { "orders.yaml": FLOW_PAGE.spec, "refund flow.yaml": refunds });
+  await flow.waitForFunction(() => window.forge.uploads?.length === 2);
+  await flow.locator("#save:enabled").waitFor();
+  assert.equal(await flow.locator("#message").textContent(), "");
+});
+
+test("an upload never goes to the page a macro was copied from, and says when refused", async () => {
+  const page = await open("config", { config: { ...SAVED, pageId: "7" }, uploadStatus: [403] });
+  await page.locator("#upload:enabled").waitFor();
+  await upload(page, { "orders.yaml": SPEC });
+  await page.locator("#message", { hasText: "not allowed to attach files" }).waitFor();
+  await upload(page, { "orders.yaml": SPEC });
+  await page.locator("#save:enabled").waitFor();
+  assert.deepEqual((await uploads(page)).map((u) => u.url), [ATTACHMENTS, ATTACHMENTS]);
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.waitForFunction(() => window.forge.submitted);
+  assert.equal(await page.evaluate(() => window.forge.submitted.config.pageId), "42");
+});
+
 test("links open through Confluence, in both macros", async () => {
   const spec = SPEC.replace(
     "version: 1.0.0 }",

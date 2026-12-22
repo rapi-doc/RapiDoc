@@ -21,7 +21,7 @@ An Atlassian Forge app, at the spike stage: three Confluence macros over specs a
 ## Rules
 
 1. **No egress**: no `permissions.external`, remotes or fetches outside Confluence. That is what makes the app eligible for "Runs on Atlassian".
-2. **Read Confluence as the user** (`requestConfluence` in the browser), so page permissions apply to specs. A new scope makes every site's admin approve the app again.
+2. **Read Confluence as the user** (`requestConfluence` in the browser), so page permissions apply to specs. Only the form writes: its upload button attaches a file to the page being edited, never to another one. A new scope makes every site's admin approve the app again.
 3. **`loadSpec` takes the parsed spec**: it treats a string as a URL, and the content security policy blocks blob URLs.
 4. **Custom UI, not UI Kit**: RapiDoc is a web component.
 5. **The frame's height**: Confluence measures the content again only when the page's own elements change, not RapiDoc's shadow DOM. The viewer sets a `<body>` attribute on every size change for that; anything else drawn in a shadow DOM needs the same.
