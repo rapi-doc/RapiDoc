@@ -82,7 +82,17 @@ function openLink(event) {
   // A path such as "docs/terms" has no page to be relative to: a spec is only an attachment
   if (!/^(https?:|mailto:|\/)/i.test(href)) return;
   // Rejected when the reader decides not to leave
-  router.open(href).catch(() => {});
+  router.open(href.startsWith("/") ? siteLink(href) : href).catch(() => {});
+}
+
+/**
+ * A link that starts with a slash: a path of this Confluence site, or, as in "//example.com", the
+ * full address of another site, for Confluence to see that it leaves.
+ */
+function siteLink(href) {
+  const here = "https://confluence.invalid";
+  const url = new URL(href, here);
+  return url.origin === here ? url.pathname + url.search + url.hash : url.href;
 }
 
 /**

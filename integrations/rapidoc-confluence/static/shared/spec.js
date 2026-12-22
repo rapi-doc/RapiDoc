@@ -11,9 +11,14 @@ async function request(url) {
 
 /** The page's attachments that can be a spec, by file name: `[{ id, title }]`. */
 export async function listSpecs(pageId) {
-  const res = await request(`/wiki/api/v2/pages/${encodeURIComponent(pageId)}/attachments?limit=250`);
-  const { results } = await res.json();
-  return results
+  const attachments = [];
+  let url = `/wiki/api/v2/pages/${encodeURIComponent(pageId)}/attachments?limit=250`;
+  while (url) {
+    const { results, _links } = await (await request(url)).json();
+    attachments.push(...results);
+    url = _links?.next;
+  }
+  return attachments
     .filter((a) => /\.(ya?ml|json)$/i.test(a.title))
     .map(({ id, title }) => ({ id, title }))
     .sort((a, b) => a.title.localeCompare(b.title));

@@ -47,6 +47,11 @@ const files = () => window.forge.files ?? {};
 export async function requestConfluence(url, init) {
   if (init?.method === "PUT") return upload(url, init.body);
   if (url.startsWith("/wiki/api/v2/pages/42/attachments")) {
+    // A page with more attachments than one answer holds
+    if (window.forge.isLongList && !url.includes("cursor=")) {
+      const next = "/wiki/api/v2/pages/42/attachments?limit=250&cursor=2";
+      return Response.json({ results: [{ id: "att3", title: "first.yaml" }], _links: { next } });
+    }
     return Response.json({
       results: [
         { id: "att2", title: "photo.png" },

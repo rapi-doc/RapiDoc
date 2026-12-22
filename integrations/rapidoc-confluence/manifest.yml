@@ -1,4 +1,5 @@
 modules:
+  # unlicensedAccess: guests and signed-out visitors of a public page see the macros too
   macro:
     - key: rapidoc-operation
       resource: viewer
@@ -7,6 +8,7 @@ modules:
       description: Shows one operation of an OpenAPI spec attached to a page
       category: embed
       layout: block
+      unlicensedAccess: [unlicensed, anonymous]
       config:
         resource: config
         title: API operation
@@ -18,6 +20,7 @@ modules:
       description: Shows a whole OpenAPI spec attached to a page, with navigation
       category: embed
       layout: block
+      unlicensedAccess: [unlicensed, anonymous]
       config:
         resource: config
         title: API reference
@@ -29,6 +32,7 @@ modules:
       description: Shows a workflow of an Arazzo spec attached to a page as a diagram
       category: embed
       layout: block
+      unlicensedAccess: [unlicensed, anonymous]
       config:
         resource: config
         title: API workflow

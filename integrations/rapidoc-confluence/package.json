@@ -16,5 +16,8 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
+  },
+  "overrides": {
+    "prosemirror-view": "^1.42.3"
   }
 }

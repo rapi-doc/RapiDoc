@@ -28,6 +28,7 @@ The user documentation is `sites/rapidoc/docs/integrations/confluence.mdx`: a ch
 3. **`loadSpec` takes the parsed spec**: it treats a string as a URL, and the content security policy blocks blob URLs.
 4. **Custom UI, not UI Kit**: RapiDoc is a web component.
 5. **The frame's height**: Confluence measures the content again only when the page's own elements change, not RapiDoc's shadow DOM. The viewer sets a `<body>` attribute on every size change for that; anything else drawn in a shadow DOM needs the same.
-6. **Links go through the bridge** (`router.open`, in `openLink` of the viewer): the frame can't open tabs, and a plain link does nothing.
+6. **Links go through the bridge** (`router.open`, in `openLink` of the viewer): the frame can't open tabs, and a plain link does nothing. One that starts with a slash is resolved first (`siteLink`), as `//example.com` leaves the site.
 7. **A workflow's sources are attachments of its page**, matched by the file name their URL ends in (`readWorkflows`). `loadArazzo` fetches a source it isn't given, so every source URL is reduced to its file name first.
 8. **A step's details open in a Forge `Modal`** with the same viewer resource; the operation arrives in the context's `extension.modal`, not in the macro's config.
+9. **`npm audit` stays clean**: Atlassian refuses apps with known high-severity flaws in their packages, even ones not bundled. `overrides` in `package.json` holds `prosemirror-view`, which `@forge/bridge` brings, at a fixed version; drop it once the bridge does.

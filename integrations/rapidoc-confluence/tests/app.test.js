@@ -491,6 +491,27 @@ test("links open through Confluence, in both macros", async () => {
   }
 });
 
+test("a link to another site without its https: is not taken for a path of this one", async () => {
+  const description =
+    '[One](//example.com/a) <a href="/\\example.com/b">Two</a> [Three](/wiki/x?a=1#b)';
+  const spec = SPEC.replace("title: Orders,", `title: Orders, description: '${description}',`);
+  const config = { pageId: "42", attachmentId: "att1", layout: "view", info: "show" };
+  const page = await open("viewer", { moduleKey: "rapidoc-reference", config, spec });
+  for (const name of ["One", "Two", "Three"]) await page.getByRole("link", { name }).click();
+  assert.deepEqual(await page.evaluate(() => window.forge.opened), [
+    "https://example.com/a",
+    "https://example.com/b",
+    "/wiki/x?a=1#b",
+  ]);
+});
+
+test("the form lists every attachment of a page that has many", async () => {
+  const page = await open("config", { isLongList: true });
+  await page.waitForFunction(() => document.getElementById("spec").options.length === 2);
+  const titles = await page.locator("#spec option").allTextContents();
+  assert.deepEqual(titles, ["first.yaml", "orders.yaml"]);
+});
+
 test("a reference saved before there was a layout keeps the navigation", async () => {
   const config = { pageId: "42", attachmentId: "att1", tryMode: "off" };
   const page = await open("config", { moduleKey: "rapidoc-reference", config });

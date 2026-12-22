@@ -23,6 +23,10 @@ A Confluence admin installs the app from the Atlassian Marketplace. After that, 
 
 To change the options later, select the macro and click its edit button.
 
+<Aside type="note">
+A spec must be a single file. If yours is split over several files, combine them with the [RapiDoc CLI](/docs/cli/bundle/) first: `npx @rapidoc/cli bundle openapi.yaml -o orders.yaml`. Add `--remote` if it refers to files at a URL.
+</Aside>
+
 ## Options
 
 ### RapiDoc API operation
@@ -72,7 +76,7 @@ The macros do not call real APIs. For live requests and OAuth sign-in, use [Rapi
 ## Permissions and data
 
 - **Your specs stay in Confluence.** The app has no server of its own and sends nothing outside Atlassian.
-- **Readers see only what they are allowed to.** Specs are read as the person viewing the page, so Confluence's page permissions apply.
+- **Readers see only what they are allowed to.** Specs are read as the person viewing the page, so Confluence's page permissions apply. Guests, and visitors to a public page, see the macros too.
 
 | Permission | Used to |
 | :--- | :--- |
@@ -88,6 +92,7 @@ The [privacy policy](/docs/integrations/confluence-privacy/) has the details.
 | "Edit this macro to choose what it shows." | The macro has no spec yet: edit it, pick one and save. |
 | "Confluence answered 404" | The spec was deleted, or you can't view the page it is attached to. Edit the macro and upload the spec to this page. |
 | "You are not allowed to attach files to this page" | Ask a space admin for permission to add attachments, or have someone else upload the spec. |
+| The macro is missing from a PDF or Word export | Exports do not include the macros yet. Link to the page instead. |
 | A spinner that never ends | Your network may block `cdn.prod.atlassian-dev.net`, which serves Atlassian Forge apps. Ask your network admin to allow it. |
 
 For anything else, [open an issue on GitHub](https://github.com/rapi-doc/RapiDoc/issues).
