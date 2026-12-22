@@ -116,6 +116,26 @@ test("a collapsed operation opens on a click", async () => {
   assert.deepEqual(page.problems, []);
 });
 
+test("a macro has Confluence's background and text colors", async () => {
+  const colors = (page, tag) =>
+    page.locator(tag).evaluate((el) => {
+      const { backgroundColor, color } = getComputedStyle(el);
+      return [backgroundColor, color];
+    });
+  // Without Confluence's tokens, its values are the fallback
+  const light = await open("viewer", { config: SAVED });
+  await light.locator("rapi-doc-mini").getByText("/orders/{orderId}").first().waitFor();
+  assert.deepEqual(await colors(light, "rapi-doc-mini"), ["rgb(255, 255, 255)", "rgb(41, 42, 46)"]);
+  const dark = await open("viewer", { config: SAVED, colorMode: "dark" });
+  await dark.locator("rapi-doc-mini").getByText("/orders/{orderId}").first().waitFor();
+  assert.deepEqual(await colors(dark, "rapi-doc-mini"), ["rgb(31, 31, 33)", "rgb(191, 193, 196)"]);
+  await dark.evaluate(() => {
+    document.documentElement.style.setProperty("--ds-surface", "rgb(1, 2, 3)");
+    document.documentElement.style.setProperty("--ds-text", "rgb(4, 5, 6)");
+  });
+  assert.deepEqual(await colors(dark, "rapi-doc-mini"), ["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
+});
+
 test("the frame follows an operation that opens and closes", async () => {
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
   await page.addInitScript((value) => (window.forge = value), {
