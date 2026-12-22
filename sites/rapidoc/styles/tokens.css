@@ -97,6 +97,35 @@
   --color-salmon: #ff7043;
 }
 
+/* ------------------------------------------------------------------------ Light values
+   For the pages with both themes (GlobalLayout's `themes`: the blog), the tokens their content uses. The
+   copper accent and white page are the docs' light theme (sites/shared/styles/light.css). */
+html[data-site-themes][data-theme="light"] {
+  color-scheme: light;
+  --rd-accent: #ab6534;
+  --rd-accent-hover: #9a5b2f;
+  --rd-accent-light: #9a5b2f;
+  --rd-accent-dim: rgba(171, 101, 52, 0.1);
+  --rd-accent-border: rgba(171, 101, 52, 0.3);
+  --rd-on-accent: #ffffff;
+  --rd-bg: #ffffff;
+  --rd-bg-surface: #ffffff;
+  --rd-surface: #ffffff;
+  --rd-surface-card: #ffffff;
+  --rd-surface-hover: #faf7f4;
+  --rd-wash: rgba(15, 23, 42, 0.05);
+  --rd-wash-strong: rgba(15, 23, 42, 0.1);
+  --rd-text-bright: #111827;
+  --rd-text-primary: #1f2937;
+  --rd-text: #374151;
+  --rd-text-soft: #374151;
+  --rd-text-muted: #5b5f6b;
+  --rd-text-dim: #727683;
+  --rd-border: rgba(15, 23, 42, 0.12);
+  --rd-border-hover: rgba(15, 23, 42, 0.22);
+  --rd-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
 /* The one pulse animation (status dots, live badges) */
 @keyframes rd-pulse {
   0%,

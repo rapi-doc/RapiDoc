@@ -43,3 +43,6 @@ sites/rapi-mock/public/spec-check/
 
 # rapidocui.com /docs/compare: the comparison tables as Markdown, generated from page-data before every preview and build (sites/rapidoc/scripts/compare-markdown.mjs)
 sites/rapidoc/docs/compare.md
+
+# rapidocui.com /blog/rss.xml, generated from the posts before every preview and build (sites/rapidoc/scripts/blog-feed.mjs)
+sites/rapidoc/public/blog/rss.xml

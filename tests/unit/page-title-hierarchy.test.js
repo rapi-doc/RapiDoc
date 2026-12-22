@@ -42,6 +42,17 @@ describe("cleanRawTitle", () => {
 });
 
 describe("computePageTitleInfo", () => {
+  it("gives blog posts their own title, and groups them as Blog", () => {
+    const post = computePageTitleInfo("/blog/some-post/", "Some Post");
+    assert.equal(post.seoTitle, "Some Post | RapiDoc");
+    assert.equal(post.gaTitle, "Blog / Some Post");
+    assert.equal(post.contentGroup, "Blog");
+
+    const index = computePageTitleInfo("/blog/", "Blog");
+    assert.equal(index.seoTitle, "Blog | RapiDoc");
+    assert.equal(index.gaTitle, "Blog");
+  });
+
   it("hierarchically formats tests pages differentiating them from examples", () => {
     const testInfo = computePageTitleInfo("/tests/some-html", "Tests | Some HTML | Rapidoc");
     assert.equal(testInfo.gaTitle, "Tests / Some HTML");

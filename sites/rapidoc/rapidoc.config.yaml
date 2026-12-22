@@ -103,6 +103,7 @@ header:
             - { label: Demo portal, href: "https://parcels.rapidocui.com/" }
     - { label: Docs, href: "/docs/", position: start } # every product's docs: the cards of rapidocui.com/docs
     - { label: Examples, href: /examples, position: start }
+    - { label: Blog, href: /blog/, position: start }
     - label: GitHub
       href: https://github.com/rapi-doc/RapiDoc
       icon: github-logo
@@ -131,6 +132,7 @@ footer:
         - { label: MCP Server, href: /docs/mcp/ }
     - title: Resources
       links:
+        - { label: Blog, href: /blog/ }
         - { label: Examples, href: /examples/ }
         - { label: Spec Sandbox, href: /sandbox/ }
         - { label: Live Configurator, href: /examples/controller-showcase/ }
