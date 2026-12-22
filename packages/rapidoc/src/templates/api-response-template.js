@@ -243,7 +243,7 @@ export function apiCallTemplate() {
 
   return html`<div class="try-bar" part="wrap-request-btn">
       <div class="try-layout">
-        <dl class="try-info">
+        <dl class="try-info" part="try-info">
           ${
             this.serverUrl
               ? html`<dt>API Server</dt>

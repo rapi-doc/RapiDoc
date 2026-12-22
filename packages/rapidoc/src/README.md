@@ -172,8 +172,9 @@ other member is internal; templates call internal members freely through `this`.
 - **Mock across a move.** `disconnectedCallback` disables the element's mock;
   `connectedCallback` enables it again when a spec is already loaded (`[rapidoc.ts:enableMock]`,
   same in `rapidoc-mini.ts`).
-- **Auto height.** Scroll handling treats the element as page-scrolled when `auto-height="true"`
-  or the attribute is present with any value.
+- **Auto height.** Scroll handling treats the element as page-scrolled when `auto-height` is
+  `"true"` or a bare attribute; `"false"` is off, like no attribute (`[rapidoc.ts:growsWithContent]`,
+  and the same selector in `layout-styles.js`).
 - **DSD hydration** (`[rapidoc.ts:_clearDsdIfNeeded]`). With a pre-rendered shadow root, `render()`
   returns `noChange` until `resolvedSpec` is set, then replaces all shadow children before Lit's
   first render.
