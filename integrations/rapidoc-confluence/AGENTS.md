@@ -1,0 +1,30 @@
+# AGENTS.md — `integrations/rapidoc-confluence` (RapiDoc for Confluence)
+
+An Atlassian Forge app, at the spike stage: three Confluence macros over specs attached to a page: `rapidoc-operation` shows one operation with `<rapi-doc-mini>`, `rapidoc-reference` the whole API with `<rapi-doc>`, `rapiflow-workflow` the workflows of an Arazzo spec with `<rapi-flow>`. Not an npm workspace and not published to npm; the root `lint`, `format` and `test:*` scripts, Changesets and the release workflow do not cover it.
+
+## Layout
+
+- `manifest.yml`: the macros, the two Custom UI resources they share (told apart by the context's `moduleKey`) and the scopes. The app id belongs to the RapiDoc Developer Space.
+- `static/viewer/`: what a page shows. `static/config/`: the form that picks the file and what to show of it. Both have a `MACROS` table, one entry per macro. `static/shared/spec.js`: reading attachments.
+- `scripts/build.mjs`: bundles both into `build/` (ignored by git), with `rapidoc-min.js` and `rapidoc-flow-min.js` of `packages/rapidoc/dist/`; the viewer imports the one its macro needs.
+
+## Commands (from this folder)
+
+| Command | Purpose |
+| :--- | :--- |
+| `npm run build` | Build the resources; run `npm run build:rapidoc` in the root first |
+| `npm test` | Build, then test both in headless Chrome with a stub for the Forge bridge |
+| `forge lint` | Check the manifest, after every change to it |
+
+`forge deploy` and `forge install` change a live site: only when the user asks.
+
+## Rules
+
+1. **No egress**: no `permissions.external`, remotes or fetches outside Confluence. That is what makes the app eligible for "Runs on Atlassian".
+2. **Read Confluence as the user** (`requestConfluence` in the browser), so page permissions apply to specs. A new scope makes every site's admin approve the app again.
+3. **`loadSpec` takes the parsed spec**: it treats a string as a URL, and the content security policy blocks blob URLs.
+4. **Custom UI, not UI Kit**: RapiDoc is a web component.
+5. **The frame's height**: Confluence measures the content again only when the page's own elements change, not RapiDoc's shadow DOM. The viewer sets a `<body>` attribute on every size change for that; anything else drawn in a shadow DOM needs the same.
+6. **Links go through the bridge** (`router.open`, in `openLink` of the viewer): the frame can't open tabs, and a plain link does nothing.
+7. **A workflow's sources are attachments of its page**, matched by the file name their URL ends in (`readWorkflows`). `loadArazzo` fetches a source it isn't given, so every source URL is reduced to its file name first.
+8. **A step's details open in a Forge `Modal`** with the same viewer resource; the operation arrives in the context's `extension.modal`, not in the macro's config.

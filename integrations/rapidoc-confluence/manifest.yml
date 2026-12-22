@@ -1,0 +1,51 @@
+modules:
+  macro:
+    - key: rapidoc-operation
+      resource: viewer
+      title: RapiDoc API operation
+      description: Shows one operation of an OpenAPI spec attached to a page
+      category: embed
+      layout: block
+      config:
+        resource: config
+        title: API operation
+        viewportSize: medium
+    - key: rapidoc-reference
+      resource: viewer
+      title: RapiDoc API reference
+      description: Shows a whole OpenAPI spec attached to a page, with navigation
+      category: embed
+      layout: block
+      config:
+        resource: config
+        title: API reference
+        viewportSize: medium
+    - key: rapiflow-workflow
+      resource: viewer
+      title: RapiFlow workflow
+      description: Shows an API workflow (Arazzo) attached to a page as a diagram
+      category: embed
+      layout: block
+      config:
+        resource: config
+        title: API workflow
+        viewportSize: medium
+resources:
+  - key: viewer
+    path: build/viewer
+  - key: config
+    path: build/config
+permissions:
+  scopes:
+    - read:attachment:confluence
+  content:
+    styles:
+      # RapiDoc's templates set style attributes
+      - unsafe-inline
+  # No `external` block: the app must stay without egress ("Runs on Atlassian")
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/566ee2a6-6cd0-444c-8743-7f91def97a39

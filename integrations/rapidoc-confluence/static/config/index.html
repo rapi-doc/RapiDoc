@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>RapiDoc</title>
+    <style>
+      body { margin: 0; padding: 16px; font: 14px/1.5 system-ui, sans-serif; color: var(--ds-text, #292a2e); background: var(--ds-surface-overlay, #fff); }
+      label { display: block; margin-bottom: 16px; font-weight: 500; }
+      select { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px; font: inherit; color: inherit; background: var(--ds-background-input, #fff); border: 1px solid var(--ds-border-input, #8c8f97); border-radius: 4px; }
+      button { padding: 6px 12px; font: inherit; border: 0; border-radius: 4px; color: inherit; background: var(--ds-background-neutral, #0515240f); }
+      button[type="submit"] { color: var(--ds-text-inverse, #fff); background: var(--ds-background-brand-bold, #1868db); }
+      button:disabled { opacity: 0.5; }
+      label[hidden] { display: none; }
+      #message:empty { display: none; }
+    </style>
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <form id="form">
+      <label><span id="spec-label">Spec attached to this page</span><select id="spec" required></select></label>
+      <label data-for="operation">Operation<select id="operation" required></select></label>
+      <label data-for="workflow">Workflow<select id="workflow"></select></label>
+      <label data-for="workflow">Detail
+        <select id="view">
+          <option value="compact">Compact: operations, the values passed and failure handling</option>
+          <option value="expanded">Expanded: also constants, checks and outputs</option>
+          <option value="minimal">Minimal: each step and its operation</option>
+        </select>
+      </label>
+      <label data-for="operation">Show as
+        <select id="display">
+          <option value="expanded">Expanded</option>
+          <option value="collapsed">Collapsed, readers click to open it</option>
+        </select>
+      </label>
+      <label data-for="reference">Show as
+        <select id="layout">
+          <option value="view">List of operations, readers click to open them</option>
+          <option value="focused">One operation at a time, with navigation</option>
+        </select>
+      </label>
+      <label data-for="reference workflow">Title and description
+        <select id="info">
+          <option value="show">Show</option>
+          <option value="hide">Hide</option>
+        </select>
+      </label>
+      <label data-for="workflow">When a reader clicks a step
+        <select id="details">
+          <option value="dialog">Open its API details in a dialog</option>
+          <option value="off">Only highlight it</option>
+        </select>
+      </label>
+      <label data-for="workflow">Animation
+        <select id="animate">
+          <option value="off">Off</option>
+          <option value="happy">Play the default path once</option>
+          <option value="tour">Play every branch, one after another</option>
+        </select>
+      </label>
+      <label data-for="operation reference">Try it
+        <select id="tryMode">
+          <option value="off">Off</option>
+          <option value="mock">Mock responses, no request is sent</option>
+        </select>
+      </label>
+      <p id="message" role="status"></p>
+      <button type="submit" id="save" disabled>Save</button>
+      <button type="button" id="cancel">Cancel</button>
+    </form>
+  </body>
+</html>

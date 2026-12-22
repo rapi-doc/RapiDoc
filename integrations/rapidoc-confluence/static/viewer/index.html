@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>RapiDoc</title>
+    <style>
+      /* The app calls no API, so an operation's server and sign-in state mean nothing here */
+      rapi-doc::part(try-info),
+      rapi-doc-mini::part(try-info) {
+        display: none;
+      }
+      #dialog-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; color: var(--ds-text, #292a2e); background: var(--ds-surface-overlay, #fff); border-bottom: 1px solid var(--ds-border, #0b120e24); }
+      #dialog-header[hidden] { display: none; }
+      #step { margin: 0; font-size: 16px; }
+      #close { padding: 6px 12px; font: inherit; color: inherit; background: var(--ds-background-neutral, #0515240f); border: 0; border-radius: 4px; cursor: pointer; }
+    </style>
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body style="margin: 0; font: 14px/1.5 system-ui, sans-serif">
+    <header id="dialog-header" hidden>
+      <h1 id="step"></h1>
+      <button type="button" id="close">Close</button>
+    </header>
+    <p id="message" role="status">Loading the API…</p>
+  </body>
+</html>
