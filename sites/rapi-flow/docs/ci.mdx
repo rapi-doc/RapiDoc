@@ -3,7 +3,33 @@ title: Running in CI
 description: Run Arazzo workflows as API tests from the command line with rapidoc flow run, in any CI system, against a real API or rapidoc mock.
 ---
 
-`rapidoc flow run` runs the workflows of Arazzo files against an API and exits with a code a CI job can act on. It uses the same runner as the run panel of `<rapi-flow>`, so a workflow behaves the same in the page and in CI.
+`rapidoc flow run` runs the workflows of Arazzo files against an API and exits with a code a CI job can act on. It uses the same runner as the run panel of `<rapi-flow>`, so a workflow takes the same steps in the page and in CI. CI also checks each response against the OpenAPI spec ([response checks](#response-checks)).
+
+With no server of your own, run it against a mock:
+
+```bash
+npx -p @rapidoc/cli -p @rapidoc/mock rapidoc flow run coffee-order.arazzo.yaml --mock --output-dir flow-results
+```
+
+```text
+coffee-order.arazzo.yaml
+
+   orderCoffee
+     ok   pickDrink  GET /coffee/drinks  200  28 ms
+     FAIL placeOrder  POST /coffee/orders  201  11 ms
+         the HTTP 201 body of placeOrder doesn't match its schema: / has a field "size" the schema doesn't describe
+   error: orderCoffee failed: at step placeOrder: the HTTP 201 body of placeOrder doesn't match its schema: / has a field "size" the schema doesn't describe
+
+Workflows: 0 passed, 1 failed (1 run, 0.2 s)
+Report: flow-results/report.json
+HTML: flow-results/report.html
+JUnit: flow-results/junit.xml
+HAR: flow-results/run.har
+```
+
+This run found a real mistake: the order comes back with a `size` that its OpenAPI spec doesn't describe. Both files are samples: [`coffee-order.arazzo.yaml`](https://rapidocui.com/specs/coffee-order.arazzo.yaml) and [`coffee-shop.yaml`](https://rapidocui.com/specs/coffee-shop.yaml).
+
+Against a real API, name its server:
 
 ```bash
 npx @rapidoc/cli flow run checkout.arazzo.yaml --server api=https://staging.example.com
@@ -290,7 +316,16 @@ The [RapiFlow action](https://github.com/rapi-doc/rapiflow-action) runs the comm
     RAPIDOC_FLOW_AUTH_BEARER_AUTH: ${{ secrets.STAGING_TOKEN }}
 ```
 
-Its inputs are the command's options (`files`, `workflow`, `skip`, `inputs`, `server`, `mock`, `output-dir`, and `args` for the rest); credentials stay in `env`. Its outputs are `result` (`passed`, `failed` or `error`), `exit-code`, and the paths of `report.json` and `report.html`. Without the action, the same in two steps:
+Its inputs are the command's options (`files`, `workflow`, `skip`, `inputs`, `server`, `mock`, `output-dir`, and `args` for the rest); credentials stay in `env`. To run against the mock, with no server and no credentials, replace `server` and `env` with `mock: true`:
+
+```yaml
+- uses: rapi-doc/rapiflow-action@v1
+  with:
+    files: workflows/checkout.arazzo.yaml
+    mock: true
+```
+
+Its outputs are `result` (`passed`, `failed` or `error`), `exit-code`, and the paths of `report.json` and `report.html`. Without the action, the same in two steps:
 
 ```yaml
 - run: npx @rapidoc/cli flow run --server api=${{ vars.STAGING_URL }} --output-dir flow-results

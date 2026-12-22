@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="rapidoc flow run" tests="4" failures="1" errors="0" skipped="2" time="0.152">
+  <testsuite name="coffee-order.arazzo.yaml#orderCoffee" tests="4" failures="1" errors="0" skipped="2" time="0.039" timestamp="2026-12-22T16:36:14.579Z" file="coffee-order.arazzo.yaml">
+    <testcase name="pickDrink" classname="coffee-order.arazzo.yaml#orderCoffee" time="0.026"/>
+    <testcase name="placeOrder" classname="coffee-order.arazzo.yaml#orderCoffee" time="0.012">
+      <failure message="the HTTP 201 body of placeOrder doesn't match its schema: / has a field &quot;size&quot; the schema doesn't describe" type="SCHEMA_CHECK">POST http://localhost:59386/coffee/orders
+HTTP 201
+{
+  &quot;drinkId&quot;: &quot;flat-white&quot;,
+  &quot;size&quot;: &quot;medium&quot;,
+  &quot;id&quot;: &quot;id-11&quot;
+}</failure>
+    </testcase>
+    <testcase name="pay" classname="coffee-order.arazzo.yaml#orderCoffee" time="0.000">
+      <skipped/>
+    </testcase>
+    <testcase name="checkOrder" classname="coffee-order.arazzo.yaml#orderCoffee" time="0.000">
+      <skipped/>
+    </testcase>
+  </testsuite>
+</testsuites>

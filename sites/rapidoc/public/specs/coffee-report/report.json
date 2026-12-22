@@ -1,0 +1,285 @@
+{
+  "reportFormat": "CTRF",
+  "specVersion": "0.3.0",
+  "reportId": "d20e9910-7591-448c-8251-122a38483d38",
+  "timestamp": "2026-12-22T16:36:14.619Z",
+  "generatedBy": "@rapidoc/cli 1.2.0",
+  "results": {
+    "tool": {
+      "name": "rapidoc flow run",
+      "version": "1.2.0"
+    },
+    "summary": {
+      "tests": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "pending": 0,
+      "other": 0,
+      "suites": 1,
+      "start": 1797957374467,
+      "stop": 1797957374619,
+      "duration": 152
+    },
+    "tests": [
+      {
+        "testId": "coffee-order.arazzo.yaml#orderCoffee",
+        "name": "orderCoffee",
+        "status": "failed",
+        "duration": 39,
+        "start": 1797957374579,
+        "stop": 1797957374618,
+        "suite": [
+          "coffee-order.arazzo.yaml"
+        ],
+        "filePath": "coffee-order.arazzo.yaml",
+        "line": 14,
+        "type": "api",
+        "message": "at step placeOrder: the HTTP 201 body of placeOrder doesn't match its schema: / has a field \"size\" the schema doesn't describe",
+        "parameters": {},
+        "steps": [
+          {
+            "name": "pickDrink",
+            "status": "passed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 25,
+                "operation": {
+                  "source": "coffee",
+                  "operationId": "listDrinks",
+                  "method": "GET",
+                  "path": "/drinks"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "passed",
+                    "startedAt": "2026-12-22T16:36:14.581Z",
+                    "durationMs": 26,
+                    "status": 200,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "CONTENT_TYPE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "SCHEMA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": {
+                      "drinkId": "flat-white"
+                    },
+                    "action": null,
+                    "request": {
+                      "method": "GET",
+                      "url": "http://localhost:59386/coffee/drinks",
+                      "headers": {
+                        "Accept": "application/json"
+                      }
+                    },
+                    "response": {
+                      "status": 200,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-length": "772",
+                        "content-type": "application/json",
+                        "date": "Tue, 22 Dec 2026 16:36:14 GMT",
+                        "keep-alive": "timeout=5"
+                      },
+                      "body": [
+                        {
+                          "id": "flat-white",
+                          "name": "Flat white",
+                          "inStock": true
+                        },
+                        {
+                          "id": "qgfw-gqcoa",
+                          "name": "Drink 2",
+                          "inStock": true
+                        },
+                        {
+                          "id": "wldy-yacga",
+                          "name": "Drink 3",
+                          "inStock": true
+                        },
+                        {
+                          "id": "svxm-zocuy",
+                          "name": "Drink 4",
+                          "inStock": true
+                        },
+                        {
+                          "id": "iatp-iybvj",
+                          "name": "Drink 5",
+                          "inStock": false
+                        },
+                        {
+                          "id": "mizx-dhgpx",
+                          "name": "Drink 6",
+                          "inStock": false
+                        },
+                        {
+                          "id": "vzio-wcuai",
+                          "name": "Drink 7",
+                          "inStock": false
+                        },
+                        {
+                          "id": "xtmw-woryn",
+                          "name": "Drink 8",
+                          "inStock": false
+                        },
+                        {
+                          "id": "osuk-ikfgc",
+                          "name": "Drink 9",
+                          "inStock": false
+                        },
+                        {
+                          "id": "bxjm-oohtq",
+                          "name": "Drink 10",
+                          "inStock": false
+                        }
+                      ]
+                    },
+                    "harEntry": 0
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "placeOrder",
+            "status": "failed",
+            "extra": {
+              "rapidoc.flow": {
+                "line": 32,
+                "operation": {
+                  "source": "coffee",
+                  "operationId": "placeOrder",
+                  "method": "POST",
+                  "path": "/orders"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "result": "failed",
+                    "startedAt": "2026-12-22T16:36:14.607Z",
+                    "durationMs": 12,
+                    "status": 201,
+                    "checks": [
+                      {
+                        "check": "SUCCESS_CRITERIA_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "SCHEMA_CHECK",
+                        "passed": false,
+                        "severity": "error",
+                        "message": "the HTTP 201 body of placeOrder doesn't match its schema: / has a field \"size\" the schema doesn't describe"
+                      },
+                      {
+                        "check": "STATUS_CODE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      },
+                      {
+                        "check": "CONTENT_TYPE_CHECK",
+                        "passed": true,
+                        "severity": "error"
+                      }
+                    ],
+                    "outputs": null,
+                    "action": null,
+                    "request": {
+                      "method": "POST",
+                      "url": "http://localhost:59386/coffee/orders",
+                      "headers": {
+                        "Accept": "application/json",
+                        "Content-Type": "application/json"
+                      },
+                      "body": {
+                        "drinkId": "flat-white",
+                        "size": "medium"
+                      }
+                    },
+                    "response": {
+                      "status": 201,
+                      "headers": {
+                        "access-control-allow-origin": "*",
+                        "access-control-expose-headers": "*",
+                        "connection": "keep-alive",
+                        "content-length": "66",
+                        "content-type": "application/json",
+                        "date": "Tue, 22 Dec 2026 16:36:14 GMT",
+                        "keep-alive": "timeout=5"
+                      },
+                      "body": {
+                        "drinkId": "flat-white",
+                        "size": "medium",
+                        "id": "id-11"
+                      }
+                    },
+                    "harEntry": 1
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "pay",
+            "status": "skipped"
+          },
+          {
+            "name": "checkOrder",
+            "status": "skipped"
+          }
+        ],
+        "attachments": [
+          {
+            "name": "run.har",
+            "contentType": "application/json",
+            "path": "run.har"
+          }
+        ],
+        "extra": {
+          "rapidoc.flow": {
+            "outputs": null
+          }
+        }
+      }
+    ],
+    "extra": {
+      "rapidoc.flow": {
+        "formatVersion": 1,
+        "result": "failed",
+        "totals": {
+          "workflows": 1,
+          "passed": 0,
+          "failed": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        "servers": {
+          "coffee": "http://localhost:59386/coffee"
+        },
+        "mocked": [
+          "coffee"
+        ]
+      }
+    }
+  }
+}

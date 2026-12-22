@@ -5,7 +5,7 @@ description: What RapiFlow does with an Arazzo file next to other Arazzo validat
 
 import { Aside } from '@rapidoc/portal/components';
 
-Arazzo tools mostly do one of three things: validate a file, run its workflows, or draw them. RapiFlow does all three from one file, and is the only one here that shows a run on the diagram. This page says what it does, what it does not do yet, and how it sits next to the tools that also validate and run.
+Arazzo tools mostly do one of three things: validate a file, run its workflows, or draw them. RapiFlow does all three from one file, and shows a run on the diagram. This page says what it does, what it does not do yet, and how it sits next to the tools that also validate and run.
 
 ## Validating and running
 
@@ -38,9 +38,9 @@ Spectral, Speakeasy's `openapi` and libopenapi also validate Arazzo; that compar
   - **Arazzo 1.1 runs in part.** Every 1.1 document validates, and `$workflows.<id>.steps.<stepId>` and the other 1.1 expressions are checked, but `in: querystring` parameters and AsyncAPI steps do not run.
 </Aside>
 
-## What only RapiFlow does
+## In the page and around it
 
-These are not in that comparison, because the other tools are command line tools or libraries, and none draws or documents a workflow.
+These are not in that comparison, which covers validating and running. Other tools draw workflows too: Jentic's [Arazzo UI](https://jentic.com/product/arazzo-ui) is an open-source viewer with flow and sequence diagrams. We have not tested it against the list below.
 
 | | RapiFlow |
 | :--- | :--- |

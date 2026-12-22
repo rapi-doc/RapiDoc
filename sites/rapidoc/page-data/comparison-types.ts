@@ -1,7 +1,7 @@
 // The shape of a product comparison (components/ComparisonTable.astro). One data file per product:
-// page-data/rapidoc-comparison.ts, page-data/rapi-mock-comparison.ts, page-data/rapi-flow-comparison.ts.
+// page-data/rapidoc-comparison.ts, page-data/rapi-mock-comparison.ts.
 // Every cell about another product is checked against the pages listed in `sources` (that product's own
-// documentation; for RapiFlow, a published third-party comparison), and `checked` says when.
+// documentation), and `checked` says when.
 
 /**
  * yes: included (and open source, for ours). partial: part of it, by hand, or only a basic part free.

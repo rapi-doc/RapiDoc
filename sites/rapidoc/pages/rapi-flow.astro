@@ -1,654 +1,356 @@
 ---
+// The RapiFlow feature page: one small workflow, a coffee order (public/specs/coffee-order.arazzo.yaml),
+// first as a whole run, then carried through every feature. Its pictures are SVG files, made by
+// scripts/rapi-flow-illustrations.mjs, and not live <rapi-flow> elements, so a release can't break the page.
+// A line joins the sections and a dot travels it as the page scrolls (components/FlowRail.astro). Setup and
+// syntax are on flow.rapidocui.com.
+import fs from 'node:fs';
+import path from 'node:path';
+import { projectDir } from 'virtual:rapidoc-portal/project';
 import GlobalLayout from '../layouts/GlobalLayout.astro';
 import { productPageData } from '../utils/structuredData';
 import PortalHeader from '@rapidoc/portal/components/PortalPageHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
-import CodeBlock from '../components/CodeBlock.astro';
+import FlowRail from '../components/FlowRail.astro';
 import Icon from '../components/Icon.astro';
-import ComparisonTable from '../components/ComparisonTable.astro';
-import { rapiFlowComparison } from '../page-data/rapi-flow-comparison';
-import { RAPIFLOW_SNIPPET } from '../page-data/snippets';
 
-const pageSnippet = RAPIFLOW_SNIPPET;
+const DOCS = 'https://flow.rapidocui.com/docs';
 
-const arazzoSnippet = `arazzo: 1.0.1
-info: { title: Petstore workflows, version: 1.0.0 }
-sourceDescriptions:
-  - name: petstore
-    url: ./petstore.yaml
-    type: openapi
-workflows:
-  - workflowId: adoptPet
-    summary: Adopt an available pet
-    inputs:
-      type: object
-      properties:
-        quantity: { type: integer, default: 1 }
-    steps:
-      - stepId: findAvailable
-        operationId: findPetsByStatus          # a box linked to this operation
-        parameters:
-          - { name: status, in: query, value: available }
-        successCriteria:
-          - condition: $statusCode == 200
-        onFailure:
-          - { name: noPets, type: end }        # the failure branch
-        outputs:
-          petId: $response.body#/0/id          # passed on: a dashed line
-      - stepId: placeOrder
-        operationId: placeOrder
-        requestBody:
-          contentType: application/json
-          payload:
-            petId: $steps.findAvailable.outputs.petId
-            quantity: $inputs.quantity
-        onFailure:
-          - name: storeBusy
-            type: retry                        # drawn as a loop back
-            retryAfter: 2
-            retryLimit: 3
-            criteria:
-              - condition: $statusCode == 503
-        outputs:
-          orderId: $response.body#/id
-    outputs:
-      orderId: $steps.placeOrder.outputs.orderId`;
+const IMAGES = '/assets/images/rapi-flow';
 
-const ciSnippet = `# .github/workflows/api.yml, in a job's steps
-- uses: actions/checkout@v4
-- uses: rapi-doc/rapiflow-action@v1
-  with:
-    files: workflows/petstore.arazzo.yaml
-    mock: true                     # or: server: petstore=\${{ vars.STAGING_URL }}
-  env:
-    RAPIDOC_FLOW_AUTH_API_KEY: \${{ secrets.STAGING_KEY }}`;
+const calls = [
+  { method: 'get', path: '/drinks', name: 'Pick a drink' },
+  { method: 'post', path: '/orders', name: 'Order it' },
+  { method: 'post', path: '/orders/{orderId}/payment', name: 'Pay' },
+  { method: 'get', path: '/orders/{orderId}', name: 'Check the order' },
+];
+// As a reference lists them: by path, not by use
+const listed = [calls[0], calls[1], calls[3], calls[2]];
 
-const ciCommandSnippet = `# Any CI system, or your terminal
-npx -p @rapidoc/cli -p @rapidoc/mock rapidoc flow run petstore.arazzo.yaml --mock --output-dir flow-results`;
+// A long path wraps before a slash, not inside a word
+const breakable = (route: string) => route.replace(/(?!^)\//g, '<wbr>/');
 
-const terminalSnippet = `petstore.arazzo.yaml
-
-   adoptPet
-     ok   findAvailable  GET /petstore/pet/findByStatus?status=available  200  30 ms
-     ok   checkPet  GET /petstore/pet/2  200  9 ms
-     ok   placeOrder  POST /petstore/store/order  200  11 ms
-     ok   confirmOrder  GET /petstore/store/order/11  200  7 ms
-   adoptPet passed  4 steps  57 ms
-
-   orderOrReserve
-     ok   checkInventory  GET /petstore/store/inventory  200  5 ms
-     ok   findPending  GET /petstore/pet/findByStatus?status=pending  200  1 ms
-     FAIL markWanted  POST /petstore/pet/3?status=wanted  400  5 ms
-         expected $statusCode == 200, got HTTP 400
-   error: orderOrReserve failed: at step markWanted: expected $statusCode == 200, got HTTP 400
-
-Workflows: 1 passed, 1 failed (2 run, 0.2 s)
-Report: flow-results/report.json
-HTML: flow-results/report.html
-JUnit: flow-results/junit.xml
-HAR: flow-results/run.har`;
-
-const validateSnippet = `$ npx @rapidoc/cli validate checkout.arazzo.yaml
-
-checkout.arazzo.yaml
-   3 error(s):
-      checkout.arazzo.yaml:17:22  no operation "placeOrdr" in "shop": did you mean "placeOrder"?
-      checkout.arazzo.yaml:30:20  refers to unknown step "placeOrdr": did you mean "placeOrder"?
-      checkout.arazzo.yaml:33:20  "$steps.placeOrder.output.orderId": after the step id comes "outputs"`;
-
-const mockServerSnippet = `# A mock that validates requests, generates data and checks OAuth scopes
-npx -p @rapidoc/cli -p @rapidoc/mock rapidoc mock petstore.yaml   # serves it under http://localhost:4010/petstore`;
-
-const mockServerHtmlSnippet = `<rapi-flow
-  arazzo-url="/specs/petstore.arazzo.yaml"
-  openapi-url="/specs/petstore.yaml"
-  server-url="http://localhost:4010/petstore"
-></rapi-flow>`;
+// The paths the workflow can take, each a picture of its own
+const paths = [
+  { title: 'Happy path', text: 'every step passes', image: `${IMAGES}/path-happy.svg` },
+  { title: 'Go back', text: 'the drink sold out, so pick another', image: `${IMAGES}/path-go-back.svg` },
+  { title: 'Retry and recover', text: 'the card terminal was busy for a moment', image: `${IMAGES}/path-recover.svg` },
+  { title: 'Give up', text: 'still busy after three retries', image: `${IMAGES}/path-give-up.svg` },
+];
+/** How long one play of a picture takes, in ms: read from its dot's animation */
+const duration = (image: string) => {
+  const file = fs.readFileSync(path.join(projectDir, 'public', image), 'utf8');
+  return Number(file.match(/animation:rf-anim-dot ([\d.]+)s/)![1]) * 1000;
+};
 ---
 
 <GlobalLayout
   structuredData={productPageData('rapi-flow')}
-  title="RapiFlow: Draw, Run and Test Arazzo Workflows | RapiDoc"
-  description="Draw the multi-step journeys through your API from an Arazzo spec, run them in the browser, test them in CI with CTRF, JUnit and HAR reports, and reuse them as MCP tools."
-  keywords="Arazzo, API workflows, rapi-flow, Arazzo runner, API testing, CI, CTRF, JUnit, HAR, Arazzo validator, workflow diagram, API mock, MCP tools, RapiDoc"
+  title="RapiFlow: API Workflows You Can Play | RapiDoc"
+  description="Turn an Arazzo file into an animated diagram of your API workflow. Put it in your docs, test it in CI and give it to AI agents as MCP tools. Free and open source."
+  keywords="Arazzo, API workflows, workflow animation, workflow diagram, embed, API testing, CI, CTRF, JUnit, HAR, MCP tools, RapiFlow, RapiDoc"
 >
   <div class="ambient-glow glow-emerald"></div>
   <div class="ambient-glow glow-indigo"></div>
-  <div class="ambient-glow glow-cyan"></div>
 
   <PortalHeader />
 
-  <main class="wf-guide-main">
-    <header class="rd-hero-header rd-hero-split">
-      <div class="rd-hero-grid">
-      <div class="rd-hero-copy">
-      <div class="rd-badge-pill">
-        <span class="rd-badge-pulse"></span>
-        <span class="rd-badge-text">&lt;rapi-flow&gt; • rapidoc flow run • Arazzo</span>
-      </div>
+  <main class="flow-page">
+    <FlowRail />
 
-      <h1 class="rd-page-title">
-        Rapi<span class="text-gradient">Flow</span>
-      </h1>
-
-      <p class="rd-page-subtitle">
-        Show the sequence, not just the endpoints. <code>&lt;rapi-flow&gt;</code> draws the journeys an Arazzo spec describes (find a pet, order it, read the order
-        back) right next to your API reference, and lets readers run them one lit-up step at a time. The same file is your
-        API test: <code>rapidoc flow run</code> runs it in CI against a mock or the real API, and says why a step failed.
-      </p>
-
-      <div class="rd-hero-actions">
-        <a href="/examples/rapi-flow-features" class="rd-btn rd-btn-primary">
-          <Icon name="play" size={18} />
-          <span>See It Live</span>
-        </a>
-        <a href="https://flow.rapidocui.com/docs/ci/" class="rd-btn rd-btn-secondary">
-          <Icon name="terminal" size={18} />
-          <span>Run in CI</span>
-        </a>
-        <a href="https://flow.rapidocui.com/docs/quickstart/" class="rd-btn rd-btn-secondary">
-          <Icon name="rocket-launch" size={18} />
-          <span>Quickstart</span>
-        </a>
-      </div>
-      </div>
-
-      <figure class="rd-hero-visual">
-        <img
-          src="/assets/images/rapi-flow/workflow-run.svg"
-          alt="A RapiFlow workflow run: each step lights up in turn, a failed order is retried, values pass from step to step and the outputs fill in"
-          width="760"
-          height="600"
-          loading="eager"
-          fetchpriority="high"
-        />
-      </figure>
-      </div>
-
-      <div class="rd-stats-bar">
-        <div class="rd-stat-card">
-          <span class="rd-stat-value">Arazzo 1.0 &amp; 1.1</span>
-          <span class="rd-stat-label">The OpenAPI Initiative's Standard</span>
+    <header class="stop wide" data-stop>
+      <div class="copy">
+        <h1>
+          <span class="name">Rapi<span class="text-gradient">Flow</span></span>
+          API workflows you can play
+        </h1>
+        <p class="lead">
+          Show readers which calls to make, in what order, and what happens when one fails. Put a workflow in your docs,
+          test it in CI, or give it to AI agents, all from one short file beside your OpenAPI spec.
+        </p>
+        <div class="actions">
+          <a href="/examples/arazzo" class="rd-btn rd-btn-lg rd-btn-primary">
+            <Icon name="play" size={18} />
+            <span>Run a workflow</span>
+          </a>
+          <a href={`${DOCS}/quickstart/`} class="rd-btn rd-btn-lg rd-btn-secondary">
+            <Icon name="rocket-launch" size={18} />
+            <span>Quickstart</span>
+          </a>
         </div>
-        <div class="rd-stat-card">
-          <span class="rd-stat-value">CTRF · JUnit · HAR</span>
-          <span class="rd-stat-label">Reports Your Tools Already Read</span>
-        </div>
-        <div class="rd-stat-card">
-          <span class="rd-stat-value">One Runtime</span>
-          <span class="rd-stat-label">Browser, CI, MCP &amp; Portal</span>
-        </div>
-        <div class="rd-stat-card">
-          <span class="rd-stat-value">Zero Backend</span>
-          <span class="rd-stat-label">Runs Against the Mock</span>
-        </div>
+        <p class="small">Free and open source (MIT). Works on its own or with <a href="/rapidoc/">RapiDoc</a>.</p>
+      </div>
+      <div class="card drawing" data-stop-card>
+        <picture>
+          <source media="(max-width: 600px)" srcset={`${IMAGES}/path-recover.svg`} width="397" height="612" />
+          <img
+            src={`${IMAGES}/coffee-run.svg`}
+            alt="RapiFlow running a coffee order: pick a drink, place the order, pay, check the order. The payment fails once and is tried again, each step passes a value to the next, and a log lists every request."
+            width="742"
+            height="534"
+          />
+        </picture>
       </div>
     </header>
 
-    <div class="wf-guide-content">
-      <section class="rd-section">
-        <div class="rd-section-badge">Why</div>
-        <h2 class="rd-section-title">Integrators Need the Order, Not Just the Operations</h2>
-        <p class="rd-section-desc">
-          An API reference answers "what does this endpoint take?". The first question a new integrator asks is different:
-          "which calls do I make, in which order, and what do I pass from one to the next?". That knowledge usually lives in
-          a tutorial that drifts from the API. Arazzo puts it in an Arazzo spec next to the OpenAPI spec, and <code>&lt;rapi-flow&gt;</code>
-          draws it from that file, so the diagram changes when the workflow does.
+    <section class="stop flip" data-stop>
+      <div class="copy">
+        <p class="rd-section-badge">Why</p>
+        <h2>A reference lists the calls. A workflow shows the order.</h2>
+        <p>
+          New integrators ask which call comes first, what to pass to the next one, and what to do when one fails. The
+          answer is often in a tutorial that has gone out of date.
         </p>
+        <p>
+          With RapiFlow it's in a short file beside your OpenAPI file, written in{' '}
+          <a href="https://www.openapis.org/arazzo-specification">Arazzo</a>, the OpenAPI Initiative's format for API
+          workflows. Change the file and the diagram changes with it.
+        </p>
+        <a class="more" href={`${DOCS}/first-arazzo-file/`}>Write your first Arazzo file <Icon name="arrow-right" size={16} /></a>
+      </div>
+      <div class="card order" data-stop-card>
+        <div>
+          <h3>Reference</h3>
+          <ul class="calls">
+            {listed.map((c) => <li><span class={`method ${c.method}`}>{c.method}</span><span class="path" set:html={breakable(c.path)} /></li>)}
+          </ul>
+        </div>
+        <div>
+          <h3>Workflow</h3>
+          <ol class="steps">
+            {calls.map((c) => <li><b>{c.name}</b><span class="path" set:html={breakable(c.path)} /></li>)}
+          </ol>
+        </div>
+      </div>
+    </section>
 
-        <div class="comparison-grid">
-          <div class="comparison-card before">
-            <div class="card-status-badge badge-muted">Reference Alone</div>
-            <h3 class="card-title">Forty operations, no path through them</h3>
-            <ul class="comparison-list">
-              <li>The order of calls is buried in prose, or in a sample app.</li>
-              <li>Which response field feeds which request is left to the reader.</li>
-              <li>Error handling ("retry when the store is busy") is a footnote, if it's there at all.</li>
-              <li>Trying a journey means copying IDs between Try panels by hand.</li>
-            </ul>
-          </div>
+    <section class="stop wide" data-stop id="draws">
+      <div class="copy">
+        <p class="rd-section-badge">The diagram</p>
+        <h2>What it draws</h2>
+        <p>Everything the file says can happen, and nothing you have to arrange yourself:</p>
+        <dl class="draws">
+          <div><dt>Steps</dt><dd>each with the API call it makes</dd></div>
+          <div><dt>Values</dt><dd>what a step takes from an earlier one</dd></div>
+          <div><dt>Jumps</dt><dd>back or ahead to another step</dd></div>
+          <div><dt>Retries</dt><dd>how many, and how far apart</dd></div>
+          <div><dt>Results</dt><dd>what goes in, and what comes out</dd></div>
+        </dl>
+        <a class="more" href={`${DOCS}/quickstart/#reading-the-diagram`}>How to read the diagram <Icon name="arrow-right" size={16} /></a>
+      </div>
+      <div class="card drawing" data-stop-card>
+        <picture>
+          <source media="(max-width: 600px)" srcset={`${IMAGES}/outcomes-narrow.svg`} width="362" height="502" />
+          <img
+            src={`${IMAGES}/outcomes.svg`}
+            alt="What can follow the step pay: on 200 the workflow goes on to checkOrder, on 503 it tries again after a second, up to three times, and on anything else it stops."
+            width="742"
+            height="312"
+            loading="lazy"
+          />
+        </picture>
+      </div>
+    </section>
 
-          <div class="comparison-card after">
-            <div class="card-status-badge badge-success">With a Workflow</div>
-            <h3 class="card-title">The journey, drawn from the Arazzo spec</h3>
-            <ul class="comparison-list">
-              <li>One box per step, in order, each linked to its operation in the reference.</li>
-              <li>Dashed lines show each value a step passes on, labelled with its name.</li>
-              <li><code>goto</code>, <code>retry</code> and <code>end</code> branches are part of the diagram.</li>
-              <li><strong>Run workflow</strong> makes every call, passes the values along and shows the outputs.</li>
-            </ul>
+    <section class="stop flip" data-stop id="paths">
+      <div class="copy">
+        <p class="rd-section-badge">Animation</p>
+        <h2>Every path, played out</h2>
+        <p>
+          A dot walks the workflow the way a real run would. Watch them all, or pick one:
+        </p>
+        <div class="paths" role="group" aria-label="Paths of the coffee order">
+          {paths.map((p) => (
+            <button type="button" data-image={p.image} data-duration={duration(p.image)} aria-pressed="false">
+              <b>{p.title}</b> <span>{p.text}</span>
+            </button>
+          ))}
+        </div>
+        <p>RapiFlow works the paths out from the file. Nobody draws them, and no request is sent.</p>
+        <a class="more" href="/examples/rapi-flow-features">Take the feature tour <Icon name="arrow-right" size={16} /></a>
+      </div>
+      <div class="card live" data-stop-card>
+        <img
+          id="path"
+          src={paths[0].image}
+          alt="The coffee order as RapiFlow draws it, with a dot travelling the chosen path"
+          width="397"
+          height="612"
+          loading="lazy"
+        />
+      </div>
+    </section>
+
+    <section class="stop" data-stop id="embed">
+      <div class="copy">
+        <p class="rd-section-badge">Embedding</p>
+        <h2>At home in any page</h2>
+        <p>
+          Set it beside an API reference, where clicking a step opens its operation. Or put it alone in a blog post or
+          tutorial, in your own colors. It's one script and one tag:
+        </p>
+        <p class="tag"><code>&lt;rapi-flow arazzo-url="coffee-order.arazzo.yaml"&gt;&lt;/rapi-flow&gt;</code></p>
+        <p>Where scripts aren't allowed, such as a README, use an animated image of the same workflow.</p>
+        <a class="more" href={`${DOCS}/embedding/`}>Embedding guide <Icon name="arrow-right" size={16} /></a>
+      </div>
+      <div class="card blog" data-stop-card>
+        <div class="article">
+          <p class="kicker">Your blog</p>
+          <h3>How to order a coffee with our API</h3>
+          <p>Four calls take you from the menu to a paid order. If a drink sells out, go back and pick another.</p>
+          <img
+            src={`${IMAGES}/coffee-order-light.svg`}
+            alt="The coffee order drawn in a light blog post: pick a drink, order it, pay, check the order, with a line back when the drink is sold out and a retry on the payment"
+            width="397"
+            height="612"
+            loading="lazy"
+          />
+        </div>
+      </div>
+    </section>
+
+    <section class="stop flip wide" data-stop id="ci">
+      <div class="copy">
+        <p class="rd-section-badge">CI/CD</p>
+        <h2>The same file is your API test</h2>
+        <p>
+          Run the workflow on every pull request, against your API or a mock. RapiFlow checks each response against your
+          OpenAPI spec, and shows where a run failed and why.
+        </p>
+        <div class="caught">
+          <b><Icon name="x-circle" size={18} /> What this run caught</b>
+          <p>The order came back with a <code>size</code> field that the OpenAPI spec doesn't describe.</p>
+        </div>
+        <p>Its checks and results come in standard formats, for the tools you already have:</p>
+        <ul class="formats" aria-label="Report formats">
+          <li>CTRF</li><li>JUnit</li><li>HAR</li><li>SARIF</li>
+        </ul>
+        <div class="links">
+          <a class="more" href={`${DOCS}/ci/`}>Set up CI <Icon name="arrow-right" size={16} /></a>
+          <a class="more" href="/specs/coffee-report/report.html">Open this run's report <Icon name="arrow-right" size={16} /></a>
+        </div>
+      </div>
+      <div class="card drawing" data-stop-card>
+        <picture>
+          <source media="(max-width: 600px)" srcset={`${IMAGES}/ci-pipeline.svg`} width="442" height="570" />
+          <img
+            src={`${IMAGES}/ci-scene.svg`}
+            alt="A pull request starts a CI server that runs the coffee order against your API. Picking a drink passes and placing the order fails. The server writes HTML, CTRF, JUnit and HAR reports, and the pull request turns red: its check failed."
+            width="680"
+            height="494"
+            loading="lazy"
+          />
+        </picture>
+      </div>
+    </section>
+
+    <section class="stop wide" data-stop id="agents">
+      <div class="copy">
+        <p class="rd-section-badge">AI agents</p>
+        <h2>One tool per task, not one per endpoint</h2>
+        <p>
+          AI agents call APIs through MCP tools. Turn a whole OpenAPI spec into tools and an agent gets every endpoint, then has to work out the order. Turn a
+          workflow into a tool and it gets just that one, with the order of calls, the checks and the retries already
+          decided.
+        </p>
+        <p class="count"><b>19</b> endpoint tools or <b class="few">4</b> workflow tools <span>for our Petstore sample API</span></p>
+        <a class="more" href="/docs/mcp/server/#workflows-as-tools">Workflows as tools <Icon name="arrow-right" size={16} /></a>
+      </div>
+      <div class="card drawing" data-stop-card>
+        <img
+          class="scene"
+          src={`${IMAGES}/agent-scene.svg`}
+          alt="An AI agent sends one request, order_coffee, to an MCP server. The server follows the workflow and calls your API four times: pick a drink, place the order, pay and check the order. Then the agent gets one answer: the coffee is ordered."
+          width="644"
+          height="480"
+          loading="lazy"
+        />
+        <div class="tools">
+          <ul class="calls">
+            {calls.map((c) => <li><span class={`method ${c.method}`}>{c.method}</span><span class="path" set:html={breakable(c.path)} /></li>)}
+          </ul>
+          <div class="fold" aria-hidden="true"><Icon name="arrow-down" size={22} /></div>
+          <div class="tool">
+            <p class="tool-name"><Icon name="robot" size={22} /> order_coffee</p>
+            <dl>
+              <div><dt>Takes</dt><dd>size</dd></div>
+              <div><dt>Returns</dt><dd>orderId, status</dd></div>
+            </dl>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section class="rd-section" id="example">
-        <div class="rd-section-badge">Example</div>
-        <h2 class="rd-section-title">A Workflow, Drawn from Its Arazzo Spec</h2>
-        <p class="rd-section-desc">
-          <code>orderOrReserve</code> from the Petstore example: check the inventory, then order the pet when it is in
-          stock, or reserve a pending one when it is sold out. This is the diagram exactly as <code>&lt;rapi-flow&gt;</code>
-          draws it; the example page puts it next to the Petstore reference, where you can run it.
-        </p>
-
-        <div class="rd-showcase">
-          <a class="rd-showcase-image" href="/examples/arazzo?workflow=orderOrReserve#overview" aria-label="Open the live example">
-            <img
-              src="/assets/images/rapi-flow/workflow-diagram.svg"
-              alt="The orderOrReserve workflow as rapi-flow draws it: checkInventory branches to readPet and placeOrder when in stock, or to findPending and markWanted when sold out"
-              width="546"
-              height="1108"
-              loading="lazy"
-            />
+    <section class="stop last" data-stop id="start">
+      <div class="card start" data-stop-card>
+        <h2>Start with one workflow</h2>
+        <div class="actions">
+          <a href={`${DOCS}/quickstart/`} class="rd-btn rd-btn-lg rd-btn-primary">
+            <Icon name="rocket-launch" size={18} />
+            <span>Quickstart</span>
           </a>
-          <div class="rd-showcase-notes">
-            <h3>What to look for</h3>
-            <ul>
-              <li><strong>Two paths from one step.</strong> <code>checkInventory</code>'s <code>onSuccess</code> goes to <code>readPet</code> when <code>available &gt; 0</code>, otherwise to <code>findPending</code>.</li>
-              <li><strong>A retry on the order.</strong> <code>placeOrder</code> tries again after 1 s, at most twice, before the run fails.</li>
-              <li><strong>Values handed on.</strong> <code>findPending</code>'s <code>pendingPetId</code> is the path parameter of <code>markWanted</code>.</li>
-              <li><strong>Outputs from either path.</strong> <code>orderId</code> or <code>reservedPetId</code>, whichever branch ran.</li>
-            </ul>
-            <div class="rd-showcase-actions">
-              <a href="/examples/rapi-flow-features" class="rd-btn rd-btn-primary">
-                <Icon name="play" size={18} />
-                <span>See It Live</span>
-              </a>
-              <a href="/specs/petstore.arazzo.yaml" class="rd-btn rd-btn-secondary">
-                <Icon name="file-code" size={18} />
-                <span>Arazzo Spec</span>
-              </a>
-            </div>
-            <p class="rd-showcase-caveat">
-              See It Live plays a short workflow feature by feature: the diagram, its steps opened up, a retry, a branch
-              back and a tour of every path. To run this one, open it in the <a href="/examples/arazzo?workflow=orderOrReserve#overview">rapi-flow example</a>,
-              against the real Petstore API or RapiDoc's in-browser mock: no backend needed.
-            </p>
-          </div>
+          <a href="/examples/arazzo" class="rd-btn rd-btn-lg rd-btn-secondary">
+            <Icon name="play" size={18} />
+            <span>Run a workflow</span>
+          </a>
         </div>
-      </section>
-
-      <section class="rd-section">
-        <div class="rd-section-badge">The Diagram</div>
-        <h2 class="rd-section-title">What It Draws</h2>
-        <p class="rd-section-desc">
-          The layout is RapiDoc's own SVG code with no graph library, so the same diagram renders in the browser and, in a
-          portal, as static SVG at build time.
+        <p class="small">
+          <a href={`${DOCS}/compare/`}>RapiFlow and other Arazzo tools</a> · <a href={`${DOCS}/conformance/`}>Standards and conformance</a>
         </p>
-        <figure class="rd-illustration">
-          <img
-            src="/assets/images/rapi-flow/workflow-branches.svg"
-            alt="placeOrder answers 503 and its retry action runs it again; the second attempt answers 200 and goto moves on to getOrder; in another run a 404 takes the end action"
-            width="760"
-            height="440"
-            loading="lazy"
-          />
-        </figure>
-        <div class="feature-grid">
-          <div class="feature-card">
-            <div class="feature-icon"><Icon name="path" size={24} weight="duotone" /></div>
-            <div>
-              <h4>Steps linked to operations</h4>
-              <p>Each box names its step, method and path. Clicking it scrolls a tied <code>&lt;rapi-doc&gt;</code> to the operation.</p>
-            </div>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><Icon name="arrows-split" size={24} weight="duotone" /></div>
-            <div>
-              <h4>Values passed between steps</h4>
-              <p>A dashed line from <code>findAvailable</code> to <code>placeOrder</code>, labelled <code>petId</code>. Hover a value to see where it goes.</p>
-            </div>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><Icon name="repeat" size={24} weight="duotone" /></div>
-            <div>
-              <h4>Success and failure branches</h4>
-              <p><code>goto</code> and <code>retry</code> draw as arrows back or forward; <code>end</code> closes the run. Each action shows its criteria.</p>
-            </div>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><Icon name="list-dashes" size={24} weight="duotone" /></div>
-            <div>
-              <h4>Minimal, compact and expanded</h4>
-              <p>Expanded shows each step's inputs and actions in its box; compact keeps the operation and the values it sends; minimal only the operation, for long workflows and animations.</p>
-            </div>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><Icon name="table" size={24} weight="duotone" /></div>
-            <div>
-              <h4>Outputs at a glance</h4>
-              <p>The workflow's outputs sit in a table under the steps, each with the step it comes from.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="sub-topic">
-          <h3>The Arazzo behind it</h3>
-          <p>
-            Steps name their operation by <code>operationId</code> (or <code>operationPath</code>); runtime expressions such as <code>$response.body#/0/id</code> and <code>$steps.findAvailable.outputs.petId</code> carry values from one step to the next.
-          </p>
-          <CodeBlock code={arazzoSnippet} lang="yaml" filename="petstore.arazzo.yaml" />
-        </div>
-      </section>
-
-      <section class="rd-section">
-        <div class="rd-section-badge">One Runtime</div>
-        <h2 class="rd-section-title">One Workflow, Four Places It Runs</h2>
-        <p class="rd-section-desc">
-          The run button, the command line, AI agents and the developer portal all use the same workflow runtime, built on
-          RapiDoc's MCP manifest. A workflow that runs on this page runs the same way in a CI job and for an agent.
-        </p>
-        <figure class="rd-illustration">
-          <img
-            src="/assets/images/rapi-flow/workflow-one-runtime.svg"
-            alt="One Arazzo spec feeds the workflow runtime, which runs it in the browser, tests it in CI from the command line, serves it to AI agents as an MCP tool and draws it in the developer portal"
-            width="760"
-            height="420"
-            loading="lazy"
-          />
-        </figure>
-        <div class="standards-grid">
-          <div class="standard-card">
-            <div class="standard-badge"><Icon name="browser" size={14} /> Browser</div>
-            <h4>The run panel</h4>
-            <p>
-              Inputs with their defaults, credentials from the tied <code>&lt;rapi-doc&gt;</code> (or a small form of its own),
-              a log with each step's request and response, and the outputs. Requests go from the reader's browser, like <strong>Try</strong>.
-            </p>
-          </div>
-          <div class="standard-card">
-            <div class="standard-badge"><Icon name="terminal" size={14} /> CI/CD</div>
-            <h4>A test per workflow</h4>
-            <p>
-              <code>rapidoc flow run</code> runs the same files from a terminal or a CI job, checks every response against
-              the OpenAPI spec, and exits 0, 1 or 3: passed, failed, or could not run. See <a href="#ci">Tests in CI</a>.
-            </p>
-          </div>
-          <div class="standard-card">
-            <div class="standard-badge"><Icon name="robot" size={14} /> AI agents</div>
-            <h4>One MCP tool per workflow</h4>
-            <p>
-              With a <code>&lt;rapi-flow for="…"&gt;</code> on the page, <strong>Export MCP Server</strong> adds a tool per
-              workflow: its inputs become the arguments, its outputs the result. See <a href="/docs/mcp/server/#workflows-as-tools">MCP Server</a>.
-            </p>
-          </div>
-          <div class="standard-card">
-            <div class="standard-badge"><Icon name="book-open" size={14} /> Developer portal</div>
-            <h4>Drawn at build time</h4>
-            <p>
-              <code>@rapidoc/portal</code>'s <code>&#123;% workflow %&#125;</code> tag renders the diagram as static SVG, so
-              it shows without JavaScript; the element loads only when a reader clicks <strong>Run workflow</strong>. The
-              portal's hosted <code>/mcp</code> serves the same workflows to agents.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section class="rd-section" id="ci">
-        <div class="rd-section-badge">CI/CD</div>
-        <h2 class="rd-section-title">The Workflow Is the Test</h2>
-        <p class="rd-section-desc">
-          The Arazzo file that documents a journey also tests it. <code>rapidoc flow run</code> makes every call, passes the
-          values along, and fails the job when a step's criteria or the API's own OpenAPI spec say the response is wrong.
-          No test code to write, and nothing to keep in step with the docs.
-        </p>
-        <div class="sub-topic">
-          <CodeBlock code={ciSnippet} lang="yaml" filename=".github/workflows/api.yml" />
-          <CodeBlock code={ciCommandSnippet} lang="bash" filename="terminal" />
-        </div>
-        <div class="feature-grid sub-topic">
-          <div class="feature-card">
-            <div class="feature-icon"><Icon name="list-checks" size={24} weight="duotone" /></div>
-            <div>
-              <h4>Responses checked against the spec</h4>
-              <p>Beyond each step's success criteria: the status, content type, required headers and JSON schema the operation documents.</p>
-            </div>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><Icon name="hard-drives" size={24} weight="duotone" /></div>
-            <div>
-              <h4>No API yet? <code>--mock</code></h4>
-              <p>Starts RapiMock in the same process, with state, so a step that creates something and a later one that reads it back work on every pull request.</p>
-            </div>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><Icon name="git-branch" size={24} weight="duotone" /></div>
-            <div>
-              <h4>Exit codes a pipeline can act on</h4>
-              <p><code>1</code> means a workflow failed; <code>3</code> means the run could not start. A broken test setup is never reported as a broken API.</p>
-            </div>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><Icon name="lock" size={24} weight="duotone" /></div>
-            <div>
-              <h4>Secrets stay out of the output</h4>
-              <p>Credentials come from environment variables and are masked in the terminal and in every report, wherever they appear.</p>
-            </div>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><Icon name="repeat" size={24} weight="duotone" /></div>
-            <div>
-              <h4>Replay a failed run offline</h4>
-              <p><code>rapidoc mock --har run.har</code> answers with the recorded responses, so a failure from CI repeats on your machine.</p>
-            </div>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><Icon name="table" size={24} weight="duotone" /></div>
-            <div>
-              <h4>Coverage of your API</h4>
-              <p><code>--coverage</code> lists how many operations of each API the workflows called, and which they did not.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="rd-section" id="failures">
-        <div class="rd-section-badge">Readable Failures</div>
-        <h2 class="rd-section-title">See Where It Failed, and Why</h2>
-        <p class="rd-section-desc">
-          A failed run comes back as a picture, not a stack trace. <code>report.html</code> is one file with the diagram,
-          the failed step outlined in red, and the request, the response and the check that failed beside it. Download
-          the CI artifact and open it: no server, nothing to install. <a href="/examples/arazzo-report">Open this run's report</a>.
-        </p>
-        <figure class="rd-illustration rd-screenshot">
-          <img
-            src="/assets/images/rapi-flow/report-failed.png"
-            alt="A RapiFlow report of a CI run: two failed workflows and one passed in a column on the left; on the right the orderOrReserve diagram with the markWanted step outlined in red, and the execution log showing Check Failed: expected $statusCode == 200, got HTTP 400"
-            width="1200"
-            height="800"
-            loading="lazy"
-          />
-        </figure>
-        <div class="sub-topic">
-          <h3>The same sentence everywhere</h3>
-          <p>
-            Every failure reads "expected this, got that": <code>expected $response.body#/status == 'approved', got 'placed'</code>,
-            or <code>the HTTP 200 body of getOrderById doesn't match its schema: /petId is "abc", expected integer</code>.
-            The terminal, the reports, the GitHub annotation on the failed step's line and the run panel in the page all
-            say it the same way.
-          </p>
-          <CodeBlock code={terminalSnippet} lang="text" filename="terminal" />
-        </div>
-      </section>
-
-      <section class="rd-section" id="validate">
-        <div class="rd-section-badge">Validation</div>
-        <h2 class="rd-section-title">Mistakes Caught Before a Request Is Sent</h2>
-        <p class="rd-section-desc">
-          <code>rapidoc validate</code> checks an Arazzo file against the specification's own schema for 1.0 and 1.1, every
-          runtime expression, each step's operation in its OpenAPI spec, and the rules the specification states only in
-          its text. Each problem has its file, line and column, and a suggestion for a near miss. <code>rapidoc flow run</code> makes the same checks first, so a typo never runs as an empty value.
-        </p>
-        <div class="sub-topic">
-          <CodeBlock code={validateSnippet} lang="text" filename="terminal" />
-          <p>
-            Output as text, JSON or SARIF, for code scanning. The checks are in the <a href="/docs/cli/validate/#arazzo-documents">validate reference</a>.
-          </p>
-        </div>
-      </section>
-
-      <section class="rd-section" id="standards">
-        <div class="rd-section-badge">Standards</div>
-        <h2 class="rd-section-title">Open Formats In, Open Formats Out</h2>
-        <p class="rd-section-desc">
-          RapiFlow reads a standard and writes standards. Nothing it takes or produces is a format of its own, so your
-          workflows are not tied to it and its results open in the tools you already use.
-        </p>
-        <div class="standards-grid">
-          <div class="standard-card">
-            <div class="standard-badge">In</div>
-            <h4>Arazzo 1.0 and 1.1</h4>
-            <p>The OpenAPI Initiative's workflow standard, validated against its published JSON Schemas, with OpenAPI 3.x and Swagger 2.0 sources.</p>
-          </div>
-          <div class="standard-card">
-            <div class="standard-badge">Out</div>
-            <h4>CTRF</h4>
-            <p><code>report.json</code> is a Common Test Report Format report: one test per workflow, its steps and retries inside. CTRF's reporters and dashboards read it as it is.</p>
-          </div>
-          <div class="standard-card">
-            <div class="standard-badge">Out</div>
-            <h4>JUnit XML</h4>
-            <p>The test format GitLab, Jenkins, Azure Pipelines and GitHub test reporters show: a suite per workflow, a case per step.</p>
-          </div>
-          <div class="standard-card">
-            <div class="standard-badge">Out</div>
-            <h4>HAR 1.2</h4>
-            <p>Every request and response as sent, retries included. Opens in browser developer tools and any HAR viewer, and <code>rapidoc mock</code> can serve it back.</p>
-          </div>
-          <div class="standard-card">
-            <div class="standard-badge">Out</div>
-            <h4>SARIF 2.1</h4>
-            <p>Validation problems for code scanning, shown on the pull request's changed lines.</p>
-          </div>
-          <div class="standard-card">
-            <div class="standard-badge">Out</div>
-            <h4>MCP</h4>
-            <p>Each workflow as a Model Context Protocol tool: its inputs the arguments, its outputs the result.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="rd-section" id="family">
-        <div class="rd-section-badge">Better Together</div>
-        <h2 class="rd-section-title">One Spec, Documented, Mocked and Tested</h2>
-        <p class="rd-section-desc">
-          RapiFlow is useful alone, and more so with the rest of the family. The reference, the mock and the workflow
-          tests read the same OpenAPI and Arazzo files and share one runtime, so they cannot disagree. They are web
-          components and one CLI, with no service to sign up for.
-        </p>
-        <div class="standards-grid">
-          <div class="standard-card">
-            <div class="standard-badge"><Icon name="book-open" size={14} /> RapiDoc</div>
-            <h4>The diagram and the reference, tied</h4>
-            <p>
-              <code>&lt;rapi-flow for="…"&gt;</code> uses the <code>&lt;rapi-doc&gt;</code>'s spec, selected server and
-              credentials. Click a step and the reference scrolls to its operation. A workflow across several APIs pairs
-              each with its own <code>&lt;rapi-doc-mini&gt;</code>.
-            </p>
-          </div>
-          <div class="standard-card">
-            <div class="standard-badge"><Icon name="hard-drives" size={14} /> RapiMock</div>
-            <h4>A mock that remembers</h4>
-            <p>
-              In the page, runs go to the in-browser mock. In CI, <code>--mock</code> starts a stateful <a href="/rapi-mock/">RapiMock</a> for the run, and a recorded HAR file replays a failure. The mock
-              validates each request, so a step that no longer fits the spec fails.
-            </p>
-          </div>
-          <div class="standard-card">
-            <div class="standard-badge"><Icon name="globe" size={14} /> RapiDoc Portal</div>
-            <h4>A page per workflow</h4>
-            <p>
-              The <a href="/portal/">portal</a> draws each workflow as static SVG at build time, serves it to agents at <code>/mcp</code> with the reader's own access, and <code>rapidoc flow run</code> with no arguments tests
-              every workflow in its config.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- A short comparison (data: page-data/rapi-flow-comparison.ts); the full one is on the docs site -->
-      <section class="rd-section" id="comparison">
-        <div class="rd-section-badge">Comparison</div>
-        <h2 class="rd-section-title">RapiFlow and Other Arazzo Tools</h2>
-        <p class="rd-section-desc">
-          The other Arazzo tools validate and run workflows from a terminal. RapiFlow does that too, and also draws the workflow, runs it in the reader's browser against the API or a mock, and puts it beside the API reference. Every row, and where RapiFlow is behind, is in <a href="https://flow.rapidocui.com/docs/compare/">the full comparison</a>.
-        </p>
-        <ComparisonTable data={rapiFlowComparison} />
-      </section>
-
-      <section class="rd-section" id="conformance">
-        <div class="rd-section-badge">Conformance</div>
-        <h2 class="rd-section-title">Measured Against the Arazzo Conformance Suite</h2>
-        <p class="rd-section-desc">
-          The <a href="https://github.com/api-evangelist/arazzo-conformance">Arazzo conformance suite</a> is an
-          independent set of valid and invalid Arazzo 1.0 and 1.1 documents, and of workflows to run against a mock
-          API. A validator passes a case when it calls the document valid or invalid as the specification says; a runner
-          passes when the run's outcome and the requests it sent are the expected ones.
-        </p>
-        <div class="rd-stats-bar conformance-stats">
-          <div class="rd-stat-card">
-            <span class="rd-stat-value">127 / 127</span>
-            <span class="rd-stat-label">Validation Cases</span>
-          </div>
-          <div class="rd-stat-card">
-            <span class="rd-stat-value">14 / 14</span>
-            <span class="rd-stat-label">Execution Cases</span>
-          </div>
-        </div>
-        <p class="conformance-note">
-          Our own run of the suite's cases on 2026-12-18 (suite commit <code>94be699</code>), with <code>rapidoc validate</code> and <code>rapidoc flow run</code> from the current development version. These
-          are not the suite's published results: RapiFlow is not yet one of the tools it lists. Nine validation cases
-          and two execution cases the suite marks as contested are not scored. How the run was made, and what the score does not cover, is in <a href="https://flow.rapidocui.com/docs/conformance/">Standards and Conformance</a>; RapiFlow next to other Arazzo tools is in <a href="https://flow.rapidocui.com/docs/compare/">the comparison</a>.
-        </p>
-      </section>
-
-      <section class="rd-section">
-        <div class="rd-section-badge">Integration</div>
-        <h2 class="rd-section-title">Add It to Your Docs</h2>
-        <p class="rd-section-desc">
-          Load the flow bundle next to RapiDoc, point the element at your Arazzo spec and tie it to the reference. Its
-          attributes and events are in the <a href="https://flow.rapidocui.com/docs/reference/">API reference</a>, and its slots and CSS parts in <a href="https://flow.rapidocui.com/docs/styling/">Slots &amp; Styling</a>.
-        </p>
-        <div class="sub-topic">
-          <CodeBlock code={pageSnippet} lang="html" filename="index.html" />
-        </div>
-
-        <div class="sub-topic">
-          <h3>Against a mock server, or the real API</h3>
-          <p>
-            For a mock that validates requests, generates data and checks OAuth scopes, run <code>rapidoc mock</code> and send
-            the run there with <code>server-url</code> (or list it as a server in the OpenAPI spec and pick it in <code>&lt;rapi-doc&gt;</code>). Against the real API, the browser makes the calls, so the API must allow
-            cross-origin requests from your docs site.
-          </p>
-          <CodeBlock code={mockServerSnippet} lang="bash" filename="terminal" />
-          <CodeBlock code={mockServerHtmlSnippet} lang="html" filename="index.html" />
-        </div>
-      </section>
-
-      <section class="wf-cta-box">
-        <div class="wf-cta-content">
-          <h3>See it next to a full API reference</h3>
-          <p>The example page ties two Arazzo specs to the Petstore reference, with branches, retries and the MCP export.</p>
-          <div class="cta-actions">
-            <a href="/examples/arazzo" class="rd-btn rd-btn-primary">
-              <span>Open the rapi-flow Example</span>
-              <Icon name="arrow-right" size={18} />
-            </a>
-            <a href="https://flow.rapidocui.com/docs/ci/" class="rd-btn rd-btn-secondary">
-              <span>Run It in CI</span>
-            </a>
-            <a href="https://flow.rapidocui.com/" class="rd-btn rd-btn-secondary">
-              <span>RapiFlow Docs</span>
-            </a>
-          </div>
-        </div>
-      </section>
-    </div>
+      </div>
+    </section>
   </main>
 
   <SiteFooter />
 </GlobalLayout>
 
+<script>
+  // The pictures loop by themselves. The list beside this one plays its paths one after another, once it is on
+  // screen; a click plays that path, over and over.
+  const picture = document.querySelector<HTMLImageElement>('#path')!;
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('.paths button')];
+  const files = new Map<string, Promise<Blob>>();
+  let playing = 0; // counts plays: a slow download doesn't replace a newer choice
+  let shown = '';
+  let next: number | undefined;
+
+  async function play(index: number, goOn: boolean) {
+    const mine = ++playing;
+    clearTimeout(next);
+    const { image, duration } = buttons[index].dataset;
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+    if (!files.has(image!)) files.set(image!, fetch(image!).then((r) => r.blob()));
+    try {
+      // An address of its own for each play: an image shown again under the same one goes on where it was
+      const url = URL.createObjectURL(await files.get(image!)!);
+      if (mine !== playing) return URL.revokeObjectURL(url);
+      picture.src = url;
+      if (shown) URL.revokeObjectURL(shown);
+      shown = url;
+    } catch {
+      files.delete(image!);
+      if (mine === playing) picture.src = image!;
+    }
+    if (goOn) next = window.setTimeout(() => play((index + 1) % buttons.length, true), Number(duration));
+  }
+
+  buttons.forEach((button, i) => button.addEventListener('click', () => play(i, false)));
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    buttons[0].setAttribute('aria-pressed', 'true');
+  } else {
+    new IntersectionObserver(
+      ([entry], observer) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        if (!playing) play(0, true);
+      },
+      { threshold: 0.3 },
+    ).observe(picture);
+  }
+</script>
+
 <style>
-  .wf-guide-main {
+  .flow-page {
     position: relative;
     z-index: 1;
     max-width: 1100px;
@@ -656,224 +358,528 @@ const mockServerHtmlSnippet = `<rapi-flow
     padding: var(--rd-page-top) 24px 96px;
   }
 
-  /* Sections */
-  .rd-section {
-    scroll-margin-top: 80px;
-  }
-  /* The lead paragraph sits directly above the section's content, without a header wrapper */
-  .rd-section > .rd-section-desc {
-    margin-bottom: 28px;
-  }
-  .sub-topic {
-    margin-top: 36px;
+  /* A stop on the line: the text on one side, its card on the other, sides alternating */
+  .stop {
     display: grid;
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 72px;
+    align-items: center;
+    margin-bottom: 176px;
+    scroll-margin-top: 96px;
   }
-  .sub-topic h3 {
-    font-size: 19px;
-    font-weight: 600;
-    color: var(--rd-text-primary);
-    margin: 0;
+  .stop.flip .copy {
+    order: 2;
   }
-  .sub-topic p {
-    font-size: 14px;
-    line-height: 1.6;
-    color: var(--rd-text-muted);
-    margin: 0;
+  /* A stop with a big drawing: wider than the column, centered, as the other product pages' heroes */
+  .stop.wide {
+    --wide: max(100%, min(100vw - 96px, 1240px));
+    width: var(--wide);
+    margin-inline: calc((100% - var(--wide)) / 2);
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+    gap: 56px;
   }
-  code {
-    font-size: 0.9em;
+  .stop.wide.flip {
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, 0.72fr);
   }
-
-  /* Before / after */
-  .comparison-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 24px;
-  }
-  .comparison-card {
-    padding: 24px;
-    border-radius: var(--rd-radius-md);
-    background: var(--rd-surface);
-    border: 1px solid var(--rd-border);
-    backdrop-filter: blur(8px);
-  }
-  .comparison-card.after {
-    border-color: var(--rd-accent-border);
-    background: color-mix(in srgb, var(--rd-accent) 3%, transparent);
-  }
-  .card-status-badge {
-    display: inline-block;
-    padding: 3px 10px;
-    border-radius: var(--rd-radius-pill);
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    margin-bottom: 12px;
-  }
-  .badge-muted {
-    background: color-mix(in srgb, var(--rd-text-muted) 15%, transparent);
-    color: var(--rd-text-muted);
-  }
-  .badge-success {
-    background: color-mix(in srgb, var(--rd-accent) 15%, transparent);
-    color: var(--rd-accent-light);
-  }
-  .card-title {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--rd-text-bright);
-    margin: 0 0 16px;
-  }
-  .comparison-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.7;
+  .copy {
     color: var(--rd-text-soft);
+    font-size: 16.5px;
+    line-height: 1.65;
   }
-  .comparison-list li {
-    margin-bottom: 10px;
-    padding-left: 20px;
-    position: relative;
+  .copy > * {
+    margin: 0 0 18px;
   }
-  .comparison-card.before .comparison-list li::before {
-    content: "–";
-    position: absolute;
-    left: 0;
-    color: var(--rd-text-dim);
-    font-weight: 700;
+  .copy > :last-child {
+    margin-bottom: 0;
   }
-  .comparison-card.after .comparison-list li::before {
-    content: "✓";
-    position: absolute;
-    left: 0;
-    color: var(--rd-accent-light);
-    font-weight: 700;
+  .copy .rd-section-badge {
+    margin-bottom: 8px;
   }
-
-  /* What it draws */
-  .feature-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 18px;
-  }
-  .feature-card {
-    display: flex;
-    gap: 14px;
-    padding: 18px;
-    background: var(--rd-surface);
-    border: 1px solid var(--rd-border);
-    border-radius: var(--rd-radius-md);
-  }
-  /* The card's icon on its own, no box (the site's card standard: 24px regular) */
-  .feature-icon {
-    color: var(--rd-accent);
-    display: flex;
-    flex-shrink: 0;
-  }
-  .feature-card h4 {
-    font-size: 14px;
-    font-weight: 600;
+  h1,
+  h2 {
     color: var(--rd-text-bright);
-    margin: 0 0 6px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
   }
-  .feature-card p {
-    font-size: 13px;
-    line-height: 1.55;
+  h1 {
+    font-size: clamp(2.5rem, 5vw, 3.6rem);
+    line-height: 1.08;
+  }
+  h1 .name {
+    display: block;
+    margin-bottom: 14px;
+    font-size: 1.5rem;
+    letter-spacing: -0.01em;
+  }
+  h2 {
+    font-size: clamp(1.8rem, 3.2vw, 2.35rem);
+    line-height: 1.18;
+  }
+  .lead {
+    font-size: 1.2rem;
+    line-height: 1.6;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .small {
+    font-size: 14px;
     color: var(--rd-text-muted);
-    margin: 0;
   }
-
-  /* Four places */
-  .standards-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 24px;
+  .copy p a,
+  .small a,
+  .more {
+    color: var(--rd-accent-light);
   }
-  .standard-card {
-    padding: 24px;
-    background: var(--rd-surface);
-    border: 1px solid var(--rd-border);
-    border-radius: var(--rd-radius-lg);
-    backdrop-filter: blur(8px);
-  }
-  .standard-badge {
+  .more {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 2px 8px;
-    border-radius: var(--rd-radius-xs);
-    background: color-mix(in srgb, var(--rd-sky) 12%, transparent);
-    color: var(--rd-sky);
-    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .more:hover {
+    text-decoration: underline;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 28px;
+  }
+
+  /* The cards. Solid, so the line passes behind them; FlowRail sets data-state as the dot goes by */
+  .card {
+    position: relative;
+    z-index: 1;
+    padding: 28px;
+    background: #0b1120;
+    border: 1px solid var(--rd-border-hover);
+    border-radius: 14px;
+    transition:
+      border-color 0.4s,
+      box-shadow 0.4s;
+  }
+  .card[data-state='active'] {
+    border-color: var(--rd-accent);
+    box-shadow: 0 0 44px -14px var(--rd-accent-glow);
+  }
+  .card[data-state='passed'] {
+    border-color: color-mix(in srgb, var(--rd-green-light) 60%, transparent);
+  }
+  .card h3 {
+    margin: 0 0 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--rd-text-muted);
+  }
+
+  /* RapiFlow's own diagrams, in the card's navy */
+  .live {
+    padding: 28px 18px 20px;
+  }
+  .live img {
+    display: block;
+    width: 100%;
+    max-width: 400px;
+    height: auto;
+    margin: 0 auto;
+    /* The drawing has room for its loops on the left only */
+    transform: translateX(-4%);
+  }
+  /* The drawings fill their card, and bring their own background */
+  .drawing {
+    padding: 0;
+    overflow: hidden;
+  }
+  .drawing img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* What it draws */
+  .draws {
+    display: grid;
+    gap: 9px;
+    font-size: 15.5px;
+    line-height: 1.5;
+  }
+  .draws div {
+    display: flex;
+    gap: 14px;
+  }
+  .draws dt {
+    flex: none;
+    width: 62px;
     font-weight: 700;
+    color: var(--rd-text-bright);
+  }
+  .draws dd {
+    margin: 0;
+  }
+
+  /* Calls and steps */
+  .calls,
+  .steps,
+  .formats {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .path {
+    font-family: var(--rd-font-mono);
+    font-size: 12.5px;
+    color: var(--rd-text-soft);
+    overflow-wrap: anywhere;
+  }
+  .method {
+    flex: none;
+    width: 38px;
+    font: 700 11px var(--rd-font-mono);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    margin-bottom: 12px;
+    color: var(--rd-sky);
   }
-  .standard-card h4 {
-    font-size: 16px;
-    font-weight: 700;
+  .method.post {
+    color: var(--rd-green-light);
+  }
+  .calls li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 11px 0;
+    border-top: 1px solid var(--rd-border);
+  }
+  .order {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+  }
+  .steps li {
+    position: relative;
+    display: grid;
+    gap: 3px;
+    margin-bottom: 26px;
+    padding: 10px 14px;
+    background: #121b2e;
+    border: 1px solid color-mix(in srgb, var(--rd-green-light) 55%, transparent);
+    border-radius: 6px;
+  }
+  .steps li:last-child {
+    margin-bottom: 0;
+  }
+  .steps li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    height: 20px;
+    border-left: 2px solid var(--rd-green-light);
+  }
+  .steps li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: calc(50% - 4px);
+    top: calc(100% + 18px);
+    border: 5px solid transparent;
+    border-top: 7px solid var(--rd-green-light);
+    border-bottom: 0;
+  }
+  .steps b {
+    font-size: 14px;
     color: var(--rd-text-bright);
-    margin: 0 0 10px;
-  }
-  .standard-card p {
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--rd-text-muted);
-    margin: 0;
   }
 
-  /* A screenshot, framed like the illustrations */
-  .rd-screenshot img {
-    border: 1px solid var(--rd-border);
-    border-radius: var(--rd-radius-md);
+  /* The paths of the tour */
+  .paths {
+    display: grid;
+    gap: 6px;
   }
-  .feature-grid.sub-topic {
-    gap: 18px;
-  }
-  .conformance-stats {
-    margin: 0 0 20px;
-    max-width: 520px;
-  }
-  .conformance-note {
-    font-size: 13px;
-    line-height: 1.65;
-    color: var(--rd-text-muted);
-    margin: 0;
-    max-width: 820px;
-  }
-
-  /* Closing call to action */
-  .wf-cta-box {
-    padding: 40px;
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--rd-accent) 8%, transparent) 0%,
-      color-mix(in srgb, var(--rd-indigo) 5%, transparent) 100%
-    );
-    border: 1px solid var(--rd-accent-border);
-    border-radius: var(--rd-radius-lg);
-    text-align: center;
-  }
-  .wf-cta-content h3 {
-    font-size: 24px;
-    font-weight: 700;
-    color: var(--rd-text-bright);
-    margin: 0 0 10px;
-  }
-  .wf-cta-content p {
+  .paths button {
+    padding: 10px 14px;
+    font: inherit;
     font-size: 15px;
+    line-height: 1.45;
+    text-align: left;
     color: var(--rd-text-muted);
-    margin: 0 auto 24px;
-    max-width: 600px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-left: 3px solid var(--rd-border-hover);
+    border-radius: 0 6px 6px 0;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
   }
-  .cta-actions {
+  .paths b {
+    margin-right: 6px;
+    color: var(--rd-text-bright);
+  }
+  .paths button:hover {
+    background: var(--rd-wash);
+  }
+  .paths button[aria-pressed='true'] {
+    background: var(--rd-accent-dim);
+    border-left-color: var(--rd-accent);
+    color: var(--rd-text);
+  }
+  .paths button:focus-visible {
+    outline: 2px solid var(--rd-accent);
+    outline-offset: 2px;
+  }
+
+  .tag code {
+    display: inline-block;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    font-size: 12px;
+    color: var(--rd-accent-light);
+    background: #0b1120;
+    border: 1px solid var(--rd-border-hover);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  /* The blog post: a light page with the diagram in its own colors, in a frame of the page's navy.
+     Soft white, and fading into the card at the bottom, so it doesn't glare on the dark page */
+  .card.blog {
+    padding: 10px 10px 0;
+    overflow: hidden;
+  }
+  .article {
+    padding: 28px 32px 30px;
+    color: #334155;
+    background: #eef2f7;
+    border-radius: 8px 8px 0 0;
+    font-size: 15px;
+    line-height: 1.6;
+    mask-image: linear-gradient(#000 80%, rgb(0 0 0 / 0.88) 86%, rgb(0 0 0 / 0.45) 94%, transparent);
+  }
+  .kicker {
+    margin: 0 0 6px;
+    font-size: 12.5px;
+    color: #5b687b;
+  }
+  .article h3 {
+    margin: 0 0 10px;
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: #0f172a;
+  }
+  .article p:not(.kicker) {
+    margin: 0 0 18px;
+  }
+  .article img {
+    display: block;
+    width: 100%;
+    max-width: 350px;
+    height: auto;
+    margin: 0 auto;
+  }
+
+  .caught {
+    padding: 14px 18px;
+    background: color-mix(in srgb, var(--rd-red) 9%, transparent);
+    border: 1px solid color-mix(in srgb, var(--rd-red-light) 45%, transparent);
+    border-radius: 8px;
+  }
+  .caught b {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--rd-red-light);
+  }
+  .caught p {
+    margin: 4px 0 0;
+    font-size: 15px;
+  }
+  .caught code {
+    color: var(--rd-text-bright);
+  }
+  .copy .formats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 26px;
+  }
+  .formats li {
+    padding: 5px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--rd-text-bright);
+    border: 1px solid var(--rd-border-hover);
+    border-radius: var(--rd-radius-pill);
+  }
+
+  /* A phone gets four calls folding into one tool, as the drawing's labels would be too small there */
+  .tools {
+    display: none;
+    padding: 20px 16px;
+  }
+  @media (max-width: 600px) {
+    .drawing .scene {
+      display: none;
+    }
+    .tools {
+      display: block;
+    }
+  }
+  .tools .calls li:first-child {
+    border-top: 0;
+  }
+  .fold {
     display: flex;
     justify-content: center;
-    gap: 14px;
-    flex-wrap: wrap;
+    padding: 12px 0 16px;
+    color: var(--rd-accent);
+  }
+  .tool {
+    padding: 18px 20px;
+    background: var(--rd-accent-dim);
+    border: 1px solid var(--rd-accent-border);
+    border-radius: 8px;
+  }
+  .tool-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+    font: 700 19px var(--rd-font-mono);
+    color: var(--rd-accent-light);
+  }
+  .tool dl {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    font-size: 14px;
+  }
+  .tool dl div {
+    display: flex;
+    gap: 12px;
+  }
+  .tool dt {
+    width: 60px;
+    color: var(--rd-text-muted);
+  }
+  .tool dd {
+    margin: 0;
+    font-family: var(--rd-font-mono);
+    font-size: 13px;
+    color: var(--rd-text);
+  }
+  .count span {
+    display: block;
+    font-size: 14px;
+    color: var(--rd-text-muted);
+  }
+  .count b {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--rd-text-muted);
+  }
+  .count .few {
+    color: var(--rd-accent-light);
+  }
+
+  .last {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 0;
+  }
+  .start {
+    width: 100%;
+    max-width: 640px;
+    box-sizing: border-box;
+    margin: 0 auto;
+    padding: 48px 28px;
+    text-align: center;
+  }
+  .start h2 {
+    margin: 0 0 24px;
+  }
+  .start .actions {
+    justify-content: center;
+    margin-bottom: 22px;
+  }
+  .start .small {
+    margin: 0;
+  }
+
+  /* Narrow: the text above its card, and a short still arrow between sections in place of the line */
+  @media (max-width: 900px) {
+    .stop,
+    .stop.wide,
+    .stop.wide.flip {
+      width: 100%;
+      margin-inline: 0;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 32px;
+      margin-bottom: 104px;
+    }
+    .stop.flip .copy {
+      order: 0;
+    }
+    .card {
+      width: 100%;
+      max-width: 560px;
+      box-sizing: border-box;
+      margin-inline: auto;
+    }
+    .card.drawing {
+      max-width: 742px;
+    }
+    .stop:not(.last) {
+      position: relative;
+    }
+    .stop:not(.last)::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: calc(100% + 22px);
+      height: 48px;
+      border-left: 2px solid var(--rd-green-light);
+    }
+    .stop:not(.last)::after {
+      content: '';
+      position: absolute;
+      left: calc(50% - 5px);
+      top: calc(100% + 68px);
+      border: 6px solid transparent;
+      border-top: 9px solid var(--rd-green-light);
+      border-bottom: 0;
+    }
+  }
+  @media (max-width: 480px) {
+    .card {
+      padding: 20px 16px;
+    }
+    .order {
+      gap: 16px;
+    }
+    .order .path {
+      font-size: 11px;
+    }
+    .order .method {
+      width: 30px;
+      font-size: 10px;
+    }
+    .steps li {
+      padding: 9px 10px;
+    }
+    .live {
+      padding: 20px 6px 12px;
+    }
+    .card.drawing {
+      padding: 0;
+    }
+    .card.blog {
+      padding: 8px 8px 0;
+    }
+    .article {
+      padding: 22px 16px 24px;
+    }
   }
 </style>

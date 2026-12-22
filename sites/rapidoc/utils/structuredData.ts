@@ -57,7 +57,7 @@ export const PRODUCTS: Product[] = [
     key: 'rapi-flow',
     name: 'RapiFlow',
     description:
-      'The <rapi-flow> web component: draws the workflows of an Arazzo spec next to the API reference and runs them in the browser, against the API or a mock, and exports them as MCP tools.',
+      'The <rapi-flow> web component: draws and animates the workflows of an Arazzo spec, alone in any page or next to the API reference, runs them against the API or a mock, tests them in CI, and exports them as MCP tools.',
     path: '/rapi-flow/',
     docs: 'https://flow.rapidocui.com/',
     npm: 'rapidoc',
