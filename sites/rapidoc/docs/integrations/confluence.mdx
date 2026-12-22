@@ -1,0 +1,91 @@
+---
+title: Confluence
+description: Show API operations, a whole API reference and workflow diagrams on Confluence pages with RapiDoc for Confluence.
+---
+
+import { Aside } from '@rapidoc/portal/components';
+
+RapiDoc for Confluence adds three macros to the Confluence Cloud editor. Each shows a spec attached to the page:
+
+| Macro | Shows | Drawn by |
+| :--- | :--- | :--- |
+| **RapiDoc API operation** | One operation of an OpenAPI spec | [RapiDoc Mini](/docs/rapidoc-mini/) |
+| **RapiDoc API reference** | Every operation of an OpenAPI spec | [RapiDoc](/docs/rapidoc/) |
+| **RapiFlow workflow** | A workflow of an Arazzo spec, as a diagram | [RapiFlow](https://flow.rapidocui.com/) |
+
+A Confluence admin installs the app from the Atlassian Marketplace. After that, anyone who can edit a page can use the macros.
+
+## Add a macro
+
+1. Edit a page or live doc, type `/rapidoc` or `/rapiflow`, and pick a macro.
+2. Click **Upload a file…** and choose your spec (`.yaml`, `.yml` or `.json`). It is attached to the page. Specs already attached are in the list above the button.
+3. Set the options and click **Save**.
+
+To change the options later, select the macro and click its edit button.
+
+## Options
+
+### RapiDoc API operation
+
+| Option | Choices |
+| :--- | :--- |
+| Operation | The operation to show |
+| Show as | Expanded, or collapsed until a reader clicks it |
+| Try it | Off, or [mock responses](#try-it) |
+
+### RapiDoc API reference
+
+| Option | Choices |
+| :--- | :--- |
+| Show as | A list of operations that open in place and grow with the page, or one operation at a time beside the navigation, in a fixed height |
+| Title and description | Show or hide the API's title and description |
+| Try it | Off, or [mock responses](#try-it) |
+
+### RapiFlow workflow
+
+| Option | Choices |
+| :--- | :--- |
+| Workflow | One workflow, or all of them with a picker for readers |
+| Detail | Compact, expanded or minimal |
+| Title and description | Show or hide the workflow's title and description |
+| When a reader clicks a step | Open the step's API details in a dialog, or only highlight it |
+| Animation | Off, play the default path once, or play every branch |
+
+An Arazzo spec names the OpenAPI specs its steps call. Attach those to the same page too: you can select them all in one upload. They are matched by file name, so a source with the URL `https://api.example.com/specs/orders.yaml` is read from the attachment `orders.yaml`. The form names any that are missing. Without them the diagram shows operation names instead of methods and paths, and steps have no details to open.
+
+## Update a spec
+
+Upload the file again under the same name, from any macro's form on that page or from the page's attachments. Confluence keeps it as a new version of the attachment, and every macro that uses it shows the new version when the page is next loaded.
+
+If an operation or workflow a macro shows is no longer in the spec, the macro says so: edit it to pick another.
+
+<Aside type="note">
+A macro copied to another page still reads the spec from the page it came from, so readers need access to that page. To give the copy its own spec, upload the file in the copy's form.
+</Aside>
+
+## Try it
+
+With **Mock responses**, the Try button answers with the examples and schemas in the spec. The answer is made in the reader's browser and no request is sent, so it works for any API, with no server or sign-in to set up.
+
+The macros do not call real APIs. For live requests and OAuth sign-in, use [RapiDoc](/docs/rapidoc/) on your own site or [RapiDoc Portal](https://portal.rapidocui.com/).
+
+## Permissions and data
+
+- **Your specs stay in Confluence.** The app has no server of its own and sends nothing outside Atlassian.
+- **Readers see only what they are allowed to.** Specs are read as the person viewing the page, so Confluence's page permissions apply.
+
+| Permission | Used to |
+| :--- | :--- |
+| `read:attachment:confluence` | List and read the specs attached to a page |
+| `write:confluence-file` | Attach the file you pick with **Upload a file…** |
+
+## Troubleshooting
+
+| You see | Do this |
+| :--- | :--- |
+| "Edit this macro to choose what it shows." | The macro has no spec yet: edit it, pick one and save. |
+| "Confluence answered 404" | The spec was deleted, or you can't view the page it is attached to. Edit the macro and upload the spec to this page. |
+| "You are not allowed to attach files to this page" | Ask a space admin for permission to add attachments, or have someone else upload the spec. |
+| A spinner that never ends | Your network may block `cdn.prod.atlassian-dev.net`, which serves Atlassian Forge apps. Ask your network admin to allow it. |
+
+For anything else, [open an issue on GitHub](https://github.com/rapi-doc/RapiDoc/issues).

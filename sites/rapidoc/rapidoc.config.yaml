@@ -269,6 +269,7 @@ navigation:
           - { slug: integrations/java, label: "Spring Boot" }
           - { slug: integrations/go, label: "Go" }
       - { slug: integrations/docs-sites, label: "Documentation Sites" }
+      - { slug: integrations/confluence, label: "Confluence" }
       - { slug: integrations/build-your-own, label: "Build an Integration" }
 
 llms:
