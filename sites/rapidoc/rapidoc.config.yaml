@@ -269,7 +269,10 @@ navigation:
           - { slug: integrations/java, label: "Spring Boot" }
           - { slug: integrations/go, label: "Go" }
       - { slug: integrations/docs-sites, label: "Documentation Sites" }
-      - { slug: integrations/confluence, label: "Confluence" }
+      - label: "Confluence"
+        items:
+          - { slug: integrations/confluence, label: "RapiDoc for Confluence" }
+          - { slug: integrations/confluence-privacy, label: "Privacy Policy" }
       - { slug: integrations/build-your-own, label: "Build an Integration" }
 
 llms:
