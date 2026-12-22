@@ -86,6 +86,7 @@ header:
             - { label: Server frameworks, href: "https://rapidocui.com/integrations/#server-frameworks" }
             - { label: Docs sites, href: "https://rapidocui.com/integrations/#documentation-sites" }
             - { label: Front-end frameworks, href: "https://rapidocui.com/integrations/#front-end-frameworks" }
+            - { label: Confluence, href: "https://rapidocui.com/integrations/#wikis" }
             - { label: Build an integration, href: "https://rapidocui.com/docs/integrations/build-your-own/" }
       footer:
         - { label: Which package do I need?, href: "https://rapidocui.com/docs/#which-package-do-i-need" }

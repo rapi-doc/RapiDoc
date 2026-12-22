@@ -92,6 +92,7 @@ header:
             - { label: Server frameworks, href: "/integrations/#server-frameworks" }
             - { label: Docs sites, href: "/integrations/#documentation-sites" }
             - { label: Front-end frameworks, href: "/integrations/#front-end-frameworks" }
+            - { label: Confluence, href: "/integrations/#wikis" }
             - { label: Build an integration, href: "/docs/integrations/build-your-own/" }
       footer:
         - { label: Which package do I need?, href: "/docs/#which-package-do-i-need" }

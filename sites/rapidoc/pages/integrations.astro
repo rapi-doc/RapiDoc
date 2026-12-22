@@ -1,5 +1,5 @@
 ---
-// Every RapiDoc integration on one page: server frameworks, documentation sites and front-end frameworks.
+// Every RapiDoc integration on one page: server frameworks, documentation sites, front-end frameworks and wikis.
 // The setup of each is in the Integrations section of the docs (content/docs/integrations/).
 import GlobalLayout from '../layouts/GlobalLayout.astro';
 import PortalHeader from '@rapidoc/portal/components/PortalPageHeader.astro';
@@ -7,6 +7,9 @@ import SiteFooter from '../components/SiteFooter.astro';
 import Icon from '../components/Icon.astro';
 
 const DOCS = '/docs/integrations/';
+
+/** The app's page on the Atlassian Marketplace. The Wikis section shows its install button once this is set. */
+const CONFLUENCE_MARKETPLACE_URL = '';
 
 interface Integration {
   name: string;
@@ -161,6 +164,28 @@ const frontEnds: Integration[] = [
   },
 ];
 
+// RapiDoc for Confluence: a card per macro
+const wikis: Integration[] = [
+  {
+    name: 'One operation',
+    text: 'The endpoint a page is about, in the middle of its text: parameters, request body, responses and examples.',
+    icon: 'operation',
+    href: `${DOCS}confluence/`,
+  },
+  {
+    name: 'The whole API',
+    text: 'Every operation of the OpenAPI spec attached to the page, as a list to open or one at a time beside a menu.',
+    icon: 'books',
+    href: `${DOCS}confluence/`,
+  },
+  {
+    name: 'A workflow diagram',
+    text: 'The steps of an Arazzo spec, drawn in order. Click a step to see the API call behind it.',
+    icon: 'workflow',
+    href: `${DOCS}confluence/`,
+  },
+];
+
 const groups = [
   {
     id: 'server-frameworks',
@@ -183,13 +208,21 @@ const groups = [
     desc: '<code>&lt;rapi-doc&gt;</code> is a standard custom element, so no wrapper package is needed: a line of setup at most.',
     items: frontEnds,
   },
+  {
+    id: 'wikis',
+    badge: 'Wikis',
+    title: 'API Docs on Your Confluence Pages',
+    desc: 'RapiDoc for Confluence is a free app for Confluence Cloud. Attach a spec to a page, then type <code>/rapidoc</code> or <code>/rapiflow</code> to show it. No code to write.',
+    items: wikis,
+    action: CONFLUENCE_MARKETPLACE_URL && { label: 'Install from the Atlassian Marketplace', href: CONFLUENCE_MARKETPLACE_URL },
+  },
 ];
 ---
 
 <GlobalLayout
-  title="RapiDoc Integrations: Hono, Express, Fastify, NestJS, FastAPI, Django, ASP.NET Core, Spring Boot, Go, Starlight, VitePress, Docusaurus | RapiDoc"
-  description="Add a RapiDoc API reference to your server framework, documentation site or front-end app: packages for Hono, Express, Fastify, NestJS, FastAPI, Django, ASP.NET Core, Spring Boot, Go, Starlight, VitePress and Docusaurus."
-  keywords="RapiDoc integrations, OpenAPI docs Express, FastAPI docs, ASP.NET Core OpenAPI UI, Spring Boot OpenAPI UI, Starlight OpenAPI, VitePress OpenAPI, Docusaurus OpenAPI"
+  title="RapiDoc Integrations: Hono, Express, Fastify, NestJS, FastAPI, Django, ASP.NET Core, Spring Boot, Go, Starlight, VitePress, Docusaurus, Confluence | RapiDoc"
+  description="Add a RapiDoc API reference to your server framework, documentation site, front-end app or Confluence pages: packages for Hono, Express, Fastify, NestJS, FastAPI, Django, ASP.NET Core, Spring Boot, Go, Starlight, VitePress and Docusaurus."
+  keywords="RapiDoc integrations, OpenAPI docs Express, FastAPI docs, ASP.NET Core OpenAPI UI, Spring Boot OpenAPI UI, Starlight OpenAPI, VitePress OpenAPI, Docusaurus OpenAPI, Confluence OpenAPI"
 >
   <div class="ambient-glow glow-emerald"></div>
   <div class="ambient-glow glow-indigo"></div>
@@ -208,8 +241,8 @@ const groups = [
       </h1>
 
       <p class="rd-page-subtitle">
-        Add an API reference to the server that runs your API, the docs site you already have, or your app. Every
-        integration follows one contract, so they take the same options and serve the same page.
+        Add an API reference to the server that runs your API, the docs site you already have, your app or your wiki.
+        The server packages follow one contract, so they take the same options and serve the same page.
       </p>
 
       <div class="rd-hero-actions">
@@ -245,6 +278,8 @@ const groups = [
                   {item.icon === 'react' && <Icon name="atom" size={24} weight="duotone" />}
                   {item.icon === 'vue' && <Icon name="file-vue" size={24} weight="duotone" />}
                   {item.icon === 'angular' && <Icon name="angular-logo" size={24} weight="duotone" />}
+                  {item.icon === 'operation' && <Icon name="note-pencil" size={24} weight="duotone" />}
+                  {item.icon === 'workflow' && <Icon name="flow-arrow" size={24} weight="duotone" />}
                   {item.icon === 'svelte' && <Icon name="file-code" size={24} weight="duotone" />}
                 </span>
                 <h3 class="rd-feature-title">
@@ -260,6 +295,14 @@ const groups = [
               </a>
             ))}
           </div>
+          {group.action && (
+            <div class="rd-hero-actions rd-int-action">
+              <a href={group.action.href} class="rd-btn rd-btn-primary">
+                <span>{group.action.label}</span>
+                <Icon name="arrow-right" size={15} />
+              </a>
+            </div>
+          )}
         </section>
       ))
     }
@@ -287,6 +330,10 @@ const groups = [
 </GlobalLayout>
 
 <style>
+  .rd-int-action {
+    margin-top: 24px;
+  }
+
   /* An install command or the line that adds the reference, inside a card */
   .rd-int-code {
     display: block;
