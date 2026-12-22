@@ -51,18 +51,15 @@ export default css`
     container-type: inline-size;
   }
 
-  :host([auto-height]),
-  :host([auto-height='true']) {
+  :host([auto-height]:not([auto-height='false'])) {
     height: auto;
     overflow: visible;
   }
-  :host([auto-height]) .body,
-  :host([auto-height='true']) .body {
+  :host([auto-height]:not([auto-height='false'])) .body {
     height: auto;
     overflow: visible;
   }
-  :host([auto-height]) .main-content,
-  :host([auto-height='true']) .main-content {
+  :host([auto-height]:not([auto-height='false'])) .main-content {
     height: auto;
     overflow: visible;
   }
@@ -96,8 +93,7 @@ export default css`
     scroll-margin-top: var(--scroll-margin-top);
   }
 
-  :host([auto-height]) .main-content-inner--read-mode,
-  :host([auto-height='true']) .main-content-inner--read-mode {
+  :host([auto-height]:not([auto-height='false'])) .main-content-inner--read-mode {
     padding-bottom: 40px;
   }
   .section-tag-header {

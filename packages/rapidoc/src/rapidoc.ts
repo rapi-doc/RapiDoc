@@ -1930,7 +1930,7 @@ export default class RapiDoc extends LitElement {
           if (gotoEl) {
             const mainContentEl = this.shadowRoot.querySelector(".main-content");
             let targetTop: number;
-            if (this.autoHeight === "true") {
+            if (this.growsWithContent) {
               this.scrollAutoHeightTarget(gotoEl, tmpElementId);
             } else if (isFirst) {
               targetTop = 0;
@@ -2177,7 +2177,7 @@ export default class RapiDoc extends LitElement {
         );
         if (gotoEl) {
           const mainContentEl = this.shadowRoot.querySelector(".main-content");
-          if (this.autoHeight === "true" || this.hasAttribute("auto-height")) {
+          if (this.growsWithContent) {
             this.scrollAutoHeightTarget(gotoEl, gotoEl.id);
           } else if (mainContentEl) {
             const containerRect = mainContentEl.getBoundingClientRect();
@@ -2199,10 +2199,7 @@ export default class RapiDoc extends LitElement {
    * so pages that already reserve space for their header need no extra configuration.
    */
   getScrollOffset(): number {
-    if (
-      !(this.autoHeight === "true" || this.hasAttribute("auto-height")) ||
-      typeof window === "undefined"
-    ) {
+    if (!this.growsWithContent || typeof window === "undefined") {
       return 0;
     }
     const explicit = parseFloat(this.scrollOffset);
@@ -2282,7 +2279,7 @@ export default class RapiDoc extends LitElement {
       this._activeElementId = observedId;
     }
 
-    const isAutoHeight = this.autoHeight === "true" || this.hasAttribute("auto-height");
+    const isAutoHeight = this.growsWithContent;
     const scrollContainer: any = isAutoHeight
       ? this._scrollRootContainer || (typeof window !== "undefined" ? window : null)
       : this.shadowRoot?.querySelector(".main-content") ||
@@ -2461,7 +2458,7 @@ export default class RapiDoc extends LitElement {
         const mainContentEl = this.shadowRoot.querySelector(".main-content");
         let targetTop: number;
 
-        if (this.autoHeight === "true" || this.hasAttribute("auto-height")) {
+        if (this.growsWithContent) {
           this.scrollAutoHeightTarget(contentEl, elementId);
         } else if (isFirst) {
           targetTop = 0;
@@ -2587,6 +2584,12 @@ export default class RapiDoc extends LitElement {
    */
   setApiServer(apiServerUrl) {
     return setApiServer.call(this, apiServerUrl);
+  }
+
+  // auto-height is on with "true" or a bare attribute, off without it or with "false". The styles
+  // match the same: :host([auto-height]:not([auto-height='false']))
+  private get growsWithContent() {
+    return this.autoHeight != null && (this.autoHeight as string) !== "false";
   }
 
   // True when the `mcp` attribute asks for the Export MCP Server button

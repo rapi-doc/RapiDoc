@@ -282,6 +282,9 @@ parts:
       - name: "try-disabled-reason"
         target: "<span>"
         description: 'The grey text next to TRY DISABLED saying why Try is off: the allow-try term that matched ("Try is off for deprecated operations") or the terms it is only on for.'
+      - name: "try-info"
+        target: "<dl>"
+        description: "The API Server and Authentication lines beside the TRY button; hide them with rapi-doc::part(try-info) { display: none; }."
       - name: "btn-fill"
         target: "<button>"
         description: "Solid filled buttons (e.g., primary actions, search). Also on FILL EXAMPLE; target btn-fill-example to style that button alone."
