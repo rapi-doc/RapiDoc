@@ -150,11 +150,6 @@ function coffeeRun() {
   const body = `
 <text x="40" y="46" font-size="19" font-weight="700" fill="${C.text}" class="mono">orderCoffee</text>
 <text x="40" y="67" font-size="12.5" fill="${C.muted}">Order a coffee · coffee-order.arazzo.yaml</text>
-<g class="fb ${t.press(3)}">
-  <rect x="548" y="28" width="172" height="38" rx="${BOX_R}" fill="${C.amber}"/>
-  <path d="M573 40 L585 47 L573 54 Z" fill="#1a1204"/>
-  <text x="595" y="52" font-size="14" font-weight="700" fill="#1a1204">Run workflow</text>
-</g>
 <rect x="40" y="82" width="680" height="2" rx="1" fill="rgba(148,163,184,0.12)"/>
 <rect x="40" y="82" width="680" height="2" rx="1" fill="${C.amber}" class="fl ${t.grow(3, 85, END, END + 3)}"/>
 
