@@ -214,6 +214,9 @@ const groups = [
     title: 'API Docs on Your Confluence Pages',
     desc: 'RapiDoc for Confluence is a free app for Confluence Cloud. Attach a spec to a page, then type <code>/rapidoc</code> or <code>/rapiflow</code> to show it. No code to write.',
     items: wikis,
+    // Atlassian's own file (atlassian.design/foundations/logos), which its rules say not to change
+    logo: { src: '/assets/images/integrations/confluence-dark.svg', alt: 'Atlassian Confluence', width: 618, height: 150 },
+    note: 'Confluence is a trademark of Atlassian. RapiDoc is not part of Atlassian.',
     action: CONFLUENCE_MARKETPLACE_URL && { label: 'Install from the Atlassian Marketplace', href: CONFLUENCE_MARKETPLACE_URL },
   },
 ];
@@ -261,6 +264,7 @@ const groups = [
         <section class="rd-section" id={group.id}>
           <div class="rd-section-header rd-section-header--center">
             <div class="rd-section-badge">{group.badge}</div>
+            {group.logo && <img class="rd-int-logo" {...group.logo} loading="lazy" />}
             <h2 class="rd-section-title">{group.title}</h2>
             <p class="rd-section-desc" set:html={group.desc} />
           </div>
@@ -303,6 +307,7 @@ const groups = [
               </a>
             </div>
           )}
+          {group.note && <p class="rd-int-note">{group.note}</p>}
         </section>
       ))
     }
@@ -332,6 +337,21 @@ const groups = [
 <style>
   .rd-int-action {
     margin-top: 24px;
+  }
+
+  /* A product's logo above its section's title, with the clear space around it that Atlassian asks for */
+  .rd-int-logo {
+    display: block;
+    width: auto;
+    height: 52px;
+    margin: 20px auto 24px;
+  }
+
+  .rd-int-note {
+    margin: 20px 0 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--rd-text-muted);
   }
 
   /* An install command or the line that adds the reference, inside a card */
