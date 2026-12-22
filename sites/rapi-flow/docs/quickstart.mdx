@@ -51,10 +51,20 @@ At the end, a workflow is drawn above its API reference, and you run it against 
 
 </Steps>
 
+## Reading the diagram
+
+- **A box** is a step: its name, and the method and path of the operation it calls. The first box holds the workflow's inputs, the last its outputs.
+- **A solid arrow down** goes to the next step when a step passes.
+- **A line at the side** is a jump to another step (`goto`), with the action's name on it: green after a success, red after a failure.
+- **A dashed line** is a retry, with how often and how far apart: `retry 3× @ 1s`.
+- **A value from an earlier step** is written in the box that uses it, as `← from` and the step's name. No line is drawn for it.
+
+`view` sets how much each box shows. `minimal` has the operation only, `compact` adds the values it sends and its actions, and `expanded` adds what counts as success and every constant. `show-view-picker="true"` lets the reader choose.
+
 ## Your own files
 
 - Set `spec-url` on `<rapi-doc>` to your OpenAPI spec.
-- Set `arazzo-url` on `<rapi-flow>` to an Arazzo spec that lists that OpenAPI spec in its `sourceDescriptions`, the OpenAPI specs the workflow calls. See [Pairing](/docs/pairing/).
+- Set `arazzo-url` on `<rapi-flow>` to an Arazzo spec ([write your first one](/docs/first-arazzo-file/)) that lists that OpenAPI spec in its `sourceDescriptions`, the OpenAPI specs the workflow calls. See [Pairing](/docs/pairing/).
 - Remove `workflow-id` to show the first workflow.
 - Serve the page and both files from a local web server: a page opened from disk can't read files next to it. Files on another domain need a server that allows cross-origin requests.
 
@@ -91,9 +101,12 @@ import 'rapidoc/flow';
 
 ## Next steps
 
+- [Your First Arazzo File](/docs/first-arazzo-file/): write a workflow for your own API.
+- [Animating Workflows](/docs/animation/): play a workflow without sending a request.
+- [Running in CI](/docs/ci/): the same file as an API test.
 - [Pairing with `<rapi-doc>`](/docs/pairing/): workflows that call several APIs, one element per API, and links to a step.
 - [Running Workflows](/docs/running/): what runs, the mock's status codes, and running against [RapiMock](https://mock.rapidocui.com/).
 - [Arazzo Extensions](/docs/extensions/): credentials in the workflow, calls outside the API sources.
 - [Slots & Styling](/docs/styling/): your own header and footer, CSS parts and properties.
 - [API Reference](/docs/reference/): every attribute, method, event and slot of `<rapi-flow>`.
-- [RapiFlow feature page](https://rapidocui.com/rapi-flow/): a live demo.
+- [RapiFlow example](https://rapidocui.com/examples/arazzo): four workflows beside a full API reference, to run in the browser.

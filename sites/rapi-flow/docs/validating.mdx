@@ -66,7 +66,7 @@ Arazzo that is valid but that RapiFlow does not run yet, such as an `xpath` crit
 
 ## Before a run
 
-`rapidoc flow run` makes the same checks before it sends anything. A workflow with a mistake does not run, the run ends with exit code 3 ("could not run"), and the message names the first problems and points to `rapidoc validate` for the rest. A mistyped output name therefore never runs as an empty value.
+`rapidoc flow run` checks the expressions and the operations before it sends anything. A workflow with a mistake does not run, the run ends with exit code 3 ("could not run"), and the message names the first problems and points to `rapidoc validate` for the rest. A mistyped output name therefore never runs as an empty value.
 
 Mistakes the runner does not trip over, such as an `operationId` without its source's name in a file with two sources, are reported by `validate` only: the workflow still runs.
 

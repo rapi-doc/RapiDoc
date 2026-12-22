@@ -1,0 +1,128 @@
+---
+title: Your First Arazzo File
+description: Write a short Arazzo file beside your OpenAPI file, step by step. Name the calls, pass a value from one to the next, say what happens when one fails, then check and run it.
+---
+
+import { Aside, Steps } from '@rapidoc/portal/components';
+
+An OpenAPI file says what each call of an API takes and returns. An [Arazzo](https://spec.openapis.org/arazzo/latest.html) file, next to it, says which calls to make, in what order, and what to do when one fails. RapiFlow draws that file, plays it, and runs it as a test.
+
+This page writes one for a small coffee shop API: pick a drink, order it, pay. You need Node.js 22.12 or later for the commands, and no server: the run goes to a mock.
+
+<Steps>
+
+1. **Get the OpenAPI file.** Save [`coffee-shop.yaml`](https://rapidocui.com/specs/coffee-shop.yaml) in an empty folder. Its operations have the ids `listDrinks`, `placeOrder`, `payOrder` and `getOrder`: a workflow calls them by these names.
+
+2. **Write two steps.** Save this beside it:
+
+   ```yaml title="coffee.arazzo.yaml"
+   arazzo: 1.0.1
+   info:
+     title: Coffee order
+     version: 1.0.0
+   sourceDescriptions: # the OpenAPI files the steps call
+     - name: coffee
+       url: ./coffee-shop.yaml
+       type: openapi
+   workflows:
+     - workflowId: orderCoffee
+       summary: Order a coffee
+       steps:
+         - stepId: pickDrink
+           operationId: listDrinks # GET /drinks
+           outputs:
+             drinkId: $response.body#/0/id # keep the first drink's id
+         - stepId: placeOrder
+           operationId: placeOrder # POST /orders
+           requestBody:
+             contentType: application/json
+             payload:
+               drinkId: $steps.pickDrink.outputs.drinkId # and send it here
+           outputs:
+             orderId: $response.body#/id
+   ```
+
+   The steps run in the order they are written. `outputs` keeps a value from a response, and `$steps.<step>.outputs.<name>` uses it later. A step passes when its response has a 2xx status, unless you give it `successCriteria` of its own.
+
+3. **Say what happens when a call fails.** Add this to the end of the file. The first lines belong to `placeOrder`; then comes a third step, and the workflow's own output:
+
+   ```yaml title="coffee.arazzo.yaml (continued)"
+           onFailure:
+             - name: soldOut
+               type: goto # back to the menu
+               stepId: pickDrink
+               criteria:
+                 - condition: $statusCode == 409
+         - stepId: pay
+           operationId: payOrder
+           parameters:
+             - name: orderId
+               in: path
+               value: $steps.placeOrder.outputs.orderId
+           onFailure:
+             - name: terminalBusy
+               type: retry # wait a second, up to three times
+               retryAfter: 1
+               retryLimit: 3
+               criteria:
+                 - condition: $statusCode == 503
+       outputs:
+         orderId: $steps.placeOrder.outputs.orderId
+   ```
+
+   A failed step does what the first action whose criteria match says: `goto` another step, `retry`, or `end` the workflow. With no match, the workflow fails there.
+
+4. **Check it.**
+
+   ```bash
+   npx @rapidoc/cli validate coffee.arazzo.yaml
+   ```
+
+   A mistake comes with its line and a suggestion. Writing `output` for `outputs` in the payload gives:
+
+   ```text
+   coffee.arazzo.yaml:22:22  "$steps.pickDrink.output.drinkId": after the step id comes "outputs"
+   ```
+
+5. **Run it**, against a mock that answers from the OpenAPI file:
+
+   ```bash
+   npx -p @rapidoc/cli -p @rapidoc/mock rapidoc flow run coffee.arazzo.yaml --mock
+   ```
+
+   ```text
+   coffee.arazzo.yaml
+
+      orderCoffee
+        ok   pickDrink  GET /coffee/drinks  200  28 ms
+        ok   placeOrder  POST /coffee/orders  201  12 ms
+        ok   pay  POST /coffee/orders/id-11/payment  200  6 ms
+      orderCoffee passed  3 steps  47 ms
+
+   Workflows: 1 passed (1 run, 0.2 s)
+   ```
+
+</Steps>
+
+## See it as a diagram
+
+Put this page in the same folder, and open it through a local web server, such as `npx serve`: a page opened from disk can't read the files next to it.
+
+```html title="index.html"
+<script type="module" src="https://unpkg.com/rapidoc/dist/rapidoc-flow-min.js"></script>
+
+<rapi-flow arazzo-url="coffee.arazzo.yaml" allow-try="false" animate="tour"></rapi-flow>
+```
+
+`animate="tour"` plays every path the file describes: the order that succeeds, the drink that sells out, the payment that recovers and the one that gives up.
+
+<Aside type="tip" title="Your own API">
+  Start from the calls a new integrator makes first. Your OpenAPI file needs an `operationId` on each operation you call; [Pairing](/docs/pairing/#api-sources) has the other ways to name one, and how to call several APIs from one file.
+</Aside>
+
+## Next steps
+
+- [Quickstart](/docs/quickstart/): a workflow beside its API reference, run from the page.
+- [Animating Workflows](/docs/animation/): play one path or all of them.
+- [Running in CI](/docs/ci/): the same file as a test on every pull request.
+- [What runs](/docs/running/#what-runs): the parts of Arazzo RapiFlow supports.

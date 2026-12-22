@@ -1,0 +1,200 @@
+---
+/**
+ * The line that joins a page's sections, drawn like one in a RapiFlow diagram, with a dot that travels it as
+ * the page scrolls (pages/rapi-flow.astro).
+ *
+ * Put it first in a `position: relative` container. Each `[data-stop]` in it is a section, and the
+ * `[data-stop-card]` inside is its card. The line runs from the bottom of a card to the top of the next, turning
+ * in the gap between the two sections, so it never crosses text. The dot follows the scroll position, both ways:
+ * in a gap it is on the line; at a card it goes inside. `data-state` on a card is `active`, then `passed`.
+ *
+ * Under 900px there is no line, and with reduced motion the line is still and there is no dot.
+ */
+---
+
+<svg class="rail" aria-hidden="true" focusable="false">
+  <path class="rail-line"></path>
+  <path class="rail-lit"></path>
+  <g class="rail-heads"></g>
+  <g class="rail-dot"><circle r="13"></circle><circle r="7"></circle></g>
+</svg>
+
+<script>
+  const RADIUS = 18;
+  const FOCUS = 0.6; // the height on screen, as a share of it, that the dot keeps to
+  const SVG = 'http://www.w3.org/2000/svg';
+
+  const rail = document.querySelector<SVGSVGElement>('.rail')!;
+  const page = rail.parentElement!;
+  const line = rail.querySelector<SVGPathElement>('.rail-line')!;
+  const lit = rail.querySelector<SVGPathElement>('.rail-lit')!;
+  const heads = rail.querySelector<SVGGElement>('.rail-heads')!;
+  const dot = rail.querySelector<SVGGElement>('.rail-dot')!;
+  const stops = [...page.querySelectorAll<HTMLElement>('[data-stop]')].map((el) => {
+    const card = el.querySelector<HTMLElement>('[data-stop-card]')!;
+    return { el, card };
+  });
+  const wide = matchMedia('(min-width: 901px)');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /** One stretch of the line: the page heights it spans, and where it starts and ends along the path */
+  let stretches: { top: number; bottom: number; from: number; to: number }[] = [];
+
+  function draw() {
+    if (!wide.matches) return;
+    const origin = page.getBoundingClientRect();
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - origin.left + r.width / 2, top: r.top - origin.top, bottom: r.bottom - origin.top };
+    };
+    let d = '';
+    stretches = [];
+    heads.replaceChildren();
+    for (let i = 0; i < stops.length - 1; i++) {
+      const a = box(stops[i].card);
+      const b = box(stops[i + 1].card);
+      const turn = (box(stops[i].el).bottom + box(stops[i + 1].el).top) / 2;
+      const side = Math.sign(b.x - a.x);
+      const r = Math.min(RADIUS, Math.abs(b.x - a.x) / 2);
+      const end = b.top - 9; // the arrowhead's length
+      d += `M${a.x} ${a.bottom}V${turn - r}Q${a.x} ${turn} ${a.x + side * r} ${turn}`;
+      d += `H${b.x - side * r}Q${b.x} ${turn} ${b.x} ${turn + r}V${end}`;
+      line.setAttribute('d', d);
+      const to = line.getTotalLength();
+      stretches.push({ top: a.bottom, bottom: b.top, from: stretches.at(-1)?.to ?? 0, to });
+      const head = document.createElementNS(SVG, 'path');
+      head.setAttribute('d', `M${b.x - 6} ${end - 1}h12l-6 10z`);
+      heads.append(head);
+    }
+    lit.setAttribute('d', d);
+    move();
+  }
+
+  function move() {
+    if (!wide.matches) return;
+    if (still.matches) {
+      lit.style.strokeDasharray = 'none';
+      heads.querySelectorAll('path').forEach((h) => h.classList.add('on'));
+      dot.style.opacity = '0';
+      stops.forEach((s) => delete s.card.dataset.state);
+      return;
+    }
+    // At the end of the page the last card may not reach the dot's height: go there anyway
+    const left = document.documentElement.scrollHeight - innerHeight - scrollY;
+    const y = innerHeight * FOCUS - page.getBoundingClientRect().top + Math.max(0, innerHeight * (1 - FOCUS) - left);
+
+    let length = 0;
+    let at = 0; // the card the dot is in, or has left
+    let between = false;
+    stretches.forEach((s, i) => {
+      if (y <= s.top) return;
+      const share = Math.min(1, (y - s.top) / (s.bottom - s.top));
+      length = s.from + share * (s.to - s.from);
+      between = share < 1;
+      at = between ? i : i + 1;
+    });
+
+    const total = stretches.at(-1)!.to;
+    // Each stretch is its own subpath, and dashes start again on each, so the lit part is cut instead
+    lit.setAttribute('d', litPath(length, total));
+    heads.querySelectorAll('path').forEach((h, i) => h.classList.toggle('on', length >= stretches[i].to));
+    dot.style.opacity = between ? '1' : '0';
+    if (between) {
+      const p = line.getPointAtLength(length);
+      dot.setAttribute('transform', `translate(${p.x} ${p.y})`);
+    }
+    stops.forEach((s, i) => {
+      const state = i < at || (i === at && between) ? 'passed' : i === at ? 'active' : '';
+      if ((s.card.dataset.state ?? '') !== state) {
+        if (state) s.card.dataset.state = state;
+        else delete s.card.dataset.state;
+      }
+    });
+  }
+
+  /** The line's stretches up to `length`, sampled: whole ones as drawn, the current one as points */
+  function litPath(length: number, total: number) {
+    const parts = line.getAttribute('d')!.split(/(?=M)/);
+    if (length >= total) return parts.join('');
+    let d = '';
+    stretches.forEach((s, i) => {
+      if (length >= s.to) d += parts[i];
+      else if (length > s.from) {
+        for (let l = s.from + 0.01; l < length; l += 4) {
+          const p = line.getPointAtLength(l);
+          d += `${l < s.from + 1 ? 'M' : 'L'}${p.x} ${p.y}`;
+        }
+        const p = line.getPointAtLength(length);
+        d += `L${p.x} ${p.y}`;
+      }
+    });
+    return d;
+  }
+
+  let queued = false;
+  addEventListener(
+    'scroll',
+    () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        move();
+      });
+    },
+    { passive: true },
+  );
+  // Fonts and pictures change the page's height as they load
+  new ResizeObserver(draw).observe(page);
+  addEventListener('resize', draw);
+  still.addEventListener('change', draw);
+  wide.addEventListener('change', () => {
+    if (!wide.matches) stops.forEach((s) => delete s.card.dataset.state);
+    draw();
+  });
+  draw();
+</script>
+
+<style is:global>
+  .rail {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .rail path {
+    fill: none;
+    stroke-width: 2;
+  }
+  .rail .rail-line {
+    stroke: rgba(148, 163, 184, 0.28);
+  }
+  .rail .rail-lit {
+    stroke: var(--rd-green-light);
+  }
+  .rail .rail-heads path {
+    fill: #475569;
+    stroke: none;
+  }
+  .rail .rail-heads path.on {
+    fill: var(--rd-green-light);
+  }
+  .rail-dot {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .rail-dot circle {
+    fill: var(--rd-accent);
+  }
+  .rail-dot circle:first-child {
+    opacity: 0.3;
+  }
+  @media (max-width: 900px) {
+    .rail {
+      display: none;
+    }
+  }
+</style>
