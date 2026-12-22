@@ -79,7 +79,7 @@ First release: API operation, API reference and API workflow macros
 | Support and issue tracker | https://github.com/rapi-doc/RapiDoc/issues |
 | Source | https://github.com/rapi-doc/RapiDoc |
 | Terms | To decide: Atlassian's standard end-user agreement, or our own |
-| Security contact | https://github.com/rapi-doc/RapiDoc/security/advisories/new (private; Atlassian may also ask for an email address) |
+| Security contact | https://github.com/rapi-doc/RapiDoc/security/advisories/new for reports from users. Atlassian also requires an email address with an account on ecosystem.atlassian.net: to decide |
 
 ## Why the app needs its permissions
 
