@@ -40,7 +40,7 @@ const MACROS = {
   },
   "rapiflow-workflow": {
     kind: "workflow",
-    label: "Arazzo file attached to this page",
+    label: "Arazzo spec attached to this page",
     fields: ["workflow", "view", "info", "details", "animate"],
     async read(pageId, attachmentId) {
       const { arazzo, missing } = await readWorkflows(pageId, attachmentId);
@@ -50,7 +50,7 @@ const MACROS = {
         select: "workflow",
         options: [...(workflows.length > 1 ? [all] : []), ...workflows.map(option)],
         note: !workflows.length
-          ? "This file has no workflows."
+          ? "This Arazzo spec has no workflows."
           : missing.length
             ? `To show each step's method and path, also attach ${missing.join(", ")} to this page.`
             : "",
@@ -81,7 +81,7 @@ async function start() {
   // What is not saved yet starts on the control's first option
   for (const id of macro.fields) if (saved[id] !== undefined) $(id).value = saved[id];
   const wantsArazzo = macro.kind === "workflow";
-  const NOTHING = `This page has no ${wantsArazzo ? "Arazzo" : "OpenAPI"} file yet: upload one (.yaml, .yml or .json).`;
+  const NOTHING = `This page has no ${wantsArazzo ? "Arazzo" : "OpenAPI"} spec yet: upload one (.yaml, .yml or .json).`;
   let specs = [];
   let latest = 0;
 

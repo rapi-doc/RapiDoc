@@ -23,6 +23,8 @@ export async function buildApp(outDir = path.join(root, "build"), alias = {}) {
       alias,
     });
   }
+  // The macros' icon in the editor
+  await cp(path.join(root, "../../brand/rapidoc-leaves.svg"), path.join(outDir, "viewer/icon.svg"));
   // The license notices of the packages in RapiDoc's bundle go wherever the bundle goes
   for (const bundle of ["rapidoc-min.js", "rapidoc-flow-min.js"]) {
     for (const file of [bundle, `${bundle}.LICENSE.txt`]) {

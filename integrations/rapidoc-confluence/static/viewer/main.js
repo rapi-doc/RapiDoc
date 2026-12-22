@@ -134,7 +134,7 @@ const MACROS = {
     if (!config.operation) return null;
     const spec = await readSpec(config.pageId, config.attachmentId);
     if (!listOperations(spec).some((o) => o.id === config.operation)) {
-      throw new Error(`${config.operation} is no longer in the API spec`);
+      throw new Error(`${config.operation} is no longer in the OpenAPI spec`);
     }
     await import("./rapidoc-min.js");
     return { element: operationElement(config), load: (el) => el.loadSpec(spec) };
@@ -147,7 +147,7 @@ const MACROS = {
   "rapiflow-workflow": async (config) => {
     const { arazzo, sources, ids } = await readWorkflows(config.pageId, config.attachmentId);
     if (config.workflow && !listWorkflows(arazzo).some((w) => w.id === config.workflow)) {
-      throw new Error(`The workflow ${config.workflow} is no longer in the file`);
+      throw new Error(`The workflow ${config.workflow} is no longer in the Arazzo spec`);
     }
     await import("./rapidoc-flow-min.js");
     const element = workflowElement(config);

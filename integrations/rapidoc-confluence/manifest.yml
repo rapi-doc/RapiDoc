@@ -3,6 +3,7 @@ modules:
     - key: rapidoc-operation
       resource: viewer
       title: RapiDoc API operation
+      icon: resource:viewer;icon.svg
       description: Shows one operation of an OpenAPI spec attached to a page
       category: embed
       layout: block
@@ -13,6 +14,7 @@ modules:
     - key: rapidoc-reference
       resource: viewer
       title: RapiDoc API reference
+      icon: resource:viewer;icon.svg
       description: Shows a whole OpenAPI spec attached to a page, with navigation
       category: embed
       layout: block
@@ -23,7 +25,8 @@ modules:
     - key: rapiflow-workflow
       resource: viewer
       title: RapiFlow workflow
-      description: Shows an API workflow (Arazzo) attached to a page as a diagram
+      icon: resource:viewer;icon.svg
+      description: Shows a workflow of an Arazzo spec attached to a page as a diagram
       category: embed
       layout: block
       config:

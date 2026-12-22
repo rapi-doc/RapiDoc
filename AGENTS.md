@@ -31,6 +31,7 @@ rapidoc/
 ├── integrations/         # RapiDoc integrations in other languages, each with its own toolchain; not npm workspaces
 │   ├── rapidoc-python/   # RapiDoc for Python web frameworks: FastAPI, Starlette and Django (PyPI: rapidoc)
 │   ├── rapidoc-dotnet/   # RapiDoc for ASP.NET Core (NuGet: RapiDoc.AspNetCore)
+│   ├── rapidoc-confluence/ # RapiDoc for Confluence: an Atlassian Forge app with macros for OpenAPI and Arazzo specs
 │   └── rapidoc-java/     # RapiDoc for Java and Spring Boot (Maven Central: com.rapidocui:rapidoc, com.rapidocui:rapidoc-spring-boot-starter)
 ├── sites/
 │   ├── rapi-mock/        # The RapiMock product and documentation site (mock.rapidocui.com), built with RapiDoc Portal
@@ -236,6 +237,7 @@ When executing tasks in this repository, follow these rules:
      - [`packages/rapidoc-docusaurus/AGENTS.md`](packages/rapidoc-docusaurus/AGENTS.md)
      - [`integrations/rapidoc-python/AGENTS.md`](integrations/rapidoc-python/AGENTS.md)
      - [`integrations/rapidoc-dotnet/AGENTS.md`](integrations/rapidoc-dotnet/AGENTS.md)
+     - [`integrations/rapidoc-confluence/AGENTS.md`](integrations/rapidoc-confluence/AGENTS.md)
      - [`sites/rapi-mock/AGENTS.md`](sites/rapi-mock/AGENTS.md)
      - [`sites/rapi-flow/AGENTS.md`](sites/rapi-flow/AGENTS.md)
      - [`sites/rapi-portal/AGENTS.md`](sites/rapi-portal/AGENTS.md)

@@ -7,6 +7,7 @@ An Atlassian Forge app, at the spike stage: three Confluence macros over specs a
 - `manifest.yml`: the macros, the two Custom UI resources they share (told apart by the context's `moduleKey`) and the scopes. The app id belongs to the RapiDoc Developer Space.
 - `static/viewer/`: what a page shows. `static/config/`: the form that picks the file and what to show of it. Both have a `MACROS` table, one entry per macro. `static/shared/spec.js`: reading attachments.
 - `scripts/build.mjs`: bundles both into `build/` (ignored by git), with `rapidoc-min.js` and `rapidoc-flow-min.js` of `packages/rapidoc/dist/`; the viewer imports the one its macro needs.
+- `marketplace/`: the images of the Marketplace listing. `logo.png` is `brand/rapidoc-leaves.svg` at 144 x 144, the size Atlassian asks for.
 
 ## Commands (from this folder)
 
@@ -17,6 +18,8 @@ An Atlassian Forge app, at the spike stage: three Confluence macros over specs a
 | `forge lint` | Check the manifest, after every change to it |
 
 `forge deploy` and `forge install` change a live site: only when the user asks.
+
+The user documentation is `sites/rapidoc/docs/integrations/confluence.mdx`: a change to a macro or its form updates it. The app's words follow `brand/README.md` ("OpenAPI spec", "Arazzo spec").
 
 ## Rules
 

@@ -36,9 +36,9 @@ export async function uploadSpec(pageId, file, kinds) {
     // Not YAML or JSON
   }
   if (!kinds.includes(kind)) {
-    const hint = kind === "arazzo" ? ": the RapiFlow workflow macro shows Arazzo files" : "";
+    const hint = kind === "arazzo" ? ": the RapiFlow workflow macro shows Arazzo specs" : "";
     const names = kinds.length > 1 ? "OpenAPI or Arazzo" : "OpenAPI";
-    throw new Error(`${file.name} is not an ${names} file${hint}`);
+    throw new Error(`${file.name} is not an ${names} spec${hint}`);
   }
   const body = new FormData();
   body.append("file", file);

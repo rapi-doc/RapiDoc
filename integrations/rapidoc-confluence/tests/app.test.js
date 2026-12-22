@@ -183,7 +183,7 @@ test("the viewer follows Confluence into dark mode, and has no Try when it is of
 test("the viewer says why it shows nothing", async () => {
   const cases = [
     [undefined, /Edit this macro/],
-    [{ ...SAVED, operation: "GET /gone" }, /GET \/gone is no longer in the API spec/],
+    [{ ...SAVED, operation: "GET /gone" }, /GET \/gone is no longer in the OpenAPI spec/],
     [{ ...SAVED, attachmentId: "att9" }, /Confluence answered 404/],
   ];
   for (const [config, expected] of cases) {
@@ -411,12 +411,12 @@ const ATTACHMENTS = "/wiki/rest/api/content/42/child/attachment";
 
 test("a file is uploaded from the form to a page without one", async () => {
   const page = await open("config", { spec: "", isDraft: true });
-  await page.locator("#message", { hasText: "no OpenAPI file yet" }).waitFor();
+  await page.locator("#message", { hasText: "no OpenAPI spec yet" }).waitFor();
   assert.equal(await page.locator("#save").isDisabled(), true);
   await upload(page, { "notes.yaml": "just: notes" });
-  await page.locator("#message", { hasText: "notes.yaml is not an OpenAPI file" }).waitFor();
+  await page.locator("#message", { hasText: "notes.yaml is not an OpenAPI spec" }).waitFor();
   await upload(page, { "order.arazzo.yaml": FLOW });
-  await page.locator("#message", { hasText: "RapiFlow workflow macro shows Arazzo" }).waitFor();
+  await page.locator("#message", { hasText: "RapiFlow workflow macro shows Arazzo specs" }).waitFor();
   assert.equal(await uploads(page), undefined);
   await upload(page, { "orders.yaml": SPEC });
   await page.locator("#save:enabled").waitFor();
