@@ -1,0 +1,203 @@
+---
+// One blog post: blog/<slug>.md in the site's layout.
+import type { GetStaticPaths } from 'astro';
+import GlobalLayout from '../../layouts/GlobalLayout.astro';
+import PortalHeader from '@rapidoc/portal/components/PortalPageHeader.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import Icon from '../../components/Icon.astro';
+import { FAMILY } from '../../utils/structuredData';
+import { formatDate, posts, type Post } from '../../utils/blog';
+
+export const getStaticPaths = (() =>
+  posts.map((post) => ({ params: { slug: post.slug }, props: { post } }))) satisfies GetStaticPaths;
+
+const { post } = Astro.props as { post: Post };
+const { Content } = post;
+const url = new URL(post.href, 'https://rapidocui.com').href;
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  headline: post.title,
+  description: post.description,
+  datePublished: post.date,
+  dateModified: post.updated || post.date,
+  author: { '@type': 'Person', name: post.author, ...(post.authorUrl && { url: post.authorUrl }) },
+  publisher: FAMILY,
+  image: new URL(post.image, url).href,
+  mainEntityOfPage: url,
+};
+---
+
+<GlobalLayout
+  title={post.title}
+  description={post.description}
+  keywords=""
+  image={post.image}
+  imageLarge
+  noindex={post.draft}
+  structuredData={structuredData}
+  article={{ published: post.date, modified: post.updated, author: post.author }}
+  themes
+>
+  <link slot="head" rel="alternate" type="application/rss+xml" title="RapiDoc Blog" href="/blog/rss.xml" />
+  <PortalHeader />
+
+  <main class="post-main">
+    <a href="/blog/" class="post-back"><Icon name="arrow-left" size={14} /> Blog</a>
+    <article>
+      <header class="post-header">
+        <h1>{post.title}</h1>
+        <p class="post-author">
+          {post.authorUrl ? <a href={post.authorUrl}>{post.author}</a> : <span>{post.author}</span>}
+          <span class="post-bio">{post.authorBio}</span>
+        </p>
+        <p class="post-date">
+          <time datetime={post.date}>{formatDate(post.date)}</time>
+          {post.updated && <> · Updated <time datetime={post.updated}>{formatDate(post.updated)}</time></>}
+          {post.draft && <strong> · Draft</strong>}
+        </p>
+      </header>
+      <div class="post-body">
+        <Content />
+      </div>
+    </article>
+  </main>
+
+  <SiteFooter />
+</GlobalLayout>
+
+<style>
+  .post-main {
+    max-width: 808px;
+    margin: 0 auto;
+    padding: var(--rd-page-top) 24px 80px;
+  }
+  .post-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .post-header {
+    margin: 20px 0 36px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--rd-border);
+  }
+  .post-header h1 {
+    margin: 0 0 18px;
+    font-size: clamp(1.9rem, 4.5vw, 2.6rem);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--rd-text-bright);
+  }
+  .post-author,
+  .post-date {
+    margin: 0;
+    font-size: 14.5px;
+    color: var(--rd-text-muted);
+  }
+  .post-author > :first-child {
+    font-weight: 600;
+    color: var(--rd-text-primary);
+    margin-right: 6px;
+  }
+
+  .post-body {
+    font-size: 16.5px;
+    line-height: 1.7;
+    color: var(--rd-text-soft);
+    overflow-wrap: break-word;
+  }
+  .post-body :global(h2),
+  .post-body :global(h3) {
+    color: var(--rd-text-bright);
+    line-height: 1.3;
+    scroll-margin-top: 96px;
+  }
+  .post-body :global(h2) {
+    margin: 2.2em 0 0.7em;
+    font-size: 1.5rem;
+  }
+  .post-body :global(h3) {
+    margin: 1.8em 0 0.6em;
+    font-size: 1.2rem;
+  }
+  .post-body :global(p),
+  .post-body :global(ul),
+  .post-body :global(ol) {
+    margin: 0 0 1.2em;
+  }
+  .post-body :global(li) {
+    margin-bottom: 0.4em;
+  }
+  .post-body :global(p a),
+  .post-body :global(li a) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .post-body :global(strong) {
+    color: var(--rd-text-primary);
+  }
+  .post-body :global(:not(pre) > code) {
+    font-size: 0.88em;
+    color: var(--rd-accent-light);
+    background: var(--rd-wash);
+    padding: 2px 6px;
+    border-radius: var(--rd-radius-xs);
+  }
+  .post-body :global(.expressive-code) {
+    margin: 0 0 1.5em;
+  }
+  .post-body :global(img) {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--rd-radius-md);
+  }
+  /* Styles a post asks for at the end of an image's address: #border, and for a picture that is cut off at
+     the bottom #fade-light or #fade-dark, after the picture's own colors. The fade goes into the page where
+     the page is as light or dark as the picture, and into the picture's own background where it isn't: a
+     dark picture fading to white is a grey smear. */
+  .post-body :global(img[src$='#border']) {
+    border: 1px solid var(--rd-border-hover);
+  }
+  :global(html[data-theme='light']) .post-body :global(img[src$='#fade-light']),
+  :global(html:not([data-theme='light'])) .post-body :global(img[src$='#fade-dark']) {
+    -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent);
+    mask-image: linear-gradient(to bottom, #000 82%, transparent);
+  }
+  .post-body :global(:is(a, p):has(> img:is([src$='#fade-light'], [src$='#fade-dark']))) {
+    display: block;
+    position: relative;
+  }
+  :global(html:not([data-theme='light'])) .post-body :global(:is(a, p):has(> img[src$='#fade-light']))::after,
+  :global(html[data-theme='light']) .post-body :global(:is(a, p):has(> img[src$='#fade-dark']))::after {
+    content: '';
+    position: absolute;
+    inset: 82% 0 0;
+    border-radius: 0 0 var(--rd-radius-md) var(--rd-radius-md);
+    background: linear-gradient(to bottom, transparent, var(--picture-bg) 90%);
+    pointer-events: none;
+  }
+  .post-body :global(:has(> img[src$='#fade-light'])) {
+    --picture-bg: #e8ebef;
+  }
+  .post-body :global(:has(> img[src$='#fade-dark'])) {
+    --picture-bg: #30333c;
+  }
+  .post-body :global(table) {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    margin: 0 0 1.5em;
+    font-size: 15px;
+  }
+  .post-body :global(th),
+  .post-body :global(td) {
+    padding: 8px 12px;
+    border: 1px solid var(--rd-border);
+    text-align: left;
+  }
+</style>

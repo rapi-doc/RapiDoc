@@ -44,7 +44,7 @@
   display: none;
 }
 
-/* ---- The site's own pages (GlobalLayout sets data-site-page): dark only, on the site's darker surface.
+/* ---- The site's own pages (GlobalLayout sets data-site-page, but not on the blog, which has both themes): dark only, on the site's darker surface.
    The portal's tokens take the site's values (styles/tokens.css) there, so the header and its menus
    match the page under them. ---- */
 /* [data-theme] too: the portal sets its tokens on :root[data-theme], which a lighter selector would lose to */

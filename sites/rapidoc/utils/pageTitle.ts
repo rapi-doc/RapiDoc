@@ -122,6 +122,17 @@ export function computePageTitleInfo(pathname: string, rawTitle?: string): PageT
     };
   }
 
+  // Blog: the page's own title, without the section in front, since search results and shared links show it
+  if (firstSeg === "blog") {
+    return {
+      cleanTitle: cleanSubject,
+      hierarchyTitle: secondSeg ? `Blog / ${cleanSubject}` : "Blog",
+      seoTitle: `${cleanSubject} | ${siteName}`,
+      gaTitle: secondSeg ? `Blog / ${cleanSubject}` : "Blog",
+      contentGroup: "Blog",
+    };
+  }
+
   // 5. Section Root pages (e.g. /examples, /tests, /api, /quickstart)
   if (!secondSeg) {
     if (firstSeg === "api") {

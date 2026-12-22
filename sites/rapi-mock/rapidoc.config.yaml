@@ -166,6 +166,7 @@ footer:
         - { label: MCP Server, href: https://rapidocui.com/docs/mcp/ }
     - title: Resources
       links:
+        - { label: Blog, href: https://rapidocui.com/blog/ }
         - { label: Examples, href: https://rapidocui.com/examples/ }
         - { label: Spec Sandbox, href: https://rapidocui.com/sandbox/ }
         - { label: Live Configurator, href: https://rapidocui.com/examples/controller-showcase/ }

@@ -76,6 +76,11 @@ code {
   z-index: 0;
 }
 
+/* On white they show as faint rings, not a glow */
+html[data-theme="light"] .ambient-glow {
+  display: none;
+}
+
 /* Top right: the accent */
 .glow-emerald {
   width: 500px;
