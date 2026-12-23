@@ -194,9 +194,17 @@ const duration = (image: string) => {
         <a class="more" href={`${DOCS}/embedding/`}>Embedding guide <Icon name="arrow-right" size={16} /></a>
       </div>
       <div class="card blog" data-stop-card>
+        <div class="browser" aria-hidden="true">
+          <span class="buttons"><i></i><i></i><i></i></span>
+          <span class="address"><Icon name="lock-simple" size={12} /> blog.example.com/order-a-coffee</span>
+        </div>
         <div class="article">
-          <p class="kicker">Your blog</p>
+          <div class="masthead" aria-hidden="true">
+            <span class="site"><span class="logo"><Icon name="coffee" size={16} /></span> Your blog</span>
+            <span class="menu"><span class="on">Tutorials</span><span>News</span><span>About</span></span>
+          </div>
           <h3>How to order a coffee with our API</h3>
+          <p class="byline"><span class="face" aria-hidden="true"></span> The API team <span class="dim">4 min read</span></p>
           <p>Four calls take you from the menu to a paid order. If a drink sells out, go back and pick another.</p>
           <img
             src={`${IMAGES}/coffee-order-light.svg`}
@@ -641,25 +649,125 @@ const duration = (image: string) => {
     overflow-wrap: anywhere;
   }
 
-  /* The blog post: a light page with the diagram in its own colors, in a frame of the page's navy.
-     Soft white, and fading into the card at the bottom, so it doesn't glare on the dark page */
+  /* The blog post: a light page with the diagram in its own colors, in a browser window.
+     The page's end fades into its own color, as if it went on below. */
   .card.blog {
-    padding: 10px 10px 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .browser {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 16px;
+    background: #1d2536;
+    border-bottom: 1px solid #0b1120;
+  }
+  .browser .buttons {
+    display: flex;
+    gap: 7px;
+  }
+  .browser .buttons i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #e0605a;
+  }
+  .browser .buttons i:nth-child(2) {
+    background: #dba63a;
+  }
+  .browser .buttons i:nth-child(3) {
+    background: #3fae58;
+  }
+  .browser .address {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 1;
+    min-width: 0;
+    padding: 4px 12px;
+    border-radius: 7px;
+    background: #111827;
+    color: #a3b0c8;
+    font-size: 12.5px;
+    line-height: 1.5;
+    white-space: nowrap;
     overflow: hidden;
   }
   .article {
-    padding: 28px 32px 30px;
+    position: relative;
+    padding: 0 32px;
+    overflow: hidden;
     color: #334155;
-    background: #eef2f7;
-    border-radius: 8px 8px 0 0;
+    background: #e2e7ef;
     font-size: 15px;
     line-height: 1.6;
-    mask-image: linear-gradient(#000 80%, rgb(0 0 0 / 0.88) 86%, rgb(0 0 0 / 0.45) 94%, transparent);
   }
-  .kicker {
-    margin: 0 0 6px;
-    font-size: 12.5px;
-    color: #5b687b;
+  .article::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 84px;
+    background: linear-gradient(rgb(226 231 239 / 0), #e2e7ef 94%);
+  }
+  .masthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 -32px 24px;
+    padding: 11px 32px;
+    border-bottom: 1px solid #ccd4e0;
+    font-size: 13px;
+    color: #526079;
+  }
+  .masthead .site {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #1e293b;
+  }
+  .masthead .logo {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    color: #f4f6fa;
+    background: #34528f;
+  }
+  .masthead .menu {
+    display: flex;
+    gap: 18px;
+  }
+  .masthead .on {
+    font-weight: 600;
+    color: #34528f;
+  }
+  .article p {
+    margin: 0 0 18px;
+  }
+  .article .byline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    color: #3f4c63;
+  }
+  .byline .face {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 38%, #f0d9c4 0 21%, transparent 23%), radial-gradient(circle at 50% 104%, #f0d9c4 0 42%, transparent 44%), #34528f;
+  }
+  .byline .dim {
+    color: #526079;
+  }
+  .byline .dim::before {
+    content: '·';
+    margin-right: 8px;
   }
   .article h3 {
     margin: 0 0 10px;
@@ -669,15 +777,12 @@ const duration = (image: string) => {
     letter-spacing: -0.01em;
     color: #0f172a;
   }
-  .article p:not(.kicker) {
-    margin: 0 0 18px;
-  }
   .article img {
     display: block;
     width: 100%;
     max-width: 350px;
     height: auto;
-    margin: 0 auto;
+    margin: 0 auto -22px;
   }
 
   .caught {
@@ -875,11 +980,19 @@ const duration = (image: string) => {
     .card.drawing {
       padding: 0;
     }
-    .card.blog {
-      padding: 8px 8px 0;
+    .browser {
+      gap: 12px;
+      padding: 7px 12px;
     }
     .article {
-      padding: 22px 16px 24px;
+      padding: 0 16px;
+    }
+    .masthead {
+      margin: 0 -16px 18px;
+      padding: 9px 16px;
+    }
+    .masthead .menu {
+      display: none;
     }
   }
 </style>
