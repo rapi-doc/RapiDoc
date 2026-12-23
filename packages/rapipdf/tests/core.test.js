@@ -381,6 +381,147 @@ describe("schemas in the PDF", () => {
   });
 });
 
+describe("markdown in small print", () => {
+  const MD = "Some **bold** and `code`";
+  const RUNS = ["Some ", "bold", " and ", "code"];
+  /** Every node in a definition (or part of one). */
+  const nodes = (node, out = []) => {
+    if (Array.isArray(node)) node.forEach((item) => nodes(item, out));
+    else if (node && typeof node === "object") {
+      out.push(node);
+      Object.values(node).forEach((value) => nodes(value, out));
+    }
+    return out;
+  };
+  const post = (extra) => spec({ "/a": { post: operation({ tags: ["t"], ...extra }) } });
+  const json = (schema) => ({ content: { "application/json": { schema } } });
+  const BARE = { includeInfo: false, includeToc: false, includeSecurity: false };
+
+  const places = {
+    "a parameter": post({
+      parameters: [{ name: "q", in: "query", description: MD, schema: { type: "string" } }],
+    }),
+    "a form field": post({
+      requestBody: {
+        content: {
+          "multipart/form-data": {
+            schema: { type: "object", properties: { f: { type: "string", description: MD } } },
+          },
+        },
+      },
+    }),
+    "a request body": post({ requestBody: { description: MD, ...json({ type: "string" }) } }),
+    "a response": post({ responses: { 200: { description: MD } } }),
+    "a property": post({
+      requestBody: json({
+        type: "object",
+        properties: { p: { type: "string", description: MD } },
+      }),
+    }),
+    "an object": post({
+      requestBody: json({
+        type: "object",
+        properties: { o: { type: "object", description: MD, properties: { a: {} } } },
+      }),
+    }),
+    "an array of objects": post({
+      requestBody: json({
+        type: "object",
+        properties: {
+          list: {
+            type: "array",
+            description: MD,
+            items: { type: "object", properties: { a: { type: "string" } } },
+          },
+        },
+      }),
+    }),
+  };
+  for (const pdfSchemaStyle of ["object", "table"]) {
+    for (const [place, document] of Object.entries(places)) {
+      it(`formats the description of ${place} (${pdfSchemaStyle} style)`, () => {
+        const { content } = buildDocDefinition(document, { ...BARE, pdfSchemaStyle });
+        const all = nodes(content);
+        assert.ok(all.some((node) => node.text === "bold" && node.bold));
+        assert.ok(all.some((node) => node.text === "code" && node.font === "RobotoMono"));
+        assert.ok(!texts(content).join("").includes("**"));
+      });
+    }
+  }
+
+  it("formats a security scheme's description", () => {
+    const document = spec(
+      {},
+      {
+        components: {
+          securitySchemes: { key: { type: "apiKey", in: "header", name: "K", description: MD } },
+        },
+      },
+    );
+    const all = texts(buildDocDefinition(document, { includeInfo: false }).content);
+    for (const run of RUNS) assert.ok(all.includes(run), run);
+  });
+
+  it("formats tags and summaries in the API list", () => {
+    const document = spec(
+      { "/a": { get: operation({ tags: ["t"], summary: "Get **it**" }) } },
+      { tags: [{ name: "t", description: "The **tag**" }] },
+    );
+    const { content } = buildDocDefinition(document, {
+      ...BARE,
+      includeApiDetails: false,
+      includeApiList: true,
+    });
+    const bold = nodes(content).filter((node) => node.bold);
+    assert.deepEqual(
+      bold.map((node) => node.text),
+      ["tag", "it"],
+    );
+  });
+
+  it("prints a request body's description once, after a label", () => {
+    const schema = { type: "string" };
+    const document = post({
+      requestBody: {
+        description: "The pet",
+        content: { "application/json": { schema }, "application/xml": { schema } },
+      },
+    });
+    const all = texts(buildDocDefinition(document, BARE).content);
+    assert.equal(all.filter((text) => text === "The pet").length, 1);
+    assert.ok(all.includes("REQUEST BODY: "));
+  });
+
+  it("prints lists and tables, without the margins and heading sizes of the full-size text", () => {
+    const description = "Intro\n\n# Title\n\n- one\n- two\n\n| A |\n| - |\n| 1 |";
+    const document = post({ responses: { 200: { description } } });
+    const all = nodes(buildDocDefinition(document, BARE).content);
+    const line = all.find((node) => Array.isArray(node.text) && node.text[1]?.text === "Intro");
+    assert.equal(line.text[0].text, "STATUS CODE - 200: ");
+    assert.deepEqual(all.find((node) => node.text === "Title").bold, true);
+    assert.ok(!all.some((node) => node.fontSize));
+    assert.deepEqual(all.find((node) => node.ul).ul, [{ text: "one" }, { text: "two" }]);
+    assert.ok(all.some((node) => node.table?.body[0][0].text === "A"));
+  });
+
+  it("prints an array's limits and its items' description after its own", () => {
+    const list = {
+      type: "array",
+      minItems: 1,
+      description: "The *tags*",
+      items: { type: "string", description: "A `tag`" },
+    };
+    const document = post({ requestBody: json({ type: "object", properties: { list } }) });
+    const { content } = buildDocDefinition(document, BARE);
+    assert.ok(texts(content).join("").includes("The tags [Min Items: 1] — [ A tag ]"));
+  });
+
+  it("keeps a plain description as one string", () => {
+    const document = post({ responses: { 200: { description: "Not found" } } });
+    assert.ok(texts(buildDocDefinition(document, BARE).content).includes("Not found"));
+  });
+});
+
 describe("markdownToPdfmake", () => {
   it("returns no nodes for empty or non-string input", () => {
     assert.deepEqual(markdownToPdfmake(""), []);

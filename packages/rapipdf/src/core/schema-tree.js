@@ -1,3 +1,4 @@
+import { appendText, asContent, compactMarkdown, prependText } from "./markdown.js";
 import {
   flattenAllOf,
   getTypeInfo,
@@ -23,19 +24,50 @@ const asList = (text) =>
     .replace(BAR, ", ")
     .trim();
 
-/** Object and array descriptions come with the HTML <rapi-doc> shows them in: the PDF prints their text. */
-function plainText(text) {
-  return (
-    String(text ?? "")
-      .replace(/<div[^>]*>/gi, " [")
-      .replace(/<\/div>/gi, "]")
-      .replace(/<\/p>|<br\s*\/?>/gi, " ")
-      .replace(/<[^>]*>/g, "")
-      // the arrow between an array's description and its items' has no glyph in the PDF fonts
-      .replace(/⮕/g, "—")
-      .replace(/\s+/g, " ")
-      .trim()
-  );
+// What RapiDoc adds after an object's or array's own description: its limits, then its items' description
+const LIMITS = /(?:^|\n\n)<div class="item-details">(.*?)<\/div>(?=\n\n⮕|$)/;
+const ITEMS = /(?:^|\n\n)⮕ (.*?) ?\[ ([\s\S]*) \]$/;
+
+const withoutTags = (html) =>
+  html
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * A node's description as pdfmake nodes, from its markdown. The limits and the items' description that
+ * RapiDoc adds to it as HTML are printed after it: `Tags [Min Items: 1] — [ a tag ]`. (The arrow it
+ * puts between the two descriptions has no glyph in the PDF fonts.)
+ */
+function descriptionNodes(description) {
+  let text = String(description ?? "");
+  const items = text.match(ITEMS);
+  if (items) text = text.slice(0, items.index);
+  const limits = text.match(LIMITS);
+  if (limits) text = text.slice(0, limits.index);
+
+  let nodes = compactMarkdown(text);
+  if (limits) nodes = appendText(nodes, `[${withoutTags(limits[1])}]`);
+  if (items) {
+    const label = ["—", withoutTags(items[1])].filter(Boolean).join(" ");
+    const content = asContent(compactMarkdown(items[2]));
+    if (content.stack) nodes = [...appendText(nodes, label), content];
+    else
+      nodes = appendText(nodes, [
+        { text: `${label} [ ` },
+        ...[content.text].flat().map(asRun),
+        { text: " ]" },
+      ]);
+  }
+  return nodes;
+}
+
+const asRun = (run) => (typeof run === "string" ? { text: run } : run);
+
+/** Description nodes after a prefix such as `READ ONLY`; the prefix alone when there are none. */
+function withPrefix(prefix, nodes) {
+  if (!prefix) return nodes;
+  return nodes.length ? prependText(nodes, `${prefix}: `) : [{ text: prefix }];
 }
 
 // A table needs one row with every cell for colSpan to work. lineHeight 0 keeps it from taking a line.
@@ -121,8 +153,10 @@ function detailStack(node, localize, description = node.description) {
   if (node.pattern) {
     stack.push(labelled(localize.pattern, node.pattern, ["small", "lightGray", "mono"]));
   }
-  const text = plainText(description);
-  if (text) stack.push({ text, style: ["sub", "lightGray"], margin: [0, 3, 0, 0] });
+  const nodes = descriptionNodes(description);
+  if (nodes.length) {
+    stack.push({ ...asContent(nodes), style: ["sub", "lightGray"], margin: [0, 3, 0, 0] });
+  }
   return stack;
 }
 
@@ -156,11 +190,11 @@ function leafRow(name, type, stack) {
   ];
 }
 
-/** `name {` … `}`: a block that spans the row, with its own rows indented inside. */
+/** `name {` … `}`: a block that spans the row, with its own rows indented inside. `description`: nodes. */
 function blockRow(heading, description, rows, closing) {
   const keyDef = { stack: [heading] };
-  if (description) {
-    keyDef.stack.push({ text: description, style: ["sub", "gray"], margin: [0, 0, 0, 4] });
+  if (description.length) {
+    keyDef.stack.push({ ...asContent(description), style: ["sub", "gray"], margin: [0, 0, 0, 4] });
   }
   return [
     {
@@ -208,13 +242,13 @@ function treeRow(node, localize, { name = node.name, label = "" } = {}) {
 
   if (node.kind === "union") {
     const operator = node.operator === "anyOf" ? localize.anyOf : localize.oneOf;
-    const description = plainText(node.description);
+    const description = descriptionNodes(node.description);
     return [
       {
         colSpan: 3,
         stack: [
           ...(leafName ? [heading(shownName)] : []),
-          ...(description ? [{ text: description, style: ["sub", "gray"] }] : []),
+          ...(description.length ? [{ ...asContent(description), style: ["sub", "gray"] }] : []),
           {
             margin: [leafName ? 10 : 0, 0, 0, 0],
             stack: [
@@ -228,34 +262,35 @@ function treeRow(node, localize, { name = node.name, label = "" } = {}) {
   }
 
   if (node.kind === "object") {
-    const about = [flagsOf(node, localize), plainText(node.description)].filter(Boolean);
-    return blockRow(heading(`${shownName} {`), about.join(": "), memberRows(node, localize), "}");
+    const about = withPrefix(flagsOf(node, localize), descriptionNodes(node.description));
+    return blockRow(heading(`${shownName} {`), about, memberRows(node, localize), "}");
   }
 
   if (node.kind === "array") {
     const { depth, inner } = unwrapArray(node);
     const open = "[".repeat(depth);
     const close = "]".repeat(depth);
-    const description = plainText(node.description);
+    const { description } = node;
     if (!inner || inner.kind === "array") {
       // No items schema, or cut off further down
       const type = `${open || "["}${isCut(inner) ? "…" : ""}${close || "]"}`;
       return leafRow(leafName, type, detailStack(node, localize));
     }
     if (inner.kind === "object" && !isCut(inner)) {
-      const about = [flagsOf(node, localize), description || plainText(inner.description)]
-        .filter(Boolean)
-        .join(": ");
+      const about = withPrefix(
+        flagsOf(node, localize),
+        descriptionNodes(description || inner.description),
+      );
       return blockRow(
         heading(`${shownName} ${open}{`),
-        about ? `${localize.arrayOfObject}: ${about}` : localize.arrayOfObject,
+        withPrefix(localize.arrayOfObject, about),
         memberRows(inner, localize),
         `}${close}`,
       );
     }
     if (inner.kind === "union") {
       const rows = [treeRow(inner, localize, { name: "" })];
-      return blockRow(heading(`${shownName} ${open}`), description, rows, close);
+      return blockRow(heading(`${shownName} ${open}`), descriptionNodes(description), rows, close);
     }
     // An array of plain values: one row, typed [string]
     const type = isCut(inner) ? "{…}" : primitiveType(inner);
@@ -324,7 +359,7 @@ function tableRows(node, localize, rows, level, { name = node.name, label = "" }
 
   if (node.kind === "array") {
     const { depth, inner } = unwrapArray(node);
-    const description = plainText(node.description);
+    const { description } = node;
     if (hasOwnRows(inner)) {
       const of = inner.kind === "object" ? "object" : inner.operator;
       containerRow(

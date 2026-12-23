@@ -1,4 +1,4 @@
-import { markdownToPdfmake } from "./markdown.js";
+import { labelledMarkdown, markdownCell, markdownToPdfmake } from "./markdown.js";
 import { rowLinesTableLayout } from "./table-layouts.js";
 import {
   flattenAllOf,
@@ -155,7 +155,7 @@ export function getSecurityDef(spec, localize) {
           (spec.securitySchemes[key].bearerFormat
             ? `, ${spec.securitySchemes[key].bearerFormat}`
             : ""),
-        spec.securitySchemes[key].description ? spec.securitySchemes[key].description : "",
+        markdownCell(spec.securitySchemes[key].description ?? ""),
       ]);
     }
 
@@ -214,7 +214,7 @@ function getParameterTableDef(parameters, paramType, localize, includeExample = 
           style: ["small"],
           margin: [0, 2, 0, 0],
         },
-        { text: param.description, style: ["small"], margin: [0, 2, 0, 0] },
+        { ...markdownCell(param.description), style: ["small"], margin: [0, 2, 0, 0] },
       ]);
     }
   } else {
@@ -258,7 +258,7 @@ function getParameterTableDef(parameters, paramType, localize, includeExample = 
             style: ["small"],
             margin: [0, 2, 0, 0],
           },
-          { text: param.description, style: ["small"], margin: [0, 2, 0, 0] },
+          { ...markdownCell(param.description), style: ["small"], margin: [0, 2, 0, 0] },
         ]);
       } else if (param.content) {
         const contentType = Object.keys(param.content)[0];
@@ -300,7 +300,7 @@ function getParameterTableDef(parameters, paramType, localize, includeExample = 
             style: ["small"],
             margin: [0, 2, 0, 0],
           },
-          { text: param.description, style: ["small"], margin: [0, 2, 0, 0] },
+          { ...markdownCell(param.description), style: ["small"], margin: [0, 2, 0, 0] },
         ]);
       } else {
         tableContent.push([
@@ -318,7 +318,7 @@ function getParameterTableDef(parameters, paramType, localize, includeExample = 
             style: ["small"],
             margin: [0, 2, 0, 0],
           },
-          { text: param.description, style: ["small"], margin: [0, 2, 0, 0] },
+          { ...markdownCell(param.description), style: ["small"], margin: [0, 2, 0, 0] },
         ]);
       }
     });
@@ -386,6 +386,9 @@ function getRequestBodyDef(requestBody, schemaStyle, localize, includeExample = 
     return;
   }
   const content = [];
+  if (requestBody.description) {
+    content.push(...labelledMarkdown(localize.requestBody, requestBody.description, ["small"]));
+  }
   let formParamDef;
   for (const contentType in requestBody.content) {
     const contentTypeObj = requestBody.content[contentType];
@@ -464,13 +467,13 @@ function getResponseDef(responses, schemaStyle, localize, includeExample = false
       }
       allResponseDefs.push(responseDef);
     }
-    respDef.push({
-      text: [
-        { text: `${localize.statusCode} - ${statusCode}: `, style: ["small", "b"] },
-        { text: responses[statusCode].description, style: ["small"] },
-      ],
-      margin: [0, 10, 0, 0],
-    });
+    respDef.push(
+      ...labelledMarkdown(
+        `${localize.statusCode} - ${statusCode}`,
+        responses[statusCode].description,
+        ["small"],
+      ),
+    );
     if (allResponseDefs.length > 0) {
       respDef.push(allResponseDefs);
     }
@@ -688,7 +691,7 @@ export function getApiListDef(spec, sectionHeading, localize) {
           margin: [0, 0, 0, 2],
           stack: [
             { text: path.path, style: ["small", "mono"] },
-            { text: path.summary, style: ["small", "gray"] },
+            { ...markdownCell(path.summary), style: ["small", "gray"] },
           ],
         },
       ]);
@@ -700,7 +703,7 @@ export function getApiListDef(spec, sectionHeading, localize) {
         style: ["h6", "b", "primary", "tableMargin"],
         pageBreak: i === 0 ? "none" : "after",
       },
-      { text: tag.description, style: ["p"] },
+      { ...markdownCell(tag.description), style: ["p"] },
       {
         table: {
           headerRows: 1,

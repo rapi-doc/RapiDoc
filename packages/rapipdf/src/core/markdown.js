@@ -169,3 +169,108 @@ export function markdownToPdfmake(markdown) {
   if (typeof markdown !== "string" || !markdown.trim()) return [];
   return blockNodes(marked.lexer(markdown, { gfm: true }));
 }
+
+/* ---------------------------------------------------------------- Compact: table cells and labelled lines */
+
+const COMPACT_GAP = 3;
+const COMPACT_RULE_WIDTH = 100;
+
+/** Whether a node is one plain paragraph: only text, so other text can join it on its line. */
+const isParagraph = (node) =>
+  node !== undefined && Object.keys(node).every((key) => key === "text" || key === "margin");
+
+const asRuns = (text) => (Array.isArray(text) ? text : [{ text }]);
+
+/** Runs with neighbours of the same format merged, as a string when that leaves one unformatted run. */
+function joinRuns(runs) {
+  const joined = [];
+  const formatOf = ({ text: _text, ...format }) => JSON.stringify(format);
+  for (const run of runs) {
+    const last = joined.at(-1);
+    if (last && formatOf(last) === formatOf(run)) last.text += run.text;
+    else joined.push({ ...run });
+  }
+  if (joined.length === 0) return "";
+  return joined.length === 1 && Object.keys(joined[0]).length === 1 ? joined[0].text : joined;
+}
+
+/** Makes a node of blockNodes fit small print: the size of the text around it, and no block margins. */
+function tighten(node) {
+  // Inline code keeps the size of its line: the "mono" style has a size of its own
+  const { margin, marginBottom: _bottom, marginLeft: _left, fontSize: _size, ...tight } = node;
+  if (tight.style?.includes("mono")) {
+    delete tight.style;
+    tight.font = "RobotoMono";
+  }
+  if (margin?.[0]) tight.margin = [margin[0], 0, 0, 0]; // a quote's indent
+  if (Array.isArray(tight.text)) tight.text = tight.text.map(tighten);
+  for (const list of ["ul", "ol"]) if (tight[list]) tight[list] = tight[list].map(tighten);
+  if (tight.stack) tight.stack = spaced(tight.stack.map(tighten));
+  if (tight.table) {
+    tight.table = { ...tight.table, body: tight.table.body.map((row) => row.map(tighten)) };
+  }
+  if (tight.canvas) tight.canvas = tight.canvas.map((l) => ({ ...l, x2: COMPACT_RULE_WIDTH }));
+  return tight;
+}
+
+/** A small gap above every block but the first. */
+function spaced(nodes) {
+  return nodes.map((node, i) =>
+    i === 0 ? node : { ...node, margin: [node.margin?.[0] ?? 0, COMPACT_GAP, 0, 0] },
+  );
+}
+
+/**
+ * Markdown as pdfmake nodes for small print (a table cell, the text after a label): block margins and
+ * heading sizes are dropped, so everything takes the size of the style it is put in.
+ */
+export function compactMarkdown(markdown) {
+  const nodes = markdownToPdfmake(markdown).map(tighten);
+  for (const node of nodes) if (isParagraph(node)) node.text = joinRuns(asRuns(node.text));
+  return spaced(nodes.filter((node) => node.text !== ""));
+}
+
+/** `nodes` with `text` in front, on the line of the first paragraph when they start with one. */
+export function prependText(nodes, text) {
+  const [first, ...rest] = nodes;
+  if (!isParagraph(first)) return spaced([{ text: text.trimEnd() }, ...nodes]);
+  return [{ ...first, text: joinRuns([{ text }, ...asRuns(first.text)]) }, ...rest];
+}
+
+/** `nodes` with `text` (a string or runs) after them, on the same line when they are one paragraph. */
+export function appendText(nodes, text) {
+  if (nodes.length !== 1 || !isParagraph(nodes[0])) {
+    return spaced([...nodes, { text: joinRuns(asRuns(text)) }]);
+  }
+  const runs = [...asRuns(nodes[0].text), { text: " " }, ...asRuns(text)];
+  return [{ ...nodes[0], text: joinRuns(runs) }];
+}
+
+/** Nodes as the content of one node, to spread beside a style: `{ text }` for a paragraph, else `{ stack }`. */
+export function asContent(nodes) {
+  if (nodes.length === 0) return { text: "" };
+  return nodes.length === 1 && isParagraph(nodes[0]) ? { text: nodes[0].text } : { stack: nodes };
+}
+
+/** A description as the content of a table cell. Anything but text is left to pdfmake as it is. */
+export function markdownCell(markdown) {
+  if (typeof markdown !== "string") return { text: markdown };
+  return asContent(compactMarkdown(markdown));
+}
+
+/**
+ * A description after a bold label (`STATUS CODE - 200: Found`), as a list of blocks: its first
+ * paragraph continues the label's line and other blocks follow below.
+ */
+export function labelledMarkdown(label, markdown, style) {
+  const nodes = compactMarkdown(markdown);
+  const inline = isParagraph(nodes[0]) ? asRuns(nodes.shift().text) : [];
+  const line = {
+    text: [
+      { text: `${label}: `, style: [...style, "b"] },
+      ...inline.map((run) => ({ text: run.text, style, ...run })),
+    ],
+    margin: [0, 10, 0, 0],
+  };
+  return nodes.length ? [line, { stack: nodes, style, margin: [0, COMPACT_GAP, 0, 0] }] : [line];
+}
