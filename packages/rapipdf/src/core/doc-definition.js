@@ -125,6 +125,7 @@ export function buildDocDefinition(spec, userOptions = {}) {
       options.localize,
       options.includeExample,
       options.includeApiList,
+      options.includeSecurity,
     );
     allContent.push(apiDef);
   }

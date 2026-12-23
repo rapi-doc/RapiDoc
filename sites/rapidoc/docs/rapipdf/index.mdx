@@ -47,6 +47,7 @@ The reader presses the button, or Enter in the field. The PDF opens in a new tab
 ```
 
 - **Sections**: `include-info` (the cover page), `include-toc`, `include-security` and `include-api-details` (the operations) are on by default; `false` leaves one out. `include-example` adds request and response examples, and `include-api-list` a closing list of every operation.
+- **Security**: the section lists each scheme with what a client needs to use it (the API key's name and place, the OAuth URLs and scopes), and each operation says which schemes and scopes it accepts, as in `oauth (read:pets) or api_key`. `include-security="false"` leaves out both.
 - **Order**: tags are sorted by name; `pdf-sort-tags="false"` keeps the spec's order.
 - **Look**: `pdf-title`, `pdf-footer-text`, `pdf-schema-style` (`object` or `table`), `pdf-primary-color` and `pdf-alternate-color`.
 - **The element itself**: `button-label`, `button-bg`, `button-color`, `input-bg`, `input-color`, and `hide-input="true"` for a button alone.

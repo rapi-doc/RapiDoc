@@ -111,7 +111,8 @@ export function buildSpecModel(openApiSpec, sortTags) {
             : commonPathProp.servers,
           responses: fullPath.responses,
           deprecated: fullPath.deprecated,
-          security: fullPath.security,
+          // An operation without its own takes the API's; an empty list says it needs none
+          security: fullPath.security ?? openApiSpec.security,
           commonSummary: commonPathProp.summary,
           commonDescription: commonPathProp.description,
         };
@@ -139,6 +140,7 @@ export function buildSpecModel(openApiSpec, sortTags) {
   }
   const parsedSpec = {
     info: openApiSpec.info,
+    servers: openApiSpec.servers ?? [],
     tags,
     externalDocs: openApiSpec.externalDocs,
     securitySchemes,

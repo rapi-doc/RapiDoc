@@ -522,6 +522,113 @@ describe("markdown in small print", () => {
   });
 });
 
+describe("authorization and API details", () => {
+  /** The text a reader sees: every `text` string, without the names of styles. */
+  const printedText = (node) => {
+    if (node === null || typeof node !== "object") return "";
+    if (Array.isArray(node)) return node.map(printedText).join(" ");
+    return Object.entries(node)
+      .map(([key, value]) => {
+        if (key === "style" || key === "table" || typeof value === "function") {
+          return key === "table" ? printedText(value.body) : "";
+        }
+        if (key !== "text") return printedText(value);
+        return Array.isArray(value) ? value.map((run) => printedText(run)).join("") : String(value);
+      })
+      .join("");
+  };
+  const print = (document, options) =>
+    printedText(buildDocDefinition(document, { includeToc: false, ...options }).content);
+  const withSchemes = (securitySchemes, paths = {}, extra = {}) =>
+    spec(paths, { components: { securitySchemes }, ...extra });
+
+  it("prints where an API key goes", () => {
+    const all = print(withSchemes({ key: { type: "apiKey", in: "header", name: "X-Key" } }));
+    assert.match(all, /NAME: X-Key \(header\)/);
+  });
+
+  it("prints the URLs and scopes of every OAuth flow", () => {
+    const all = print(
+      withSchemes({
+        oauth: {
+          type: "oauth2",
+          flows: {
+            authorizationCode: {
+              authorizationUrl: "https://example.com/auth",
+              tokenUrl: "https://example.com/token",
+              refreshUrl: "/refresh",
+              scopes: { "read:pets": "Read pets", "write:pets": "" },
+            },
+            clientCredentials: { tokenUrl: "https://example.com/cc", scopes: {} },
+            "x-note": "ignored",
+          },
+        },
+      }),
+    );
+    assert.match(all, /authorizationCode/);
+    assert.match(all, /Authorization URL: https:\/\/example.com\/auth/);
+    assert.match(all, /Token URL: https:\/\/example.com\/token/);
+    assert.match(all, /Refresh URL: \/refresh/);
+    assert.match(all, /read:pets - Read pets/);
+    assert.match(all, /clientCredentials.*https:\/\/example.com\/cc/);
+    assert.doesNotMatch(all, /ignored|x-note/);
+  });
+
+  it("prints an OpenID Connect URL", () => {
+    const openIdConnectUrl = "https://example.com/.well-known/openid-configuration";
+    const all = print(withSchemes({ oidc: { type: "openIdConnect", openIdConnectUrl } }));
+    assert.ok(all.includes(`OpenID Connect URL: ${openIdConnectUrl}`));
+  });
+
+  const authorizationOf = (security, apiSecurity) => {
+    const get = operation({ tags: ["t"], ...(security ? { security } : {}) });
+    const document = spec({ "/a": { get } }, apiSecurity ? { security: apiSecurity } : {});
+    const all = print(document, { includeInfo: false });
+    return all.match(/AUTHORIZATION: (.*?) *REQUEST/)?.[1];
+  };
+
+  it("prints what each operation accepts: alternatives, combinations and scopes", () => {
+    assert.equal(
+      authorizationOf([{ oauth: ["read", "write"] }, { key: [], app: [] }]),
+      "oauth (read, write) or key + app",
+    );
+    assert.equal(authorizationOf([{ key: [] }, {}]), "key or none");
+  });
+
+  it("takes the API's security unless the operation has its own", () => {
+    assert.equal(authorizationOf(undefined, [{ key: [] }]), "key");
+    assert.equal(authorizationOf([{ jwt: [] }], [{ key: [] }]), "jwt");
+    assert.equal(authorizationOf([], [{ key: [] }]), "none");
+    assert.equal(authorizationOf(undefined, undefined), undefined);
+  });
+
+  it("leaves authorization out with the security section", () => {
+    const get = operation({ tags: ["t"], security: [{ key: [] }] });
+    const all = print(spec({ "/a": { get } }), { includeSecurity: false });
+    assert.doesNotMatch(all, /AUTHORIZATION/);
+  });
+
+  it("prints the summary, servers, terms and license on the cover, without a contact too", () => {
+    const document = spec(
+      {},
+      { servers: [{ url: "https://api.example.com", description: "Live" }] },
+    );
+    document.info = {
+      title: "T",
+      version: "1",
+      summary: "In short",
+      termsOfService: "https://example.com/terms",
+      license: { name: "Apache 2.0", identifier: "Apache-2.0" },
+    };
+    const all = print(document);
+    assert.match(all, /In short/);
+    assert.match(all, /SERVERS *https:\/\/api.example.com *Live/);
+    assert.match(all, /Terms of service: https:\/\/example.com\/terms/);
+    assert.match(all, /License: Apache 2.0, Apache-2.0/);
+    assert.doesNotMatch(all, /CONTACT/);
+  });
+});
+
 describe("markdownToPdfmake", () => {
   it("returns no nodes for empty or non-string input", () => {
     assert.deepEqual(markdownToPdfmake(""), []);

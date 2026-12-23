@@ -38,6 +38,46 @@ function schemaTableDef(schema, localize, { margin, rootRow = false, dontBreakRo
   };
 }
 
+/** A URL as a text run: a link when it is a web address, plain text otherwise (`/v1`). */
+function urlRun(url, style = ["small"]) {
+  if (!/^https?:\/\//i.test(url)) return { text: url, style };
+  return { text: url, style: [...style, "blue"], link: url };
+}
+
+/** The servers of the API: each URL, with its description. */
+function getServersDef(servers, localize) {
+  const lines = servers
+    .filter((server) => server.url)
+    .map((server) => {
+      const description = markdownCell(server.description ?? "");
+      return {
+        stack: [
+          { text: [urlRun(server.url)] },
+          description.text === "" ? "" : { ...description, style: ["small", "gray"] },
+        ],
+        margin: [0, 5, 0, 0],
+      };
+    });
+  return lines.length
+    ? [{ text: localize.servers, style: ["p", "b", "topMargin3"] }, ...lines]
+    : [];
+}
+
+/** The license as a line of text: its name, and its URL or SPDX identifier. */
+function licenseRun(license, localize) {
+  const { name, url, identifier } = license;
+  const more = url
+    ? urlRun(url)
+    : identifier && identifier !== name && { text: identifier, style: ["small"] };
+  return {
+    text: [
+      { text: `\n${localize.license}: `, style: ["b", "small"] },
+      { text: name ?? "", style: ["small"] },
+      ...(more ? [{ text: name ? ", " : "", style: ["small"] }, more] : []),
+    ],
+  };
+}
+
 // Info Def
 export function getInfoDef(spec, bookTitle, localize) {
   let content;
@@ -73,25 +113,23 @@ export function getInfoDef(spec, bookTitle, localize) {
           ],
         };
       }
-      if (spec.info.termsOfService) {
-        termsOfService = {
-          text: [
-            { text: `\n${localize.termsOfService}: `, style: ["b", "small"] },
-            {
-              text: spec.info.termsOfService,
-              style: ["small", "blue"],
-              link: spec.info.termsOfService,
-            },
-          ],
-        };
-      }
-      contactDef = [
-        { text: localize.contact, style: ["p", "b", "topMargin3"] },
-        {
-          text: [contactName, contactEmail, contactUrl, termsOfService],
-        },
-      ];
+      contactDef = [{ text: localize.contact, style: ["p", "b", "topMargin3"] }];
     }
+    if (spec.info.termsOfService) {
+      termsOfService = {
+        text: [
+          { text: `\n${localize.termsOfService}: `, style: ["b", "small"] },
+          {
+            text: spec.info.termsOfService,
+            style: ["small", "blue"],
+            link: spec.info.termsOfService,
+          },
+        ],
+      };
+    }
+    const license = spec.info.license ? licenseRun(spec.info.license, localize) : undefined;
+    const lines = [contactName, contactEmail, contactUrl, termsOfService, license].filter(Boolean);
+    if (lines.length) contactDef.push({ text: lines });
 
     let specInfDescrMarkDef;
     if (spec.info.description) {
@@ -115,7 +153,9 @@ export function getInfoDef(spec, bookTitle, localize) {
             style: ["p", "b", "right", "alternate"],
           }
         : "",
+      spec.info.summary ? { text: spec.info.summary, style: ["p", "right", "gray"] } : "",
       specInfDescrMarkDef,
+      ...getServersDef(spec.servers, localize),
       ...contactDef,
       { text: "", lineHeight: 0, pageBreak: "after" },
     ];
@@ -129,6 +169,79 @@ export function getInfoDef(spec, bookTitle, localize) {
     ];
   }
   return content;
+}
+
+/** The description column of a security scheme: its description, then its details. */
+function schemeCell(scheme, localize) {
+  const description = markdownCell(scheme.description ?? "");
+  const details = schemeDetails(scheme, localize);
+  if (details.length === 0) return description;
+  return { stack: description.text === "" ? details : [description, ...details] };
+}
+
+/** What a client needs to use a security scheme, as lines of `Label: value` and lists of scopes. */
+function schemeDetails(scheme, localize) {
+  const line = (label, value) => ({
+    text: [{ text: `${label}: `, style: ["sub", "b", "darkGray"] }, value],
+    margin: [0, 2, 0, 0],
+  });
+  if (scheme.type === "apiKey" && scheme.name) {
+    const where = scheme.in ? ` (${scheme.in})` : "";
+    return [
+      line(localize.name, {
+        text: [
+          { text: scheme.name, style: ["small", "mono"] },
+          { text: where, style: ["small"] },
+        ],
+      }),
+    ];
+  }
+  if (scheme.type === "openIdConnect" && scheme.openIdConnectUrl) {
+    return [line(localize.openIdConnectUrl, urlRun(scheme.openIdConnectUrl))];
+  }
+  const details = [];
+  for (const [flowName, flow] of Object.entries(scheme.flows ?? {})) {
+    if (!flow || typeof flow !== "object") continue; // an x- extension
+    details.push({ text: flowName, style: ["small", "b"], margin: [0, 5, 0, 0] });
+    for (const key of ["authorizationUrl", "deviceAuthorizationUrl", "tokenUrl", "refreshUrl"]) {
+      if (flow[key]) details.push(line(localize[key], urlRun(flow[key])));
+    }
+    const scopes = Object.entries(flow.scopes ?? {});
+    if (scopes.length) {
+      details.push(line(localize.scopes, ""), {
+        ul: scopes.map(([scope, description]) => ({
+          text: [
+            { text: scope, style: ["small", "mono"] },
+            { text: description ? ` - ${description}` : "", style: ["small"] },
+          ],
+        })),
+      });
+    }
+  }
+  return details;
+}
+
+/**
+ * The schemes an operation accepts, as one line: `oauth (read:pets) or api_key + app_id`. Each entry of
+ * `security` is an alternative, and needs all of its schemes; an empty entry means it can be left out.
+ */
+function getAuthorizationDef(security, localize) {
+  if (!Array.isArray(security)) return undefined;
+  const alternatives = security.map((requirement) =>
+    Object.entries(requirement ?? {})
+      .map(([name, scopes]) => (scopes?.length ? `${name} (${scopes.join(", ")})` : name))
+      .join(" + "),
+  );
+  const text = alternatives
+    .map((item) => item || localize.noAuthorization)
+    .join(` ${localize.or} `);
+  return {
+    text: [
+      { text: `${localize.authorization}: `, style: ["small", "b"] },
+      { text: text || localize.noAuthorization, style: ["small"] },
+    ],
+    margin: [0, 10, 0, 0],
+  };
 }
 
 // Security Def
@@ -155,13 +268,14 @@ export function getSecurityDef(spec, localize) {
           (spec.securitySchemes[key].bearerFormat
             ? `, ${spec.securitySchemes[key].bearerFormat}`
             : ""),
-        markdownCell(spec.securitySchemes[key].description ?? ""),
+        schemeCell(spec.securitySchemes[key], localize),
       ]);
     }
 
     content.push({
       table: {
         headerRows: 1,
+        widths: ["auto", "auto", "*"],
         body: tableContent,
       },
       layout: rowLinesTableLayout,
@@ -482,7 +596,15 @@ function getResponseDef(responses, schemaStyle, localize, includeExample = false
 }
 
 // API details def
-export function getApiDef(spec, filterPath, schemaStyle, localize, includeExample, includeApiList) {
+export function getApiDef(
+  spec,
+  filterPath,
+  schemaStyle,
+  localize,
+  includeExample,
+  includeApiList,
+  includeSecurity,
+) {
   const content = [{ text: localize.api, style: ["h2", "b"] }];
   let tagSeq = 0;
 
@@ -522,6 +644,9 @@ export function getApiDef(spec, filterPath, schemaStyle, localize, includeExampl
         };
         operationContent.push(pathDescrMarkDef);
       }
+
+      const authorizationDef = includeSecurity && getAuthorizationDef(path.security, localize);
+      if (authorizationDef) operationContent.push(authorizationDef);
 
       // Generate Request Defs
       const requestSetDef = [];
