@@ -234,10 +234,10 @@ const duration = (image: string) => {
         <picture>
           <source media="(max-width: 600px)" srcset={`${IMAGES}/ci-pipeline.svg`} width="442" height="570" />
           <img
-            src={`${IMAGES}/ci-scene.svg`}
-            alt="A pull request starts a CI server that runs the coffee order against your API. Picking a drink passes and placing the order fails. The server writes HTML, CTRF, JUnit and HAR reports, and the pull request turns red: its check failed."
-            width="680"
-            height="494"
+            src={`${IMAGES}/ci-scene-3d.svg`}
+            alt="A pull request starts RapiFlow, which runs the coffee order against your API. Picking a drink passes and placing the order fails. RapiFlow writes HTML, CTRF, JUnit and HAR reports, and the pull request turns red: its check failed."
+            width="700"
+            height="510"
             loading="lazy"
           />
         </picture>
@@ -259,10 +259,10 @@ const duration = (image: string) => {
       <div class="card drawing" data-stop-card>
         <img
           class="scene"
-          src={`${IMAGES}/agent-scene.svg`}
+          src={`${IMAGES}/agent-scene-3d.svg`}
           alt="An AI agent sends one request, order_coffee, to an MCP server. The server follows the workflow and calls your API four times: pick a drink, place the order, pay and check the order. Then the agent gets one answer: the coffee is ordered."
-          width="644"
-          height="480"
+          width="700"
+          height="510"
           loading="lazy"
         />
         <div class="tools">
