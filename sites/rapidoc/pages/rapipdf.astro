@@ -61,6 +61,24 @@ const contents = [
     text: 'Six languages are built in, and JSON replaces any label. From the command line, add your own font for scripts Roboto lacks.',
   },
 ];
+
+const themes = [
+  {
+    name: 'plain',
+    text: 'The default: light and simple, in your two colors.',
+    alt: 'The plain theme: a white cover with the Acme logo and title, and an operation page with each path on a light gray bar',
+  },
+  {
+    name: 'classic',
+    text: 'Folder tabs, thin rules and muted colors.',
+    alt: 'The classic theme: a cover with a teal folder tab at the bottom, and an operation page with each method on a colored tab',
+  },
+  {
+    name: 'modern',
+    text: 'Bold shapes and brightly colored bars.',
+    alt: 'The modern theme: a cover with teal and orange shapes, and an operation page with methods and response codes on colored bars',
+  },
+];
 ---
 
 <GlobalLayout
@@ -116,7 +134,7 @@ const contents = [
       <figure class="rd-hero-visual">
         <img
           src="/assets/images/rapipdf/rapipdf-stack.webp"
-          alt="Three pages of the Petstore PDF made by RapiPdf in its modern theme: the contents with every operation by tag, the cover, and an operation with its request body"
+          alt="Pages of a PDF made by RapiPdf in its modern theme, laid out at an angle: the cover of the Acme Orders API in the middle, and around it operations with colored methods and response codes"
           width="1720"
           height="1080"
           loading="eager"
@@ -165,15 +183,15 @@ const contents = [
         <h2 class="rd-section-title">What Goes in the PDF</h2>
         <p class="rd-section-desc">
           Each part can be left out with an attribute or a command-line option, so the PDF can be a full reference or a
-          short list of operations.
+          short list of operations. These pages are in the <code>modern</code> theme.
         </p>
       </div>
       <div class="rd-pdf-pages">
         {
           [
-            ['cover', 'The cover: the title you set, the API\'s name and version'],
-            ['contents', 'The contents: every operation by tag, with its page number'],
-            ['operation', 'An operation: its path, authorization and request bodies'],
+            ['cover', 'The cover in the modern theme: the API\'s name, summary and version between charcoal and orange shapes'],
+            ['contents', 'The contents: every operation by tag, its method in color, with its page number'],
+            ['operation', 'Two operations: a GET with a blue bar and a POST with a green one, and responses in green, blue, amber and red'],
           ].map(([name, alt]) => (
             <figure class="rd-pdf-page">
               <img src={`/assets/images/rapipdf/sample-${name}.jpg`} alt={alt} width="744" height="1052" loading="lazy" />
@@ -215,9 +233,9 @@ const contents = [
         <figure>
           <img
             src="/assets/images/rapipdf/rapipdf-schema-object.webp"
-            alt="A request body printed as an indented object: id, name, category with its id and name, photoUrls, tags and status with its allowed values"
-            width="900"
-            height="472"
+            alt="The PUT /pet operation in the modern theme, its request body printed as an indented tree: id, name, category with its id and name, photoUrls, tags and status with its allowed values"
+            width="1110"
+            height="870"
             loading="lazy"
           />
           <figcaption><code>schema-style="tree"</code></figcaption>
@@ -225,9 +243,9 @@ const contents = [
         <figure>
           <img
             src="/assets/images/rapipdf/rapipdf-schema-table.webp"
-            alt="The same request body printed as a table with name, type and description columns, nested fields indented"
-            width="900"
-            height="472"
+            alt="The same operation, its request body printed as a table with name, type and description columns, nested fields indented"
+            width="1110"
+            height="870"
             loading="lazy"
           />
           <figcaption><code>schema-style="table"</code></figcaption>
@@ -236,29 +254,27 @@ const contents = [
     </section>
 
     <section class="rd-section">
-      <div class="rd-split rd-split--visual">
-        <div class="rd-split-text">
-          <div class="rd-section-badge">Your Brand</div>
-          <h2 class="rd-section-title">Your Title, Colors and Footer</h2>
-          <p>
-            <code>cover-title</code> sets the cover's title and <code>footer</code> a line at the bottom of every
-            page. <code>primary-color</code> colors the headings and operation titles, and{' '}
-            <code>alternate-color</code> the section labels and table headers.
-          </p>
-          <p>
-            These pages are the Petstore PDF with <code>cover-title="Acme Pet Platform"</code>, amber headings, navy labels
-            and a footer. The same options are in <code>rapipdf/node</code> and <code>rapidoc pdf</code>.
-          </p>
-        </div>
-        <figure class="rd-illustration rd-illustration--inline">
-          <img
-            src="/assets/images/rapipdf/rapipdf-brand.webp"
-            alt="A cover titled Acme Pet Platform in amber and an operation page with amber headings, navy labels and the footer Acme Corp · Partner edition"
-            width="1300"
-            height="1100"
-            loading="lazy"
-          />
-        </figure>
+      <div class="rd-section-header rd-section-header--center">
+        <div class="rd-section-badge">Your Brand</div>
+        <h2 class="rd-section-title">Three Themes, in Your Colors</h2>
+        <p class="rd-section-desc">
+          <code>theme</code> sets the look. <code>logo</code>, <code>primary-color</code>, <code>alternate-color</code>{' '}
+          and <code>footer</code> make it yours. These PDFs share the same API, logo, colors and footer: only the
+          theme differs.
+        </p>
+      </div>
+      <div class="rd-pdf-themes">
+        {
+          themes.map(({ name, text, alt }) => (
+            <figure>
+              <img src={`/assets/images/rapipdf/rapipdf-theme-${name}.webp`} alt={alt} width="1390" height="960" loading="lazy" />
+              <figcaption>
+                <code>theme="{name}"</code>
+                <span>{text}</span>
+              </figcaption>
+            </figure>
+          ))
+        }
       </div>
     </section>
 
@@ -338,6 +354,18 @@ const contents = [
 </script>
 
 <style>
+  /* White PDF pages glare on the dark page: soften them all alike */
+  .rd-hero-visual img,
+  .rd-pdf-page img,
+  .rd-pdf-compare img,
+  .rd-pdf-themes img {
+    filter: brightness(0.75) saturate(1.1);
+  }
+  /* The hero picture runs to its edges, so it gets a frame */
+  .rd-hero-visual img {
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+  }
   /* The demo: a column of <rapi-pdf> elements in a panel */
   .rd-pdf-demo {
     display: flex;
@@ -462,9 +490,42 @@ const contents = [
     font-family: var(--rd-font-mono);
     font-size: 0.9em;
   }
+  /* The three themes, each its cover and an operation page */
+  .rd-pdf-themes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px;
+  }
+  .rd-pdf-themes figure {
+    margin: 0;
+  }
+  .rd-pdf-themes img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .rd-pdf-themes figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--rd-text-muted);
+  }
+  .rd-pdf-themes figcaption code {
+    font-family: var(--rd-font-mono);
+    font-size: 13px;
+    color: var(--rd-text-bright);
+  }
   @media (max-width: 760px) {
     .rd-pdf-compare {
       grid-template-columns: 1fr;
+    }
+    .rd-pdf-themes {
+      grid-template-columns: 1fr;
+      max-width: 420px;
+      margin: 0 auto;
     }
   }
 </style>

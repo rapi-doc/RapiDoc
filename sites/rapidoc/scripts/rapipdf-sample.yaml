@@ -1,0 +1,81 @@
+# The API of the three sample pages on the RapiPdf feature page (rapipdf-images.mjs): short operations, so
+# that one page shows several methods and response codes.
+openapi: 3.1.0
+info:
+  title: Acme Orders API
+  version: 2.4.0
+  summary: Place orders, take payments and track shipments.
+  description: Everything a shop needs to sell online.
+servers:
+  - url: https://api.acme.example/v2
+security:
+  - oauth: [orders]
+tags:
+  - { name: Orders, description: Place and follow orders. }
+  - { name: Payments, description: Take payments and give refunds. }
+  - { name: Products, description: The catalog. }
+  - { name: Shipments, description: Labels and tracking. }
+paths:
+  /orders:
+    get:
+      tags: [Orders]
+      summary: List orders
+      parameters:
+        - { name: status, in: query, description: Only orders with this status, schema: { type: string, enum: [open, paid, shipped] } }
+      responses:
+        "200": { description: The orders }
+        "304": { description: Nothing changed since your last request }
+        "401": { description: No valid token }
+        "500": { description: Something went wrong on our side }
+    post:
+      tags: [Orders]
+      summary: Place an order
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, quantity]
+              properties:
+                productId: { type: string }
+                quantity: { type: integer, minimum: 1 }
+      responses:
+        "201": { description: The order is placed }
+        "422": { description: A field is not valid }
+  /orders/{orderId}:
+    parameters:
+      - { name: orderId, in: path, required: true, description: The order's ID, schema: { type: string } }
+    delete:
+      tags: [Orders]
+      summary: Cancel an order
+      responses:
+        "204": { description: The order is canceled }
+        "409": { description: The order has shipped }
+    get: { tags: [Orders], summary: Get an order, responses: { "200": { description: The order } } }
+    patch: { tags: [Orders], summary: Change an order, responses: { "200": { description: The order } } }
+  /payments:
+    get: { tags: [Payments], summary: List payments, responses: { "200": { description: Payments } } }
+    post: { tags: [Payments], summary: Take a payment, responses: { "201": { description: The payment } } }
+  /payments/{paymentId}:
+    get: { tags: [Payments], summary: Get a payment, responses: { "200": { description: The payment } } }
+  /payments/{paymentId}/refunds:
+    post: { tags: [Payments], summary: Refund a payment, responses: { "201": { description: The refund } } }
+  /products:
+    get: { tags: [Products], summary: List products, responses: { "200": { description: Products } } }
+    post: { tags: [Products], summary: Add a product, responses: { "201": { description: The product } } }
+  /products/{productId}:
+    get: { tags: [Products], summary: Get a product, responses: { "200": { description: The product } } }
+    put: { tags: [Products], summary: Replace a product, responses: { "200": { description: The product } } }
+    delete: { tags: [Products], summary: Remove a product, responses: { "204": { description: Removed } } }
+  /shipments:
+    post: { tags: [Shipments], summary: Create a shipment, responses: { "201": { description: The shipment } } }
+  /shipments/{shipmentId}:
+    get: { tags: [Shipments], summary: Track a shipment, responses: { "200": { description: The shipment } } }
+    patch: { tags: [Shipments], summary: Change a shipment, responses: { "200": { description: The shipment } } }
+    delete: { tags: [Shipments], summary: Cancel a shipment, responses: { "204": { description: Canceled } } }
+components:
+  securitySchemes:
+    oauth:
+      type: oauth2
+      flows:
+        clientCredentials: { tokenUrl: https://api.acme.example/oauth/token, scopes: { orders: Read and place orders } }
