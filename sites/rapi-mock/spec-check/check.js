@@ -11,6 +11,7 @@
 import { LineCounter, parseDocument } from "yaml";
 import { validate } from "@scalar/openapi-validator";
 import { severitiesFor } from "../../../packages/rapidoc-cli/src/lint/config.js";
+import { hasLintRule } from "../../../packages/rapidoc-cli/src/lint/overlap.js";
 import { RULES } from "../../../packages/rapidoc-cli/src/lint/rules/index.js";
 import { summarize } from "../../../packages/rapidoc-cli/src/lint/summary.js";
 import { traverse } from "../../../packages/rapidoc-cli/src/lint/traverse.js";
@@ -77,7 +78,7 @@ export async function checkSpec(text, { id = "api" } = {}) {
   const inFileOrder = (list) => list.sort((a, b) => a.line - b.line || a.column - b.column);
 
   const result = await validate(doc, { checkPathParameters: false });
-  const problems = (result.errors ?? []).map((error) => ({
+  let problems = (result.errors ?? []).map((error) => ({
     severity: "error",
     rule: "openapi",
     message: error.message,
@@ -85,8 +86,9 @@ export async function checkSpec(text, { id = "api" } = {}) {
   }));
   let linted = false;
   let summary;
-  if (!problems.length) {
+  if (problems.every(hasLintRule)) {
     linted = true;
+    problems = [];
     const tally = new Map();
     const severities = severitiesFor({ stateful: true });
     const swagger = typeof doc.swagger === "string";

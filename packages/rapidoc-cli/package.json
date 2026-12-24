@@ -44,9 +44,9 @@
     "test": "node --test \"tests/**/*.test.js\""
   },
   "dependencies": {
-    "@clack/prompts": "^1.8.1",
+    "@clack/prompts": "^1.9.0",
     "@rapidoc/mcp": "^1.2.0",
-    "@scalar/openapi-validator": "^0.1.18",
+    "@scalar/openapi-validator": "^0.1.35",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "create-rapidoc": "^1.2.0",

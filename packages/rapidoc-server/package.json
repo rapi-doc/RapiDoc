@@ -35,15 +35,15 @@
     "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\""
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.6",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@hono/node-server": "^2.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@rapidoc/mcp": "^1.2.0",
-    "hono": "^4.13.16",
-    "jose": "^6.2.15",
-    "openid-client": "^6.8.9"
+    "hono": "^5.0.5",
+    "jose": "^6.3.1",
+    "openid-client": "^6.9.1"
   },
   "devDependencies": {
-    "oidc-provider": "^9.13.3"
+    "oidc-provider": "^9.16.3"
   },
   "engines": {
     "node": ">=22.12.0"

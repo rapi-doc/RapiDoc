@@ -59,14 +59,14 @@
     "prepublishOnly": "npm run schema"
   },
   "dependencies": {
-    "@astrojs/markdoc": "^2.1.2",
-    "@astrojs/starlight": "^0.42.10",
+    "@astrojs/markdoc": "^2.1.7",
+    "@astrojs/starlight": "^0.43.4",
     "@astrojs/starlight-markdoc": "^0.7.0",
-    "@markdoc/markdoc": "^0.5.11",
+    "@markdoc/markdoc": "^0.7.0",
     "@phosphor-icons/core": "^2.1.1",
     "@rapidoc/mcp": "^1.2.0",
     "@rapidoc/prerender": "^1.2.0",
-    "astro": "^7.4.6",
+    "astro": "^7.5.3",
     "github-slugger": "^2.0.0",
     "pagefind": "^1.6.0",
     "rapidoc": "^15.3.0",
@@ -74,7 +74,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "axe-core": "^4.14.0"
+    "axe-core": "^4.14.1"
   },
   "engines": {
     "node": ">=22.12.0"

@@ -1,6 +1,7 @@
 import { tryLoadMock } from "../lib/engines.js";
 import { bundleSpec, locate, position, SpecSyntaxError } from "../validate/bundle.js";
 import { checkSpec } from "../validate/check.js";
+import { hasLintRule } from "./overlap.js";
 import { RULES } from "./rules/index.js";
 import { summarize } from "./summary.js";
 import { traverse } from "./traverse.js";
@@ -32,7 +33,7 @@ export async function lintSpec(location, { remote = false, severities, mockConfi
     return { ...checked, linted: false };
   }
   const checked = await checkSpec(location, { remote, bundle });
-  if (checked.problems.length) return { ...checked, linted: false };
+  if (!checked.problems.every(hasLintRule)) return { ...checked, linted: false };
 
   const wanted = RULES.filter((rule) => severities[rule.name] !== "off");
   // Rules that read schemas the way the mock does run only where the mock is installed

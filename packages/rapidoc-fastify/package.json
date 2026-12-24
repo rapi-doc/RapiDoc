@@ -45,7 +45,7 @@
     "@rapidoc/embed": "^1.0.0"
   },
   "devDependencies": {
-    "fastify": "^5.12.8"
+    "fastify": "^5.12.10"
   },
   "peerDependencies": {
     "fastify": "^4 || ^5"

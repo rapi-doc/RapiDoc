@@ -49,11 +49,11 @@
     "@rapidoc/embed": "^1.0.0"
   },
   "devDependencies": {
-    "@hono/node-server": "^2.1.6",
-    "hono": "^4.13.16"
+    "@hono/node-server": "^2.2.0",
+    "hono": "^5.0.5"
   },
   "peerDependencies": {
-    "hono": "^4"
+    "hono": "^4.8.0 || ^5.0.0"
   },
   "engines": {
     "node": ">=22.12.0"
