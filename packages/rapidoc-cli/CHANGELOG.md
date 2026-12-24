@@ -1,5 +1,55 @@
 # @rapidoc/cli
 
+## 1.3.0
+
+### Minor Changes
+
+- 3f10b8c: `rapidoc pdf` names its options as `<rapi-pdf>` does: `--cover-title` for the cover's title, and `--schema-style tree` for the default. `--title` and `--schema-style object` keep working.
+- 3f10b8c: `rapidoc pdf` has `--theme` (`modern`, the default, `plain` or `classic`) and `--logo` (an SVG, PNG or JPEG file or URL for the cover page). The command now needs `rapipdf` 4, whose default PDF also looks different: see its release notes.
+- 3f10b8c: The PDF's own words, such as "Request" and "Contents", can be in German, French, Spanish, Portuguese (Brazil) or Russian: `language="de"` on `<rapi-pdf>`, `language` in `rapipdf/node`, and `rapidoc pdf --language de`. Your own `labels` go over them. The titles of the parameter tables have a label each (`pathParameters`, `queryParameters`, `headerParameters`, `cookieParameters`), so they can be translated in full.
+- 3f10b8c: Loading a spec is safer and tells you what went wrong:
+
+  - **Security:** a spec loaded from a URL with `rapipdf/node` or `rapidoc pdf` can no longer put a local file into the PDF through a `$ref` such as `../../../file.yaml`.
+  - The relative `$ref`s of a spec loaded from a URL are followed, and there is no limit of 20 files any more.
+  - **Breaking:** when a `$ref` points to a file that can't be loaded, or to a part that isn't in it, no PDF is made and the error names each one. Before, the PDF was made without them. The same goes for a relative `$ref` in a spec given as text or as an object, which has no location to start from.
+  - An error says why: the server's status, the line of a YAML mistake, or that the page is not a spec.
+
+- 3f10b8c: The PDF's table of contents can list operations by summary instead of method and path: `toc-style="summary"` on `<rapi-pdf>`, `tocStyle` in `rapipdf/node`, and `rapidoc pdf --toc-style summary`. The default stays `path`. Operations have their number in the contents, the same as in their headings (`1.2`). A long path in the contents now continues under the path instead of under the method, and the methods are a little smaller.
+
+### Patch Changes
+
+- c7864ea: `rapidoc pdf` stops with an error when `-o` names the spec, or another file the PDF is made from, instead of overwriting it.
+- d0dac14: Updated dependencies, among them Astro 7.5, Starlight 0.43, Markdoc 0.7, Hono 5 (in the server and the mock server), marked 18.4, pdfmake 0.3.16 and the Scalar OpenAPI parser.
+- d0dac14: `rapidoc lint` lints a spec with a repeated operationId or parameter again. Since version 0.1.21 of the spec validator, such a spec was reported as invalid and its other rules did not run, whatever severity you gave `operation-operationId-unique` and `operation-parameters-unique`. `rapidoc validate` now reports both as errors.
+- Updated dependencies [d1e20c3]
+- Updated dependencies [d0dac14]
+- Updated dependencies [3009438]
+- Updated dependencies [5c1c4be]
+- Updated dependencies [d26d14a]
+- Updated dependencies [5bf7c71]
+- Updated dependencies [21bf14a]
+- Updated dependencies [bc4baae]
+- Updated dependencies [3100de1]
+- Updated dependencies [3f10b8c]
+- Updated dependencies [c7864ea]
+- Updated dependencies [3f10b8c]
+- Updated dependencies [3f10b8c]
+- Updated dependencies [2efdc49]
+- Updated dependencies [3f10b8c]
+- Updated dependencies [3f10b8c]
+- Updated dependencies [3f10b8c]
+- Updated dependencies [3f10b8c]
+- Updated dependencies [3f10b8c]
+- Updated dependencies [b05d74d]
+- Updated dependencies [d1e20c3]
+  - rapidoc@15.4.0
+  - rapipdf@4.0.0
+  - @rapidoc/portal@1.3.0
+  - @rapidoc/server@1.3.0
+  - @rapidoc/mock@1.3.0
+  - @rapidoc/mcp@1.3.0
+  - create-rapidoc@1.3.0
+
 ## 1.2.0
 
 ### Patch Changes

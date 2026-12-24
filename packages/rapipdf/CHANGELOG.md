@@ -1,5 +1,90 @@
 # rapipdf
 
+## 4.0.0
+
+### Major Changes
+
+- 3f10b8c: Loading a spec is safer and tells you what went wrong:
+
+  - **Security:** a spec loaded from a URL with `rapipdf/node` or `rapidoc pdf` can no longer put a local file into the PDF through a `$ref` such as `../../../file.yaml`.
+  - The relative `$ref`s of a spec loaded from a URL are followed, and there is no limit of 20 files any more.
+  - **Breaking:** when a `$ref` points to a file that can't be loaded, or to a part that isn't in it, no PDF is made and the error names each one. Before, the PDF was made without them. The same goes for a relative `$ref` in a spec given as text or as an object, which has no location to start from.
+  - An error says why: the server's status, the line of a YAML mistake, or that the page is not a spec.
+
+- 3f10b8c: Every option has one short name: the attribute `cover-title` of `<rapi-pdf>` is `coverTitle` in `rapipdf/node` and `--cover-title` in `rapidoc pdf`. Rename these in your pages and scripts:
+
+  | `<rapi-pdf>` before                                   | Now                             | `rapipdf/node` before          | Now                        |
+  | :---------------------------------------------------- | :------------------------------ | :----------------------------- | :------------------------- |
+  | `pdf-title`                                           | `cover-title`                   | `pdfTitle`                     | `coverTitle`               |
+  | `pdf-footer-text`                                     | `footer`                        | `pdfFooterText`                | `footer`                   |
+  | `pdf-primary-color`                                   | `primary-color`                 | `pdfPrimaryColor`              | `primaryColor`             |
+  | `pdf-alternate-color`                                 | `alternate-color`               | `pdfAlternateColor`            | `alternateColor`           |
+  | `pdf-schema-style="object"`                           | `schema-style="tree"`           | `pdfSchemaStyle: "object"`     | `schemaStyle: "tree"`      |
+  | `pdf-schema-style="table"`                            | `schema-style="table"`          | `pdfSchemaStyle: "table"`      | `schemaStyle: "table"`     |
+  | `pdf-sort-tags`                                       | `sort-tags`                     | `pdfSortTags`                  | `sortTags`                 |
+  | `include-example`                                     | `include-examples`              | `includeExample`               | `includeExamples`          |
+  | the `localize` property                               | `labels`                        | `localize`, `DEFAULT_LOCALIZE` | `labels`, `DEFAULT_LABELS` |
+  | `output="download"` with `file-name="orders"`         | `download="orders.pdf"`         |                                |                            |
+  | `button-bg` (also the field's border), `button-color` | CSS on `rapi-pdf::part(button)` |                                |                            |
+  | `input-bg`, `input-color`                             | CSS on `rapi-pdf::part(input)`  |                                |                            |
+
+  A page that loads `https://unpkg.com/rapipdf/dist/rapipdf-min.js`, without a version, gets this release at once. To stay on version 3 until you have renamed them, load `rapipdf@3`; its last release does not have the fix for local files in the PDF (see "Loading a spec").
+
+  `<rapi-pdf>` logs a warning for an attribute with an old name, and `rapipdf/node` throws an error that says the new one. An attribute that is on or off can be written without a value: `<rapi-pdf include-examples hide-input>`. `rapipdf/node` no longer exports `buildSpecModel` and `markdownToPdfmake`, which are internal.
+
+- 3f10b8c: The default PDF looks different, whatever your options. It now has the same pages as the new themes: a short cover, a page about the API (description, servers, contact and license), then the contents, the security schemes and the operations, so it is usually one page longer. Its colors stay.
+
+  - An operation has its summary as the heading and its method and path below, on a rounded shade; a long path continues on more lines there. Response codes have a smaller shade, and those without a body are listed close together.
+  - The contents list the operations in the text font, with the paths lined up.
+  - Schemas and parameter tables use the fixed-width font only for names and patterns. Types, limits, defaults and allowed values are in the text font, in one size. Names are a little smaller than before, so that they look as large as the text beside them.
+  - Required parameters and schema fields have the same orange star after their name, and required form fields, until now not marked, have it too.
+  - A request or response body has one heading, such as `BODY application/json`, in place of `REQUEST BODY` or `RESPONSE MODEL` under `REQUEST` and `RESPONSE`, with the description under it. Form data has it too.
+  - Examples are in line with the schema, on the same light shade as paths and response codes. Those from `examples` keep their indentation, which was lost until now.
+  - A request body that is not JSON, XML or a form (such as `text/plain`) is now printed.
+  - The contact details are in two columns, and the license's name links to its text.
+  - The footer has the API's title and version when `footer` is not set, and links take `alternate-color`.
+  - Labels are written as `Allowed`, `Default` or `Read only` instead of in capitals. The labels `statusCode` and `securitySchemes` are no longer printed, and `index` and `contact` now say "Contents" and "Contact and terms". There are two new labels, `aboutApi` and `required`. Labels you replaced keep working; table headers and the titles of the server and contact blocks are always printed in capitals.
+  - Lists and tables in descriptions have more space: between list items, and before a table that follows a list. A row of such a table is not divided between two pages.
+  - The star of required parameters and fields is explained, once, before the first of them (`* Required`).
+  - A parameter table has no example column when none of its parameters has an example.
+  - The cover is aligned to the left like the other pages, with the version and server at the bottom.
+
+### Minor Changes
+
+- 3100de1: The PDF says how to authenticate: the security section prints an API key's name and place, the URLs and scopes of each OAuth flow and the OpenID Connect URL, and each operation the schemes and scopes it accepts. The PDF also has the API's summary, servers and license, and the terms of service without a contact too. The new labels can be replaced like the others.
+- 3f10b8c: The PDF lists every operation, and more about each:
+
+  - Operations with an empty list of tags, and OpenAPI 3.2's `query` and additional methods, are no longer left out. An operation is listed under each of its tags, also when the spec doesn't declare them.
+  - Webhooks have a section of their own at the end.
+  - Each response lists its headers, above its body.
+  - An operation with servers of its own, or on a path that has them, lists them. The variables of a server's URL are printed with their default and allowed values.
+  - Deprecated operations and parameters are marked.
+  - The fields of a form show their limits, default and allowed values, and a file in a Swagger 2.0 form its type. A form with objects or alternatives in it is printed as a schema. A content type such as `application/vnd.platform+json` is no longer taken for a form.
+  - Parameters show their default, and an example that is `0`, `false`, a list or an object.
+  - `version: 1.0` in YAML is printed as it is written, and empty or numeric values where text belongs no longer stop the PDF.
+  - A schema that would take more than 1,000 lines is printed as deep as fits, with `{…}` for the rest. Large specs need much less time and memory.
+  - The labels in the `<template>` of `<rapi-pdf>` also work when the script comes before the element, and the `labels` property is kept when the element is moved.
+  - The package has the license notices of the embedded Roboto and Roboto Mono fonts.
+
+- 3f10b8c: The PDF's own words, such as "Request" and "Contents", can be in German, French, Spanish, Portuguese (Brazil) or Russian: `language="de"` on `<rapi-pdf>`, `language` in `rapipdf/node`, and `rapidoc pdf --language de`. Your own `labels` go over them. The titles of the parameter tables have a label each (`pathParameters`, `queryParameters`, `headerParameters`, `cookieParameters`), so they can be translated in full.
+- 2efdc49: Markdown is formatted in every description of the PDF: parameters, form fields, responses, schemas and their properties, security schemes and the closing API list printed it as typed (`**bold**`). A request body's description, left out until now, is printed above its schema.
+- 3f10b8c: Schemas in the table style (`schema-style="table"`) take the full width of the page, like the parameter tables. The row "OBJECT WITH BELOW STRUCTURE" is gone, and an array of objects is introduced as "Array of object", in request bodies too. A choice is named "ONE OF" or "ANY OF", in the language of the PDF. The labels `objectBelow` and `arrayOfObjectBelow` have no effect any more.
+- 3f10b8c: Themes, brand colors and a logo. `theme` is `modern`, the new default, with fading shapes in the corners of the cover, slanted banners, and headings in Montserrat; `plain`, simple and the closest to version 3; or `classic`, white with curved tabs, thin lines and muted colors, for print. Colors are written as `#rrggbb`: only `plain` also takes a color's name. `primary-color` and `alternate-color` color them, and `logo` puts an SVG, PNG or JPEG on the cover page of every theme.
+
+  Layout fixes in every theme:
+
+  - Tables no longer run past the right margin after a schema that crosses a page.
+  - A heading is no longer left alone at the bottom of a page: an operation's title, REQUEST or RESPONSE, a body's heading, or the title and header row of a table. A table that continues on another page repeats its title.
+  - A field of a schema is no longer divided between two pages, and an opening brace stays with its first field.
+  - A table row taller than a page is printed in full; the text after the first page was lost.
+
+- 3f10b8c: The PDF's table of contents can list operations by summary instead of method and path: `toc-style="summary"` on `<rapi-pdf>`, `tocStyle` in `rapipdf/node`, and `rapidoc pdf --toc-style summary`. The default stays `path`. Operations have their number in the contents, the same as in their headings (`1.2`). A long path in the contents now continues under the path instead of under the method, and the methods are a little smaller.
+
+### Patch Changes
+
+- d0dac14: Updated dependencies, among them Astro 7.5, Starlight 0.43, Markdoc 0.7, Hono 5 (in the server and the mock server), marked 18.4, pdfmake 0.3.16 and the Scalar OpenAPI parser.
+- c7864ea: `import "rapipdf"` no longer fails on a server (Next.js, Nuxt, SvelteKit): it does nothing there. The button of `<rapi-pdf>` keeps the keyboard focus while a PDF is made, pressing Enter again does not make a second one, and the field has a name for screen readers. While a PDF is made the button has `aria-disabled="true"` instead of `disabled`, for CSS that used it. The field and the button look like one control, with the corners of `<rapi-doc>` (`--border-radius` is 0.25rem).
+
 ## 3.0.4
 
 ### Patch Changes

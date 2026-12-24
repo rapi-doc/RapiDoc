@@ -1,5 +1,24 @@
 # @rapidoc/portal
 
+## 1.3.0
+
+### Patch Changes
+
+- d0dac14: Updated dependencies, among them Astro 7.5, Starlight 0.43, Markdoc 0.7, Hono 5 (in the server and the mock server), marked 18.4, pdfmake 0.3.16 and the Scalar OpenAPI parser.
+- Updated dependencies [d1e20c3]
+- Updated dependencies [d0dac14]
+- Updated dependencies [3009438]
+- Updated dependencies [5c1c4be]
+- Updated dependencies [d26d14a]
+- Updated dependencies [5bf7c71]
+- Updated dependencies [21bf14a]
+- Updated dependencies [bc4baae]
+- Updated dependencies [b05d74d]
+- Updated dependencies [d1e20c3]
+  - rapidoc@15.4.0
+  - @rapidoc/prerender@1.3.0
+  - @rapidoc/mcp@1.3.0
+
 ## 1.2.0
 
 ### Minor Changes

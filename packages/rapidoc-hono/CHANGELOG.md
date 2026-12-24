@@ -1,5 +1,11 @@
 # @rapidoc/hono
 
+## 1.1.0
+
+### Minor Changes
+
+- d0dac14: Works with Hono 5. With Hono 4 it now needs 4.8 or later.
+
 ## 1.0.0
 
 ### Major Changes

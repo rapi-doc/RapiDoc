@@ -1,5 +1,11 @@
 # create-rapidoc
 
+## 1.3.0
+
+### Patch Changes
+
+- d0dac14: Updated dependencies, among them Astro 7.5, Starlight 0.43, Markdoc 0.7, Hono 5 (in the server and the mock server), marked 18.4, pdfmake 0.3.16 and the Scalar OpenAPI parser.
+
 ## 1.2.0
 
 No changes in this release.

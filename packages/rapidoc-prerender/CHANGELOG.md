@@ -1,5 +1,15 @@
 # @rapidoc/prerender
 
+## 1.3.0
+
+### Patch Changes
+
+- d1e20c3: `auto-height="false"` on `<rapi-doc>` is off, as when the attribute is not set. It was treated as on: the element's content ran past its height instead of scrolling inside.
+- d0dac14: Updated dependencies, among them Astro 7.5, Starlight 0.43, Markdoc 0.7, Hono 5 (in the server and the mock server), marked 18.4, pdfmake 0.3.16 and the Scalar OpenAPI parser.
+- 3009438: New CSS variable `--endpoint-body-left-border-width` (default `5px`) sets the width of the method-colored stripe on the left of each operation in view mode and in `<rapi-doc-mini>`, from `1px` to `5px`: `rapi-doc-mini { --endpoint-body-left-border-width: 2px; }`.
+- 5bf7c71: In `render-style="focused"`, the heading above an operation shows its tag's display name (`x-displayName`, else the OpenAPI 3.2 `summary`, else `name`), as the navigation does, not the tag's `name`.
+- d1e20c3: New CSS part `try-info` on `<rapi-doc>` and `<rapi-doc-mini>`: the API Server and Authentication lines beside the TRY button, for example to hide them where only mock responses are used: `rapi-doc::part(try-info) { display: none; }`.
+
 ## 1.2.0
 
 ### Minor Changes
