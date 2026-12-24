@@ -18,15 +18,15 @@ export interface PdfLogo {
 
 /** What goes into the PDF and how it looks. Every option has a default (`DEFAULT_OPTIONS`). */
 export interface PdfOptions {
-  /** The design (default: "plain"). */
+  /** The design (default: "modern"). */
   theme?: PdfTheme;
   /** A logo for the cover page, from `loadLogo`. */
   logo?: PdfLogo | null;
   /** Sort the tags by name (default: true). */
   sortTags?: boolean;
-  /** The brand color: headings in "plain" (default: #b44646), the cover's shapes in "modern". The other themes take #rrggbb only. */
+  /** The brand color: the cover's shapes in "modern" (default: #1f2430), headings in "plain", tabs and lines in "classic". As #rrggbb; "plain" also takes a color's name. */
   primaryColor?: string;
-  /** Color of section labels, and of table headers in plain and classic (default: #005b96; in the other themes, the primary color when set). Links have it too. */
+  /** Color of section labels, and of table headers in plain and classic (default: #d9600a in modern; in modern and classic, the primary color when set). Links have it too. */
   alternateColor?: string;
   /** Title on the cover page (default: the label `apiReference`, "API Reference"). */
   coverTitle?: string;

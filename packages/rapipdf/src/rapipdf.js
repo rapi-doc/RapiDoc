@@ -2,7 +2,7 @@ const MARKUP = `
   <style>
   :host{
     --primary-color:#0078d7;
-    --border-radius:2px;
+    --border-radius:0.25rem; /* like <rapi-doc> */
     --input-bg:#fff;
     --fg:#333;
     --primary-text:#fff;
@@ -12,7 +12,7 @@ const MARKUP = `
   }
 
   .spec-input {
-    border-radius:var(--border-radius);
+    border-radius: var(--border-radius) 0 0 var(--border-radius); /* one control with the button */
     border:1px solid var(--primary-color);
     background:var(--input-bg);
     font-size: inherit;
@@ -122,16 +122,17 @@ const BaseElement = globalThis.HTMLElement ?? class {};
  * @attr toc-style | PDF Look | path, summary | path | How the table of contents lists operations:
  *   by method and path, or by summary. An operation without a summary is listed by the start of its
  *   description, or else by its method and path.
- * @attr theme | PDF Look | plain, modern, classic | plain | The design of the PDF.
+ * @attr theme | PDF Look | modern, plain, classic | modern | The design of the PDF.
  *   <span class="mono yellow">modern</span> has fading shapes on the cover and slanted banners;
+ *   <span class="mono yellow">plain</span> is simple, with titles in color;
  *   <span class="mono yellow">classic</span> is white with curved tabs and thin lines, for print. All
  *   themes print the same pages.
  * @attr logo | PDF Look | | | URL of a logo for the cover page: SVG, PNG or JPEG. It is fitted into
  *   its space in its own proportions. On another site, it needs CORS headers.
- * @attr primary-color | PDF Look | | #b44646 | Your brand color. In the plain theme, the color of
- *   titles and numbers; in modern, of the cover's shapes and the tag banners; in classic, of the tabs,
- *   lines and numbers. modern and classic have defaults of their own, and take only <code>#rrggbb</code>.
- * @attr alternate-color | PDF Look | | #005b96 | Color of section labels and links,
+ * @attr primary-color | PDF Look | | #1f2430 | Your brand color, as <code>#rrggbb</code>. In the modern theme,
+ *   the color of the cover's shapes and the tag banners; in plain, of titles and numbers; in classic, of
+ *   the tabs, lines and numbers. plain and classic have defaults of their own.
+ * @attr alternate-color | PDF Look | | #d9600a | Color of section labels and links,
  *   and of table headers in plain and classic. In modern and classic it defaults to <code>primary-color</code> when that is set.
  * @attr button-label | Element Look | | GENERATE PDF | Text of the button. Style the button and the field with CSS:
  *   <code>rapi-pdf::part(button)</code> and <code>rapi-pdf::part(input)</code>.

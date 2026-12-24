@@ -5,7 +5,8 @@
 //   rapipdf-schema-object.webp  an operation with its request body printed as an indented tree (schema-style="tree")
 //   rapipdf-schema-table.webp   the same operation with its request body as a table (schema-style="table")
 //   rapipdf-theme-*.webp        the cover and an operation page of rapipdf-sample.yaml in each theme, tilted like the hero,
-//                               all with the same logo (rapipdf-sample-logo.svg), colors and footer
+//                               all with the same logo (rapipdf-sample-logo.svg) and footer; modern in blue and red,
+//                               the others in teal and orange (the page names them: themes in rapipdf.astro)
 //
 //   sample-*.jpg                a cover, contents and operation page of rapipdf-sample.yaml, in the modern theme
 //
@@ -17,7 +18,7 @@
 // Pages are rendered by macOS's PDFKit (pdf-pages.swift, run with `swift`), so this runs on a Mac.
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,11 +38,29 @@ const BRAND = {
   alternateColor: "#b45309",
   footer: "Acme Inc. · Partner edition",
 };
+// The logo's three shades of teal, in blue
+const blueLogo = join(WORK, "logo-blue.svg");
+writeFileSync(
+  blueLogo,
+  readFileSync(BRAND.logo, "utf8")
+    .replace("#0f766e", "#1d6fa5")
+    .replace("#14b8a6", "#4ba3d9")
+    .replace("#115e59", "#154e75"),
+);
+const BLUE_BRAND = {
+  ...BRAND,
+  logo: blueLogo,
+  primaryColor: "#1f6f9f",
+  alternateColor: "#d92f3a",
+};
 const THEMES = ["plain", "classic", "modern"];
 const pdfs = {
   sample: [{ theme: "modern" }, [1, 3, 5, 6, 8, 10, 11, 12], SAMPLE],
   ...Object.fromEntries(
-    THEMES.map((theme) => [`theme-${theme}`, [{ ...BRAND, theme }, [1, 5], SAMPLE]]),
+    THEMES.map((theme) => {
+      const brand = theme === "modern" ? BLUE_BRAND : BRAND;
+      return [`theme-${theme}`, [{ ...brand, theme }, [1, 5], SAMPLE]];
+    }),
   ),
   tree: [{ theme: "modern", schemaStyle: "tree" }, [5]],
   table: [{ theme: "modern", schemaStyle: "table" }, [5]],

@@ -17,7 +17,7 @@ export const THEME_NAMES = Object.keys(THEMES);
 
 /** The theme `options.theme` names, in the colors of `options`. */
 export function createTheme(options) {
-  const name = options.theme || "plain";
+  const name = options.theme || "modern";
   if (!Object.hasOwn(THEMES, name)) {
     throw new Error(`No PDF theme "${name}": use ${THEME_NAMES.join(", ")}`);
   }

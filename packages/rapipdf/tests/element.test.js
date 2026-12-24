@@ -229,7 +229,8 @@ Object.keys(BUILDS).forEach((build, buildIndex) => {
         };
         const messageOf = (attributes) => sizeWith(attributes).catch((err) => err.message);
         return {
-          plain: await sizeWith({}),
+          plain: await sizeWith({ theme: "plain" }),
+          byDefault: await sizeWith({}),
           bySummary: await sizeWith({ "toc-style": "summary" }),
           modern: await sizeWith({ theme: "modern", "primary-color": "#0f4c81" }),
           withLogo: await sizeWith({
@@ -245,10 +246,11 @@ Object.keys(BUILDS).forEach((build, buildIndex) => {
       });
       for (const { header } of [result.plain, result.modern, result.withLogo])
         assert.equal(header, "%PDF-");
-      assert.notEqual(result.plain.size, result.bySummary.size);
+      assert.notEqual(result.byDefault.size, result.bySummary.size);
+      assert.notEqual(result.plain.size, result.byDefault.size);
       assert.notEqual(result.plain.size, result.modern.size);
       assert.ok(result.withLogo.size > result.modern.size, JSON.stringify(result));
-      assert.notEqual(result.plain.size, result.german.size);
+      assert.notEqual(result.byDefault.size, result.german.size);
       assert.match(result.noLanguage, /No labels for the language "xx"/);
       assert.match(result.noLogo, /logo could not be loaded from http.*missing\.svg: 404/);
       assert.match(result.noTheme, /No PDF theme "dark"/);

@@ -73,6 +73,8 @@ Version 4 gives every option one short name. A page that still uses an old attri
 | `button-bg`, `button-color`, `input-bg`, `input-color` | CSS on `rapi-pdf::part(button)` and `rapi-pdf::part(input)` |
 | the `localize` property | `labels` |
 
+Version 4 also looks different: its default theme is `modern`. `theme="plain"` is the closest to version 3. Colors are now written as `#rrggbb`; only `plain` still takes a name such as `navy`.
+
 To stay on version 3 for now, load `rapipdf@3` in the script tag. A script tag without a version always loads the newest release.
 
 ## Theme, brand colors and logo
@@ -80,7 +82,7 @@ To stay on version 3 for now, load `rapipdf@3` in the script tag. A script tag w
 ```html
 <rapi-pdf
   spec-url="/openapi.yaml"
-  theme="modern"
+  theme="classic"
   primary-color="#0f4c81"
   alternate-color="#ff7f11"
   logo="/images/logo.svg"
@@ -89,8 +91,8 @@ To stay on version 3 for now, load `rapipdf@3` in the script tag. A script tag w
 
 | `theme` | Design |
 | :--- | :--- |
-| `plain` (default) | Simple: titles in color, and the path of each operation on a rounded grey bar. |
-| `modern` | Fading shapes in the corners of a white cover, slanted banners for the tags and slanted bars for the paths and responses. Charcoal and orange unless you set your own colors; methods and status codes keep theirs. |
+| `modern` (default) | Fading shapes in the corners of a white cover, slanted banners for the tags and slanted bars for the paths and responses. Charcoal and orange unless you set your own colors; methods and status codes keep theirs. |
+| `plain` | Simple: titles in color, and the path of each operation on a rounded grey bar. |
 | `classic` | White pages with thin lines, a curved tab for each tag and method, and muted colors. Made for print. |
 
 `modern` prints its headings in Montserrat; one with characters Montserrat doesn't have, such as Greek, is printed in Roboto like the text.

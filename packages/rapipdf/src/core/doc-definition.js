@@ -30,7 +30,7 @@ function withoutBlankBlocks(node) {
 
 /** The options of buildDocDefinition and their defaults (the element's attributes map onto these). */
 export const DEFAULT_OPTIONS = {
-  theme: "plain",
+  theme: "modern",
   logo: null, // what readLogo returns
   sortTags: true,
   primaryColor: "",

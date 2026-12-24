@@ -9,11 +9,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const specsDir = path.join(here, "../fixtures/specs");
 export const baselineDir = path.join(here, "../fixtures/baseline");
 
-/** The option sets every fixture spec is rendered with. */
+/** The option sets every fixture spec is rendered with: the default theme, and `plain` for the rest. */
 export const VARIANTS = {
   default: {},
-  table: { schemaStyle: "table" },
+  table: { theme: "plain", schemaStyle: "table" },
   full: {
+    theme: "plain",
     includeExamples: true,
     includeApiList: true,
     sortTags: false,
@@ -22,7 +23,7 @@ export const VARIANTS = {
     primaryColor: "#123456",
     alternateColor: "#654321",
   },
-  minimal: { includeInfo: false, includeToc: false, includeSecurity: false },
+  minimal: { theme: "plain", includeInfo: false, includeToc: false, includeSecurity: false },
 };
 
 export function readSpec(file) {

@@ -168,8 +168,8 @@ export default {
     theme: {
       type: "string",
       value: "name",
-      choices: ["plain", "modern", "classic"],
-      description: "The design of the PDF (default: plain)",
+      choices: ["modern", "plain", "classic"],
+      description: "The design of the PDF (default: modern)",
     },
     logo: {
       type: "string",
@@ -212,7 +212,7 @@ export default {
     "rapidoc pdf openapi.yaml",
     "rapidoc pdf openapi.yaml -o dist/reference.pdf --cover-title 'Orders API' --examples",
     "rapidoc pdf https://example.com/openapi.json --schema-style table",
-    "rapidoc pdf openapi.yaml --theme modern --logo logo.svg --primary-color '#14213d'",
+    "rapidoc pdf openapi.yaml --theme classic --logo logo.svg --primary-color '#14213d'",
     "rapidoc pdf --api orders -o orders.pdf",
   ],
 

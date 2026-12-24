@@ -8,7 +8,7 @@ tableOfContents: false
 npm install -D rapipdf
 npx rapidoc pdf openapi.yaml
 npx rapidoc pdf openapi.yaml -o dist/reference.pdf --cover-title "Orders API" --examples
-npx rapidoc pdf openapi.yaml --theme modern --logo logo.svg --primary-color "#0f4c81"
+npx rapidoc pdf openapi.yaml --theme classic --logo logo.svg --primary-color "#0f4c81"
 ```
 
 `rapidoc pdf` writes the API reference of a spec as a PDF: a cover page, a table of contents, the security schemes, and every operation with its parameters, request bodies and responses. The spec can be a file or a URL, OpenAPI 3.x or Swagger 2.0, and `$ref`s to other files are followed. Without `-o` the file is named after the spec (`openapi.pdf`) and written to the current folder.
@@ -16,7 +16,7 @@ npx rapidoc pdf openapi.yaml --theme modern --logo logo.svg --primary-color "#0f
 - `--schema-style table` prints schemas as tables instead of indented trees, `--examples` adds request and response examples, and `--api-list` adds a closing list of every operation.
 - `--toc-style summary` lists the operations in the table of contents by summary instead of method and path.
 - `--no-info`, `--no-toc`, `--no-security` and `--no-api-details` leave a section out (`--no-security` also the authorization line of each operation), and `--no-sort-tags` keeps the tags in the spec's order.
-- `--theme modern` prints fading shapes on the cover and slanted banners; `--theme classic` is white with curved tabs and thin lines, for print. The default is `plain`.
+- `--theme` is the design. The default, `modern`, has fading shapes on the cover and slanted banners; `plain` is simple, with titles in color; `classic` is white with curved tabs and thin lines, for print.
 - `--primary-color` and `--alternate-color` set your brand colors, as `#rrggbb`, and `--logo` puts an SVG, PNG or JPEG (a file or a URL) on the cover. [Theme, brand colors and logo](/docs/rapipdf/#theme-brand-colors-and-logo) says where each is used.
 - `--cover-title` and `--footer` set the cover title and the page footer.
 - `--language de` prints the PDF's own words ("REQUEST", "RESPONSE", …) in German; also `fr`, `es`, `pt` (Brazil) and `ru`. The text of your spec stays as it is.

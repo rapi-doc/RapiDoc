@@ -53,7 +53,7 @@ const contents = [
   {
     icon: 'palette',
     title: 'Three themes, your brand',
-    text: 'Plain, modern or classic, with your logo, your two colors, a cover title and a footer.',
+    text: 'Modern, plain or classic, with your logo, your two colors, a cover title and a footer.',
   },
   {
     icon: 'language',
@@ -62,21 +62,34 @@ const contents = [
   },
 ];
 
+// Those of the sample PDFs (scripts/rapipdf-images.mjs)
+const tealAndOrange = [
+  { name: 'Teal', value: '#0f766e' },
+  { name: 'Orange', value: '#b45309' },
+];
+const blueAndRed = [
+  { name: 'Blue', value: '#1f6f9f' },
+  { name: 'Red', value: '#d92f3a' },
+];
+
 const themes = [
   {
-    name: 'plain',
-    text: 'The default: light and simple, in your two colors.',
-    alt: 'The plain theme: a white cover with the Acme logo and title, and an operation page with each path on a light gray bar',
+    name: 'modern',
+    text: 'The default: bold shapes and bright bars.',
+    alt: 'The modern theme: a cover with blue and red shapes, and an operation page with methods and response codes on colored bars',
+    colors: blueAndRed,
   },
   {
     name: 'classic',
     text: 'Folder tabs, thin rules and muted colors.',
     alt: 'The classic theme: a cover with a teal folder tab at the bottom, and an operation page with each method on a colored tab',
+    colors: tealAndOrange,
   },
   {
-    name: 'modern',
-    text: 'Bold shapes and brightly colored bars.',
-    alt: 'The modern theme: a cover with teal and orange shapes, and an operation page with methods and response codes on colored bars',
+    name: 'plain',
+    text: 'Light and simple, in your two colors.',
+    alt: 'The plain theme: a white cover with the Acme logo and title, and an operation page with each path on a light gray bar',
+    colors: tealAndOrange,
   },
 ];
 ---
@@ -183,7 +196,7 @@ const themes = [
         <h2 class="rd-section-title">What Goes in the PDF</h2>
         <p class="rd-section-desc">
           Each part can be left out with an attribute or a command-line option, so the PDF can be a full reference or a
-          short list of operations. These pages are in the <code>modern</code> theme.
+          short list of operations. These pages are in <code>modern</code>, the default theme.
         </p>
       </div>
       <div class="rd-pdf-pages">
@@ -259,18 +272,22 @@ const themes = [
         <h2 class="rd-section-title">Three Themes, in Your Colors</h2>
         <p class="rd-section-desc">
           <code>theme</code> sets the look. <code>logo</code>, <code>primary-color</code>, <code>alternate-color</code>{' '}
-          and <code>footer</code> make it yours. These PDFs share the same API, logo, colors and footer: only the
-          theme differs.
+          and <code>footer</code> make it yours. The colors named below are examples: use your own.
         </p>
       </div>
       <div class="rd-pdf-themes">
         {
-          themes.map(({ name, text, alt }) => (
+          themes.map(({ name, text, alt, colors }) => (
             <figure>
               <img src={`/assets/images/rapipdf/rapipdf-theme-${name}.webp`} alt={alt} width="1390" height="960" loading="lazy" />
               <figcaption>
                 <code>theme="{name}"</code>
                 <span>{text}</span>
+                <span class="rd-pdf-colors">
+                  {colors.map(({ name: color, value }) => (
+                    <span><i style={`background:${value}`} aria-hidden="true" />{color}</span>
+                  ))}
+                </span>
               </figcaption>
             </figure>
           ))
@@ -396,7 +413,6 @@ const themes = [
   .rd-pdf-demo rapi-pdf {
     width: 100%;
     max-width: 480px;
-    --border-radius: 6px;
     --font-size: 14px;
   }
   .rd-pdf-demo rapi-pdf::part(button) {
@@ -517,6 +533,22 @@ const themes = [
     font-family: var(--rd-font-mono);
     font-size: 13px;
     color: var(--rd-text-bright);
+  }
+  .rd-pdf-colors {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    font-size: 13px;
+  }
+  .rd-pdf-colors > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .rd-pdf-colors i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
   }
   @media (max-width: 760px) {
     .rd-pdf-compare {

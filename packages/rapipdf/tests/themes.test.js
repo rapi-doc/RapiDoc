@@ -71,9 +71,9 @@ const PIXEL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 describe("themes", () => {
-  it("plain is the default, and a name that does not exist is an error", () => {
-    const plain = JSON.stringify(buildDocDefinition(spec(), { theme: "plain" }));
-    assert.equal(JSON.stringify(buildDocDefinition(spec())), plain);
+  it("modern is the default, and a name that does not exist is an error", () => {
+    const modern = JSON.stringify(buildDocDefinition(spec(), { theme: "modern" }));
+    assert.equal(JSON.stringify(buildDocDefinition(spec())), modern);
     assert.throws(() => buildDocDefinition(spec(), { theme: "dark" }), /plain, modern, classic/);
   });
 
@@ -488,7 +488,8 @@ describe("brand colors", () => {
 
   it("a color name is an error in the other themes, and passes through in plain", () => {
     const options = { primaryColor: "navy" };
-    assert.equal(buildDocDefinition(spec(), options).styles.primary.color, "navy");
+    const plain = buildDocDefinition(spec(), { ...options, theme: "plain" });
+    assert.equal(plain.styles.primary.color, "navy");
     for (const theme of STRICT_COLORS) {
       assert.throws(() => buildDocDefinition(spec(), { ...options, theme }), /#rrggbb/);
     }

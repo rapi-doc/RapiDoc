@@ -44,7 +44,7 @@ With a bundler, `import "rapipdf"` registers the element. On a server (Next.js, 
 | `spec-url`                                                               | The spec: OpenAPI 3.x or Swagger 2.0, JSON or YAML                                                          |
 | `download`                                                               | Saves the PDF instead of opening it in a new tab; its value is the file name, as in `download="orders.pdf"` |
 | `cover-title`, `footer`                                                  | Cover title and page footer                                                                                 |
-| `theme`                                                                  | `plain` (default), `modern` or `classic`                                                                    |
+| `theme`                                                                  | `modern` (default), `plain` or `classic`                                                                    |
 | `logo`                                                                   | A logo for the cover: the URL of an SVG, PNG or JPEG                                                        |
 | `primary-color`, `alternate-color`                                       | Your brand colors                                                                                           |
 | `schema-style`                                                           | `tree` (default) or `table`                                                                                 |

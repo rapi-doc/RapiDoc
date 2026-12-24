@@ -593,7 +593,7 @@ describe("authorization and API details", () => {
   const authorizationOf = (security, apiSecurity) => {
     const get = operation({ tags: ["t"], ...(security ? { security } : {}) });
     const document = spec({ "/a": { get } }, apiSecurity ? { security: apiSecurity } : {});
-    const all = print(document, { includeInfo: false });
+    const all = print(document, { theme: "plain", includeInfo: false }); // modern has a lock instead of the word
     return all.match(/AUTHORIZATION +(.*?) *REQUEST/)?.[1];
   };
 

@@ -2,7 +2,7 @@
 "rapipdf": minor
 ---
 
-Themes, brand colors and a logo. `theme` is `plain`, the default, or one of two new ones: `modern`, with fading shapes in the corners of the cover, slanted banners, and headings in Montserrat, and `classic`, white with curved tabs, thin lines and muted colors, for print. `primary-color` and `alternate-color` color them, and `logo` puts an SVG, PNG or JPEG on the cover page of every theme.
+Themes, brand colors and a logo. `theme` is `modern`, the new default, with fading shapes in the corners of the cover, slanted banners, and headings in Montserrat; `plain`, simple and the closest to version 3; or `classic`, white with curved tabs, thin lines and muted colors, for print. Colors are written as `#rrggbb`: only `plain` also takes a color's name. `primary-color` and `alternate-color` color them, and `logo` puts an SVG, PNG or JPEG on the cover page of every theme.
 
 Layout fixes in every theme:
 
