@@ -73,7 +73,7 @@ export async function loadPdf() {
     // rapipdf 2.x is the browser element only: it has no ./node entry
     if (err.code !== "ERR_PACKAGE_PATH_NOT_EXPORTED") throw err;
     throw new ProblemError(
-      "`rapidoc pdf` needs rapipdf 3 or later. Update it next to the CLI:\n   npm install -D rapipdf@latest",
+      "`rapidoc pdf` needs rapipdf 4 or later. Update it next to the CLI:\n   npm install -D rapipdf@latest",
     );
   }
   if (!pdf) {

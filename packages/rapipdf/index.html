@@ -13,20 +13,19 @@
   </head>
   <body>
     <!-- Development page (npm run dev): <rapi-pdf> from src/ over the fixture specs. -->
-    <rapi-pdf spec-url="./tests/fixtures/specs/petstore.json" pdf-schema-style="table"></rapi-pdf>
-    <rapi-pdf spec-url="./tests/fixtures/specs/petstore.json" pdf-schema-style="object"></rapi-pdf>
+    <rapi-pdf spec-url="./tests/fixtures/specs/petstore.json" schema-style="table"></rapi-pdf>
+    <rapi-pdf spec-url="./tests/fixtures/specs/petstore.json" schema-style="tree"></rapi-pdf>
     <rapi-pdf spec-url="./tests/fixtures/specs/petstore_extended.yaml"></rapi-pdf>
     <rapi-pdf spec-url="./tests/fixtures/specs/data-types.yaml"></rapi-pdf>
     <rapi-pdf
       spec-url="./tests/fixtures/specs/data-types.yaml"
-      include-example="true"
+      include-examples="true"
       button-label="WITH EXAMPLE"
     ></rapi-pdf>
     <rapi-pdf spec-url="./tests/fixtures/specs/data-types.yaml" hide-input="true"></rapi-pdf>
     <rapi-pdf
       spec-url="./tests/fixtures/specs/anyof.json"
-      output="download"
-      file-name="employees"
+      download="employees.pdf"
       button-label="DOWNLOAD"
     ></rapi-pdf>
     <script type="module" src="./src/index.js"></script>

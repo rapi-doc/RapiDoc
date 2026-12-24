@@ -43,21 +43,21 @@
     "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\""
   },
   "dependencies": {
-    "@apidevtools/json-schema-ref-parser": "^16.0.5",
+    "@apidevtools/json-schema-ref-parser": "^16.1.8",
     "@faker-js/faker": "^10.6.0",
-    "@hono/node-server": "^2.1.6",
+    "@hono/node-server": "^2.2.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "hono": "^4.13.16",
-    "jose": "^6.2.15",
-    "json-schema-faker": "^0.6.3",
-    "openapi-backend": "^5.23.0"
+    "hono": "^5.0.5",
+    "jose": "^6.3.1",
+    "json-schema-faker": "^0.6.4",
+    "openapi-backend": "^5.26.1"
   },
   "devDependencies": {
     "@phosphor-icons/core": "^2.1.1",
-    "@tanstack/table-core": "^9.3.1",
+    "@tanstack/table-core": "^9.3.7",
     "lit": "^3.3.3",
-    "vite": "^8.3.6"
+    "vite": "^8.4.6"
   },
   "engines": {
     "node": ">=22.12.0"

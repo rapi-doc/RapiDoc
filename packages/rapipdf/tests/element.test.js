@@ -111,14 +111,16 @@ Object.keys(BUILDS).forEach((build, buildIndex) => {
       it(`opens a PDF in a new tab: ${spec}`, async (t) => {
         const { page, errors } = await openPage(t, buildIndex);
         const result = await page.evaluate(async (spec) => {
-          const el = window.addElement({ "spec-url": `/specs/${spec}`, "include-example": "true" });
+          const el = window.addElement({ "spec-url": `/specs/${spec}`, "include-examples": "" });
           const running = el.generatePdf();
-          const busy =
-            el.hasAttribute("generating") && el.shadowRoot.querySelector("button").disabled;
+          const button = el.shadowRoot.querySelector("button");
+          const isBusy = () =>
+            el.hasAttribute("generating") && button.getAttribute("aria-disabled") === "true";
+          const busy = isBusy();
           await running;
           return {
             busy,
-            idle: !el.hasAttribute("generating") && !el.shadowRoot.querySelector("button").disabled,
+            idle: !el.hasAttribute("generating") && !button.hasAttribute("aria-disabled"),
             header: await window.pdfHeader(window.tabs.shown[0]),
             tabs: window.tabs.opened,
             events: el.events,
@@ -133,15 +135,14 @@ Object.keys(BUILDS).forEach((build, buildIndex) => {
       });
     }
 
-    it('downloads the PDF with output="download", named by file-name', async (t) => {
+    it('downloads the PDF with download="<name>"', async (t) => {
       const { page } = await openPage(t, buildIndex);
       const [download, result] = await Promise.all([
         page.waitForEvent("download"),
         page.evaluate(async () => {
           const el = window.addElement({
             "spec-url": "/specs/basic.json",
-            output: "download",
-            "file-name": "orders",
+            download: "orders",
           });
           await el.generatePdf();
           return { tabs: window.tabs.opened, events: el.events };
@@ -167,6 +168,37 @@ Object.keys(BUILDS).forEach((build, buildIndex) => {
       assert.deepEqual(events, [["pdf-generated", "download"]]);
     });
 
+    it("warns about an attribute of an earlier version, and has parts for the page's CSS", async (t) => {
+      const { page } = await openPage(t, buildIndex);
+      const warnings = [];
+      page.on("console", (message) => {
+        if (message.type() === "warning") warnings.push(message.text());
+      });
+      const result = await page.evaluate(() => {
+        const style = document.createElement("style");
+        style.textContent = "rapi-pdf::part(button) { background-color: rgb(1, 2, 3) }";
+        document.head.append(style);
+        const el = window.addElement({ "pdf-title": "Orders", "cover-title": "Orders" });
+        const button = el.shadowRoot.querySelector("button");
+        const input = el.shadowRoot.querySelector("input");
+        const displays = [getComputedStyle(input).display];
+        for (const value of ["true", "false", ""]) {
+          el.setAttribute("hide-input", value);
+          displays.push(getComputedStyle(input).display);
+        }
+        const names = ["", "false", "orders.pdf"].map((value) => {
+          el.setAttribute("download", value);
+          return el.fileName;
+        });
+        return { color: getComputedStyle(button).backgroundColor, displays, names };
+      });
+      assert.equal(warnings.length, 1);
+      assert.match(warnings[0], /pdf-title has no effect since version 4, use cover-title/);
+      assert.equal(result.color, "rgb(1, 2, 3)");
+      assert.deepEqual(result.displays, ["block", "none", "block", "none"]);
+      assert.deepEqual(result.names, ["api-reference.pdf", "api-reference.pdf", "orders.pdf"]);
+    });
+
     it("getPdfBlob() returns the PDF without opening or downloading", async (t) => {
       const { page } = await openPage(t, buildIndex);
       const result = await page.evaluate(async () => {
@@ -183,6 +215,65 @@ Object.keys(BUILDS).forEach((build, buildIndex) => {
       assert.equal(result.type, "application/pdf");
       assert.equal(result.tabs, 0);
       assert.deepEqual(result.events, [["pdf-generated", "blob"]]);
+    });
+
+    it("theme, language, toc-style and logo change the PDF; a value it can't use is an error", async (t) => {
+      const { page } = await openPage(t, buildIndex);
+      const result = await page.evaluate(async () => {
+        const svg =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h9v9z"/></svg>';
+        const sizeWith = async (attributes) => {
+          const el = window.addElement({ "spec-url": "/specs/basic.json", ...attributes });
+          const blob = await el.getPdfBlob();
+          return { header: await window.pdfHeader(blob), size: blob.size };
+        };
+        const messageOf = (attributes) => sizeWith(attributes).catch((err) => err.message);
+        return {
+          plain: await sizeWith({}),
+          bySummary: await sizeWith({ "toc-style": "summary" }),
+          modern: await sizeWith({ theme: "modern", "primary-color": "#0f4c81" }),
+          withLogo: await sizeWith({
+            theme: "modern",
+            "primary-color": "#0f4c81",
+            logo: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+          }),
+          german: await sizeWith({ language: "de" }),
+          noLanguage: await messageOf({ language: "xx" }),
+          noLogo: await messageOf({ logo: "/specs/missing.svg" }),
+          noTheme: await messageOf({ theme: "dark" }),
+        };
+      });
+      for (const { header } of [result.plain, result.modern, result.withLogo])
+        assert.equal(header, "%PDF-");
+      assert.notEqual(result.plain.size, result.bySummary.size);
+      assert.notEqual(result.plain.size, result.modern.size);
+      assert.ok(result.withLogo.size > result.modern.size, JSON.stringify(result));
+      assert.notEqual(result.plain.size, result.german.size);
+      assert.match(result.noLanguage, /No labels for the language "xx"/);
+      assert.match(result.noLogo, /logo could not be loaded from http.*missing\.svg: 404/);
+      assert.match(result.noTheme, /No PDF theme "dark"/);
+    });
+
+    it("takes labels from its <template>, also when that is parsed later, and from its labels property", async (t) => {
+      const { page } = await openPage(t, buildIndex);
+      const labels = await page.evaluate(() => {
+        // The parser connects an element before it adds its children
+        const el = document.createElement("rapi-pdf");
+        el.labels = { response: "FROM THE PAGE" };
+        document.body.append(el);
+        const template = document.createElement("template");
+        template.innerHTML = '{ "request": "FROM THE TEMPLATE", "response": "NOT USED" }';
+        el.append(template);
+        document.body.prepend(el); // moved
+        const { request, response } = el.pdfOptions().labels;
+        template.innerHTML = "{ not json";
+        return { request, response, afterBadJson: el.pdfOptions().labels };
+      });
+      assert.deepEqual(labels, {
+        request: "FROM THE TEMPLATE",
+        response: "FROM THE PAGE",
+        afterBadJson: { response: "FROM THE PAGE" },
+      });
     });
 
     it("a spec passed to the method is used instead of spec-url", async (t) => {
@@ -215,6 +306,37 @@ Object.keys(BUILDS).forEach((build, buildIndex) => {
         return window.tabs.opened;
       });
       assert.equal(opened, 1);
+    });
+
+    it("works from the keyboard: one PDF however often Enter is pressed, and the focus stays", async (t) => {
+      const { page } = await openPage(t, buildIndex);
+      await page.evaluate(() => {
+        const el = window.addElement({ "spec-url": "/specs/petstore.json" });
+        window.done = new Promise((resolve) => el.addEventListener("pdf-generated", resolve));
+      });
+      // The spec comes only after all keys are pressed
+      let sendSpec;
+      const keysPressed = new Promise((resolve) => (sendSpec = resolve));
+      await page.route("**/specs/petstore.json", async (route) => {
+        await keysPressed;
+        await route.continue();
+      });
+      assert.equal(await page.getByRole("textbox", { name: "Spec URL" }).count(), 1);
+      await page.getByRole("textbox", { name: "Spec URL" }).focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      const state = () =>
+        page.evaluate(() => {
+          const { shadowRoot } = document.querySelector("rapi-pdf");
+          const focused = shadowRoot.activeElement?.tagName;
+          return { focused, opened: window.tabs.opened };
+        });
+      assert.deepEqual(await state(), { focused: "BUTTON", opened: 1 });
+      sendSpec();
+      await page.evaluate(() => window.done);
+      assert.deepEqual(await state(), { focused: "BUTTON", opened: 1 });
     });
 
     it("rejects, reports pdf-error and closes the tab when the spec can't be loaded", async (t) => {
@@ -274,4 +396,10 @@ describe("the ES module build", () => {
       scripts.join(", "),
     );
   });
+});
+
+it("can be imported on a server, where it does nothing", async () => {
+  const { default: RapiPdf } = await import("rapipdf");
+  assert.equal(typeof RapiPdf, "function");
+  assert.equal(globalThis.customElements, undefined);
 });

@@ -7,8 +7,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { API } from "typescript/unstable/sync";
-import * as ts from "typescript/unstable/ast";
+import { API } from "typescript/sync";
+import * as ts from "typescript/ast";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sourceFile = (name) => path.join(rootDir, "packages/rapidoc/src", name);
@@ -199,7 +199,7 @@ function parseSourceFile(file) {
   if (cached?.mtimeMs === mtimeMs) return cached.sourceFile;
   const api = new API({ cwd: path.dirname(file) });
   try {
-    const snapshot = api.updateSnapshot({ openFiles: [file] });
+    const snapshot = api.createSnapshot({ openFiles: [file] });
     const sourceFile = snapshot.getDefaultProjectForFile(file)?.program.getSourceFile(file);
     if (!sourceFile) throw new Error(`TypeScript could not parse ${file}`);
     parsed.set(file, { mtimeMs, sourceFile });

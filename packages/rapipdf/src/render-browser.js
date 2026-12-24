@@ -1,4 +1,5 @@
 import pdfMake from "pdfmake/build/pdfmake.min.js";
+import montserrat from "./fonts/montserrat.js";
 import fontFiles from "./vfs_fonts.js";
 
 const FONTS = {
@@ -14,6 +15,12 @@ const FONTS = {
     italics: "RobotoMono-Regular.ttf",
     bolditalics: "RobotoMono-Regular.ttf",
   },
+  Montserrat: {
+    normal: "Montserrat-Bold.woff",
+    bold: "Montserrat-Bold.woff",
+    italics: "Montserrat-Bold.woff",
+    bolditalics: "Montserrat-Bold.woff",
+  },
 };
 
 let fontsRegistered = false;
@@ -21,7 +28,7 @@ let fontsRegistered = false;
 /** The document as pdfmake's output object: `open()`, `download(name)`, `getBlob()`, `getBuffer()`. */
 export function createPdf(docDefinition) {
   if (!fontsRegistered) {
-    pdfMake.addVirtualFileSystem(fontFiles);
+    pdfMake.addVirtualFileSystem({ ...fontFiles, ...montserrat });
     pdfMake.addFonts(FONTS);
     fontsRegistered = true;
   }

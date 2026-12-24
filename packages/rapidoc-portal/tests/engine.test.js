@@ -348,7 +348,7 @@ describe("RapiDoc Portal build engine", () => {
       );
       assert.match(
         paginatedPage,
-        /<a href="\/docs\/warp-lane-tutorial\/?" rel="next" class="portal-pagination-link is-next is-card[^"]*"><span class="sr-only[^"]*">Next<\/span><span class="portal-pagination-title[^"]*">Warp Lane Tutorial<\/span>/,
+        /<a href="\/docs\/warp-lane-tutorial\/?" rel="next" class="portal-pagination-link is-next is-card[^"]*"[^>]*><span class="sr-only[^"]*"[^>]*>Next<\/span><span class="portal-pagination-title[^"]*"[^>]*>Warp Lane Tutorial<\/span>/,
       );
       assert.ok(!paginatedPage.includes('class="pagination-links'));
 

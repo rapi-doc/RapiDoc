@@ -68,11 +68,14 @@ Options and arguments can come in any order (`rapidoc build --out-dir site ./por
 | `--dereference` | bundle | Inline every `$ref`, in-file ones too. |
 | `--no-validate` | bundle | Don't check the result against the OpenAPI Specification. |
 | `--api <id>` | bundle, pdf | The spec of this API from `rapidoc.config.*`, instead of a file. |
-| `--title <text>`, `--footer <text>` | pdf | Cover title (default `API Reference`) and page footer. |
-| `--schema-style <style>` | pdf | `object` (default) or `table`. |
+| `--cover-title <text>`, `--footer <text>` | pdf | Cover title (default `API Reference`) and page footer. |
+| `--schema-style <style>` | pdf | `tree` (default) or `table`. |
+| `--toc-style <style>` | pdf | What the table of contents lists operations by: `path` (default) or `summary`. |
 | `--examples`, `--api-list` | pdf | Add request and response examples; add a closing list of every operation. |
 | `--no-info`, `--no-toc`, `--no-security`, `--no-api-details`, `--no-sort-tags` | pdf | Leave out the cover, the table of contents, the security schemes or the operations; keep the tags in the spec's order. |
-| `--primary-color <color>`, `--alternate-color <color>` | pdf | The PDF's two colors (default `#b44646`, `#005b96`). |
+| `--theme <name>`, `--logo <file>` | pdf | The PDF's design: `plain` (default), `modern` or `classic`; a logo for its cover (SVG, PNG or JPEG, a file or URL). |
+| `--primary-color <color>`, `--alternate-color <color>` | pdf | Your brand colors, as `#rrggbb` (default: the theme's). |
+| `--language <code>` | pdf | Language of the PDF's own words: `en` (default), `de`, `fr`, `es`, `pt` or `ru`. |
 | `--labels <file>`, `--font <file>`, `--mono-font <file>` | pdf | Labels to replace (JSON), and fonts in place of Roboto and Roboto Mono. |
 | `--out-dir <path>` | mcp export | Where to write the project. Default `mcp-server`. |
 | `--force`, `-f` | mcp export | Write into a folder that isn't empty. |

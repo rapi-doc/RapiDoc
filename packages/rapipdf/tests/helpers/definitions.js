@@ -12,15 +12,15 @@ export const baselineDir = path.join(here, "../fixtures/baseline");
 /** The option sets every fixture spec is rendered with. */
 export const VARIANTS = {
   default: {},
-  table: { pdfSchemaStyle: "table" },
+  table: { schemaStyle: "table" },
   full: {
-    includeExample: true,
+    includeExamples: true,
     includeApiList: true,
-    pdfSortTags: false,
-    pdfTitle: "Baseline",
-    pdfFooterText: "footer",
-    pdfPrimaryColor: "#123456",
-    pdfAlternateColor: "#654321",
+    sortTags: false,
+    coverTitle: "Baseline",
+    footer: "footer",
+    primaryColor: "#123456",
+    alternateColor: "#654321",
   },
   minimal: { includeInfo: false, includeToc: false, includeSecurity: false },
 };

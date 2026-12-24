@@ -56,8 +56,9 @@ export function formatNotices(bundleName, owner, packages) {
  * version, license and full license text of every npm package bundled into it. Minification drops
  * those packages' license comments, so this file carries the notices their licenses require.
  * Built from the modules actually in the chunk, so it stays exact when dependencies change.
+ * `files` has the notices of third-party code kept in the repository (fonts): lists, by the path of their module.
  */
-export function thirdPartyLicenses({ owner }) {
+export function thirdPartyLicenses({ owner, files = {} }) {
   return {
     name: "third-party-licenses",
     generateBundle(_options, bundle) {
@@ -65,7 +66,10 @@ export function thirdPartyLicenses({ owner }) {
         if (chunk.type !== "chunk") continue;
         const moduleIds = chunk.moduleIds ?? Object.keys(chunk.modules ?? {});
         const dirs = new Set(moduleIds.map(packageDirOf).filter(Boolean));
-        const packages = [...dirs].map(readPackage).sort((a, b) => a.name.localeCompare(b.name));
+        const packages = [
+          ...[...dirs].map(readPackage),
+          ...moduleIds.flatMap((id) => files[id] ?? []),
+        ].sort((a, b) => a.name.localeCompare(b.name));
         if (!packages.length) continue;
         this.emitFile({
           type: "asset",

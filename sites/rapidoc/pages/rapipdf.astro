@@ -10,30 +10,30 @@ import CodeBlock from '../components/CodeBlock.astro';
 import Icon from '../components/Icon.astro';
 import { SAMPLE_SPEC_URL } from '../page-data/snippets';
 
-const browserCode = `<script src="https://unpkg.com/rapipdf/dist/rapipdf-min.js"></script>
+const browserCode = `<script src="https://unpkg.com/rapipdf@4/dist/rapipdf-min.js"></script>
 
 <rapi-pdf
   spec-url="${SAMPLE_SPEC_URL}"
-  pdf-title="Petstore API"
-  include-example="true"
+  cover-title="Petstore API"
+  include-examples="true"
 ></rapi-pdf>`;
 
 const nodeCode = `import { writeFile } from "node:fs/promises";
 import { generatePdf } from "rapipdf/node";
 
-const pdf = await generatePdf("openapi.yaml", { pdfTitle: "Orders API" });
+const pdf = await generatePdf("openapi.yaml", { coverTitle: "Orders API" });
 await writeFile("reference.pdf", pdf);`;
 
 const cliCode = `npm install -D @rapidoc/cli rapipdf
 
 npx rapidoc pdf openapi.yaml
-npx rapidoc pdf openapi.yaml -o dist/reference.pdf --title "Orders API" --examples`;
+npx rapidoc pdf openapi.yaml -o dist/reference.pdf --cover-title "Orders API" --examples`;
 
 const contents = [
   {
     icon: 'list',
     title: 'Cover and contents',
-    text: 'A cover page with the title you set, the API\'s description, version and contact, and a table of contents.',
+    text: 'A cover with your title, a page with the API\'s description, servers and contact, and a table of contents.',
   },
   {
     icon: 'lock',
@@ -48,17 +48,17 @@ const contents = [
   {
     icon: 'table',
     title: 'Schemas as trees or tables',
-    text: '<code>pdf-schema-style</code> prints schemas as an indented object or as a table.',
+    text: '<code>schema-style</code> prints schemas as an indented tree or as a table.',
   },
   {
     icon: 'palette',
-    title: 'Your title and colors',
-    text: 'Set the cover title, a footer on every page, and the two colors used for headings and links.',
+    title: 'Three themes, your brand',
+    text: 'Plain, modern or classic, with your logo, your two colors, a cover title and a footer.',
   },
   {
     icon: 'language',
     title: 'Any language',
-    text: 'Replace the printed labels with JSON. From the command line, add your own font for scripts Roboto lacks.',
+    text: 'Six languages are built in, and JSON replaces any label. From the command line, add your own font for scripts Roboto lacks.',
   },
 ];
 ---
@@ -116,7 +116,7 @@ const contents = [
       <figure class="rd-hero-visual">
         <img
           src="/assets/images/rapipdf/rapipdf-stack.webp"
-          alt="Three pages of the Petstore PDF made by RapiPdf: the contents with every operation by tag, the cover, and an operation with its request body"
+          alt="Three pages of the Petstore PDF made by RapiPdf in its modern theme: the contents with every operation by tag, the cover, and an operation with its request body"
           width="1720"
           height="1080"
           loading="eager"
@@ -141,26 +141,19 @@ const contents = [
           <span class="rd-pdf-demo-label">Default</span>
           <rapi-pdf
             spec-url="/specs/petstore.yaml"
-            pdf-title="Petstore API"
-            button-bg="#f6a821"
-            button-color="#060913"
-            input-bg="#0b1121"
-            input-color="#cbd5e1"
+            cover-title="Petstore API"
           ></rapi-pdf>
         </div>
         <div class="rd-pdf-demo-row">
           <span class="rd-pdf-demo-label">Schemas as tables, with examples, downloaded</span>
           <rapi-pdf
             spec-url="/specs/petstore.yaml"
-            pdf-title="Petstore API"
-            pdf-schema-style="table"
-            include-example="true"
-            output="download"
-            file-name="petstore-reference"
+            cover-title="Petstore API"
+            schema-style="table"
+            include-examples="true"
+            download="petstore-reference.pdf"
             button-label="DOWNLOAD PDF"
             hide-input="true"
-            button-bg="#f6a821"
-            button-color="#060913"
           ></rapi-pdf>
         </div>
       </div>
@@ -178,9 +171,9 @@ const contents = [
       <div class="rd-pdf-pages">
         {
           [
-            ['cover', 'The cover: the title you set, the API\'s name, version, description and contact'],
+            ['cover', 'The cover: the title you set, the API\'s name and version'],
             ['contents', 'The contents: every operation by tag, with its page number'],
-            ['operation', 'An operation: its request body as an object tree, then its parameters and responses'],
+            ['operation', 'An operation: its path, authorization and request bodies'],
           ].map(([name, alt]) => (
             <figure class="rd-pdf-page">
               <img src={`/assets/images/rapipdf/sample-${name}.jpg`} alt={alt} width="744" height="1052" loading="lazy" />
@@ -214,8 +207,8 @@ const contents = [
         <div class="rd-section-badge">Schemas</div>
         <h2 class="rd-section-title">As Trees or as Tables</h2>
         <p class="rd-section-desc">
-          The same request body, two ways. <code>pdf-schema-style="object"</code>, the default, prints a schema as an
-          indented object; <code>"table"</code> prints one row per field, nested fields indented under their parent.
+          The same request body, two ways. <code>schema-style="tree"</code>, the default, prints a schema as an
+          indented tree; <code>"table"</code> prints one row per field, nested fields indented under their parent.
         </p>
       </div>
       <div class="rd-pdf-compare">
@@ -224,20 +217,20 @@ const contents = [
             src="/assets/images/rapipdf/rapipdf-schema-object.webp"
             alt="A request body printed as an indented object: id, name, category with its id and name, photoUrls, tags and status with its allowed values"
             width="900"
-            height="520"
+            height="472"
             loading="lazy"
           />
-          <figcaption><code>pdf-schema-style="object"</code></figcaption>
+          <figcaption><code>schema-style="tree"</code></figcaption>
         </figure>
         <figure>
           <img
             src="/assets/images/rapipdf/rapipdf-schema-table.webp"
             alt="The same request body printed as a table with name, type and description columns, nested fields indented"
             width="900"
-            height="520"
+            height="472"
             loading="lazy"
           />
-          <figcaption><code>pdf-schema-style="table"</code></figcaption>
+          <figcaption><code>schema-style="table"</code></figcaption>
         </figure>
       </div>
     </section>
@@ -248,12 +241,12 @@ const contents = [
           <div class="rd-section-badge">Your Brand</div>
           <h2 class="rd-section-title">Your Title, Colors and Footer</h2>
           <p>
-            <code>pdf-title</code> sets the cover's title and <code>pdf-footer-text</code> a line at the bottom of every
-            page. <code>pdf-primary-color</code> colors the headings and operation titles, and{' '}
-            <code>pdf-alternate-color</code> the section labels and table headers.
+            <code>cover-title</code> sets the cover's title and <code>footer</code> a line at the bottom of every
+            page. <code>primary-color</code> colors the headings and operation titles, and{' '}
+            <code>alternate-color</code> the section labels and table headers.
           </p>
           <p>
-            These pages are the Petstore PDF with <code>pdf-title="Acme Pet Platform"</code>, amber headings, navy labels
+            These pages are the Petstore PDF with <code>cover-title="Acme Pet Platform"</code>, amber headings, navy labels
             and a footer. The same options are in <code>rapipdf/node</code> and <code>rapidoc pdf</code>.
           </p>
         </div>
@@ -377,6 +370,15 @@ const contents = [
     max-width: 480px;
     --border-radius: 6px;
     --font-size: 14px;
+  }
+  .rd-pdf-demo rapi-pdf::part(button) {
+    background-color: #f6a821;
+    color: #060913;
+  }
+  .rd-pdf-demo rapi-pdf::part(input) {
+    background: #0b1121;
+    color: #cbd5e1;
+    border-color: #f6a821;
   }
   .rd-pdf-demo rapi-pdf[hide-input='true'] {
     width: auto;

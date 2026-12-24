@@ -47,6 +47,27 @@ test("rapidoc pdf", async (t) => {
     assert.equal(result.stdout, "");
   });
 
+  await t.test("-o never overwrites what the PDF is made from", (t) => {
+    const dir = tempDir(t);
+    const spec = path.join(dir, "api.json");
+    const text = JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "A", version: "1" },
+      paths: {},
+    });
+    fs.writeFileSync(spec, text);
+    fs.symlinkSync(spec, path.join(dir, "link.json"));
+    const labels = path.join(dir, "labels.json");
+    fs.writeFileSync(labels, "{}");
+    for (const args of [["api.json"], ["link.json"], ["labels.json", "--labels", labels]]) {
+      const result = run(["pdf", "api.json", "-o", ...args], { cwd: dir });
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /would overwrite \S+, which it is made from/);
+    }
+    assert.equal(fs.readFileSync(spec, "utf8"), text);
+    assert.equal(fs.readFileSync(labels, "utf8"), "{}");
+  });
+
   await t.test("the section flags change what is in the PDF", (t) => {
     const dir = tempDir(t);
     const whole = path.join(dir, "whole.pdf");
@@ -69,6 +90,82 @@ test("rapidoc pdf", async (t) => {
     ]);
     assert.equal(result.status, 0, result.stderr);
     assert.ok(pageCount(bare) < pageCount(whole), `${pageCount(bare)} vs ${pageCount(whole)}`);
+  });
+
+  await t.test("--theme, --logo and --primary-color set the look", (t) => {
+    const dir = tempDir(t);
+    const logo = path.join(dir, "logo.svg");
+    fs.writeFileSync(logo, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>');
+    const output = path.join(dir, "modern.pdf");
+    const look = ["--theme", "modern", "--primary-color", "#0f4c81"];
+    const result = run(["pdf", SPEC, "-o", output, "--logo", logo, ...look]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    assert.ok(isPdf(output));
+
+    fs.writeFileSync(
+      logo,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><desc>${"x".repeat(2 ** 20)}</desc></svg>`,
+    );
+    const large = run(["pdf", SPEC, "-o", output, "--logo", logo]);
+    assert.equal(large.status, 0, large.stderr);
+    assert.match(large.stderr, /logo is 1\.0 MB/);
+
+    const missing = run(["pdf", SPEC, "-o", output, "--logo", "no-such-logo.png"]);
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /Logo file not found/);
+    const color = run(["pdf", SPEC, "-o", output, "--theme", "classic", "--primary-color", "navy"]);
+    assert.equal(color.status, 1);
+    assert.match(color.stderr, /#rrggbb/);
+    assert.equal(run(["pdf", SPEC, "--theme", "dark"], { cwd: dir }).status, 2);
+  });
+
+  await t.test("--toc-style lists operations by path or summary", (t) => {
+    const dir = tempDir(t);
+    const [byPath, bySummary] = ["path", "summary"].map((style) => {
+      const output = path.join(dir, `${style}.pdf`);
+      const result = run(["pdf", SPEC, "-o", output, "--toc-style", style]);
+      assert.equal(result.status, 0, result.stderr);
+      return fs.readFileSync(output);
+    });
+    assert.notEqual(byPath.length, bySummary.length);
+    assert.equal(run(["pdf", SPEC, "--toc-style", "description"], { cwd: dir }).status, 2);
+  });
+
+  await t.test("with a rapipdf before version 4: says to update it", (t) => {
+    const dir = tempDir(t);
+    // Imported as <module>/node
+    fs.writeFileSync(path.join(dir, "package.json"), '{ "type": "module" }');
+    fs.writeFileSync(path.join(dir, "node"), "export const generatePdf = () => Buffer.from('');");
+    const env = { ...process.env, RAPIDOC_PDF_MODULE: dir };
+    const result = run(["pdf", SPEC], { cwd: dir, env });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /newer rapipdf/);
+  });
+
+  await t.test("--title and --schema-style object, of earlier versions, still work", (t) => {
+    const dir = tempDir(t);
+    const sizeWith = (...args) => {
+      const output = path.join(dir, "out.pdf");
+      const result = run(["pdf", SPEC, "-o", output, ...args]);
+      assert.equal(result.status, 0, result.stderr);
+      return fs.readFileSync(output).length;
+    };
+    assert.equal(sizeWith("--title", "Orders"), sizeWith("--cover-title", "Orders"));
+    assert.equal(sizeWith("--schema-style", "object"), sizeWith("--schema-style", "tree"));
+    assert.notEqual(sizeWith("--schema-style", "table"), sizeWith("--schema-style", "tree"));
+  });
+
+  await t.test("--language translates the labels", (t) => {
+    const dir = tempDir(t);
+    const sizeIn = (language) => {
+      const output = path.join(dir, `${language}.pdf`);
+      const result = run(["pdf", SPEC, "-o", output, "--language", language]);
+      assert.equal(result.status, 0, result.stderr);
+      return fs.readFileSync(output).length;
+    };
+    assert.notEqual(sizeIn("en"), sizeIn("de"));
+    assert.equal(run(["pdf", SPEC, "--language", "xx"], { cwd: dir }).status, 2);
   });
 
   await t.test("--labels takes a JSON file of labels", (t) => {

@@ -2,13 +2,15 @@
 // its answer into a Hono response. No Node API here, so both entries share it: ./index.js (reads the
 // bundle from disk) and ./edge.js (no file system; the bundle comes from the CDN or a URL of your own).
 
+import { routePath } from "hono/route";
+
 /**
  * The prefix the middleware is registered under: `/v1` after `new Hono().basePath("/v1")`,
  * `app.route("/v1", sub)` or `app.use("/v1/*", ...)`, and nothing at the top of the app. Hono keeps it in
  * the route's path (`/v1/*`); the values come from the request's path, so `/:tenant/*` works too.
  */
 function mountOf(c) {
-  const pattern = (c.req.routePath ?? "").split("/").filter(Boolean);
+  const pattern = routePath(c).split("/").filter(Boolean);
   if (pattern.at(-1) !== "*") return "";
   return c.req.path.split("/").slice(0, pattern.length).join("/");
 }

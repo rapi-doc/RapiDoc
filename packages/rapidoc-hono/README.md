@@ -73,7 +73,7 @@ app.use(rapidoc({ specUrl: "/openapi.json", nonce: (c) => c.get("secureHeadersNo
 - OAuth sign-in returns to `{uiPath}/oauth-receiver.html`, which the middleware serves on your own origin, also with `assets: "cdn"`.
 - [`examples/server.js`](./examples/server.js) is a complete app.
 
-Node.js 22.12 or later, Bun or Deno; Hono 4. MIT.
+Node.js 22.12 or later, Bun or Deno; Hono 4.8 or later, or 5. MIT.
 
 ---
 
