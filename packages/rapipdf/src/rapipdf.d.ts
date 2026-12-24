@@ -20,12 +20,12 @@ export interface PdfErrorDetail {
 export declare class RapiPdf extends HTMLElement {
   /** The `spec-url` attribute. */
   specUrl: string | null;
-  /** The labels printed in the PDF: the defaults, with those of the `<template>` child over them. */
-  localize: Record<string, string>;
-  /** The name a downloaded PDF gets: the `file-name` attribute, with .pdf added when missing. */
+  /** Labels to replace in the PDF, over those in the `<template>` child. */
+  labels: Record<string, string>;
+  /** The name a downloaded PDF gets: the value of `download`, with .pdf added when missing. */
   readonly fileName: string;
   /**
-   * Makes the PDF and opens it in a new tab, or downloads it when `output="download"` (also when
+   * Makes the PDF and opens it in a new tab, or downloads it when it has the `download` attribute (also when
    * the browser blocks the tab). Rejects when the spec can't be loaded.
    * @param spec a URL, spec text or a spec object; default: the `spec-url` attribute
    */

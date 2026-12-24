@@ -99,6 +99,16 @@ describe("generatePdf", () => {
     );
     const pdf = await generatePdf(specFile("basic.json"), { font });
     assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+    // The headings of the modern theme too, which have a font of their own
+    const fontsIn = (file) =>
+      file
+        .toString("latin1")
+        .match(/\/FontName \/\S+/g)
+        .join(" ");
+    const options = { theme: "modern" };
+    assert.match(fontsIn(await generatePdf(specFile("basic.json"), options)), /Montserrat/);
+    const own = fontsIn(await generatePdf(specFile("basic.json"), { ...options, font }));
+    assert.doesNotMatch(own, /Montserrat|Roboto-(Regular|Medium)/);
     await assert.rejects(
       () => generatePdf(specFile("basic.json"), { font: "no-such-font.ttf" }),
       /Font file not found/,

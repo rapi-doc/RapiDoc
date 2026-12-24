@@ -2,8 +2,8 @@
 // public/assets/images/rapipdf/, from real PDFs of the Petstore spec made with rapipdf/node:
 //
 //   rapipdf-stack.webp         the hero: the cover, the contents and an operation page, fanned out
-//   rapipdf-schema-object.webp  a request body printed as an indented object (pdf-schema-style="object")
-//   rapipdf-schema-table.webp   the same request body as a table (pdf-schema-style="table")
+//   rapipdf-schema-object.webp  a request body printed as an indented object (schema-style="tree")
+//   rapipdf-schema-table.webp   the same request body as a table (schema-style="table")
 //   rapipdf-brand.webp          a cover and an operation page with a title, colors and a footer of your own
 //
 // The two fanned images take the site's dark look (back pages dimmed, a fade to navy, an amber glow);
@@ -29,14 +29,14 @@ const WORK = mkdtempSync(join(tmpdir(), "rapipdf-images-"));
 
 // The PDFs, and the pages each image needs (1 is the cover, 2 the contents, 4 the first operation)
 const pdfs = {
-  default: [{ pdfTitle: "Petstore API" }, [1, 2, 4]],
-  table: [{ pdfTitle: "Petstore API", pdfSchemaStyle: "table" }, [4]],
+  default: [{ coverTitle: "Petstore API" }, [1, 2, 4]],
+  table: [{ coverTitle: "Petstore API", schemaStyle: "table" }, [4]],
   brand: [
     {
-      pdfTitle: "Acme Pet Platform",
-      pdfPrimaryColor: "#d97706",
-      pdfAlternateColor: "#1e3a8a",
-      pdfFooterText: "Acme Corp · Partner edition",
+      coverTitle: "Acme Pet Platform",
+      primaryColor: "#d97706",
+      alternateColor: "#1e3a8a",
+      footer: "Acme Corp · Partner edition",
     },
     [1, 4],
   ],

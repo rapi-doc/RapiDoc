@@ -33,28 +33,33 @@ One file, from a CDN or your own server:
 
 With a bundler, `import "rapipdf"` registers the element. This build is a few kilobytes and fetches the PDF generator the first time a PDF is asked for.
 
-| Attribute                                                                            | What it does                                                     |
-| :----------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
-| `spec-url`                                                                           | The spec: OpenAPI 3.x or Swagger 2.0, JSON or YAML               |
-| `output`                                                                             | `open` (default) shows the PDF in a new tab; `download` saves it |
-| `file-name`                                                                          | Name of the downloaded file (default `api-reference.pdf`)        |
-| `pdf-title`, `pdf-footer-text`                                                       | Cover title and page footer                                      |
-| `pdf-primary-color`, `pdf-alternate-color`                                           | The two colors of the PDF                                        |
-| `pdf-schema-style`                                                                   | `object` (default) or `table`                                    |
-| `pdf-sort-tags`                                                                      | `false` keeps the tags in the spec's order                       |
-| `include-info`, `include-toc`, `include-security`, `include-api-details`             | `false` leaves the section out                                   |
-| `include-example`, `include-api-list`                                                | `true` adds examples, and a closing list of operations           |
-| `button-label`, `button-bg`, `button-color`, `input-bg`, `input-color`, `hide-input` | The element's own look                                           |
+| Attribute                                                                | What it does                                                                                                |
+| :----------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
+| `spec-url`                                                               | The spec: OpenAPI 3.x or Swagger 2.0, JSON or YAML                                                          |
+| `download`                                                               | Saves the PDF instead of opening it in a new tab; its value is the file name, as in `download="orders.pdf"` |
+| `cover-title`, `footer`                                                  | Cover title and page footer                                                                                 |
+| `theme`                                                                  | `plain` (default), `modern` or `classic`                                                                    |
+| `logo`                                                                   | A logo for the cover: the URL of an SVG, PNG or JPEG                                                        |
+| `primary-color`, `alternate-color`                                       | Your brand colors                                                                                           |
+| `schema-style`                                                           | `tree` (default) or `table`                                                                                 |
+| `toc-style`                                                              | `path` (default) or `summary`: how the contents list operations                                             |
+| `language`                                                               | `en` (default), `de`, `fr`, `es`, `pt` or `ru`: the PDF's own words                                         |
+| `sort-tags`                                                              | `false` keeps the tags in the spec's order                                                                  |
+| `include-info`, `include-toc`, `include-security`, `include-api-details` | `false` leaves the section out                                                                              |
+| `include-examples`, `include-api-list`                                   | `true` adds examples, and a closing list of operations                                                      |
+| `button-label`, `hide-input`                                             | The button's text; `true` shows the button alone                                                            |
 
 ```js
 const el = document.querySelector("rapi-pdf");
-await el.generatePdf();            // open or download, as `output` says
+await el.generatePdf();            // open or download, as `download` says
 await el.generatePdf(specObject);  // a spec object or spec text instead of spec-url
 const blob = await el.getPdfBlob(); // the PDF itself, nothing opened or downloaded
 
 el.addEventListener("pdf-generated", (e) => console.log(e.detail.output));
 el.addEventListener("pdf-error", (e) => console.error(e.detail.error));
 ```
+
+Style the button and the field with `rapi-pdf::part(button)` and `rapi-pdf::part(input)` in your CSS.
 
 While a PDF is being made the element has the `generating` attribute and its button is disabled. If the browser blocks the new tab, the PDF is downloaded instead.
 
@@ -64,7 +69,7 @@ While a PDF is being made the element has the `generating` attribute and its but
 import { writeFile } from "node:fs/promises";
 import { generatePdf } from "rapipdf/node";
 
-await writeFile("reference.pdf", await generatePdf("openapi.yaml", { pdfTitle: "Orders API" }));
+await writeFile("reference.pdf", await generatePdf("openapi.yaml", { coverTitle: "Orders API" }));
 ```
 
 The [`rapidoc`](https://www.npmjs.com/package/@rapidoc/cli) command does the same: `npx rapidoc pdf openapi.yaml`.

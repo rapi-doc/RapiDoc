@@ -30,40 +30,83 @@ import 'rapipdf';
 
 `rapipdf-min.js` is a classic script with everything in it, so `<script src>` works with or without `type="module"`. With a bundler, `import 'rapipdf'` loads `dist/rapipdf.js`: a few kilobytes that fetch the PDF generator (spec parser, pdfmake and its fonts, about two megabytes) the first time a PDF is asked for.
 
-The reader presses the button, or Enter in the field. The PDF opens in a new tab; with `output="download"` it is saved instead, as `file-name`. If the browser blocks the new tab, the PDF is downloaded. While a PDF is being made the element has the `generating` attribute and its button is disabled.
+The reader presses the button, or Enter in the field. The PDF opens in a new tab; with `download="orders.pdf"` it is saved under that name instead. If the browser blocks the new tab, the PDF is downloaded. While a PDF is being made the element has the `generating` attribute and its button is disabled.
 
 ## Choose what goes in the PDF
 
 ```html
 <rapi-pdf
   spec-url="/openapi.yaml"
-  pdf-title="Orders API"
-  pdf-footer-text="© Example Corp"
-  pdf-schema-style="table"
-  include-example="true"
+  cover-title="Orders API"
+  footer="© Example Corp"
+  schema-style="table"
+  include-examples="true"
   include-api-list="true"
-  pdf-primary-color="#0b5394"
+  primary-color="#0b5394"
 ></rapi-pdf>
 ```
 
-- **Sections**: `include-info` (the cover page), `include-toc`, `include-security` and `include-api-details` (the operations) are on by default; `false` leaves one out. `include-example` adds request and response examples, and `include-api-list` a closing list of every operation.
+- **Sections**: `include-info` (the cover page), `include-toc`, `include-security` and `include-api-details` (the operations) are on by default; `false` leaves one out. `include-examples` adds request and response examples, and `include-api-list` a closing list of every operation.
 - **Security**: the section lists each scheme with what a client needs to use it (the API key's name and place, the OAuth URLs and scopes), and each operation says which schemes and scopes it accepts, as in `oauth (read:pets) or api_key`. `include-security="false"` leaves out both.
-- **Order**: tags are sorted by name; `pdf-sort-tags="false"` keeps the spec's order.
-- **Look**: `pdf-title`, `pdf-footer-text`, `pdf-schema-style` (`object` or `table`), `pdf-primary-color` and `pdf-alternate-color`.
-- **The element itself**: `button-label`, `button-bg`, `button-color`, `input-bg`, `input-color`, and `hide-input="true"` for a button alone.
+- **Servers**: the page about the API lists its servers, with the default and allowed values of the variables in their URLs. An operation that has servers of its own lists them under its heading.
+- **Order**: tags are sorted by name; `sort-tags="false"` keeps the spec's order.
+- **Contents**: operations are listed by number, method and path; `toc-style="summary"` lists them by number and summary.
+- **Language**: `language="de"` prints the PDF's own words ("Request", "Contents") in German; also `fr`, `es`, `pt` (Brazil) and `ru`. The text of your spec, and words of the specification such as `string` or `path`, stay as they are.
+- **Look**: `cover-title`, `footer`, `schema-style` (`tree` or `table`), and a theme, your colors and a logo (below).
+- **The element itself**: `button-label`, `hide-input="true"` for a button alone, and your own CSS on its two parts, `rapi-pdf::part(button)` and `rapi-pdf::part(input)`.
 
 Every attribute, with its default, is in the [API reference](/docs/rapipdf/reference/).
+
+## Theme, brand colors and logo
+
+```html
+<rapi-pdf
+  spec-url="/openapi.yaml"
+  theme="modern"
+  primary-color="#0f4c81"
+  alternate-color="#ff7f11"
+  logo="/images/logo.svg"
+></rapi-pdf>
+```
+
+| `theme` | Design |
+| :--- | :--- |
+| `plain` (default) | Simple: titles in color, and the path of each operation on a rounded grey bar. |
+| `modern` | Fading shapes in the corners of a white cover, slanted banners for the tags and slanted bars for the paths and responses. Charcoal and orange unless you set your own colors; methods and status codes keep theirs. |
+| `classic` | White pages with thin lines, a curved tab for each tag and method, and muted colors. Made for print. |
+
+`modern` prints its headings in Montserrat; one with characters Montserrat doesn't have, such as Greek, is printed in Roboto like the text.
+
+All themes print the same pages with the same content: a cover, a page about the API (its description, servers, contact and license), the contents, the security schemes and the operations. Only the look differs.
+
+**Colors.** `primary-color` is your brand color: headings in `plain`, the cover's shapes and the tag banners in `modern`, the tabs, lines and numbers in `classic`. `alternate-color` is for section labels and links, and for table headers in `plain` and `classic`; in `modern` and `classic` it follows the primary color when you set only that one. Without either, each theme has its own colors. `modern` and `classic` take colors as `#rrggbb`. They choose black or white text for your color, and darken a light color where it is used for text. In both, methods and status codes keep their own colors.
+
+**Logo.** `logo` is the URL of an SVG, PNG or JPEG for the cover page. It is fitted into its space (200 × 64 points in `modern`, 220 × 70 in the others) without stretching or cropping. Every cover is white behind the logo, so use the version of your logo that is made for a white page. For a good result:
+
+- Use an SVG with a `viewBox`, or a PNG at least 600 pixels wide. A small PNG is printed at its own size, not enlarged.
+- Cut off empty space around the logo: it counts as part of it.
+- Keep the file small: it is embedded in the PDF as it is.
+
+<Aside>
+  A logo on another site needs CORS headers, like the spec. When it can't be loaded, no PDF is made and the element fires `pdf-error`.
+</Aside>
 
 ## Markdown in descriptions
 
 Markdown is formatted in every description the PDF prints, from the API's own to a parameter's or a property's: bold, italics, code, links, lists, tables, quotes and code blocks. Images are replaced by their alt text, and HTML by its text.
+
+## Large schemas and webhooks
+
+A schema that would take more than 1,000 lines is printed as deep as fits, with `{…}` in place of what is further down.
+
+Webhooks are listed after the operations, in a section of their own. Callbacks and links are not in the PDF.
 
 ## Make it from a script
 
 ```javascript
 const pdf = document.querySelector('rapi-pdf');
 
-await pdf.generatePdf();               // open or download, as `output` says
+await pdf.generatePdf();               // open or download, as `download` says
 await pdf.generatePdf(specObject);     // a spec object or spec text instead of spec-url
 const blob = await pdf.getPdfBlob();   // the PDF itself: show it, upload it
 
@@ -75,17 +118,17 @@ pdf.addEventListener('pdf-error', (e) => console.error(e.detail.error));
 
 ## Labels in another language
 
-The words printed in the PDF ("REQUEST", "RESPONSE", "Parameters", …) come from a table of labels. Replace any of them with JSON in a `<template>`, the element's first child:
+`language` prints the PDF's own words in one of the built-in languages. To change a word, or for another language, put JSON in a `<template>`, the element's first child:
 
 ```html
-<rapi-pdf spec-url="/openapi.yaml">
+<rapi-pdf spec-url="/openapi.yaml" language="de">
   <template>
-    { "request": "ANFRAGE", "response": "ANTWORT", "parameters": "Parameter" }
+    { "request": "AUFRUF", "queryParameters": "Abfrageparameter" }
   </template>
 </rapi-pdf>
 ```
 
-The keys are those of `DEFAULT_LOCALIZE`, exported by `rapipdf/node`. For text the built-in Roboto font has no glyphs for, such as Chinese, Japanese or Korean, make the PDF [in Node](/docs/rapipdf/node/#your-own-fonts) or [with the CLI](/docs/cli/pdf/) with your own font.
+The keys are those of `DEFAULT_LABELS`, exported by `rapipdf/node`. For text the built-in Roboto font has no glyphs for, such as Chinese, Japanese or Korean, make the PDF [in Node](/docs/rapipdf/node/#your-own-fonts) or [with the CLI](/docs/cli/pdf/) with your own font.
 
 <Aside>
   The browser fetches the spec, so a spec on another server must allow cross-origin requests.

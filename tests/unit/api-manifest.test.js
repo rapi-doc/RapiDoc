@@ -269,7 +269,7 @@ describe("rapipdf.js", () => {
   const observed = /observedAttributes\(\)\s*{\s*return\s*\[([^\]]*)\]/.exec(source)[1];
   const read = new Set([
     ...[...observed.matchAll(/"([a-z-]+)"/g)].map((m) => m[1]),
-    ...[...source.matchAll(/(?:getAttribute|attr)\("([a-z-]+)"\)/g)].map((m) => m[1]),
+    ...[...source.matchAll(/(?:getAttribute|attr|isOn)\("([a-z-]+)"/g)].map((m) => m[1]),
   ]);
   read.delete("generating"); // set by the element, not read
 

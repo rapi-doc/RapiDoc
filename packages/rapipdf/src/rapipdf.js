@@ -1,5 +1,3 @@
-import { DEFAULT_LOCALIZE } from "./core/localize.js";
-
 const tmpl = document.createElement("template");
 tmpl.innerHTML = `
   <style>
@@ -59,10 +57,27 @@ tmpl.innerHTML = `
   
   </style>
   <div style='display:flex; width:100%; height: 100%;'>
-    <input  class="spec-input"  id="spec-url" type="text"  placeholder="Spec URL" value="" tabindex="0">
-    <button class="btn-default" type="button" style="margin-left:-1px" tabindex="0">GENERATE PDF</button>
+    <input  class="spec-input" part="input" id="spec-url" type="text"  placeholder="Spec URL" value="" tabindex="0">
+    <button class="btn-default" part="button" type="button" style="margin-left:-1px" tabindex="0">GENERATE PDF</button>
   </div>  
 `;
+
+// Attributes before RapiPdf 4, and what to use now
+const OLD_ATTRIBUTES = {
+  "pdf-title": "cover-title",
+  "pdf-footer-text": "footer",
+  "pdf-primary-color": "primary-color",
+  "pdf-alternate-color": "alternate-color",
+  "pdf-schema-style": "schema-style",
+  "pdf-sort-tags": "sort-tags",
+  "include-example": "include-examples",
+  output: "download",
+  "file-name": "download",
+  "button-bg": "the CSS of rapi-pdf::part(button)",
+  "button-color": "the CSS of rapi-pdf::part(button)",
+  "input-bg": "the CSS of rapi-pdf::part(input)",
+  "input-color": "the CSS of rapi-pdf::part(input)",
+};
 
 /**
  * `<rapi-pdf>`: a spec URL field and a button that turns the spec into a PDF. Labels come as JSON in a
@@ -72,18 +87,20 @@ tmpl.innerHTML = `
  * The attributes are read when a PDF is made, so they are declared here rather than as properties:
  * `@attr name | group | allowed values | default | description`. The docs site's /api/rapi-pdf/ page is
  * built from these tags (scripts/rapidoc-api.js); keep them in step with pdfOptions() and
- * observedAttributes.
+ * observedAttributes. An option has one name: `sort-tags` here is `sortTags` in rapipdf/node and
+ * `--sort-tags` in `rapidoc pdf`. The parts `button` and `input` are for the page's CSS.
  *
  * @attr spec-url | Spec | | | URL of the spec: OpenAPI 3.x or Swagger 2.0, JSON or YAML. It fills the
  *   input field, and the reader can change it there. <code>generatePdf(spec)</code> takes a spec object or
  *   text instead.
- * @attr output | Output | open, download | open | <span class="mono yellow">open</span> shows the PDF in a
- *   new tab; <span class="mono yellow">download</span> saves it. If the browser blocks the new tab, the PDF
- *   is downloaded instead.
- * @attr file-name | Output | | api-reference | Name of the downloaded file; <code>.pdf</code> is added when
- *   it is missing.
- * @attr pdf-title | PDF Content | | API Reference | Title on the cover page.
- * @attr pdf-footer-text | PDF Content | | | Text at the bottom of every page.
+ * @attr download | Output | | | Saves the PDF instead of opening it in a new tab. The value is the file's name:
+ *   <code>download="orders.pdf"</code>; without one it is <code>api-reference.pdf</code>. If the browser
+ *   blocks the new tab, the PDF is downloaded too.
+ * @attr cover-title | PDF Content | | API Reference | Title on the cover page.
+ * @attr footer | PDF Content | | | Text at the bottom of every page but the cover. Without it, the API's title
+ *   and version.
+ * @attr language | PDF Content | en, de, fr, es, pt, ru | en | Language of the PDF's own words, such as "Request" and
+ *   "Contents". The spec's text is printed as it is.
  * @attr include-info | PDF Content | true, false | true | <span class="mono yellow">false</span> leaves out
  *   the cover page with the API's title, version, description and contact.
  * @attr include-toc | PDF Content | true, false | true | <span class="mono yellow">false</span> leaves out the
@@ -92,21 +109,30 @@ tmpl.innerHTML = `
  *   out the security schemes.
  * @attr include-api-details | PDF Content | true, false | true | <span class="mono yellow">false</span> leaves
  *   out the operations: their parameters, request bodies and responses.
- * @attr include-example | PDF Content | true, false | false | <span class="mono yellow">true</span> adds the
+ * @attr include-examples | PDF Content | true, false | false | <span class="mono yellow">true</span> adds the
  *   request and response examples.
  * @attr include-api-list | PDF Content | true, false | false | <span class="mono yellow">true</span> adds a
  *   closing list of every operation.
- * @attr pdf-sort-tags | PDF Content | true, false | true | <span class="mono yellow">false</span> keeps the
+ * @attr sort-tags | PDF Content | true, false | true | <span class="mono yellow">false</span> keeps the
  *   tags in the spec's order instead of sorting them by name.
- * @attr pdf-schema-style | PDF Look | object, table | object | How schemas are drawn: as an indented
- *   object, or as a table.
- * @attr pdf-primary-color | PDF Look | | #b44646 | Color of headings and operation titles.
- * @attr pdf-alternate-color | PDF Look | | #005b96 | Color of section labels and table headers.
- * @attr button-label | Element Look | | GENERATE PDF | Text of the button.
- * @attr button-bg | Element Look | | | Background color of the button (and the input's border).
- * @attr button-color | Element Look | | | Text color of the button.
- * @attr input-bg | Element Look | | | Background color of the spec URL field.
- * @attr input-color | Element Look | | | Text color of the spec URL field.
+ * @attr schema-style | PDF Look | tree, table | tree | How schemas are drawn: as an indented tree, or as a
+ *   table.
+ * @attr toc-style | PDF Look | path, summary | path | How the table of contents lists operations:
+ *   by method and path, or by summary. An operation without a summary is listed by the start of its
+ *   description, or else by its method and path.
+ * @attr theme | PDF Look | plain, modern, classic | plain | The design of the PDF.
+ *   <span class="mono yellow">modern</span> has fading shapes on the cover and slanted banners;
+ *   <span class="mono yellow">classic</span> is white with curved tabs and thin lines, for print. All
+ *   themes print the same pages.
+ * @attr logo | PDF Look | | | URL of a logo for the cover page: SVG, PNG or JPEG. It is fitted into
+ *   its space in its own proportions. On another site, it needs CORS headers.
+ * @attr primary-color | PDF Look | | #b44646 | Your brand color. In the plain theme, the color of
+ *   titles and numbers; in modern, of the cover's shapes and the tag banners; in classic, of the tabs,
+ *   lines and numbers. modern and classic have defaults of their own, and take only <code>#rrggbb</code>.
+ * @attr alternate-color | PDF Look | | #005b96 | Color of section labels and links,
+ *   and of table headers in plain and classic. In modern and classic it defaults to <code>primary-color</code> when that is set.
+ * @attr button-label | Element Look | | GENERATE PDF | Text of the button. Style the button and the field with CSS:
+ *   <code>rapi-pdf::part(button)</code> and <code>rapi-pdf::part(input)</code>.
  * @attr hide-input | Element Look | true, false | false | <span class="mono yellow">true</span> hides the
  *   spec URL field, leaving only the button.
  *
@@ -129,7 +155,7 @@ export class RapiPdf extends HTMLElement {
     this.onChangeInput = this.onChangeInput.bind(this);
     this.onKeyUp = this.onKeyUp.bind(this);
     this.onButtonClick = () => this.generateFromUi();
-    this.localize = { ...DEFAULT_LOCALIZE };
+    this.labels ??= {}; // set by the page, maybe before this script had loaded
     this.pending = 0;
   }
 
@@ -138,18 +164,12 @@ export class RapiPdf extends HTMLElement {
     this.inputEl.addEventListener("change", this.onChangeInput);
     this.inputEl.addEventListener("keyup", this.onKeyUp);
     this.btnEl.addEventListener("click", this.onButtonClick);
-    let localizeObj = {};
-    // Labels come as JSON in a <template> child
-    const localizeStr = this.children[0]?.content?.textContent;
-    if (localizeStr) {
-      try {
-        localizeObj = JSON.parse(localizeStr);
-      } catch {
-        localizeObj = {};
+
+    for (const [old, name] of Object.entries(OLD_ATTRIBUTES)) {
+      if (this.hasAttribute(old)) {
+        console.warn(`RapiPdf: the attribute ${old} has no effect since version 4, use ${name}`);
       }
     }
-
-    this.localize = { ...DEFAULT_LOCALIZE, ...localizeObj };
   }
 
   disconnectedCallback() {
@@ -160,60 +180,24 @@ export class RapiPdf extends HTMLElement {
   }
 
   static get observedAttributes() {
-    return [
-      "spec-url",
-      "button-bg",
-      "input-bg",
-      "button-color",
-      "input-color",
-      "button-label",
-      "hide-input",
-    ];
+    return ["spec-url", "button-label", "hide-input"];
   }
 
   attributeChangedCallback(name, oldValue, newValue) {
-    switch (name) {
-      case "spec-url":
-        if (oldValue !== newValue) {
-          this.inputEl.value = newValue;
-          return true;
-        }
-        break;
-      case "button-label":
-        if (oldValue !== newValue) {
-          this.btnEl.innerText = newValue;
-          return true;
-        }
-        break;
-      case "hide-input":
-        if (oldValue !== newValue) {
-          if (newValue === "true") {
-            this.inputEl.style.display = "none";
-            this.btnEl.style.borderRadius = "var(--border-radius)";
-          } else {
-            this.inputEl.style.display = "block";
-            this.btnEl.style.borderRadius = "0 var(--border-radius) var(--border-radius) 0";
-          }
-          return true;
-        }
-        break;
-      case "button-bg":
-        this.btnEl.style.backgroundColor = newValue;
-        this.inputEl.style.borderColor = newValue;
-        return true;
-      case "button-color":
-        this.btnEl.style.color = newValue;
-        return true;
-      case "input-bg":
-        this.inputEl.style.backgroundColor = newValue;
-        return true;
-      case "input-color":
-        this.inputEl.style.color = newValue;
-        return true;
-      default:
-        return true;
+    if (oldValue === newValue) return;
+    if (name === "spec-url") this.inputEl.value = newValue ?? "";
+    if (name === "button-label") this.btnEl.innerText = newValue ?? "GENERATE PDF";
+    if (name === "hide-input") {
+      const isHidden = this.isOn("hide-input", false);
+      this.inputEl.style.display = isHidden ? "none" : "";
+      this.btnEl.style.borderRadius = isHidden ? "var(--border-radius)" : "";
     }
-    return true;
+  }
+
+  /** Whether a true/false attribute is on. Without a value, as in `<rapi-pdf include-examples>`, it is. */
+  isOn(name, byDefault) {
+    const value = this.getAttribute(name);
+    return value === null ? byDefault : value !== "false";
   }
 
   get specUrl() {
@@ -242,29 +226,46 @@ export class RapiPdf extends HTMLElement {
     });
   }
 
+  /** The labels in the <template> child: read when a PDF is made, as the child may be parsed after the element. */
+  templateLabels() {
+    const json = this.querySelector(":scope > template")?.content.textContent.trim();
+    if (!json) return {};
+    try {
+      return JSON.parse(json);
+    } catch (error) {
+      console.warn("RapiPdf: the labels in the <template> are not valid JSON", error);
+      return {};
+    }
+  }
+
   /** What the attributes ask for, as the options of buildDocDefinition. */
   pdfOptions() {
-    const attr = (name) => this.getAttribute(name);
+    const attr = (name) => this.getAttribute(name) ?? "";
     return {
-      pdfSortTags: attr("pdf-sort-tags") !== "false",
-      pdfPrimaryColor: attr("pdf-primary-color"),
-      pdfAlternateColor: attr("pdf-alternate-color"),
-      pdfTitle: attr("pdf-title") === null ? "API Reference" : attr("pdf-title"),
-      pdfSchemaStyle: attr("pdf-schema-style") === "table" ? "table" : "object",
-      pdfFooterText: attr("pdf-footer-text") || "",
-      includeInfo: attr("include-info") !== "false",
-      includeToc: attr("include-toc") !== "false",
-      includeSecurity: attr("include-security") !== "false",
-      includeExample: attr("include-example") === "true",
-      includeApiDetails: attr("include-api-details") !== "false",
-      includeApiList: attr("include-api-list") === "true",
-      localize: this.localize,
+      theme: attr("theme"),
+      logo: attr("logo"),
+      primaryColor: attr("primary-color"),
+      alternateColor: attr("alternate-color"),
+      coverTitle: attr("cover-title"),
+      footer: attr("footer"),
+      schemaStyle: attr("schema-style") === "table" ? "table" : "tree",
+      tocStyle: attr("toc-style") === "summary" ? "summary" : "path",
+      sortTags: this.isOn("sort-tags", true),
+      includeInfo: this.isOn("include-info", true),
+      includeToc: this.isOn("include-toc", true),
+      includeSecurity: this.isOn("include-security", true),
+      includeApiDetails: this.isOn("include-api-details", true),
+      includeExamples: this.isOn("include-examples", false),
+      includeApiList: this.isOn("include-api-list", false),
+      language: attr("language"),
+      labels: { ...this.templateLabels(), ...this.labels },
     };
   }
 
-  /** The name a downloaded PDF gets: `file-name`, with .pdf added when it's missing. */
+  /** The name a downloaded PDF gets: the value of `download`, with .pdf added when it's missing. */
   get fileName() {
-    const name = (this.getAttribute("file-name") || "api-reference").trim();
+    const value = (this.getAttribute("download") ?? "").trim();
+    const name = /^(true|false)?$/.test(value) ? "api-reference" : value;
     return /\.pdf$/i.test(name) ? name : `${name}.pdf`;
   }
 
@@ -302,7 +303,7 @@ export class RapiPdf extends HTMLElement {
   }
 
   /**
-   * Makes the PDF and opens it in a new tab, or downloads it when <code>output="download"</code>. Takes a
+   * Makes the PDF and opens it in a new tab, or downloads it when it has the <code>download</code> attribute. Takes a
    * spec URL, spec text or a spec object; without one, the <code>spec-url</code> attribute. Resolves when
    * the PDF is open or the download has started.
    * @public generatePdf(spec?)
@@ -310,7 +311,7 @@ export class RapiPdf extends HTMLElement {
    * @returns {Promise<void>} resolves when the PDF is open or the download has started
    */
   async generatePdf(spec) {
-    let output = this.getAttribute("output") === "download" ? "download" : "open";
+    let output = this.isOn("download", false) ? "download" : "open";
     // The tab is opened now, while the click that got us here still counts as the user's: after
     // the spec has loaded the browser would block it. Blocked anyway: the PDF is downloaded.
     let tab = null;

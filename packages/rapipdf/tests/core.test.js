@@ -24,6 +24,9 @@ function texts(node, out = []) {
   return out;
 }
 
+// Small print has a style for inline code; other text gives it only the font, in its own size
+const isFixedWidth = (node) => node.font === "RobotoMono" || node.style?.includes("mono");
+
 describe("loadSpec", () => {
   it("rejects when the input is not a spec", async () => {
     await assert.rejects(() => loadSpec(42));
@@ -141,14 +144,14 @@ describe("buildDocDefinition", () => {
   });
 
   it("prints the values of named examples, not their names", () => {
-    const all = texts(buildDocDefinition(examplesSpec, { includeExample: true }).content);
+    const all = texts(buildDocDefinition(examplesSpec, { includeExamples: true }).content);
     assert.ok(all.includes(JSON.stringify({ id: 1 }, null, 2)));
     assert.ok(all.includes("plain text"));
     assert.ok(!all.includes('"first"'));
   });
 
   it("prints a parameter's first named example", () => {
-    const all = texts(buildDocDefinition(examplesSpec, { includeExample: true }).content);
+    const all = texts(buildDocDefinition(examplesSpec, { includeExamples: true }).content);
     assert.ok(all.includes(5));
   });
 
@@ -171,7 +174,7 @@ describe("buildDocDefinition", () => {
           }),
         },
       }),
-      { pdfSchemaStyle: "table" },
+      { schemaStyle: "table" },
     );
     assert.ok(texts(definition.content).includes("petName"));
   });
@@ -189,14 +192,20 @@ describe("buildDocDefinition", () => {
   });
 
   it("is plain data apart from the footer and table layouts", () => {
-    const text = serializeDefinition(buildDocDefinition(examplesSpec, { pdfFooterText: "f" }));
+    const text = serializeDefinition(buildDocDefinition(examplesSpec, { footer: "f" }));
     assert.ok(JSON.parse(text).footer["[fn footer(3,7)]"]);
   });
 
-  it("uses the labels given in localize and keeps the other defaults", () => {
-    const all = texts(
-      buildDocDefinition(examplesSpec, { localize: { request: "ANFRAGE" } }).content,
-    );
+  it("rejects an option by the name it had before version 4", () => {
+    const spec = { info: {}, paths: {} };
+    const build = (options) => () => buildDocDefinition(spec, options);
+    assert.throws(build({ pdfTitle: "Orders" }), /pdfTitle is now coverTitle/);
+    assert.throws(build({ localize: {} }), /localize is now labels/);
+    assert.throws(build({ schemaStyle: "object" }), /"object" is now "tree"/);
+  });
+
+  it("uses the labels given in labels and keeps the other defaults", () => {
+    const all = texts(buildDocDefinition(examplesSpec, { labels: { request: "ANFRAGE" } }).content);
     assert.ok(all.includes("ANFRAGE"));
     assert.ok(all.includes("RESPONSE"));
   });
@@ -236,12 +245,12 @@ describe("schemas in the PDF", () => {
     ],
   };
 
-  for (const pdfSchemaStyle of ["object", "table"]) {
-    describe(`${pdfSchemaStyle} style`, () => {
+  for (const schemaStyle of ["tree", "table"]) {
+    describe(`${schemaStyle} style`, () => {
       it("merges allOf into one object, required from every member", async () => {
-        const all = await printed(employee, { pdfSchemaStyle });
-        assert.ok(all.includes("first*"));
-        assert.ok(all.includes("title*"));
+        const all = await printed(employee, { schemaStyle });
+        assert.ok(all.join(" ").includes("first mono * mono red"));
+        assert.ok(all.join(" ").includes("title mono * mono red"));
         assert.ok(all.includes("job title"));
       });
 
@@ -258,7 +267,7 @@ describe("schemas in the PDF", () => {
               },
             },
           },
-          { pdfSchemaStyle },
+          { schemaStyle },
         );
         assert.ok(all.includes("bark"));
         assert.ok(all.includes("purr"));
@@ -277,7 +286,7 @@ describe("schemas in the PDF", () => {
               old: { type: "string", nullable: true },
             },
           },
-          { pdfSchemaStyle },
+          { schemaStyle },
           { openapi: "3.1.0" },
         );
         assert.ok(all.includes("string | null"));
@@ -289,7 +298,7 @@ describe("schemas in the PDF", () => {
       it("prints additionalProperties and a schema inside itself", async () => {
         const all = await printed(
           { $ref: "#/components/schemas/Node" },
-          { pdfSchemaStyle },
+          { schemaStyle },
           {
             components: {
               schemas: {
@@ -312,7 +321,7 @@ describe("schemas in the PDF", () => {
         for (let depth = 0; depth < 12; depth++) {
           schema = { type: "object", properties: { [`level${depth}`]: schema } };
         }
-        const all = await printed(schema, { pdfSchemaStyle });
+        const all = await printed(schema, { schemaStyle });
         assert.ok(all.includes("leaf"));
         assert.ok(!all.includes("{…}"));
       });
@@ -328,7 +337,7 @@ describe("schemas in the PDF", () => {
         for (let depth = 0; depth < 6; depth++) {
           schema = { type: "object", properties: { [`level${depth}`]: schema } };
         }
-        const all = await printed(schema, { pdfSchemaStyle });
+        const all = await printed(schema, { schemaStyle });
         assert.ok(all.includes("{…}"));
         assert.ok(!all.includes("wide0"));
       });
@@ -342,7 +351,7 @@ describe("schemas in the PDF", () => {
               n: { type: "integer", default: 0 },
             },
           },
-          { pdfSchemaStyle },
+          { schemaStyle },
         );
         assert.ok(all.includes("false"));
         assert.ok(all.includes("0"));
@@ -437,13 +446,13 @@ describe("markdown in small print", () => {
       }),
     }),
   };
-  for (const pdfSchemaStyle of ["object", "table"]) {
+  for (const schemaStyle of ["tree", "table"]) {
     for (const [place, document] of Object.entries(places)) {
-      it(`formats the description of ${place} (${pdfSchemaStyle} style)`, () => {
-        const { content } = buildDocDefinition(document, { ...BARE, pdfSchemaStyle });
+      it(`formats the description of ${place} (${schemaStyle} style)`, () => {
+        const { content } = buildDocDefinition(document, { ...BARE, schemaStyle });
         const all = nodes(content);
         assert.ok(all.some((node) => node.text === "bold" && node.bold));
-        assert.ok(all.some((node) => node.text === "code" && node.font === "RobotoMono"));
+        assert.ok(all.some((node) => node.text === "code" && isFixedWidth(node)));
         assert.ok(!texts(content).join("").includes("**"));
       });
     }
@@ -475,11 +484,11 @@ describe("markdown in small print", () => {
     const bold = nodes(content).filter((node) => node.bold);
     assert.deepEqual(
       bold.map((node) => node.text),
-      ["tag", "it"],
+      ["API List", "tag", "it"],
     );
   });
 
-  it("prints a request body's description once, after a label", () => {
+  it("prints a request body's description once, under the first body", () => {
     const schema = { type: "string" };
     const document = post({
       requestBody: {
@@ -489,17 +498,16 @@ describe("markdown in small print", () => {
     });
     const all = texts(buildDocDefinition(document, BARE).content);
     assert.equal(all.filter((text) => text === "The pet").length, 1);
-    assert.ok(all.includes("REQUEST BODY: "));
+    assert.equal(all.filter((text) => text === "BODY").length, 2);
   });
 
   it("prints lists and tables, without the margins and heading sizes of the full-size text", () => {
     const description = "Intro\n\n# Title\n\n- one\n- two\n\n| A |\n| - |\n| 1 |";
     const document = post({ responses: { 200: { description } } });
     const all = nodes(buildDocDefinition(document, BARE).content);
-    const line = all.find((node) => Array.isArray(node.text) && node.text[1]?.text === "Intro");
-    assert.equal(line.text[0].text, "STATUS CODE - 200: ");
+    assert.ok(all.some((node) => node.text === "Intro"));
     assert.deepEqual(all.find((node) => node.text === "Title").bold, true);
-    assert.ok(!all.some((node) => node.fontSize));
+    assert.equal(all.find((node) => node.text === "Title").fontSize, undefined);
     assert.deepEqual(all.find((node) => node.ul).ul, [{ text: "one" }, { text: "two" }]);
     assert.ok(all.some((node) => node.table?.body[0][0].text === "A"));
   });
@@ -513,7 +521,9 @@ describe("markdown in small print", () => {
     };
     const document = post({ requestBody: json({ type: "object", properties: { list } }) });
     const { content } = buildDocDefinition(document, BARE);
-    assert.ok(texts(content).join("").includes("The tags [Min Items: 1] — [ A tag ]"));
+    const text = nodes(content).filter((node) => typeof node.text === "string");
+    const printed = text.map((node) => node.text).join("");
+    assert.ok(printed.includes("The tags [Min Items: 1] — [ A tag ]"), printed);
   });
 
   it("keeps a plain description as one string", () => {
@@ -544,7 +554,7 @@ describe("authorization and API details", () => {
 
   it("prints where an API key goes", () => {
     const all = print(withSchemes({ key: { type: "apiKey", in: "header", name: "X-Key" } }));
-    assert.match(all, /NAME: X-Key \(header\)/);
+    assert.match(all, /Name: X-Key \(header\)/);
   });
 
   it("prints the URLs and scopes of every OAuth flow", () => {
@@ -584,7 +594,7 @@ describe("authorization and API details", () => {
     const get = operation({ tags: ["t"], ...(security ? { security } : {}) });
     const document = spec({ "/a": { get } }, apiSecurity ? { security: apiSecurity } : {});
     const all = print(document, { includeInfo: false });
-    return all.match(/AUTHORIZATION: (.*?) *REQUEST/)?.[1];
+    return all.match(/AUTHORIZATION +(.*?) *REQUEST/)?.[1];
   };
 
   it("prints what each operation accepts: alternatives, combinations and scopes", () => {
@@ -608,7 +618,7 @@ describe("authorization and API details", () => {
     assert.doesNotMatch(all, /AUTHORIZATION/);
   });
 
-  it("prints the summary, servers, terms and license on the cover, without a contact too", () => {
+  it("prints the summary, servers, terms and license of the API, without a contact too", () => {
     const document = spec(
       {},
       { servers: [{ url: "https://api.example.com", description: "Live" }] },
@@ -623,9 +633,9 @@ describe("authorization and API details", () => {
     const all = print(document);
     assert.match(all, /In short/);
     assert.match(all, /SERVERS *https:\/\/api.example.com *Live/);
-    assert.match(all, /Terms of service: https:\/\/example.com\/terms/);
-    assert.match(all, /License: Apache 2.0, Apache-2.0/);
-    assert.doesNotMatch(all, /CONTACT/);
+    assert.match(all, /Terms of service https:\/\/example.com\/terms/);
+    assert.match(all, /License Apache 2.0 \(Apache-2.0\)/);
+    assert.doesNotMatch(all, /Name|Email|URL/);
   });
 });
 
@@ -653,7 +663,7 @@ describe("markdownToPdfmake", () => {
       { text: " " },
       { text: "c", italics: true },
       { text: " " },
-      { text: "d", style: ["mono"] },
+      { text: "d", style: ["code"] },
       { text: " " },
       { text: "e", color: "blue", decoration: "underline", link: "https://example.com" },
       { text: " " },
@@ -667,6 +677,21 @@ describe("markdownToPdfmake", () => {
       { text: "bold and ", bold: true },
       { text: "both", bold: true, italics: true },
     ]);
+  });
+
+  it("has the same gap between list items, nested items and the blocks of an item", () => {
+    const [list] = markdownToPdfmake(
+      "- one\n  - nested\n  - nested too\n- two\n\n  more\n\n  ```\n  code\n  ```\n- three",
+    );
+    const [one, two, three] = list.ul;
+    assert.deepEqual(one.stack[1].margin, [5, 5, 0, 0]);
+    assert.deepEqual(one.stack[1].ul[1].margin, [0, 5, 0, 0]);
+    assert.equal(two.margin[1], 5);
+    assert.deepEqual(
+      two.stack.map((block) => block.margin?.[1] ?? 0),
+      [0, 5, 5],
+    );
+    assert.deepEqual(three.margin, [0, 5, 0, 0]);
   });
 
   it("maps headings, lists, code blocks, quotes, rules and tables", () => {
@@ -695,8 +720,8 @@ describe("markdownToPdfmake", () => {
     );
     const [heading, bullets, numbers, code, quote, rule, table] = nodes;
     assert.deepEqual(heading, { text: "Title", fontSize: 22, bold: true, marginBottom: 5 });
-    assert.deepEqual(bullets.ul, [{ text: "one" }, { text: "two" }]);
-    assert.deepEqual(numbers.ol, [{ text: "three" }, { text: "four" }]);
+    assert.deepEqual(bullets.ul, [{ text: "one" }, { text: "two", margin: [0, 5, 0, 0] }]);
+    assert.deepEqual(numbers.ol, [{ text: "three" }, { text: "four", margin: [0, 5, 0, 0] }]);
     assert.equal(numbers.start, 3);
     assert.equal(code.text, "  code");
     assert.equal(code.preserveLeadingSpaces, true);

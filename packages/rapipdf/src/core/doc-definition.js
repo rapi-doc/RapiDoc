@@ -1,6 +1,8 @@
 import { buildSpecModel } from "./spec-model.js";
-import { getInfoDef, getSecurityDef, getApiDef, getApiListDef } from "./sections.js";
-import { DEFAULT_LOCALIZE } from "./localize.js";
+import { getAboutDef, getApiDef, getApiListDef, getCoverDef, getSecurityDef } from "./sections.js";
+import { labelsFor } from "./labels.js";
+import { rejectOldOptions } from "./renamed-options.js";
+import { createTheme, dressContent, themeStyles } from "./themes/index.js";
 
 const isBlank = (item) => item === "" || item === null || item === undefined;
 
@@ -28,19 +30,23 @@ function withoutBlankBlocks(node) {
 
 /** The options of buildDocDefinition and their defaults (the element's attributes map onto these). */
 export const DEFAULT_OPTIONS = {
-  pdfSortTags: true,
-  pdfPrimaryColor: "",
-  pdfAlternateColor: "",
-  pdfTitle: "API Reference",
-  pdfSchemaStyle: "object",
-  pdfFooterText: "",
+  theme: "plain",
+  logo: null, // what readLogo returns
+  sortTags: true,
+  primaryColor: "",
+  alternateColor: "",
+  coverTitle: "", // the label `apiReference`
+  schemaStyle: "tree",
+  tocStyle: "path",
+  footer: "",
   includeInfo: true,
   includeToc: true,
   includeSecurity: true,
-  includeExample: false,
+  includeExamples: false,
   includeApiDetails: true,
   includeApiList: false,
-  localize: DEFAULT_LOCALIZE,
+  language: "en",
+  labels: {}, // over those of the language
 };
 
 /**
@@ -51,102 +57,79 @@ export const DEFAULT_OPTIONS = {
  * @param {Partial<typeof DEFAULT_OPTIONS>} [userOptions]
  */
 export function buildDocDefinition(spec, userOptions = {}) {
+  rejectOldOptions(userOptions);
   const options = {
     ...DEFAULT_OPTIONS,
     ...userOptions,
-    localize: { ...DEFAULT_LOCALIZE, ...userOptions.localize },
   };
-  const parsedSpec = buildSpecModel(spec, options.pdfSortTags);
+  const { logo } = options;
+  const labels = labelsFor(options.language, options.labels);
+  const theme = createTheme(options);
+  const parsedSpec = buildSpecModel(spec, options.sortTags, labels.webhooks);
 
   const pdfStyles = {
-    title: { fontSize: 32 },
-    h1: { fontSize: 22 },
-    h2: { fontSize: 20 },
-    h3: { fontSize: 18 },
-    h4: { fontSize: 16 },
-    h5: { fontSize: 14 },
     h6: { fontSize: 12, bold: true },
     p: { fontSize: 12 },
     small: { fontSize: 10 },
-    sub: { fontSize: 8 },
+    sub: { fontSize: 9 },
     right: { alignment: "right" },
-    left: { alignment: "left" },
-    topMargin1: { margin: [0, 180, 0, 10] },
-    topMargin2: { margin: [0, 60, 0, 5] },
-    topMargin3: { margin: [0, 20, 0, 3] },
-    topMargin4: { margin: [0, 15, 0, 3] },
     topMarginRegular: { margin: [0, 3, 0, 0] },
     tableMargin: { margin: [0, 5, 0, 15] },
     b: { bold: true },
-    i: { italics: true },
-    primary: { color: options.pdfPrimaryColor ? options.pdfPrimaryColor : "#b44646" },
-    alternate: { color: options.pdfAlternateColor ? options.pdfAlternateColor : "#005b96" },
     gray: { color: "gray" },
-    lightGray: { color: "#aaaaaa" },
     darkGray: { color: "#666666" },
     red: { color: "orangered" },
     blue: { color: "#005b96" },
-    mono: { font: "RobotoMono", fontSize: 10 },
+    // Its letters are wider than Roboto's: beside `sub`, half a point less looks the same size
+    mono: { font: "RobotoMono", fontSize: 8.5 },
+    code: { font: "RobotoMono", fontSize: 10 },
     monoSub: { font: "RobotoMono", fontSize: 8 },
+    ...themeStyles(theme),
   };
 
-  const allContent = [];
-  let infoDef = {};
-  let tocDef = {};
-  let securityDef = {};
-  let apiListDef = {};
-  let apiDef = {};
-
-  if (options.includeInfo) {
-    infoDef = getInfoDef(parsedSpec, options.pdfTitle, options.localize);
-    allContent.push(infoDef);
-  }
+  const content = [];
+  if (options.includeInfo) content.push(getAboutDef(parsedSpec, labels, theme));
   if (options.includeToc) {
-    tocDef = {
+    content.push({
       toc: {
-        title: { text: options.localize.index, style: ["b", "h2"] },
-        numberStyle: { bold: true },
+        title: { stack: theme.pageTitle(labels.index) },
+        numberStyle: { bold: true, fontSize: 10 },
         style: ["small"],
       },
       pageBreak: "after",
-    };
-    // allContent.push({text:'', pageBreak:'after'});
-    allContent.push(tocDef);
+    });
   }
-  if (options.includeSecurity) {
-    securityDef = getSecurityDef(parsedSpec, options.localize);
-    allContent.push(securityDef);
-  }
+  if (options.includeSecurity) content.push(getSecurityDef(parsedSpec, labels, theme));
   if (options.includeApiDetails) {
-    apiDef = getApiDef(
-      parsedSpec,
-      "",
-      options.pdfSchemaStyle,
-      options.localize,
-      options.includeExample,
-      options.includeApiList,
-      options.includeSecurity,
+    content.push(
+      getApiDef(
+        parsedSpec,
+        "",
+        options.schemaStyle,
+        options.tocStyle,
+        labels,
+        options.includeExamples,
+        options.includeApiList,
+        options.includeSecurity,
+        theme,
+      ),
     );
-    allContent.push(apiDef);
   }
   if (options.includeApiList) {
-    apiListDef = getApiListDef(parsedSpec, options.localize.apiList, options.localize);
-    allContent.push(apiListDef);
+    content.push(getApiListDef(parsedSpec, labels.apiList, labels, theme));
   }
 
-  const finalDocDef = {
-    footer(currentPage, pageCount) {
-      return {
-        margin: 10,
-        columns: [
-          { text: options.pdfFooterText, style: ["sub", "gray", "left"] },
-          { text: `${currentPage} of ${pageCount}`, style: ["sub", "gray", "right"] },
-        ],
-      };
-    },
-    content: withoutBlankBlocks(allContent),
+  const { title = "", version = "" } = parsedSpec.info ?? {};
+  const footerText = options.footer || `${title}  ${version}`.trim();
+  const isCover = (page) => options.includeInfo && page === 1;
+  const cover = options.includeInfo
+    ? getCoverDef(parsedSpec, options.coverTitle, labels, theme, logo)
+    : [];
+  return {
+    pageMargins: [40, 46, 40, 50],
+    background: (page) => (isCover(page) && theme.coverBackground?.()) || null,
+    footer: (page, pages) => (isCover(page) ? null : theme.footer(footerText, page, pages)),
+    content: [...cover, ...dressContent(withoutBlankBlocks(content), theme)],
     styles: pdfStyles,
   };
-
-  return finalDocDef;
 }

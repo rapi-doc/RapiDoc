@@ -4,6 +4,8 @@
  * to their own pdfmake.
  */
 export { buildDocDefinition, DEFAULT_OPTIONS } from "./doc-definition.js";
+export { THEME_NAMES } from "./themes/index.js";
+export { dataUrlBytes, readLogo } from "./logo.js";
 export { buildSpecModel } from "./spec-model.js";
-export { DEFAULT_LOCALIZE } from "./localize.js";
+export { DEFAULT_LABELS, LANGUAGES } from "./labels.js";
 export { markdownToPdfmake } from "./markdown.js";

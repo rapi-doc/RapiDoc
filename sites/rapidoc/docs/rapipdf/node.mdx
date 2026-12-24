@@ -14,47 +14,55 @@ import { writeFile } from 'node:fs/promises';
 import { generatePdf } from 'rapipdf/node';
 
 const pdf = await generatePdf('openapi.yaml', {
-  pdfTitle: 'Orders API',
-  pdfSchemaStyle: 'table',
-  includeExample: true,
+  coverTitle: 'Orders API',
+  schemaStyle: 'table',
+  includeExamples: true,
 });
 await writeFile('dist/reference.pdf', pdf);
 ```
 
-`$ref`s to other files are followed, and Swagger 2.0 is converted to OpenAPI 3. `generatePdf` rejects when the spec can't be loaded.
+`$ref`s to other files and URLs are followed, and Swagger 2.0 is converted to OpenAPI 3. `generatePdf` rejects when the spec, or anything one of its `$ref`s points to in another file, can't be loaded; the error names each one.
+
+A spec from a URL can't reach local files. A local spec can, through its `$ref`s, and any spec can have URLs fetched, so check specs from other people before you make their PDF on a server. In a spec given as text or as an object, `$ref`s to other files must be URLs.
 
 ## Options
 
-Each option is an attribute of the element, in camelCase: `pdf-title` is `pdfTitle`, `include-example` is `includeExample` (a boolean here, not a string).
+Each option is an attribute of the element, in camelCase: `cover-title` is `coverTitle`, `include-examples` is `includeExamples` (a boolean here, not a string).
 
 | Option | Default | |
 | :--- | :--- | :--- |
-| `pdfTitle` | `"API Reference"` | Title on the cover page. |
-| `pdfFooterText` | | Text at the bottom left of every page. |
-| `pdfSchemaStyle` | `"object"` | Schemas as an indented object tree, or `"table"`. |
-| `pdfPrimaryColor` | `#b44646` | Color of headings and operation titles. |
-| `pdfAlternateColor` | `#005b96` | Color of section labels and table headers. |
-| `pdfSortTags` | `true` | Sort the tags by name. |
-| `includeInfo` | `true` | The cover page with the API's title, version, description and contact. |
+| `coverTitle` | `"API Reference"` | Title on the cover page. |
+| `footer` | | Text at the bottom left of every page but the cover. Without it, the API's title and version. |
+| `schemaStyle` | `"tree"` | Schemas as an indented tree, or `"table"`. |
+| `tocStyle` | `"path"` | What the table of contents lists operations by: `"path"` (with the method), or `"summary"`. An operation without a summary is listed by the start of its description, or else by its method and path. |
+| `theme` | `"plain"` | The design: `"plain"`, `"modern"` or `"classic"` ([Theme, brand colors and logo](/docs/rapipdf/#theme-brand-colors-and-logo)). |
+| `logo` | | A logo for the cover page: the path or URL of an SVG, PNG or JPEG, or its bytes. |
+| `primaryColor` | the theme's | Your brand color, as `#rrggbb`: headings, or the cover's shapes in `modern`. |
+| `alternateColor` | the theme's | Color of section labels and links, and of table headers in `plain` and `classic`, as `#rrggbb`. |
+| `sortTags` | `true` | Sort the tags by name. |
+| `includeInfo` | `true` | The cover, and the page after it with the API's description, servers, contact and license. |
 | `includeToc` | `true` | The table of contents. |
 | `includeSecurity` | `true` | The security schemes. |
 | `includeApiDetails` | `true` | The operations, with parameters, request bodies and responses. |
-| `includeExample` | `false` | Request and response examples. |
+| `includeExamples` | `false` | Request and response examples. |
 | `includeApiList` | `false` | A closing list of every operation, by tag. |
-| `localize` | | Labels to replace, keyed as in `DEFAULT_LOCALIZE`. |
+| `language` | `"en"` | The language of the labels: `"en"`, `"de"`, `"fr"`, `"es"`, `"pt"` (Brazil) or `"ru"` (`LANGUAGES`). |
+| `labels` | | Labels to replace, keyed as in `DEFAULT_LABELS`. |
 
 ## Your own fonts
 
-The PDF uses Roboto and Roboto Mono. For text they have no glyphs for, such as Chinese, Japanese or Korean, pass TrueType or OpenType files:
+The PDF uses Roboto and Roboto Mono, and Montserrat for the headings of the `modern` theme. For text they have no glyphs for, such as Chinese, Japanese or Korean, pass TrueType or OpenType files:
 
 ```javascript
 const pdf = await generatePdf('openapi.yaml', {
   font: './fonts/NotoSansJP-Regular.ttf',
   monoFont: './fonts/NotoSansMonoCJKjp-Regular.otf',
-  localize: { request: 'リクエスト', response: 'レスポンス' },
+  labels: { request: 'リクエスト', response: 'レスポンス' },
 });
 ```
 
+`font` replaces both Roboto and Montserrat, and `monoFont` replaces Roboto Mono.
+
 ## The steps on their own
 
-`generatePdf` is three steps, each exported: `loadSpecFile(spec)` loads a spec and resolves every `$ref`; `buildDocDefinition(spec, options)` turns it into a [pdfmake](https://pdfmake.github.io/docs/) document definition, with no file or network access; `renderPdf(docDefinition, { font, monoFont })` renders that to a PDF. Change the document definition between the last two steps to add a page or a logo. The types are in `rapipdf/node`'s `node.d.ts`.
+`generatePdf` is three steps, each exported: `loadSpecFile(spec)` loads a spec and resolves every `$ref`; `buildDocDefinition(spec, options)` turns it into a [pdfmake](https://pdfmake.github.io/docs/) document definition, with no file or network access; `renderPdf(docDefinition, { font, monoFont })` renders that to a PDF. Change the document definition between the last two steps to add a page. `buildDocDefinition` takes a logo that is already loaded: `logo: await loadLogo("logo.svg")`. The types are in `rapipdf/node`'s `node.d.ts`.

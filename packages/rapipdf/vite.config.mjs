@@ -3,6 +3,7 @@ import { fileURLToPath } from "url";
 import { dirname, resolve } from "path";
 import bannerPlugin from "vite-plugin-banner";
 import pkg from "./package.json" with { type: "json" };
+import { fontLicenses } from "./font-licenses.js";
 import { thirdPartyLicenses, LICENSE_FILE_SUFFIX } from "../../scripts/third-party-licenses.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -26,7 +27,7 @@ export default defineConfig(({ mode }) => {
           : null,
       ),
       // <bundle>.LICENSE.txt: notices of the npm packages bundled in, which minification strips.
-      thirdPartyLicenses({ owner: `${pkg.name} ${pkg.version}` }),
+      thirdPartyLicenses({ owner: `${pkg.name} ${pkg.version}`, files: fontLicenses }),
     ],
     build: {
       sourcemap: isDev,

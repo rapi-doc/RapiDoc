@@ -16,12 +16,21 @@ Set on the element in HTML, or changed at runtime with `setAttribute`.
 
 <ElementReference tag="rapi-pdf" section="attributes" />
 
+## Styling
+
+The button and the field are CSS parts, so the page's own CSS can style them:
+
+```css
+rapi-pdf::part(button) { background: #0f4c81; color: #fff; }
+rapi-pdf::part(input) { border-color: #0f4c81; }
+```
+
 ## Methods
 
 ```js
 const pdf = document.querySelector('rapi-pdf');
 
-await pdf.generatePdf();              // open or download, as the output attribute says
+await pdf.generatePdf();              // open or download, as the download attribute says
 await pdf.generatePdf(specObject);    // a spec object or spec text instead of spec-url
 const blob = await pdf.getPdfBlob();  // the PDF itself, nothing opened or downloaded
 ```
