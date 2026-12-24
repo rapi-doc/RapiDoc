@@ -1,5 +1,23 @@
 # rapidoc
 
+## 15.4.0
+
+### Minor Changes
+
+- d26d14a: New `<rapi-flow>` attribute `show-info`: `false` hides the workflow's title and description above the diagram, for a page that has its own heading. The workflow picker stays; with `workflow-picker="none"` as well, and no other control above the diagram, nothing is left there.
+- d1e20c3: New CSS part `try-info` on `<rapi-doc>` and `<rapi-doc-mini>`: the API Server and Authentication lines beside the TRY button, for example to hide them where only mock responses are used: `rapi-doc::part(try-info) { display: none; }`.
+
+### Patch Changes
+
+- d1e20c3: `auto-height="false"` on `<rapi-doc>` is off, as when the attribute is not set. It was treated as on: the element's content ran past its height instead of scrolling inside.
+- d0dac14: Updated dependencies, among them Astro 7.5, Starlight 0.43, Markdoc 0.7, Hono 5 (in the server and the mock server), marked 18.4, pdfmake 0.3.16 and the Scalar OpenAPI parser.
+- 3009438: New CSS variable `--endpoint-body-left-border-width` (default `5px`) sets the width of the method-colored stripe on the left of each operation in view mode and in `<rapi-doc-mini>`, from `1px` to `5px`: `rapi-doc-mini { --endpoint-body-left-border-width: 2px; }`.
+- 5c1c4be: `<rapi-flow>` no longer throws when `animate` or `animate-loop` is removed from it: a removed `animate` stops the animation and a removed `animate-loop` plays it once, as when they were never set.
+- 5bf7c71: In `render-style="focused"`, the heading above an operation shows its tag's display name (`x-displayName`, else the OpenAPI 3.2 `summary`, else `name`), as the navigation does, not the tag's `name`.
+- 21bf14a: `<rapi-doc-mini>` rounds its own background with the same radius as its card, so no square corners of its background show outside the card on a page of another color.
+- bc4baae: `<rapi-doc-mini>` no longer leaves a 16px strip of its background under the last expanded operation. Operations in a list keep their spacing.
+- b05d74d: `<rapi-doc>` and `<rapi-doc-mini>` no longer list the `response-area-height` attribute, which has had no effect since 12.1.1. Set the height of the Try response box with the CSS variable `--resp-area-height` (default `400px`).
+
 ## 15.3.0
 
 ### Minor Changes

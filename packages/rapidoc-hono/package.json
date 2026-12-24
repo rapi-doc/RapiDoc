@@ -1,6 +1,6 @@
 {
   "name": "@rapidoc/hono",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "RapiDoc for Hono: serves an interactive OpenAPI reference (<rapi-doc>) from your Hono app",
   "keywords": [
     "api documentation",
