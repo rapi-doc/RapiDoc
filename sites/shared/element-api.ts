@@ -186,7 +186,7 @@ flow.addEventListener('after-workflow', (e) => {
     slug: "rapi-pdf",
     product: "RapiPdf",
     packageName: "rapipdf",
-    scriptTag: '<script src="https://unpkg.com/rapipdf/dist/rapipdf-min.js"></script>',
+    scriptTag: '<script src="https://unpkg.com/rapipdf@4/dist/rapipdf-min.js"></script>',
     intro:
       "A spec URL field and a button that turns an OpenAPI spec into a PDF, in the browser. The rapipdf package also makes the same PDF in Node.",
     guide: {

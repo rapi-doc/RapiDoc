@@ -47,6 +47,27 @@ test("rapidoc pdf", async (t) => {
     assert.equal(result.stdout, "");
   });
 
+  await t.test("-o never overwrites what the PDF is made from", (t) => {
+    const dir = tempDir(t);
+    const spec = path.join(dir, "api.json");
+    const text = JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "A", version: "1" },
+      paths: {},
+    });
+    fs.writeFileSync(spec, text);
+    fs.symlinkSync(spec, path.join(dir, "link.json"));
+    const labels = path.join(dir, "labels.json");
+    fs.writeFileSync(labels, "{}");
+    for (const args of [["api.json"], ["link.json"], ["labels.json", "--labels", labels]]) {
+      const result = run(["pdf", "api.json", "-o", ...args], { cwd: dir });
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /would overwrite \S+, which it is made from/);
+    }
+    assert.equal(fs.readFileSync(spec, "utf8"), text);
+    assert.equal(fs.readFileSync(labels, "utf8"), "{}");
+  });
+
   await t.test("the section flags change what is in the PDF", (t) => {
     const dir = tempDir(t);
     const whole = path.join(dir, "whole.pdf");

@@ -113,12 +113,14 @@ Object.keys(BUILDS).forEach((build, buildIndex) => {
         const result = await page.evaluate(async (spec) => {
           const el = window.addElement({ "spec-url": `/specs/${spec}`, "include-examples": "" });
           const running = el.generatePdf();
-          const busy =
-            el.hasAttribute("generating") && el.shadowRoot.querySelector("button").disabled;
+          const button = el.shadowRoot.querySelector("button");
+          const isBusy = () =>
+            el.hasAttribute("generating") && button.getAttribute("aria-disabled") === "true";
+          const busy = isBusy();
           await running;
           return {
             busy,
-            idle: !el.hasAttribute("generating") && !el.shadowRoot.querySelector("button").disabled,
+            idle: !el.hasAttribute("generating") && !button.hasAttribute("aria-disabled"),
             header: await window.pdfHeader(window.tabs.shown[0]),
             tabs: window.tabs.opened,
             events: el.events,
@@ -306,6 +308,37 @@ Object.keys(BUILDS).forEach((build, buildIndex) => {
       assert.equal(opened, 1);
     });
 
+    it("works from the keyboard: one PDF however often Enter is pressed, and the focus stays", async (t) => {
+      const { page } = await openPage(t, buildIndex);
+      await page.evaluate(() => {
+        const el = window.addElement({ "spec-url": "/specs/petstore.json" });
+        window.done = new Promise((resolve) => el.addEventListener("pdf-generated", resolve));
+      });
+      // The spec comes only after all keys are pressed
+      let sendSpec;
+      const keysPressed = new Promise((resolve) => (sendSpec = resolve));
+      await page.route("**/specs/petstore.json", async (route) => {
+        await keysPressed;
+        await route.continue();
+      });
+      assert.equal(await page.getByRole("textbox", { name: "Spec URL" }).count(), 1);
+      await page.getByRole("textbox", { name: "Spec URL" }).focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      const state = () =>
+        page.evaluate(() => {
+          const { shadowRoot } = document.querySelector("rapi-pdf");
+          const focused = shadowRoot.activeElement?.tagName;
+          return { focused, opened: window.tabs.opened };
+        });
+      assert.deepEqual(await state(), { focused: "BUTTON", opened: 1 });
+      sendSpec();
+      await page.evaluate(() => window.done);
+      assert.deepEqual(await state(), { focused: "BUTTON", opened: 1 });
+    });
+
     it("rejects, reports pdf-error and closes the tab when the spec can't be loaded", async (t) => {
       const { page } = await openPage(t, buildIndex);
       const result = await page.evaluate(async () => {
@@ -363,4 +396,10 @@ describe("the ES module build", () => {
       scripts.join(", "),
     );
   });
+});
+
+it("can be imported on a server, where it does nothing", async () => {
+  const { default: RapiPdf } = await import("rapipdf");
+  assert.equal(typeof RapiPdf, "function");
+  assert.equal(globalThis.customElements, undefined);
 });

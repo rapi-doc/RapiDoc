@@ -6,6 +6,8 @@
 //   rapipdf-schema-table.webp   the same request body as a table (schema-style="table")
 //   rapipdf-brand.webp          a cover and an operation page with a title, colors and a footer of your own
 //
+//   sample-*.jpg                a cover, contents and operation page, as they are
+//
 // The two fanned images take the site's dark look (back pages dimmed, a fade to navy, an amber glow);
 // the schema crops stay plain white, to be read.
 //
@@ -27,10 +29,11 @@ const SPEC = join(HERE, "../public/specs/petstore.yaml");
 const OUT = join(HERE, "../public/assets/images/rapipdf");
 const WORK = mkdtempSync(join(tmpdir(), "rapipdf-images-"));
 
-// The PDFs, and the pages each image needs (1 is the cover, 2 the contents, 4 the first operation)
+// The PDFs, and the pages each image needs (1 is the cover, 3 the contents, 5 the first operation)
 const pdfs = {
-  default: [{ coverTitle: "Petstore API" }, [1, 2, 4]],
-  table: [{ coverTitle: "Petstore API", schemaStyle: "table" }, [4]],
+  default: [{ coverTitle: "Petstore API" }, [1, 3, 5]],
+  modern: [{ coverTitle: "Petstore API", theme: "modern" }, [1, 3, 5]],
+  table: [{ coverTitle: "Petstore API", schemaStyle: "table" }, [5]],
   brand: [
     {
       coverTitle: "Acme Pet Platform",
@@ -38,7 +41,7 @@ const pdfs = {
       alternateColor: "#1e3a8a",
       footer: "Acme Corp · Partner edition",
     },
-    [1, 4],
+    [1, 5],
   ],
 };
 
@@ -127,9 +130,9 @@ await fan(
   1720,
   1080,
   [
-    { file: page["default-2"], width: 560, angle: -6, x: 40, y: 150 },
-    { file: page["default-4"], width: 560, angle: 6, x: 1080, y: 150 },
-    { file: page["default-1"], width: 600, angle: 0, x: 560, y: 70 },
+    { file: page["modern-3"], width: 560, angle: -6, x: 40, y: 150 },
+    { file: page["modern-5"], width: 560, angle: 6, x: 1080, y: 150 },
+    { file: page["modern-1"], width: 600, angle: 0, x: 560, y: 70 },
   ],
   "rapipdf-stack.webp",
 );
@@ -138,22 +141,36 @@ await fan(
   1300,
   1100,
   [
-    { file: page["brand-4"], width: 600, angle: 4, x: 620, y: 110 },
+    { file: page["brand-5"], width: 600, angle: 4, x: 620, y: 110 },
     { file: page["brand-1"], width: 600, angle: -3, x: 80, y: 60 },
   ],
   "rapipdf-brand.webp",
 );
 
 // The first request body of the operation page, the same crop in both styles
-for (const [name, file] of [
-  ["object", page["default-4"]],
-  ["table", page["table-4"]],
+// (the table is shorter: white below it in place of the next one)
+for (const [name, file, height] of [
+  ["object", page["default-5"], 472],
+  ["table", page["table-5"], 440],
 ]) {
   await sharp(file)
-    .extract({ left: 50, top: 470, width: 900, height: 520 })
+    .extract({ left: 50, top: 580, width: 900, height })
+    .extend({ bottom: 472 - height, background: "#fff" })
     .webp({ quality: 86, effort: 6 })
     .toFile(join(OUT, `rapipdf-schema-${name}.webp`));
   console.log(`rapipdf-schema-${name}.webp`);
+}
+
+for (const [name, n] of [
+  ["cover", 1],
+  ["contents", 3],
+  ["operation", 5],
+]) {
+  await sharp(page[`default-${n}`])
+    .resize(744, 1052, { fit: "fill" })
+    .jpeg({ quality: 88 })
+    .toFile(join(OUT, `sample-${name}.jpg`));
+  console.log(`sample-${name}.jpg`);
 }
 
 rmSync(WORK, { recursive: true, force: true });

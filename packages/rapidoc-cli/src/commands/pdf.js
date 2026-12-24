@@ -58,6 +58,12 @@ function readLabels(file) {
   return labels;
 }
 
+/** Whether two paths are the same file, also through a link or in another case. */
+function isSameFile(a, b) {
+  const [first, second] = [a, b].map((file) => fs.statSync(file, { throwIfNoEntry: false }));
+  return Boolean(first && second) && first.dev === second.dev && first.ino === second.ino;
+}
+
 const LARGE_LOGO = 1024 * 1024;
 
 /** The logo for the cover. A large one is used, with a warning: it is embedded in the PDF as it is. */
@@ -227,6 +233,12 @@ export default {
       if (font && !fs.existsSync(path.resolve(font)))
         throw new ProblemError(`Font file not found: ${path.resolve(font)}`);
     }
+    const output = path.resolve(values.output ?? defaultOutput(entry));
+    const sources = [entry, values.labels, values.logo, values.font, values["mono-font"]];
+    if (sources.some((source) => source && !isUrl(source) && isSameFile(source, output)))
+      throw new ProblemError(
+        `The PDF would overwrite ${displayPath(output)}, which it is made from: give another file with -o`,
+      );
     const labels = values.labels ? readLabels(values.labels) : undefined;
 
     const { generatePdf, loadLogo } = await loadPdf();
@@ -262,7 +274,6 @@ export default {
       throw new ProblemError(`${displayPath(entry)}: ${err.message}`);
     }
 
-    const output = path.resolve(values.output ?? defaultOutput(entry));
     fs.mkdirSync(path.dirname(output), { recursive: true });
     fs.writeFileSync(output, pdf);
 

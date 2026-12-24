@@ -12,7 +12,7 @@ import { Aside, Tabs, TabItem, LinkCard, CardGrid } from '@rapidoc/portal/compon
 <Tabs>
   <TabItem label="Script tag">
 ```html
-<script src="https://unpkg.com/rapipdf/dist/rapipdf-min.js"></script>
+<script src="https://unpkg.com/rapipdf@4/dist/rapipdf-min.js"></script>
 
 <rapi-pdf spec-url="https://rapidocui.com/specs/petstore.yaml"></rapi-pdf>
 ```
@@ -28,9 +28,9 @@ import 'rapipdf';
   </TabItem>
 </Tabs>
 
-`rapipdf-min.js` is a classic script with everything in it, so `<script src>` works with or without `type="module"`. With a bundler, `import 'rapipdf'` loads `dist/rapipdf.js`: a few kilobytes that fetch the PDF generator (spec parser, pdfmake and its fonts, about two megabytes) the first time a PDF is asked for.
+`rapipdf-min.js` is a classic script with everything in it, so `<script src>` works with or without `type="module"`. With a bundler, `import 'rapipdf'` loads `dist/rapipdf.js`: a few kilobytes that fetch the PDF generator (spec parser, pdfmake and its fonts, about two megabytes) the first time a PDF is asked for. In an app that also renders on a server (Next.js, Nuxt, SvelteKit) the import does nothing there, so it needs no special handling.
 
-The reader presses the button, or Enter in the field. The PDF opens in a new tab; with `download="orders.pdf"` it is saved under that name instead. If the browser blocks the new tab, the PDF is downloaded. While a PDF is being made the element has the `generating` attribute and its button is disabled.
+The reader presses the button, or Enter in the field. The PDF opens in a new tab; with `download="orders.pdf"` it is saved under that name instead. If the browser blocks the new tab, the PDF is downloaded. While a PDF is being made the element has the `generating` attribute and its button does nothing.
 
 ## Choose what goes in the PDF
 
@@ -56,6 +56,24 @@ The reader presses the button, or Enter in the field. The PDF opens in a new tab
 - **The element itself**: `button-label`, `hide-input="true"` for a button alone, and your own CSS on its two parts, `rapi-pdf::part(button)` and `rapi-pdf::part(input)`.
 
 Every attribute, with its default, is in the [API reference](/docs/rapipdf/reference/).
+
+## Coming from version 3
+
+Version 4 gives every option one short name. A page that still uses an old attribute gets its PDF without that setting, and a warning in the browser's console.
+
+| Version 3 | Version 4 |
+| :--- | :--- |
+| `pdf-title` | `cover-title` |
+| `pdf-footer-text` | `footer` |
+| `pdf-primary-color`, `pdf-alternate-color` | `primary-color`, `alternate-color` |
+| `pdf-schema-style="object"` | `schema-style="tree"` |
+| `pdf-sort-tags` | `sort-tags` |
+| `include-example` | `include-examples` |
+| `output="download"` with `file-name="orders"` | `download="orders.pdf"` |
+| `button-bg`, `button-color`, `input-bg`, `input-color` | CSS on `rapi-pdf::part(button)` and `rapi-pdf::part(input)` |
+| the `localize` property | `labels` |
+
+To stay on version 3 for now, load `rapipdf@3` in the script tag. A script tag without a version always loads the newest release.
 
 ## Theme, brand colors and logo
 

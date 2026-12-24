@@ -10,7 +10,7 @@ import CodeBlock from '../components/CodeBlock.astro';
 import Icon from '../components/Icon.astro';
 import { SAMPLE_SPEC_URL } from '../page-data/snippets';
 
-const browserCode = `<script src="https://unpkg.com/rapipdf/dist/rapipdf-min.js"></script>
+const browserCode = `<script src="https://unpkg.com/rapipdf@4/dist/rapipdf-min.js"></script>
 
 <rapi-pdf
   spec-url="${SAMPLE_SPEC_URL}"
@@ -33,7 +33,7 @@ const contents = [
   {
     icon: 'list',
     title: 'Cover and contents',
-    text: 'A cover page with the title you set, the API\'s description, version and contact, and a table of contents.',
+    text: 'A cover with your title, a page with the API\'s description, servers and contact, and a table of contents.',
   },
   {
     icon: 'lock',
@@ -52,13 +52,13 @@ const contents = [
   },
   {
     icon: 'palette',
-    title: 'Your title and colors',
-    text: 'Set the cover title, a footer on every page, and the two colors used for headings and links.',
+    title: 'Three themes, your brand',
+    text: 'Plain, modern or classic, with your logo, your two colors, a cover title and a footer.',
   },
   {
     icon: 'language',
     title: 'Any language',
-    text: 'Replace the printed labels with JSON. From the command line, add your own font for scripts Roboto lacks.',
+    text: 'Six languages are built in, and JSON replaces any label. From the command line, add your own font for scripts Roboto lacks.',
   },
 ];
 ---
@@ -116,7 +116,7 @@ const contents = [
       <figure class="rd-hero-visual">
         <img
           src="/assets/images/rapipdf/rapipdf-stack.webp"
-          alt="Three pages of the Petstore PDF made by RapiPdf: the contents with every operation by tag, the cover, and an operation with its request body"
+          alt="Three pages of the Petstore PDF made by RapiPdf in its modern theme: the contents with every operation by tag, the cover, and an operation with its request body"
           width="1720"
           height="1080"
           loading="eager"
@@ -171,9 +171,9 @@ const contents = [
       <div class="rd-pdf-pages">
         {
           [
-            ['cover', 'The cover: the title you set, the API\'s name, version, description and contact'],
+            ['cover', 'The cover: the title you set, the API\'s name and version'],
             ['contents', 'The contents: every operation by tag, with its page number'],
-            ['operation', 'An operation: its request body as an object tree, then its parameters and responses'],
+            ['operation', 'An operation: its path, authorization and request bodies'],
           ].map(([name, alt]) => (
             <figure class="rd-pdf-page">
               <img src={`/assets/images/rapipdf/sample-${name}.jpg`} alt={alt} width="744" height="1052" loading="lazy" />
@@ -217,7 +217,7 @@ const contents = [
             src="/assets/images/rapipdf/rapipdf-schema-object.webp"
             alt="A request body printed as an indented object: id, name, category with its id and name, photoUrls, tags and status with its allowed values"
             width="900"
-            height="520"
+            height="472"
             loading="lazy"
           />
           <figcaption><code>schema-style="tree"</code></figcaption>
@@ -227,7 +227,7 @@ const contents = [
             src="/assets/images/rapipdf/rapipdf-schema-table.webp"
             alt="The same request body printed as a table with name, type and description columns, nested fields indented"
             width="900"
-            height="520"
+            height="472"
             loading="lazy"
           />
           <figcaption><code>schema-style="table"</code></figcaption>

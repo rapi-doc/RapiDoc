@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
+import zlib from "node:zlib";
 import { contrast, readableOn, textOn } from "../src/core/colors.js";
 import { COVERED, HEADING_FONT } from "../src/core/themes/heading-font.js";
 import montserrat from "../src/fonts/montserrat.js";
@@ -799,6 +800,24 @@ it("the text an index line is copied from can't be seen, and the copy can", () =
       assert.ok(!JSON.stringify(text).includes("opacity"), theme); // what the index copies
     }
   }
+});
+
+it("the methods and paths of the index line up, whatever the method", async () => {
+  const doc = spec();
+  const operation = { responses: { 200: { description: "ok" } } };
+  doc.paths = { "/a": { get: operation, post: operation, delete: operation, options: operation } };
+  const pdf = await generatePdf(doc, { includeInfo: false, includeSecurity: false });
+  // Where the texts of the first page start, by line
+  const start = pdf.indexOf("stream\n") + "stream\n".length;
+  const page = zlib.inflateSync(pdf.subarray(start, pdf.indexOf("endstream", start)));
+  const lines = new Map();
+  for (const [, x, y] of page.toString("latin1").matchAll(/1 0 0 1 (\S+) (\S+) Tm/g))
+    lines.set(y, [...(lines.get(y) ?? []), Math.round(Number(x))]);
+  // A number, a method and a path, each with a space after it, then the page; the footer has fewer
+  const entries = [...lines.values()].filter((starts) => starts.length > 5);
+  assert.equal(entries.length, 4);
+  for (const column of [0, 2, 4])
+    assert.equal(new Set(entries.map((starts) => starts[column])).size, 1, `column ${column}`);
 });
 
 describe("details of every theme", () => {

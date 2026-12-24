@@ -1,37 +1,43 @@
-<img alt="MrinDoc logo" src="https://github.com/mrin9/RapiPdf/blob/master/logo.png" width="60px" />
+<p align="center">
+  <img alt="RapiPdf" src="https://rapidocui.com/assets/images/rapi-pdf-lockup-light.svg" width="240px" />
+</p>
 
 <p align="center">
-    <img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square"/>
-    <img src="https://img.shields.io/github/size/mrin9/rapipdf/dist/rapipdf-min.js.svg?colorB=blue&label=minified&style=flat-square">
-    <img src="https://img.shields.io/github/size/mrin9/rapipdf/dist/rapipdf-min.js.gz.svg?colorB=blue&label=zip&style=flat-square">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square" />
+  <a href="https://www.npmjs.com/package/rapipdf"><img alt="npm version" src="https://img.shields.io/npm/v/rapipdf?style=flat-square" /></a>
 </p>
 
 # RapiPdf
 
-Custom element for Open-API to PDF generation
+Turns an OpenAPI spec into a PDF: in the browser with the `<rapi-pdf>` element, in Node, or on the command line.
 
 ## Features
 
-- Supports Swagger 2.0 and OpenAPI 3.0
-- Generate PDF using Web-Component
-- Works with any framework or with no framework
-- Plenty of customizing options, including selection of brand colors
-- Supported on Chrome, FireFox and Safari. (Not yet tested on Edge)
+- OpenAPI 3.x and Swagger 2.0, as JSON or YAML
+- A cover, a table of contents, how to authenticate, and every operation with its parameters, bodies, responses and headers
+- Three themes, with your brand color and logo
+- Schemas as an indented tree or as a table
+- Six languages, or labels of your own
+- Works with any framework, or none
 
 ## Documentation
 
-[Check out the usage and examples](https://mrin9.github.io/RapiPdf/)
+- [RapiPdf docs](https://rapidocui.com/docs/rapipdf/)
+- [Every attribute, method and event](https://rapidocui.com/docs/rapipdf/reference/)
+- [Try it in your browser](https://rapidocui.com/rapipdf/)
 
 ## Usage
 
 One file, from a CDN or your own server:
 
 ```html
-<script src="https://unpkg.com/rapipdf/dist/rapipdf-min.js"></script>
+<script src="https://unpkg.com/rapipdf@4/dist/rapipdf-min.js"></script>
 <rapi-pdf spec-url="https://petstore3.swagger.io/api/v3/openapi.json"></rapi-pdf>
 ```
 
-With a bundler, `import "rapipdf"` registers the element. This build is a few kilobytes and fetches the PDF generator the first time a PDF is asked for.
+The `@4` keeps your page on version 4. Pages made for version 3 can stay on it with `rapipdf@3`; [version 4 renames several attributes](https://rapidocui.com/docs/rapipdf/#coming-from-version-3).
+
+With a bundler, `import "rapipdf"` registers the element. On a server (Next.js, Nuxt, SvelteKit) the import does nothing, so it needs no special handling. This build is a few kilobytes and fetches the PDF generator the first time a PDF is asked for.
 
 | Attribute                                                                | What it does                                                                                                |
 | :----------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
@@ -61,7 +67,7 @@ el.addEventListener("pdf-error", (e) => console.error(e.detail.error));
 
 Style the button and the field with `rapi-pdf::part(button)` and `rapi-pdf::part(input)` in your CSS.
 
-While a PDF is being made the element has the `generating` attribute and its button is disabled. If the browser blocks the new tab, the PDF is downloaded instead.
+While a PDF is being made the element has the `generating` attribute and its button does nothing. If the browser blocks the new tab, the PDF is downloaded instead.
 
 ## In Node and on the command line
 

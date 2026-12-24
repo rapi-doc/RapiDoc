@@ -520,8 +520,8 @@ function indexColumns(tags) {
 /** `run`, `width` wide, and the space up to the end of its column. */
 const inColumn = (run, width, column) => [
   run,
-  // The space between two characters is the only width that can be set in a text
-  { text: "  ", characterSpacing: column - width - 2 * SPACE_WIDTH * INDEX_FONT_SIZE },
+  // The space after a character is the only width that can be set in a text
+  { text: " ", characterSpacing: column - width - SPACE_WIDTH * INDEX_FONT_SIZE },
 ];
 
 const MAX_INDEX_TEXT = 160; // about two lines

@@ -1,5 +1,4 @@
-const tmpl = document.createElement("template");
-tmpl.innerHTML = `
+const MARKUP = `
   <style>
   :host{
     --primary-color:#0078d7;
@@ -50,14 +49,14 @@ tmpl.innerHTML = `
   .btn-default:focus{
     outline: 1px solid var(--primary-text);
   }
-  .btn-default:disabled{
+  .btn-default[aria-disabled="true"]{
     opacity: 0.6;
     cursor: progress;
   }
   
   </style>
   <div style='display:flex; width:100%; height: 100%;'>
-    <input  class="spec-input" part="input" id="spec-url" type="text"  placeholder="Spec URL" value="" tabindex="0">
+    <input  class="spec-input" part="input" id="spec-url" type="text"  placeholder="Spec URL" aria-label="Spec URL" value="" tabindex="0">
     <button class="btn-default" part="button" type="button" style="margin-left:-1px" tabindex="0">GENERATE PDF</button>
   </div>  
 `;
@@ -79,10 +78,13 @@ const OLD_ATTRIBUTES = {
   "input-color": "the CSS of rapi-pdf::part(input)",
 };
 
+// On a server (Next.js, Nuxt, ...) there is no HTMLElement: the import does nothing there
+const BaseElement = globalThis.HTMLElement ?? class {};
+
 /**
  * `<rapi-pdf>`: a spec URL field and a button that turns the spec into a PDF. Labels come as JSON in a
  * `<template>` child. While a PDF is being made the element has the `generating` attribute and its button
- * is disabled.
+ * does nothing (`aria-disabled`).
  *
  * The attributes are read when a PDF is made, so they are declared here rather than as properties:
  * `@attr name | group | allowed values | default | description`. The docs site's /api/rapi-pdf/ page is
@@ -140,16 +142,13 @@ const OLD_ATTRIBUTES = {
  *   <code>"open"</code>, <code>"download"</code> or <code>"blob"</code>.
  * @fires pdf-error - The PDF could not be made. <span class="mono yellow">e.detail.error</span> is the Error.
  */
-export class RapiPdf extends HTMLElement {
+export class RapiPdf extends BaseElement {
   constructor() {
     super(); // always call super() first in the constructor.
     const shadowRoot = this.attachShadow({ mode: "open" });
-    const elFromTemplate = tmpl.content.cloneNode(true);
-    this.inputEl = elFromTemplate.querySelector(".spec-input");
-    this.btnEl = elFromTemplate.querySelector(".btn-default");
-
-    // Initialize attributes if not defined
-    shadowRoot.appendChild(elFromTemplate);
+    shadowRoot.innerHTML = MARKUP;
+    this.inputEl = shadowRoot.querySelector(".spec-input");
+    this.btnEl = shadowRoot.querySelector(".btn-default");
 
     // The same function objects are added and removed as listeners
     this.onChangeInput = this.onChangeInput.bind(this);
@@ -213,14 +212,15 @@ export class RapiPdf extends HTMLElement {
   }
 
   onKeyUp(e) {
-    if (e.keyCode === 13) {
+    if (e.key === "Enter") {
       // In case of input keyup - first change event will fire which will set the new specUrl URL
       this.generateFromUi();
     }
   }
 
-  /** generatePdf() for the button and the Enter key, where nobody awaits the result. */
+  /** generatePdf() for the button and the Enter key, where nobody awaits the result: one PDF at a time. */
   generateFromUi() {
+    if (this.pending > 0) return;
     this.generatePdf().catch((err) => {
       console.error("RapiPdf: the PDF could not be generated", err);
     });
@@ -276,7 +276,7 @@ export class RapiPdf extends HTMLElement {
   async run(spec, output, deliver) {
     this.pending += 1;
     this.setAttribute("generating", "");
-    this.btnEl.disabled = true;
+    this.btnEl.setAttribute("aria-disabled", "true"); // `disabled` would take the focus from it
     try {
       const source = spec ?? this.specUrl;
       if (source === null || source === undefined || source === "") {
@@ -297,7 +297,7 @@ export class RapiPdf extends HTMLElement {
       this.pending -= 1;
       if (this.pending === 0) {
         this.removeAttribute("generating");
-        this.btnEl.disabled = false;
+        this.btnEl.removeAttribute("aria-disabled");
       }
     }
   }
@@ -341,6 +341,7 @@ export class RapiPdf extends HTMLElement {
   }
 }
 
-if (!customElements.get("rapi-pdf")) customElements.define("rapi-pdf", RapiPdf);
+const registry = globalThis.customElements;
+if (registry && !registry.get("rapi-pdf")) registry.define("rapi-pdf", RapiPdf);
 
 export default RapiPdf;
