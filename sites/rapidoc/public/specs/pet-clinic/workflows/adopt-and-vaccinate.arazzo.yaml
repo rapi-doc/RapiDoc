@@ -1,0 +1,102 @@
+arazzo: 1.0.1
+info:
+  title: Adopt and vaccinate
+  version: 1.0.0
+  description: Adopt a pet from a shelter and, if it needs one, get it a vaccination at the clinic.
+sourceDescriptions:
+  - name: shelters
+    url: ../specs/shelters.yaml
+    type: openapi
+  - name: appointments
+    url: ../specs/appointments/v2.yaml
+    type: openapi
+  - name: clinic
+    url: ../specs/clinic.yaml
+    type: openapi
+workflows:
+  - workflowId: adoptAndVaccinate
+    summary: Adopt and vaccinate
+    description: >-
+      Adopts the pet of a listing. A vaccinated pet is done there; any other gets an appointment and its
+      vaccination.
+    inputs:
+      type: object
+      properties:
+        listingId:
+          type: string
+          description: li-1 needs a vaccination, li-2 has had it
+          default: li-1
+        vaccine:
+          type: string
+          enum: [rabies, parvo, flu]
+          default: rabies
+    steps:
+      - stepId: adopt
+        description: The pet leaves the shelter and becomes a patient of the clinic.
+        operationId: $sourceDescriptions.shelters.adopt
+        parameters:
+          - { name: listingId, in: path, value: $inputs.listingId }
+        successCriteria:
+          - condition: $statusCode == 201
+        onSuccess:
+          - name: alreadyVaccinated
+            type: end
+            criteria:
+              - condition: $response.body#/vaccinated == true
+          - name: needsVaccination
+            type: goto
+            stepId: findSlot
+        outputs:
+          patientId: $response.body#/patientId
+          vaccinated: $response.body#/vaccinated
+      - stepId: findSlot
+        description: The first free slot of a vet.
+        operationId: $sourceDescriptions.appointments.listSlots
+        parameters:
+          - { name: vetId, in: path, value: vet-1 }
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          slotId: $response.body#/0/id
+      - stepId: book
+        description: An appointment for the vaccination.
+        operationId: $sourceDescriptions.appointments.createBooking
+        requestBody:
+          contentType: application/json
+          payload:
+            patientId: $steps.adopt.outputs.patientId
+            slotId: $steps.findSlot.outputs.slotId
+            reason: vaccination
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          bookingId: $response.body#/id
+      - stepId: vaccinate
+        description: Into the pet's records.
+        operationId: $sourceDescriptions.clinic.addVaccination
+        parameters:
+          - { name: patientId, in: path, value: $steps.adopt.outputs.patientId }
+        requestBody:
+          contentType: application/json
+          payload:
+            vaccine: $inputs.vaccine
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          dueOn: $response.body#/dueOn
+      - stepId: finishVisit
+        description: Closes the appointment.
+        operationId: $sourceDescriptions.clinic.completeVisit
+        requestBody:
+          contentType: application/json
+          payload:
+            bookingId: $steps.book.outputs.bookingId
+            finding: Vaccinated and ready for its new home
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          visitId: $response.body#/id
+    outputs:
+      patientId: $steps.adopt.outputs.patientId
+      vaccinated: $steps.adopt.outputs.vaccinated
+      nextVaccination: $steps.vaccinate.outputs.dueOn

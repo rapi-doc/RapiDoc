@@ -32,7 +32,7 @@ RapiDoc started as `<rapi-doc>`, a web component that turns an OpenAPI spec into
 - [Spec Sandbox](https://rapidocui.com/sandbox/): paste, upload or edit any OpenAPI spec and see it in `<rapi-doc>`; Try is answered by the in-browser mock.
 - [Run a workflow](https://rapidocui.com/examples/arazzo/?workflow=orderOrReserve): an Arazzo workflow in `<rapi-flow>`, run step by step against the mock.
 - [Check a spec](https://mock.rapidocui.com/spec-check/index.html): what RapiMock makes of your spec, its resources, seed data and lint findings.
-- [Rapid Parcels](https://parcels.rapidocui.com/): a demo developer portal with several APIs, guides, workflows and sign-in.
+- [Petstore](https://petstore.rapidocui.com/): a demo developer portal with five APIs, guides, workflows, sign-in and roles.
 - [Examples](https://rapidocui.com/examples/): every attribute and feature of `<rapi-doc>` on its own page.
 
 ---

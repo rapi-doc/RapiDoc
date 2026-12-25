@@ -1,0 +1,338 @@
+openapi: 3.2.0
+info:
+  title: Clinic API
+  version: 3.1.0
+  summary: Patients, visits, vaccinations and X-rays.
+  description: |
+    The health records of the clinic's patients. Reading them needs `read:records`; changing them needs
+    `write:records`, which vets have and pet owners don't.
+servers:
+  - url: https://mockdemo.rapidocui.com/clinic
+    description: The live demo
+  - url: http://localhost:4010/clinic
+    description: On your computer (npm run backend)
+tags:
+  - name: Patients
+    description: The animals the clinic knows, and who they belong to.
+  - name: Visits
+    parent: Patients
+    description: What happened, and when.
+  - name: Vaccinations
+    parent: Patients
+    description: Given and due.
+  - name: X-rays
+    parent: Visits
+    description: Images of a visit.
+security:
+  - oauth2: [read:records]
+paths:
+  /owners:
+    get:
+      operationId: listOwners
+      summary: List owners
+      tags: [Patients]
+      responses:
+        "200":
+          description: The owners
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Owner" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /patients:
+    get:
+      operationId: listPatients
+      summary: List patients
+      tags: [Patients]
+      parameters:
+        - { name: species, in: query, description: Only this species, schema: { type: string, enum: [dog, cat, bird] } }
+      responses:
+        "200":
+          description: Patients
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Patient" } }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: addPatient
+      summary: Register a patient
+      tags: [Patients]
+      security:
+        - oauth2: [write:records]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Patient" }
+            examples:
+              dog: { summary: A dog, value: { name: Rex, species: dog, weightKg: 24, breed: Boxer } }
+              cat: { summary: A cat, value: { name: Miso, species: cat, weightKg: 4.2, indoor: true } }
+              bird: { summary: A bird, value: { name: Kiwi, species: bird, weightKg: 0.1, canFly: true } }
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /patients/{patientId}:
+    get:
+      operationId: getPatient
+      summary: Read a patient
+      tags: [Patients]
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: The patient
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /patients/{patientId}/visits:
+    get:
+      operationId: listVisits
+      summary: List a patient's visits
+      tags: [Visits]
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: Visits, newest first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Visit" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /visits:
+    post:
+      operationId: completeVisit
+      summary: Complete a visit
+      description: Turns a booking into a visit in the patient's records. The booking becomes `done`.
+      tags: [Visits]
+      security:
+        - oauth2: [write:records]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bookingId, finding]
+              properties:
+                bookingId: { type: string, examples: [bk-1] }
+                finding: { type: string, maxLength: 500, examples: [In good health] }
+      responses:
+        "201":
+          description: In the records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Visit" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: That visit is completed already
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /patients/{patientId}/vaccinations:
+    get:
+      operationId: listVaccinations
+      summary: List a patient's vaccinations
+      tags: [Vaccinations]
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: Vaccinations
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Vaccination" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      operationId: addVaccination
+      summary: Add a vaccination
+      description: |
+        The call to compare roles with: a vet gets `201`, and a pet owner, who can read this page too, gets `403`.
+      tags: [Vaccinations]
+      security:
+        - oauth2: [write:records]
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Vaccination" }
+            example: { vaccine: rabies }
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vaccination" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /visits/{visitId}/x-ray:
+    get:
+      operationId: getXray
+      summary: Download an X-ray
+      description: A sample image, the same for every visit.
+      tags: [X-rays]
+      parameters:
+        - $ref: "#/components/parameters/VisitId"
+      responses:
+        "200":
+          description: The image
+          content:
+            image/png: {}
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: uploadXray
+      summary: Upload an X-ray
+      description: "The image is checked and thrown away: this demo stores no files."
+      tags: [X-rays]
+      security:
+        - oauth2: [write:records]
+      parameters:
+        - $ref: "#/components/parameters/VisitId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string, contentMediaType: image/png, description: "PNG or JPEG, up to 1 MB" }
+                view: { type: string, enum: [front, side] }
+      responses:
+        "200":
+          description: Checked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bytes, type, stored]
+                properties:
+                  bytes: { type: integer }
+                  type: { type: string, examples: [image/png] }
+                  stored: { type: boolean, const: false }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  parameters:
+    PatientId: { name: patientId, in: path, required: true, description: "From **List patients**", schema: { type: integer }, example: 1 }
+    VisitId: { name: visitId, in: path, required: true, description: "From **List a patient's visits**", schema: { type: string }, example: vs-1 }
+  responses:
+    Unauthorized:
+      description: Not signed in, or the token has expired
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Forbidden:
+      description: Signed in, without the permission this call needs
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    NotFound:
+      description: Nothing has that ID
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Invalid:
+      description: The request is not valid
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: "Signed in to this portal, you don't need this: **Try** sends your token."
+      flows:
+        authorizationCode:
+          authorizationUrl: https://rapidocui.us.auth0.com/authorize
+          tokenUrl: https://rapidocui.us.auth0.com/oauth/token
+          scopes:
+            read:records: See owners, patients and their records
+            write:records: Change records
+  schemas:
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        title: { type: string, examples: [Not found] }
+        status: { type: integer, examples: [404] }
+        detail: { type: string }
+    Owner:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, examples: [ow-1] }
+        name: { type: string, examples: [Priya Shah] }
+    Patient:
+      oneOf:
+        - $ref: "#/components/schemas/Dog"
+        - $ref: "#/components/schemas/Cat"
+        - $ref: "#/components/schemas/Bird"
+      discriminator:
+        propertyName: species
+        mapping:
+          dog: "#/components/schemas/Dog"
+          cat: "#/components/schemas/Cat"
+          bird: "#/components/schemas/Bird"
+    PatientBase:
+      type: object
+      required: [name, species]
+      properties:
+        id: { type: integer, readOnly: true, examples: [1] }
+        name: { type: string, minLength: 1, maxLength: 80, examples: [Biscuit] }
+        species: { type: string }
+        ownerId: { type: string, examples: [ow-1] }
+        weightKg: { type: [number, "null"], exclusiveMinimum: 0, examples: [12.5] }
+    Dog:
+      allOf:
+        - $ref: "#/components/schemas/PatientBase"
+        - type: object
+          properties:
+            species: { type: string, const: dog }
+            breed: { type: string, maxLength: 80, examples: [Beagle] }
+    Cat:
+      allOf:
+        - $ref: "#/components/schemas/PatientBase"
+        - type: object
+          properties:
+            species: { type: string, const: cat }
+            indoor: { type: boolean }
+    Bird:
+      allOf:
+        - $ref: "#/components/schemas/PatientBase"
+        - type: object
+          properties:
+            species: { type: string, const: bird }
+            canFly: { type: boolean }
+    Visit:
+      type: object
+      required: [id, patientId, vetId, date, finding]
+      properties:
+        id: { type: string, examples: [vs-1] }
+        patientId: { type: integer, examples: [1] }
+        vetId: { type: string, examples: [vet-1] }
+        date: { type: string, format: date }
+        finding: { type: string, examples: [In good health] }
+    Vaccination:
+      type: object
+      required: [vaccine]
+      properties:
+        vaccine: { type: string, enum: [rabies, parvo, flu] }
+        givenOn: { type: string, format: date, description: Today when left out, examples: ["2027-03-01"] }
+        dueOn: { type: string, format: date, readOnly: true, description: A year later, examples: ["2028-03-01"] }

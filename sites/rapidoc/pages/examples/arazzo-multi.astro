@@ -4,7 +4,7 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
 
 <ExampleLayout
   title="Arazzo workflow across several APIs"
-  description="One Arazzo workflow using three different OpenAPI specs: rapi-flow draws Rapid Parcels' ship-a-parcel workflow, pairs each OpenAPI spec with its own rapi-doc-mini, and runs it against the in-browser mock."
+  description="One Arazzo workflow using three different OpenAPI specs: rapi-flow draws the Petstore demo's adopt-and-vaccinate workflow, pairs each OpenAPI spec with its own rapi-doc-mini, and runs it against the in-browser mock."
 >
   <script>
     import 'rapidoc/flow';
@@ -14,8 +14,8 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
     <div class="flow-pane">
       <!-- for: one element per API of the Arazzo spec; each is paired by its arazzo-source -->
       <rapi-flow
-        arazzo-url="/specs/rapid-parcels/workflows/ship-a-parcel.arazzo.yaml"
-        for="rates-api shipments-api tracking-api"
+        arazzo-url="/specs/pet-clinic/workflows/adopt-and-vaccinate.arazzo.yaml"
+        for="shelters-api appointments-api clinic-api"
         show-source-panel="true"
         show-view-picker="true"
         update-route="true"
@@ -23,14 +23,13 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
       >
         <div slot="header">
           <div class="brand">
-            <img src="/assets/images/rapid-parcels-logo-dark.svg" alt="" width="40" height="35" />
-            Rapid Parcels
+            <img src="/assets/images/petstore-logo.svg" alt="" width="36" height="36" />
+            Petstore
           </div>
           <p class="note">
-            This example demonstrates one Arazzo workflow using three different OpenAPI specs: to
-            ship a parcel, it gets a
-            quote from <code>rates.yaml</code>, a shipment and its label from
-            <code>shipments.yaml</code>, and a tracking subscription from <code>tracking.yaml</code>.
+            This example demonstrates one Arazzo workflow using three different OpenAPI specs: it adopts
+            a pet with <code>shelters.yaml</code>, books an appointment with
+            <code>appointments/v2.yaml</code>, and records its vaccination with <code>clinic.yaml</code>.
             Each step's outputs feed the next, from one OpenAPI spec to another.
           </p>
           <p class="note">
@@ -45,34 +44,34 @@ import ExampleLayout from '../../layouts/ExampleLayout.astro';
 
     <!-- One <rapi-doc-mini> per API. <rapi-flow> sets each one's filter-operations to the
          workflow's calls to that API. mock-server-status-code="": each operation answers with its
-         first 2xx response (Rapid Parcels returns 201 on create), not the default 200. -->
+         first 2xx response (these APIs return 201 on create), not the default 200. -->
     <div class="mini-pane">
       <section>
-        <h2>rates - <code>../specs/rates.yaml</code></h2>
+        <h2>shelters - <code>../specs/shelters.yaml</code></h2>
         <rapi-doc-mini
-          id="rates-api"
-          arazzo-source="rates"
-          spec-url="/specs/rapid-parcels/specs/rates.yaml"
+          id="shelters-api"
+          arazzo-source="shelters"
+          spec-url="/specs/pet-clinic/specs/shelters.yaml"
           mock-server="true"
           mock-server-status-code=""
         ></rapi-doc-mini>
       </section>
       <section>
-        <h2>shipments - <code>../specs/shipments.yaml</code></h2>
+        <h2>appointments - <code>../specs/appointments/v2.yaml</code></h2>
         <rapi-doc-mini
-          id="shipments-api"
-          arazzo-source="shipments"
-          spec-url="/specs/rapid-parcels/specs/shipments.yaml"
+          id="appointments-api"
+          arazzo-source="appointments"
+          spec-url="/specs/pet-clinic/specs/appointments/v2.yaml"
           mock-server="true"
           mock-server-status-code=""
         ></rapi-doc-mini>
       </section>
       <section>
-        <h2>tracking - <code>../specs/tracking.yaml</code></h2>
+        <h2>clinic - <code>../specs/clinic.yaml</code></h2>
         <rapi-doc-mini
-          id="tracking-api"
-          arazzo-source="tracking"
-          spec-url="/specs/rapid-parcels/specs/tracking.yaml"
+          id="clinic-api"
+          arazzo-source="clinic"
+          spec-url="/specs/pet-clinic/specs/clinic.yaml"
           mock-server="true"
           mock-server-status-code=""
         ></rapi-doc-mini>

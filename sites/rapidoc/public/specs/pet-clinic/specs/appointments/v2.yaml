@@ -1,0 +1,238 @@
+openapi: 3.2.0
+info:
+  title: Appointments API
+  version: 2.0.0
+  summary: Vets, free slots and bookings.
+  description: |
+    Find a free slot with a vet and book it. A pet needs to be a patient of the clinic first
+    ([Clinic API](/apis/clinic)).
+
+    **Dr. Rush is in demand.** The first time you book with `vet-3`, someone else is a moment faster and you get
+    `409`. List the slots again and take the next one: that is what a real client has to do.
+servers:
+  - url: https://mockdemo.rapidocui.com/appointments/v2
+    description: The live demo
+  - url: http://localhost:4010/appointments/v2
+    description: On your computer (npm run backend)
+tags:
+  - name: Vets
+    description: Who works at the clinic, and when.
+  - name: Bookings
+    description: Appointments of your pets.
+  - name: Waiting room
+    description: Who is next.
+security:
+  - oauth2: [read:appointments]
+paths:
+  /vets:
+    get:
+      operationId: listVets
+      summary: List the vets
+      tags: [Vets]
+      responses:
+        "200":
+          description: The vets
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Vet" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /vets/{vetId}/slots:
+    get:
+      operationId: listSlots
+      summary: List a vet's free slots
+      description: The next five days, soonest first. A booked slot is no longer in the list.
+      tags: [Vets]
+      parameters:
+        - { name: vetId, in: path, required: true, description: "From **List the vets**", schema: { type: string }, example: vet-1 }
+        - { name: day, in: query, description: Only this day, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Free slots
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Slot" } }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /bookings:
+    get:
+      operationId: listBookings
+      summary: List your bookings
+      tags: [Bookings]
+      responses:
+        "200":
+          description: Your bookings
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Booking" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createBooking
+      summary: Book an appointment
+      description: Takes a `slotId` from **List a vet's free slots**. The slot leaves that list.
+      tags: [Bookings]
+      security:
+        - oauth2: [write:appointments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewBooking" }
+      responses:
+        "201":
+          description: Booked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: The clinic has no such patient, or the vet has no such slot
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "409":
+          description: Someone else took the slot
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /bookings/{bookingId}:
+    get:
+      operationId: getBooking
+      summary: Read a booking
+      tags: [Bookings]
+      parameters:
+        - { name: bookingId, in: path, required: true, description: "From **List your bookings**", schema: { type: string }, example: bk-1 }
+      responses:
+        "200":
+          description: The booking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: cancelBooking
+      summary: Cancel a booking
+      description: The slot is free again.
+      tags: [Bookings]
+      security:
+        - oauth2: [write:appointments]
+      parameters:
+        - { name: bookingId, in: path, required: true, description: "From **List your bookings**", schema: { type: string }, example: bk-1 }
+      responses:
+        "204": { description: Cancelled }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /waiting-room:
+    get:
+      operationId: watchWaitingRoom
+      summary: Watch the waiting room
+      description: A stream of events, one each time a patient is called. This demo sends five, a second apart, then ends.
+      tags: [Waiting room]
+      responses:
+        "200":
+          description: Server-Sent Events
+          content:
+            text/event-stream:
+              itemSchema:
+                type: object
+                required: [event, data]
+                properties:
+                  event: { type: string, const: called }
+                  data:
+                    type: string
+                    contentMediaType: application/json
+                    contentSchema: { $ref: "#/components/schemas/Call" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+webhooks:
+  bookingReminder:
+    post:
+      operationId: bookingReminder
+      summary: Reminder of an appointment
+      description: Sent the day before. Documented here only; this demo never calls an address.
+      tags: [Bookings]
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Booking" }
+      responses:
+        "200": { description: Received }
+components:
+  responses:
+    Unauthorized:
+      description: Not signed in, or the token has expired
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Forbidden:
+      description: Signed in, without the permission this call needs
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    NotFound:
+      description: Nothing has that ID
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Invalid:
+      description: The request is not valid
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: "Signed in to this portal, you don't need this: **Try** sends your token."
+      flows:
+        authorizationCode:
+          authorizationUrl: https://rapidocui.us.auth0.com/authorize
+          tokenUrl: https://rapidocui.us.auth0.com/oauth/token
+          scopes:
+            read:appointments: See vets, slots and bookings
+            write:appointments: Book and cancel
+  schemas:
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        title: { type: string, examples: [Not found] }
+        status: { type: integer, examples: [404] }
+        detail: { type: string }
+    Vet:
+      type: object
+      required: [id, name, species]
+      properties:
+        id: { type: string, examples: [vet-1] }
+        name: { type: string, examples: [Dr. Ana Reyes] }
+        species: { type: array, items: { type: string, enum: [dog, cat, bird] }, examples: [[dog, cat]] }
+    Slot:
+      type: object
+      required: [id, vetId, start]
+      properties:
+        id: { type: string, examples: [vet-1-d1-0900] }
+        vetId: { type: string, examples: [vet-1] }
+        start: { type: string, format: date-time }
+    NewBooking:
+      type: object
+      required: [patientId, slotId]
+      properties:
+        patientId: { type: integer, description: A patient of the clinic, examples: [1] }
+        slotId: { type: string, description: From the vet's free slots, examples: [vet-1-d1-0900] }
+        reason: { type: string, enum: [checkup, vaccination, injury], default: checkup }
+    Booking:
+      type: object
+      required: [id, patientId, vetId, start, reason, status]
+      properties:
+        id: { type: string, examples: [bk-1] }
+        patientId: { type: integer, examples: [1] }
+        vetId: { type: string, examples: [vet-1] }
+        start: { type: string, format: date-time }
+        reason: { type: string, enum: [checkup, vaccination, injury] }
+        status: { type: string, enum: [booked, done] }
+    Call:
+      type: object
+      required: [patient, room]
+      properties:
+        patient: { type: string, examples: [Biscuit] }
+        room: { type: integer, examples: [2] }

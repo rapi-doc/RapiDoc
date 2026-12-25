@@ -1,0 +1,188 @@
+openapi: 3.1.0
+info:
+  title: Shelters API
+  version: 1.4.0
+  summary: Pets for adoption from partner shelters.
+  description: |
+    Partner shelters list their pets here, and the store finds them a home.
+
+    Listings can be read with a partner's API key or by signing in. This demo's key is `demo-partner-key`.
+    Everything that changes a listing needs a sign-in with `write:listings`.
+servers:
+  - url: https://mockdemo.rapidocui.com/shelters
+    description: The live demo
+  - url: http://localhost:4010/shelters
+    description: On your computer (npm run backend)
+tags:
+  - name: Listings
+    description: Pets looking for a home.
+  - name: Photos
+    description: Pictures of a listing.
+  - name: Adoptions
+    description: Finding them a home.
+security:
+  - oauth2: [write:listings]
+paths:
+  /listings:
+    get:
+      operationId: listListings
+      summary: List pets for adoption
+      tags: [Listings]
+      security:
+        - partnerKey: []
+        - oauth2: [write:listings]
+      responses:
+        "200":
+          description: Listings
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Listing" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createListing
+      summary: List a pet
+      tags: [Listings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Listing" }
+            example: { name: Pepper, species: cat, vaccinated: false }
+      responses:
+        "201":
+          description: Listed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Listing" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /listings/{listingId}/photos:
+    post:
+      operationId: uploadPhotos
+      summary: Upload photos
+      description: "The images are checked and thrown away: this demo stores no files."
+      tags: [Photos]
+      parameters:
+        - $ref: "#/components/parameters/ListingId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photos]
+              properties:
+                photos:
+                  type: array
+                  description: PNG or JPEG, up to 1 MB together
+                  items: { type: string, contentMediaType: image/png }
+                caption: { type: string }
+      responses:
+        "200":
+          description: Checked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [photos, bytes, stored]
+                properties:
+                  photos: { type: integer, examples: [2] }
+                  bytes: { type: integer }
+                  stored: { type: boolean, const: false }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /listings/{listingId}/adoption:
+    post:
+      operationId: adopt
+      summary: Adopt a pet
+      description: The pet leaves the shelter's list and becomes a patient of the clinic.
+      tags: [Adoptions]
+      parameters:
+        - $ref: "#/components/parameters/ListingId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                callbackUrl:
+                  type: string
+                  format: uri
+                  description: "Where to tell you that the papers are ready. Documented here only: this demo never calls it."
+      responses:
+        "201":
+          description: Adopted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Adoption" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+      callbacks:
+        papersReady:
+          "{$request.body#/callbackUrl}":
+            post:
+              operationId: papersReady
+              summary: The papers are ready
+              security: []
+              requestBody:
+                content:
+                  application/json:
+                    schema: { $ref: "#/components/schemas/Adoption" }
+              responses:
+                "200": { description: Received }
+components:
+  parameters:
+    ListingId: { name: listingId, in: path, required: true, description: "From **List pets for adoption**", schema: { type: string }, example: li-1 }
+  responses:
+    Unauthorized:
+      description: Not signed in, or the token has expired
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Forbidden:
+      description: Signed in, without the permission this call needs
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    NotFound:
+      description: Nothing has that ID
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Invalid:
+      description: The request is not valid
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+  securitySchemes:
+    partnerKey: { type: apiKey, in: header, name: X-Partner-Key, description: "This demo's key: `demo-partner-key`" }
+    oauth2:
+      type: oauth2
+      description: "Signed in to this portal, you don't need this: **Try** sends your token."
+      flows:
+        authorizationCode:
+          authorizationUrl: https://rapidocui.us.auth0.com/authorize
+          tokenUrl: https://rapidocui.us.auth0.com/oauth/token
+          scopes:
+            write:listings: List pets and have them adopted
+  schemas:
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        title: { type: string, examples: [Not found] }
+        status: { type: integer, examples: [404] }
+        detail: { type: string }
+    Listing:
+      type: object
+      required: [name, species]
+      properties:
+        id: { type: string, readOnly: true, examples: [li-1] }
+        name: { type: string, minLength: 1, maxLength: 80, examples: [Pepper] }
+        species: { type: string, enum: [dog, cat, bird] }
+        vaccinated: { type: boolean, default: false }
+    Adoption:
+      type: object
+      required: [listingId, patientId, vaccinated]
+      properties:
+        listingId: { type: string, examples: [li-1] }
+        patientId: { type: integer, description: The pet's ID in the Clinic API, examples: [101] }
+        vaccinated: { type: boolean }

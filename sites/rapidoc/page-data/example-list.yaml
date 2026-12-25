@@ -130,7 +130,7 @@ examples:
   - Arazzo Workflow Across APIs:
       img: /assets/images/terminal.png
       href: /examples/arazzo-multi
-      description: One Arazzo workflow using three different OpenAPI specs - Rapid Parcels' ship-a-parcel gets a quote, books a shipment, fetches its label and subscribes to tracking. rapi-flow pairs each spec with its own rapi-doc-mini, showing only the operations the workflow calls in it, and runs end to end against the in-browser mock, and in CI with rapidoc flow run --mock.
+      description: One Arazzo workflow using three different OpenAPI specs - a pet is adopted from a shelter, gets an appointment and has its vaccination recorded. rapi-flow pairs each spec with its own rapi-doc-mini, showing only the operations the workflow calls in it, and runs end to end against the in-browser mock, and in CI with rapidoc flow run --mock.
       category: Console & Interactive
       icon: flow-arrow
       elements: [rapi-flow, rapi-doc-mini]

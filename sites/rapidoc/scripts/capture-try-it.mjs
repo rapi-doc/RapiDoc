@@ -9,7 +9,7 @@
 // public/assets/images/try/: the Spec Sandbox after Try on "List users" (answered by the in-browser
 // mock), and the Arazzo example after a run of orderOrReserve against the mock. The other two cards
 // reuse the RapiMock page's Mock UI capture (capture-mock-ui.mjs) and the RapiDoc Portal page's
-// Rapid Parcels picture.
+// Petstore picture.
 //
 // Then three 1200x630 preview images: a product's name and one line on the left, its capture on the
 // right, faded towards the edges as the RapiDoc page's hero screenshot is (.rd-screenshot-container).
