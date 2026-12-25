@@ -4,8 +4,16 @@ import PortalHeader from '@rapidoc/portal/components/PortalPageHeader.astro';
 import SiteFooter from '../../components/SiteFooter.astro';
 import CodeBlock from '../../components/CodeBlock.astro';
 import Icon from '../../components/Icon.astro';
+import * as yaml from 'js-yaml';
 import { benchmarkData } from '../../page-data/performance-benchmarks';
+import { readDataYaml } from '../../utils/readDataYaml';
 import { rapidocBuildInfo } from '../../page-data/rapidoc-build-info';
+
+// The headline numbers come from the table below, so they can't disagree with it
+const github = benchmarkData.benchmarks.find((b) => b.id === 'github')!;
+const prerendered = yaml.load(readDataYaml('prerendered-benchmarks.yaml')) as {
+  pages: { name: string; url: string; component: string; portalContent: string; portalReady: string }[];
+};
 
 const swaggerConvertCode = `# Optional: Only required if using legacy Swagger 2.0 specs
 # 1. Install swagger2openapi globally
@@ -83,7 +91,7 @@ import 'rapidoc';
       </h1>
 
       <p class="rd-hero-subtitle">
-        Discover how RapiDoc parses and renders multi-megabyte OpenAPI specifications in under 500 milliseconds using native W3C Web
+        Discover how RapiDoc parses and renders multi-megabyte OpenAPI specifications in about a second using native W3C Web
         Components, a pure ESM distribution, the CSS Custom Highlight API, and a non-blocking streaming engine.
       </p>
 
@@ -111,9 +119,9 @@ import 'rapidoc';
         </div>
 
         <div class="rd-kpi-card">
-          <div class="rd-kpi-val">&lt; 450 <span class="rd-kpi-unit">ms</span></div>
-          <div class="rd-kpi-label">900+ Endpoints Rendered</div>
-          <div class="rd-kpi-desc">Sub-half-second initial paint on massive enterprise specifications with 1,100+ operations.</div>
+          <div class="rd-kpi-val">{github.focusedModeTime}</div>
+          <div class="rd-kpi-label">1,100+ Operations Loaded</div>
+          <div class="rd-kpi-desc">GitHub's {github.fileSize} spec, parsed and rendered in focused mode. Pre-rendered pages show sooner still.</div>
         </div>
       </div>
     </header>
@@ -211,21 +219,21 @@ import 'rapidoc';
                 aria-expanded="false"
                 aria-labelledby="label-mode-select"
               >
-                <span class="rd-selected-text">Focused (Fastest - 1 active endpoint)</span>
+                <span class="rd-selected-text">Focused (One endpoint at a time)</span>
                 <Icon name="caret-down" class="rd-select-arrow" size={14} />
               </button>
               <div class="rd-custom-select-menu" role="listbox">
                 <div
                   class="rd-select-option is-selected"
                   data-value="focused"
-                  data-label="Focused (Fastest - 1 active endpoint)"
+                  data-label="Focused (One endpoint at a time)"
                   role="option"
                   aria-selected="true"
                   tabindex="0"
                 >
                   <div class="rd-option-main">
                     <span class="rd-option-label">Focused</span>
-                    <span class="rd-option-badge">Fastest - 1 active endpoint</span>
+                    <span class="rd-option-badge">One endpoint at a time</span>
                   </div>
                   <Icon name="check" class="rd-option-check" size={16} />
                 </div>
@@ -292,6 +300,9 @@ import 'rapidoc';
             <div id="benchmark-host" style="display: none; width: 100%; height: 600px;"></div>
           </div>
         </div>
+        <p class="rd-faster" id="benchmark-faster" hidden>
+          Need it faster? <a id="benchmark-faster-link" href="https://demo.rapidocui.com/large-apis/">See this API pre-rendered</a>
+        </p>
       </div>
     </section>
 
@@ -350,6 +361,51 @@ import 'rapidoc';
           </tbody>
         </table>
       </div>
+    </section>
+
+    <!-- The component against RapiDoc Portal's pre-rendered pages -->
+    <section class="rd-section" id="pre-rendered">
+      <div class="rd-section-header rd-section-header--center">
+        <div class="rd-section-badge">Need it faster?</div>
+        <h2 class="rd-section-title">Pre-render it with RapiDoc Portal</h2>
+        <p class="rd-section-desc">
+          The component downloads and parses the whole spec first. RapiDoc Portal splits it into one page per tag at build time, with the
+          content already in the HTML.
+        </p>
+      </div>
+
+      <div class="rd-table-container">
+        <table class="rd-perf-table">
+          <thead>
+            <tr>
+              <th>Tag</th>
+              <th>Component: ready</th>
+              <th>Portal: content shows</th>
+              <th>Portal: ready for Try</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              prerendered.pages.map((p) => (
+                <tr>
+                  <td class="font-semibold text-white">
+                    <a href={p.url}>{p.name}</a>
+                  </td>
+                  <td>{p.component}</td>
+                  <td>
+                    <span class="rd-pill-fast rd-pill-focused">{p.portalContent}</span>
+                  </td>
+                  <td>{p.portalReady}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="rd-faster">
+        Headless Chrome at 10 Mbps, median of three runs. The table above has no network limit, so the two don't compare.{' '}
+        <a href="https://demo.rapidocui.com/large-apis/docs/how-we-made-it-fast/">How we made it fast</a> has every step and what it costs.
+      </p>
     </section>
 
     <!-- Architectural Deep-Dive Grid -->
@@ -819,6 +875,15 @@ import 'rapidoc';
           statusMsg.textContent = `Completed in ${elapsed} ms (${currentMode} mode)`;
           statusMsg.className = 'rd-sandbox-status status-success';
         }
+        // The Large APIs demo has the same GitHub and Stripe specs, not Petstore
+        const demoPage = { github: 'apis/github/gists/', stripe: 'apis/stripe/customers/' }[currentSpec.value];
+        const faster = document.getElementById('benchmark-faster');
+        if (faster) faster.hidden = !demoPage;
+        if (demoPage) {
+          document
+            .getElementById('benchmark-faster-link')
+            ?.setAttribute('href', `https://demo.rapidocui.com/large-apis/${demoPage}`);
+        }
       },
       { once: true }
     );
@@ -828,6 +893,18 @@ import 'rapidoc';
 </script>
 
 <style>
+  .rd-faster {
+    margin: 16px 0 0;
+    text-align: center;
+    color: var(--rd-text-muted, inherit);
+  }
+  .rd-faster a,
+  .rd-perf-table a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   /* Core Page Layout */
   .rd-perf-page {
     position: relative;
