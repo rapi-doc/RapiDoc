@@ -1,5 +1,5 @@
 ---
-"rapidoc": minor
+"rapidoc": patch
 "@rapidoc/prerender": patch
 ---
 
