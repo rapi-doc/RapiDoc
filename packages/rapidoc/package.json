@@ -1,6 +1,6 @@
 {
   "name": "rapidoc",
-  "version": "16.0.1",
+  "version": "16.0.2",
   "description": "RapiDoc: interactive API reference web components for OpenAPI and Arazzo (<rapi-doc>, <rapi-doc-mini>, <rapi-flow>), with Try, an in-browser mock and MCP server export",
   "keywords": [
     "API",
