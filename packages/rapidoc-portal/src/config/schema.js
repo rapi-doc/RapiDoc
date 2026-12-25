@@ -420,6 +420,12 @@ export const ApiSchema = z
       .optional()
       .describe("Default: info.description of the spec (of the first version)."),
     category: z.string().optional().describe("Group on the API catalog page (default General)."),
+    splitByTag: z
+      .union([z.literal("auto"), z.boolean()])
+      .optional()
+      .describe(
+        "Write into each tag's page only its part of the spec, so the page loads faster. Default auto: for spec files over 1 MB. Needs render-style tag; a spec that is a URL is never split.",
+      ),
   })
   .superRefine(exactlyOne(["spec", "versions"], "An API"));
 

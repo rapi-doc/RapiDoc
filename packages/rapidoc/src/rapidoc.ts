@@ -1908,9 +1908,10 @@ export default class RapiDoc extends LitElement {
     }
     if (this.renderStyle === "tag" && !this.focusedElementId) {
       // Render the linked tag at once, not the start page first
-      this.focusedElementId = this.resolveOperationAlias(
+      const linkedId = this.resolveOperationAlias(
         this.getElementIDFromURL() || this.gotoPath || "",
       );
+      this.focusedElementId = this.isOnOtherPage(linkedId) ? "" : linkedId;
     }
     this.requestUpdate();
     while (!(await this.updateComplete));
@@ -2327,6 +2328,8 @@ export default class RapiDoc extends LitElement {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const elementId = sectionId || this.resolveOperationAlias(link.hash.slice(1));
     if (!this.pageOf(elementId) && !this.getTargetElement(elementId)) return;
+    // Its address is another page: the browser's business, as in any link
+    if (sectionId && this._navBinding && this.isOnOtherPage(elementId)) return;
     e.preventDefault();
     this.scrollToPath(elementId);
   }
@@ -2334,6 +2337,15 @@ export default class RapiDoc extends LitElement {
   /** render-style="tag": the page that shows a section, or undefined. */
   pageOf(elementId: string) {
     return pageOfLink(this.resolvedSpec, pagesOf(this), elementId);
+  }
+
+  /**
+   * render-style="tag" with a page of the site for each tag: the spec in this page has some operations of
+   * that tag by name only (`x-partial`), so its page has to be loaded.
+   */
+  isOnOtherPage(elementId: string): boolean {
+    if (this.renderStyle !== "tag") return false;
+    return visibleOperations(this.pageOf(elementId)?.tag).some((operation) => operation.isPartial);
   }
 
   /**
@@ -2350,6 +2362,11 @@ export default class RapiDoc extends LitElement {
       elementId = page.id;
     }
     if (page.id === this._shownPageId) return elementId;
+    if (this.isOnOtherPage(elementId)) {
+      // Nothing shown yet: the address is an old one, which Back should not return to
+      this._navBinding?.loadPage(this.sectionHref(elementId), !this._shownPageId);
+      return "";
+    }
 
     // The link that was followed goes away with the page it is on
     const hadFocus = this.shadowRoot
