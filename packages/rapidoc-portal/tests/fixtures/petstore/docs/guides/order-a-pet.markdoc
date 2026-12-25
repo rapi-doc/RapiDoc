@@ -1,0 +1,52 @@
+---
+title: Order a Pet
+description: Find a pet and order it, with the live API console embedded in the page.
+---
+
+This guide finds a pet that is available and orders it. It is written in Markdoc, so it can use the portal's tags.
+
+{% callout type="tip" title="Try it in the page" %}
+The console below is the real Petstore API reference. Fill in the request and choose **Try**.
+{% /callout %}
+
+## Place the order
+
+{% steps %}
+{% step title="Pick a pet" %}
+Its `id` comes from [Find a Pet](/docs/store/find-a-pet).
+{% /step %}
+{% step title="Send the order" %}
+{% tabs %}
+{% tab label="cURL" %}
+```sh
+curl -X POST https://petstore3.swagger.io/api/v3/store/order \
+  -H "Content-Type: application/json" \
+  -d '{"petId": 10, "quantity": 1, "status": "placed"}'
+```
+{% /tab %}
+{% tab label="JavaScript" %}
+```js
+const response = await fetch('https://petstore3.swagger.io/api/v3/store/order', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ petId: 10, quantity: 1, status: 'placed' }),
+});
+const order = await response.json();
+```
+{% /tab %}
+{% /tabs %}
+{% /step %}
+{% step title="Keep the order ID" %}
+You need it to follow the order. {% badge text="Required" variant="warning" /%}
+{% /step %}
+{% /steps %}
+
+{% api-operation api="petstore" path="/store/order" method="post" title="Place an order" /%}
+
+## Follow it
+
+{% api-operation api="petstore" path="/store/order/{orderId}" method="get" title="Find an order" collapsed=true /%}
+
+## Both calls as a workflow
+
+{% workflow document="order-a-pet" id="orderPet" title="Order a pet" /%}

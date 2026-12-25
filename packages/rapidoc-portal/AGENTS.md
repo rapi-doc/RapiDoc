@@ -35,7 +35,7 @@ Run these commands from `packages/rapidoc-portal`:
 
 From the monorepo root, `npm run test:portal` runs the portal, CLI, and `create-rapidoc` suites together.
 
-**Layout rules** (`tests/layout.test.js`): builds `rapi-portal-demo`, serves it, and measures the app shell in headless Chrome (skipped if no Chrome is found) for each page kind (landing, docs, API) at 1440, 1024 and 375px wide. The same build is audited with axe-core (WCAG 2.1 A/AA; serious and critical violations fail; `<rapi-doc>` is excluded) at desktop in both themes and at 375px in dark, has a whole-visit layout-shift budget of 0.1, and the header menus and drawer are driven with the keyboard. Rules tagged `todo: { <kind>: 'Phase N' }` describe the target shell and are reported but not enforced. When a change makes one pass, remove its tag. Re-run `npm run layout:baseline` after layout changes so the `measurements.json` diff shows what moved.
+**Layout rules** (`tests/layout.test.js`): builds the Petstore fixture (`tests/fixtures/petstore/`), serves it, and measures the app shell in headless Chrome (skipped if no Chrome is found) for each page kind (landing, docs, API) at 1440, 1024 and 375px wide. The same build is audited with axe-core (WCAG 2.1 A/AA; serious and critical violations fail; `<rapi-doc>` is excluded) at desktop in both themes and at 375px in dark, has a whole-visit layout-shift budget of 0.1, and the header menus and drawer are driven with the keyboard. Rules tagged `todo: { <kind>: 'Phase N' }` describe the target shell and are reported but not enforced. When a change makes one pass, remove its tag. Re-run `npm run layout:baseline` after layout changes so the `measurements.json` diff shows what moved.
 
 ---
 
@@ -133,20 +133,19 @@ API pages use the same app shell as the docs (`PortalLayout.astro`; full pattern
 
 ---
 
-## 7. Dogfood Repo Sync (`rapi-portal-demo`)
+## 7. Test Fixture and Dogfood Repo Sync (`rapi-portal-demo`)
+
+**Petstore** (`tests/fixtures/petstore/`) is the portal the tests load and build. It stays a plain static portal (no `auth`), and is not published. Its README says which part covers what.
 
 `rapi-portal-demo` is a separate git repo (sibling checkout at `../rapi-portal-demo`, i.e. `/Users/mrin/work/rapi-portal-demo`) of example portals that consume `@rapidoc/portal` as a real user would, one folder per example. They must always build against the current portal code:
 
-- **Rapid Parcels** (`rapid-parcels/`): the main demo, with sign-in and access rules (scenario: `design/demo-scenario.md`). Not used by tests yet.
-- **Cosmo Cargo** (`cosmo-cargo/`): Zudoku's demo (© Zuplo, MIT), the **test fixture** the monorepo tests load and build, and the input for comparisons with Zudoku. It stays a plain static portal (no `auth`).
-- **Bookstore** (`bookstore/`): the smallest portal, what `create-rapidoc` scaffolds, with its own Bookstore spec (`specs/bookstore.yaml`).
+- **Large APIs** (`large-apis/`): GitHub's and Stripe's specs, split by tag and pre-rendered, with a comparison page and measured guides. After a change to loading, splitting or pre-rendering is released, run its `npm run measure`: the guides' numbers come from that.
 
-1. **When to sync** (every example): any change to the user-facing contract — `rapidoc.config.yaml` structure or keys (`src/config/schema.js`, `normalizer.js`, `loader.js`, `migrator.js`), Markdoc tags or their attributes (`src/markdoc/`), docs/spec folder conventions, or `rapidoc` CLI commands and flags.
-2. **What to update**: each example's `rapidoc.config.yaml`, affected files in its `docs/` and `specs/`, and its `README.md` if it documents the changed behaviour. Also update the scaffold templates in `packages/create-rapidoc` so new projects match (new config keys that a new project doesn't use yet go in as comments, like `auth`, `access` and `versions`).
-   - **Workflows**: Cosmo Cargo's `workflows/track-a-shipment.arazzo.yaml` (used by the `workflow` tag
-     at the end of `docs/guides/first-shipment.markdoc`) is what `config.test.js`, `markdoc.test.js`
-     and `engine.test.js` check; Rapid Parcels has `quote-a-parcel` (public, on `docs/rates.markdoc`)
-     and the cross-API `ship-a-parcel` (`docs/shipping/ship-a-parcel.markdoc`).
-   - **API versions**: Cosmo Cargo's `labels` API is the versioned API of the tests (`versions:` v3, v2, v1 from `specs/label-v*.json`): `engine.test.js` checks its pages, picker and specs, `access.test.js` that `/apis/labels/**` protects every version. Keep it versioned, and keep its version names different from the tag slugs of `label-v3.json`.
-3. **Verify**: run `npm run test:portal` from this monorepo — `tests/config.test.js`, `tests/engine.test.js`, `tests/markdoc.test.js`, `tests/search.test.js`, `tests/access.test.js`, `tests/layout.test.js` and `rapidoc-cli/tests/cli.test.js` load and build `rapi-portal-demo/cosmo-cargo` (override with `RAPIDOC_DEMO_PORTAL_DIR`). `engine.test.js` also asserts a build leaves the fixture folder unchanged. For the other examples, run `npm run validate` and `npm run build` in their folders.
+1. **When to sync** (the fixture and every example): any change to the user-facing contract — `rapidoc.config.yaml` structure or keys (`src/config/schema.js`, `normalizer.js`, `loader.js`, `migrator.js`), Markdoc tags or their attributes (`src/markdoc/`), docs/spec folder conventions, or `rapidoc` CLI commands and flags.
+2. **What to update**: the fixture's and each example's `rapidoc.config.yaml`, affected files in its `docs/` and `specs/`, and its `README.md` if it documents the changed behaviour. Also update the scaffold templates in `packages/create-rapidoc` so new projects match (new config keys that a new project doesn't use yet go in as comments, like `auth`, `access` and `versions`).
+   - **Workflows**: the fixture's `workflows/order-a-pet.arazzo.yaml` (used by the `workflow` tag
+     at the end of `docs/guides/order-a-pet.markdoc`) is what `config.test.js`, `markdoc.test.js`
+     and `engine.test.js` check.
+   - **API versions**: the fixture's `appointments` API is the versioned API of the tests (`versions:` v2 and v1 from `specs/appointments-v*.yaml`): `engine.test.js` checks its pages, picker and specs, `access.test.js` that `/apis/appointments/**` protects every version. Keep it versioned, and keep its version names different from its tag slugs.
+3. **Verify**: run `npm run test:portal` from this monorepo — `tests/config.test.js`, `tests/engine.test.js`, `tests/markdoc.test.js`, `tests/search.test.js`, `tests/access.test.js`, `tests/layout.test.js` and `rapidoc-cli/tests/cli.test.js` load and build the fixture (override with `RAPIDOC_DEMO_PORTAL_DIR`). `engine.test.js` also asserts a build leaves the fixture folder unchanged. For the examples, run `npm run validate` and `npm run build` in their folders.
 4. **Git**: the demo repo has its own history. Never commit there unless asked; leave its changes uncommitted for review, and do not touch its generated `dist/` or a leftover `.rapidoc-temp/` by hand.

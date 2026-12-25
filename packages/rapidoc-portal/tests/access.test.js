@@ -16,7 +16,7 @@ import { createStarlightOptions } from "../src/engine/starlight-options.js";
 
 const DEMO_PORTAL_DIR =
   process.env.RAPIDOC_DEMO_PORTAL_DIR ??
-  fileURLToPath(new URL("../../../../rapi-portal-demo/cosmo-cargo", import.meta.url));
+  fileURLToPath(new URL("./fixtures/petstore", import.meta.url));
 // Projects that are built must share a parent folder with this package (Astro compiles .astro files only
 // there), so the copy goes into tests/.test-tmp/ (git-ignored), not the OS temp folder.
 const TEST_TMP = fileURLToPath(new URL("./.test-tmp/", import.meta.url));
@@ -369,10 +369,10 @@ describe("building a portal with sign-in", () => {
         "  clientId: portal-web",
         "access:",
         "  rules:",
-        "    - path: /docs/billing/**",
+        "    - path: /docs/staff/**",
         "      allow:",
-        "        groups: [billing-team]",
-        "    - path: /apis/labels/**",
+        "        groups: [staff]",
+        "    - path: /apis/appointments/**",
         "      allow: signed-in",
         "",
       ].join("\n"),
@@ -400,22 +400,22 @@ describe("building a portal with sign-in", () => {
     ]);
     assert.equal(
       result.access.protectedPages,
-      18,
-      "3 billing docs + every version of the labels API: v3 (4 pages, one for the operations without a tag, and 4 redirects from /apis/labels/v3), v2 (4) and v1 (3)",
+      17,
+      "3 staff docs + every version of the appointments API: v2 (5 pages, one for the operations without a tag, and 5 redirects from /apis/appointments/v2) and v1 (4)",
     );
-    assert.ok(fs.existsSync(path.join(outDir, "protected/docs/billing/refunds/index.html")));
+    assert.ok(fs.existsSync(path.join(outDir, "protected/docs/staff/refunds/index.html")));
     assert.ok(
-      fs.existsSync(path.join(outDir, "protected/apis/labels/v1/index.html")),
+      fs.existsSync(path.join(outDir, "protected/apis/appointments/v1/index.html")),
       "a rule on /apis/<id>/** covers every version",
     );
-    for (const spec of ["labels.json", "labels/v3.json", "labels/v2.json", "labels/v1.json"]) {
+    for (const spec of ["appointments.yaml", "appointments/v2.yaml", "appointments/v1.yaml"]) {
       assert.ok(
         fs.existsSync(path.join(outDir, "protected/specs", spec)),
         `the spec ${spec} follows its version's pages`,
       );
     }
-    assert.ok(fs.existsSync(path.join(outDir, "protected/apis/labels/general/index.html")));
-    assert.ok(fs.existsSync(path.join(outDir, "public/specs/shipments.json")));
+    assert.ok(fs.existsSync(path.join(outDir, "protected/apis/appointments/general/index.html")));
+    assert.ok(fs.existsSync(path.join(outDir, "public/specs/petstore.yaml")));
     assert.ok(fs.existsSync(path.join(outDir, "public/_rapidoc/access-denied/index.html")));
     assert.ok(fs.existsSync(path.join(outDir, "public/_rapidoc/sign-in-error/index.html")));
     assert.ok(
@@ -436,15 +436,12 @@ describe("building a portal with sign-in", () => {
 
   it("records the MCP manifests with each API's zone in the server manifest", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(outDir, "rapidoc-server.json"), "utf8"));
-    assert.equal(manifest.mcp.apis.shipments.zone, "public");
-    assert.equal(manifest.mcp.apis.shipments.file, "mcp/shipments.json");
-    assert.equal(manifest.mcp.apis.labels.zone, "signed-in", "the default version's zone");
-    assert.ok(manifest.mcp.apis.labels.tools > 0);
-    assert.deepEqual(manifest.mcp.workflows["track-a-shipment"].apis, ["shipments"]);
-    assert.equal(
-      manifest.mcp.workflows["track-a-shipment"].file,
-      "mcp/workflows/track-a-shipment.json",
-    );
+    assert.equal(manifest.mcp.apis.petstore.zone, "public");
+    assert.equal(manifest.mcp.apis.petstore.file, "mcp/petstore.json");
+    assert.equal(manifest.mcp.apis.appointments.zone, "signed-in", "the default version's zone");
+    assert.ok(manifest.mcp.apis.appointments.tools > 0);
+    assert.deepEqual(manifest.mcp.workflows["order-a-pet"].apis, ["petstore"]);
+    assert.equal(manifest.mcp.workflows["order-a-pet"].file, "mcp/workflows/order-a-pet.json");
     for (const entry of [
       ...Object.values(manifest.mcp.apis),
       ...Object.values(manifest.mcp.workflows),
@@ -454,11 +451,15 @@ describe("building a portal with sign-in", () => {
         `${entry.file} is written next to the site`,
       );
     }
-    assert.equal(result.mcp.apis.labels.zone, undefined, "zones live in the server manifest only");
+    assert.equal(
+      result.mcp.apis.appointments.zone,
+      undefined,
+      "zones live in the server manifest only",
+    );
   });
 
   it("leaves no protected text anywhere in the public folder", () => {
-    const secret = "seized at customs"; // docs/billing/refunds.md
+    const secret = "chewed the invoice"; // docs/staff/refunds.md
     const leaks = fs
       .readdirSync(path.join(outDir, "public"), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
@@ -467,27 +468,27 @@ describe("building a portal with sign-in", () => {
     assert.deepEqual(leaks, []);
     assert.ok(
       fs
-        .readFileSync(path.join(outDir, "protected/docs/billing/refunds/index.html"), "utf8")
+        .readFileSync(path.join(outDir, "protected/docs/staff/refunds/index.html"), "utf8")
         .includes(secret),
     );
   });
 
   it("protects a page as Markdown with the page, and lists only public pages and APIs for LLMs", () => {
     assert.ok(
-      fs.existsSync(path.join(outDir, "protected/docs/billing/refunds.md")),
+      fs.existsSync(path.join(outDir, "protected/docs/staff/refunds.md")),
       "protected .md next to the protected page",
     );
-    assert.ok(!fs.existsSync(path.join(outDir, "public/docs/billing/refunds.md")));
+    assert.ok(!fs.existsSync(path.join(outDir, "public/docs/staff/refunds.md")));
     assert.ok(fs.existsSync(path.join(outDir, "public/docs/getting-started.md")));
     const llms = fs.readFileSync(path.join(outDir, "public/llms.txt"), "utf8");
-    assert.ok(!llms.includes("/docs/billing/"), "no protected pages in llms.txt");
-    assert.ok(!llms.includes("/specs/labels"), "no protected API in llms.txt");
+    assert.ok(!llms.includes("/docs/staff/"), "no protected pages in llms.txt");
+    assert.ok(!llms.includes("/specs/appointments"), "no protected API in llms.txt");
     assert.ok(llms.includes("/docs/getting-started.md"));
     assert.ok(fs.existsSync(path.join(outDir, "public/llms-full.txt")));
 
     // The assistants can't sign in, so protected pages don't offer them.
     const isProtected = fs.readFileSync(
-      path.join(outDir, "protected/docs/billing/refunds/index.html"),
+      path.join(outDir, "protected/docs/staff/refunds/index.html"),
       "utf8",
     );
     const isPublic = fs.readFileSync(

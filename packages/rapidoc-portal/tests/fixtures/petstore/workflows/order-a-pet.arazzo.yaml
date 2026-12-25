@@ -1,0 +1,54 @@
+arazzo: 1.0.1
+info:
+  title: Order a pet
+  version: 1.0.0
+  description: Find a pet that is available, then order it.
+sourceDescriptions:
+  - name: petstore
+    url: ../specs/petstore.yaml
+    type: openapi
+workflows:
+  - workflowId: orderPet
+    summary: Find a pet and order it
+    description: Takes the first pet with the given status and places an order for it.
+    inputs:
+      type: object
+      properties:
+        status:
+          type: string
+          description: The status to look for
+          default: available
+      required: [status]
+    steps:
+      - stepId: findPet
+        description: The pets with that status.
+        operationId: findPetsByStatus
+        parameters:
+          - name: status
+            in: query
+            value: $inputs.status
+        successCriteria:
+          - condition: $statusCode == 200
+        onFailure:
+          - name: unknownStatus
+            type: end
+            criteria:
+              - condition: $statusCode == 400
+        outputs:
+          petId: $response.body#/0/id
+      - stepId: placeOrder
+        description: An order for the first of them.
+        operationId: placeOrder
+        requestBody:
+          contentType: application/json
+          payload:
+            petId: $steps.findPet.outputs.petId
+            quantity: 1
+            status: placed
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          orderId: $response.body#/id
+    outputs:
+      petId: $steps.findPet.outputs.petId
+      orderId: $steps.placeOrder.outputs.orderId

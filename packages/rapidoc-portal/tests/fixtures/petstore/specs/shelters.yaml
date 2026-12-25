@@ -1,0 +1,120 @@
+openapi: 3.0.3
+info:
+  title: Shelters API
+  version: 1.4.0
+  description: Partner shelters list their pets for adoption here.
+servers:
+  - url: https://api.petstore.example/shelters
+tags:
+  - name: Listings
+    description: Pets looking for a home.
+  - name: Photos & Videos
+    description: Media of a listing.
+  - name: Applications
+    description: People who want to adopt.
+x-tagGroups:
+  - name: Pets
+    tags: [Listings, Photos & Videos]
+  - name: People
+    tags: [Applications]
+security:
+  - partnerKey: []
+  - oauth: [write:listings]
+paths:
+  /listings:
+    get:
+      operationId: listListings
+      summary: List pets for adoption
+      tags: [Listings]
+      security: []
+      responses:
+        "200":
+          description: Listings
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Listing" }
+    post:
+      operationId: createListing
+      summary: List a pet
+      tags: [Listings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Listing" }
+      responses:
+        "201":
+          description: Listed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Listing" }
+  /listings/{listingId}/photos:
+    post:
+      operationId: uploadPhotos
+      summary: Upload photos
+      tags: [Photos & Videos]
+      parameters:
+        - { name: listingId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                caption: { type: string }
+                photos:
+                  type: array
+                  items: { type: string, format: binary }
+      responses:
+        "204": { description: Stored }
+  /applications:
+    post:
+      operationId: apply
+      summary: Apply to adopt
+      tags: [Applications]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [listingId, callbackUrl]
+              properties:
+                listingId: { type: string, example: li-3 }
+                callbackUrl: { type: string, format: uri }
+                note: { type: string, nullable: true }
+      responses:
+        "202": { description: The shelter decides within two days }
+      callbacks:
+        decision:
+          "{$request.body#/callbackUrl}":
+            post:
+              summary: The shelter decided
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        accepted: { type: boolean }
+              responses:
+                "200": { description: Received }
+components:
+  securitySchemes:
+    partnerKey: { type: apiKey, in: header, name: X-Partner-Key }
+    oauth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://id.petstore.example/token
+          scopes: { "write:listings": List pets }
+  schemas:
+    Listing:
+      type: object
+      required: [name, species]
+      properties:
+        id: { type: string, readOnly: true, example: li-3 }
+        name: { type: string, example: Biscuit }
+        species: { type: string, enum: [dog, cat, bird] }
+        vaccinated: { type: boolean, default: false }

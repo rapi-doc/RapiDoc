@@ -1,0 +1,39 @@
+---
+title: Petstore Developer Portal
+description: Buy a pet, book its check-up and keep its health records.
+template: splash
+hero:
+  layout: stacked
+  tagline: Buy a pet, book its check-up and keep its health records, with five APIs.
+  actions:
+    - text: Read the docs
+      link: /docs/getting-started/
+      icon: right-arrow
+    - text: Order your first pet
+      link: /docs/guides/order-a-pet/
+      variant: secondary
+    - text: API Catalog
+      link: /catalog/
+      variant: minimal
+---
+
+## One store, one clinic
+
+{% card-grid columns=2 %}
+{% card title="Find a pet" icon="magnifying-glass" href="/docs/store/find-a-pet/" %}
+Browse the pets that are available today.
+{% /card %}
+{% card title="Order it" icon="package" href="/docs/guides/order-a-pet/" %}
+Two calls, or one workflow.
+{% /card %}
+{% card title="Book a check-up" icon="calendar" href="/docs/guides/book-a-checkup/" %}
+Pick a vet and a free slot.
+{% /card %}
+{% card title="Get reminders" icon="bell" href="/docs/clinic/reminders/" %}
+A webhook the day before the appointment.
+{% /card %}
+{% /card-grid %}
+
+## Start with the Petstore API
+
+[Order a pet](/docs/guides/order-a-pet/) goes from finding a pet to ordering it, with the live API console in the page. Browse every operation in the [Petstore API reference](/apis/petstore), or find the other four APIs in the [API Catalog](/catalog).

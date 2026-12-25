@@ -1,0 +1,81 @@
+openapi: 3.1.0
+info:
+  title: Billing API
+  version: 1.2.0
+  description: Invoices, payments and refunds. Its schemas have no examples.
+servers:
+  - url: https://api.petstore.example/billing
+tags:
+  - name: Invoices
+  - name: Payments
+security:
+  - bearer: []
+paths:
+  /invoices:
+    get:
+      operationId: listInvoices
+      summary: List invoices
+      tags: [Invoices]
+      responses:
+        "200":
+          description: Invoices
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Invoice" }
+  /invoices/{invoiceId}/pdf:
+    get:
+      operationId: getInvoicePdf
+      summary: Download an invoice
+      deprecated: true
+      tags: [Invoices]
+      parameters:
+        - { name: invoiceId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The PDF
+          content:
+            application/pdf: {}
+  /payments:
+    post:
+      operationId: pay
+      summary: Pay an invoice
+      tags: [Payments]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: The same key never pays twice.
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoiceId, amount]
+              properties:
+                invoiceId: { type: string }
+                amount: { type: number, exclusiveMinimum: 0 }
+      responses:
+        "201": { description: Paid }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  schemas:
+    Invoice:
+      type: object
+      properties:
+        id: { type: string }
+        total: { type: number }
+        dueDate: { type: string, format: date }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              text: { type: string }
+              price: { type: number }
+        labels:
+          type: object
+          additionalProperties: { type: string }

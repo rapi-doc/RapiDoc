@@ -1,0 +1,14 @@
+# The Waiting Room
+
+`GET /waiting-room` keeps the connection open and sends an event each time a patient is called.
+
+## Events
+
+| Event | Sent when |
+| :--- | :--- |
+| `called` | It is your turn |
+| `delayed` | The vet runs late |
+
+## Reconnect
+
+Send the last event's ID in `Last-Event-ID`, and you miss nothing.

@@ -8,7 +8,7 @@ import { portalMarkdocConfig } from "../src/markdoc/astro-config.js";
 
 const DEMO_GUIDES_DIR = path.join(
   process.env.RAPIDOC_DEMO_PORTAL_DIR ??
-    fileURLToPath(new URL("../../../../rapi-portal-demo/cosmo-cargo", import.meta.url)),
+    fileURLToPath(new URL("./fixtures/petstore", import.meta.url)),
   "docs/guides",
 );
 
@@ -19,12 +19,8 @@ function problems(source) {
 }
 
 describe("the portal's Markdoc tags (src/markdoc/astro-config.js)", () => {
-  it("accepts the guides of rapi-portal-demo", () => {
-    for (const name of [
-      "order-fulfillment.markdoc",
-      "loyalty-and-rewards.markdoc",
-      "first-shipment.markdoc",
-    ]) {
+  it("accepts the guides of the Petstore fixture", () => {
+    for (const name of ["book-a-checkup.markdoc", "care-plans.markdoc", "order-a-pet.markdoc"]) {
       const source = fs.readFileSync(path.join(DEMO_GUIDES_DIR, name), "utf8");
       assert.deepEqual(problems(source.replace(/^---\n[\s\S]*?\n---\n/, "")), [], name);
     }

@@ -1,0 +1,34 @@
+import { Callout, Tabs, TabItem } from '@rapidoc/portal/components';
+
+# Appointment Reminders
+
+The day before an appointment, the clinic sends a `bookingReminder` webhook to your server.
+
+## Check the signature
+
+<Tabs>
+  <TabItem label="Node.js">
+```javascript
+import crypto from "node:crypto";
+
+export function isFromPetstore(body, signature, secret) {
+  const expected = crypto.createHmac("sha256", secret).update(body).digest("hex");
+  return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+}
+```
+  </TabItem>
+  <TabItem label="Python">
+```python
+import hashlib
+import hmac
+
+def is_from_petstore(body, signature, secret):
+    expected = hmac.new(secret, body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(signature, expected)
+```
+  </TabItem>
+</Tabs>
+
+<Callout type="warning">
+Answer within 5 seconds, or the reminder is sent again.
+</Callout>

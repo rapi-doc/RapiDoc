@@ -1,0 +1,453 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Clinic API",
+    "version": "3.1.0",
+    "description": "Patients of the clinic, their visits and their vaccinations."
+  },
+  "servers": [
+    {
+      "url": "https://api.petstore.example/clinic"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Patients",
+      "description": "The animals the clinic knows."
+    },
+    {
+      "name": "Visits",
+      "parent": "Patients",
+      "description": "What happened, and when."
+    },
+    {
+      "name": "Vaccinations",
+      "parent": "Patients",
+      "description": "Given and due."
+    },
+    {
+      "name": "X-rays",
+      "parent": "Visits",
+      "description": "Images of a visit."
+    }
+  ],
+  "security": [
+    {
+      "oauth": [
+        "read:records"
+      ]
+    }
+  ],
+  "paths": {
+    "/patients": {
+      "get": {
+        "operationId": "listPatients",
+        "summary": "List patients",
+        "tags": [
+          "Patients"
+        ],
+        "responses": {
+          "200": {
+            "description": "Patients",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Patient"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addPatient",
+        "summary": "Register a patient",
+        "tags": [
+          "Patients"
+        ],
+        "security": [
+          {
+            "oauth": [
+              "write:records"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Patient"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Patient"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/patients/{patientId}/visits": {
+      "get": {
+        "operationId": "listVisits",
+        "summary": "List visits",
+        "tags": [
+          "Visits"
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Visit"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/patients/{patientId}/vaccinations": {
+      "post": {
+        "operationId": "addVaccination",
+        "summary": "Add a vaccination",
+        "tags": [
+          "Vaccinations"
+        ],
+        "security": [
+          {
+            "oauth": [
+              "write:records"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Vaccination"
+              },
+              "example": {
+                "vaccine": "rabies",
+                "givenOn": "2027-03-02"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vaccination"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only vets add vaccinations"
+          }
+        }
+      }
+    },
+    "/visits/{visitId}/x-rays": {
+      "post": {
+        "operationId": "uploadXray",
+        "summary": "Upload an X-ray",
+        "tags": [
+          "X-rays"
+        ],
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "view": {
+                    "type": "string",
+                    "enum": [
+                      "front",
+                      "side"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Stored"
+          }
+        }
+      },
+      "get": {
+        "operationId": "getXray",
+        "summary": "Download an X-ray",
+        "tags": [
+          "X-rays"
+        ],
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "oauth": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://id.petstore.example/authorize",
+            "tokenUrl": "https://id.petstore.example/token",
+            "scopes": {
+              "read:records": "See records",
+              "write:records": "Change records"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Patient": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Dog"
+          },
+          {
+            "$ref": "#/components/schemas/Cat"
+          },
+          {
+            "$ref": "#/components/schemas/Bird"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "species",
+          "mapping": {
+            "dog": "#/components/schemas/Dog",
+            "cat": "#/components/schemas/Cat",
+            "bird": "#/components/schemas/Bird"
+          }
+        }
+      },
+      "PatientBase": {
+        "type": "object",
+        "required": [
+          "name",
+          "species"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "name": {
+            "type": "string",
+            "examples": [
+              "Biscuit"
+            ]
+          },
+          "species": {
+            "type": "string"
+          },
+          "weightKg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      },
+      "Dog": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PatientBase"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "species": {
+                "const": "dog"
+              },
+              "breed": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "Cat": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PatientBase"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "species": {
+                "const": "cat"
+              },
+              "indoor": {
+                "type": "boolean"
+              }
+            }
+          }
+        ]
+      },
+      "Bird": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PatientBase"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "species": {
+                "const": "bird"
+              },
+              "canFly": {
+                "type": "boolean"
+              }
+            }
+          }
+        ]
+      },
+      "Visit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "finding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          },
+          "readings": {
+            "type": "object",
+            "patternProperties": {
+              "^[a-z]+$": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      "Vaccination": {
+        "type": "object",
+        "required": [
+          "vaccine",
+          "givenOn"
+        ],
+        "properties": {
+          "vaccine": {
+            "type": "string",
+            "enum": [
+              "rabies",
+              "parvo",
+              "flu"
+            ]
+          },
+          "givenOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    }
+  }
+}

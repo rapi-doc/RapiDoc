@@ -1,0 +1,19 @@
+components:
+  schemas:
+    Problem:
+      type: object
+      description: What went wrong.
+      required: [title, status]
+      properties:
+        title: { type: string, examples: [The slot is taken] }
+        status: { type: integer, examples: [409] }
+        detail: { type: string }
+    Vet:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, examples: [vet-7] }
+        name: { type: string, examples: [Dr. Ana Reyes] }
+        species:
+          type: array
+          items: { type: string, enum: [dog, cat, bird] }

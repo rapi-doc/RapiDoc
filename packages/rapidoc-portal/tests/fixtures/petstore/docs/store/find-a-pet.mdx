@@ -1,0 +1,35 @@
+import { Callout, Tabs, TabItem } from '@rapidoc/portal/components';
+
+# Find a Pet
+
+Ask for the pets with one status, then read the one you like.
+
+<Callout type="tip">
+New pets arrive at 08:00.
+</Callout>
+
+---
+
+## Pets by status
+
+<Tabs>
+  <TabItem label="Request">
+```http
+GET /pet/findByStatus?status=available HTTP/1.1
+Host: petstore3.swagger.io
+```
+  </TabItem>
+  <TabItem label="Response">
+```json
+[{ "id": 10, "name": "Biscuit", "status": "available" }]
+```
+  </TabItem>
+</Tabs>
+
+## What to look at
+
+| Field | Description |
+| :--- | :--- |
+| **name** | What the pet answers to, on a good day |
+| **category** | Dog, cat, bird |
+| **photoUrls** | Pictures, newest first |

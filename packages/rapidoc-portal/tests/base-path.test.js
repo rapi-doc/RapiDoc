@@ -1,5 +1,5 @@
 /**
- * Builds the Cosmo Cargo fixture served under a path (`site.url: https://cosmocargo.example/dev`) with every
+ * Builds the Petstore fixture served under a path (`site.url: https://petstore.example/dev`) with every
  * option of config batch 1 (design/config-batch-1.md): head entries, theme.css, the SEO keys and llms.
  */
 import { after, before, describe, it } from "node:test";
@@ -12,7 +12,7 @@ import { buildPortal } from "../src/index.js";
 
 const DEMO_PORTAL_DIR =
   process.env.RAPIDOC_DEMO_PORTAL_DIR ??
-  fileURLToPath(new URL("../../../../rapi-portal-demo/cosmo-cargo", import.meta.url));
+  fileURLToPath(new URL("./fixtures/petstore", import.meta.url));
 const TEST_TMP = fileURLToPath(new URL("./.test-tmp/", import.meta.url));
 const BASE = "/dev";
 
@@ -42,9 +42,9 @@ describe("a portal served under a path, with head entries, theme.css, SEO keys a
     const configFile = path.join(projectDir, "rapidoc.config.yaml");
     const config = YAML.parse(fs.readFileSync(configFile, "utf8"));
     Object.assign(config.site, {
-      url: `https://cosmocargo.example${BASE}`,
+      url: `https://petstore.example${BASE}`,
       image: "/social-card.png",
-      titleTemplate: "%s · Cosmo Cargo",
+      titleTemplate: "%s · Petstore",
       noindex: true,
     });
     config.theme = { ...config.theme, css: "./styles/portal.css" };
@@ -97,18 +97,18 @@ describe("a portal served under a path, with head entries, theme.css, SEO keys a
     const pages = {
       docs: fs.readFileSync(path.join(outDir, "docs", "getting-started", "index.html"), "utf8"),
       catalog: fs.readFileSync(path.join(outDir, "catalog", "index.html"), "utf8"),
-      api: fs.readFileSync(path.join(outDir, "apis", "labels", "index.html"), "utf8"),
+      api: fs.readFileSync(path.join(outDir, "apis", "appointments", "index.html"), "utf8"),
     };
     for (const [kind, html] of Object.entries(pages)) {
       assert.match(html, /<script src="https:\/\/analytics.example\/a.js" defer>/, kind);
       assert.match(html, /<meta name="google-site-verification" content="abc123"/, kind);
       assert.match(
         html,
-        /<meta property="og:image" content="https:\/\/cosmocargo.example\/dev\/social-card.png"/,
+        /<meta property="og:image" content="https:\/\/petstore.example\/dev\/social-card.png"/,
         kind,
       );
       assert.match(html, /<meta name="robots" content="noindex, nofollow"/, kind);
-      assert.match(html, /<title>[^<]+ · Cosmo Cargo<\/title>/, kind);
+      assert.match(html, /<title>[^<]+ · Petstore<\/title>/, kind);
       assert.match(html, /<meta property="og:title"/, kind);
     }
   });
@@ -125,7 +125,7 @@ describe("a portal served under a path, with head entries, theme.css, SEO keys a
       )
       .map((name) => `${BASE}/_rapidoc/assets/${name}`);
     assert.ok(css.length, "theme.css is in a built stylesheet");
-    for (const page of [["docs", "getting-started"], ["catalog"], ["apis", "labels"]]) {
+    for (const page of [["docs", "getting-started"], ["catalog"], ["apis", "appointments"]]) {
       const html = fs.readFileSync(path.join(outDir, ...page, "index.html"), "utf8");
       assert.ok(
         css.some((href) => html.includes(href)),
@@ -146,7 +146,7 @@ describe("a portal served under a path, with head entries, theme.css, SEO keys a
   });
 
   it("draws the API sidebar with the navigation attributes of rapidoc:", () => {
-    const html = fs.readFileSync(path.join(outDir, "apis", "labels", "index.html"), "utf8");
+    const html = fs.readFileSync(path.join(outDir, "apis", "appointments", "index.html"), "utf8");
     const sidebar = html.slice(html.indexOf('id="portal-api-sidebar"'), html.indexOf("<rapi-doc"));
     assert.match(
       sidebar,
@@ -166,12 +166,9 @@ describe("a portal served under a path, with head entries, theme.css, SEO keys a
     assert.match(markdown, /^# /);
     assert.ok(!markdown.startsWith("---"), "no frontmatter");
     const llms = fs.readFileSync(path.join(outDir, "llms.txt"), "utf8");
-    assert.match(llms, /^# Cosmo Cargo Inc\./);
-    assert.match(llms, /\(https:\/\/cosmocargo.example\/dev\/docs\/getting-started.md\)/);
-    assert.match(
-      llms,
-      /## APIs\n\n- \[.+\(OpenAPI\)\]\(https:\/\/cosmocargo.example\/dev\/specs\//,
-    );
+    assert.match(llms, /^# Petstore\n/);
+    assert.match(llms, /\(https:\/\/petstore.example\/dev\/docs\/getting-started.md\)/);
+    assert.match(llms, /## APIs\n\n- \[.+\(OpenAPI\)\]\(https:\/\/petstore.example\/dev\/specs\//);
     assert.ok(
       fs.readFileSync(path.join(outDir, "llms-full.txt"), "utf8").includes(markdown.split("\n")[0]),
     );

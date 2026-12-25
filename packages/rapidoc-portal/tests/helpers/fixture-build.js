@@ -1,9 +1,9 @@
 /**
- * One build of the Cosmo Cargo portal, shared by the test files of a `node --test` run.
+ * One build of the Petstore fixture, shared by the test files of a `node --test` run.
  *
- * engine.test.js builds Cosmo Cargo and checks the build itself (its result, and that nothing is left in
- * the project). It builds into `cosmoBuildDir()` and calls `markCosmoBuildDone()` once its checks pass.
- * layout.test.js only needs the output: `sharedCosmoBuild()` gives it that folder when the run already
+ * engine.test.js builds the Petstore fixture and checks the build itself (its result, and that nothing is left in
+ * the project). It builds into `fixtureBuildDir()` and calls `markFixtureBuildDone()` once its checks pass.
+ * layout.test.js only needs the output: `sharedFixtureBuild()` gives it that folder when the run already
  * has it, and it builds its own otherwise (when it runs alone, or engine.test.js failed).
  *
  * The folder is keyed by the test runner's process id (each file runs in a child of it), so two runs never
@@ -13,8 +13,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const PREFIX = "rapidoc-cosmo-build-";
-const DONE = ".cosmo-build-done";
+const PREFIX = "rapidoc-fixture-build-";
+const DONE = ".fixture-build-done";
 
 /** Set by node --test in the process of each test file. */
 const underTestRunner = Boolean(process.env.NODE_TEST_CONTEXT);
@@ -38,10 +38,10 @@ function removeFoldersOfEndedRuns() {
 }
 
 /**
- * The folder to build Cosmo Cargo into: empty, and shared with the run's other files when under the test
+ * The folder to build the Petstore fixture into: empty, and shared with the run's other files when under the test
  * runner, else a new temporary folder. `shared` says which; a test removes the folder only when it is not.
  */
-export function cosmoBuildDir() {
+export function fixtureBuildDir() {
   if (!underTestRunner) {
     return { dir: fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-portal-build-")), shared: false };
   }
@@ -53,12 +53,12 @@ export function cosmoBuildDir() {
 }
 
 /** Marks the shared build as complete and checked, for the run's other files to use. */
-export function markCosmoBuildDone(dir) {
+export function markFixtureBuildDone(dir) {
   fs.writeFileSync(path.join(dir, DONE), "");
 }
 
-/** The folder of this run's checked Cosmo Cargo build, or null when there is none. */
-export function sharedCosmoBuild() {
+/** The folder of this run's checked the Petstore fixture build, or null when there is none. */
+export function sharedFixtureBuild() {
   if (!underTestRunner) return null;
   const dir = path.join(os.tmpdir(), `${PREFIX}${process.ppid}`);
   return fs.existsSync(path.join(dir, DONE)) ? dir : null;

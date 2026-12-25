@@ -1,0 +1,55 @@
+openapi: 3.0.3
+info:
+  title: Appointments API
+  version: 1.0.0
+  description: The first version. Use version 2 for new work.
+servers:
+  - url: https://api.petstore.example/appointments/v1
+tags:
+  - name: Vets
+  - name: Bookings
+  - name: Text reminders
+    description: Webhooks replace these in version 2.
+security:
+  - apiKey: []
+paths:
+  /vets:
+    get:
+      operationId: listVets
+      summary: List the vets
+      tags: [Vets]
+      deprecated: true
+      responses:
+        "200":
+          description: The vets' names
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+              example: [Dr. Ana Reyes]
+  /bookings:
+    post:
+      operationId: createBooking
+      summary: Book an appointment by phone number
+      tags: [Bookings]
+      deprecated: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone: { type: string, nullable: true }
+                day: { type: string, format: date }
+      responses:
+        "201": { description: Booked }
+  /text-reminders:
+    post:
+      operationId: sendTextReminder
+      summary: Send a reminder by text message
+      tags: [Text reminders]
+      deprecated: true
+      responses:
+        "202": { description: On its way }
+components:
+  securitySchemes:
+    apiKey: { type: apiKey, in: header, name: X-API-Key }
