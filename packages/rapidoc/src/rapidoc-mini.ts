@@ -75,9 +75,12 @@ export default class RapiDocMini extends LitElement {
   @property({ type: String, attribute: "spec-url" })
   specUrl = "";
   /**
-   * Sorts endpoints within each tag group by path, HTTP method, or summary. 'none' leaves the sort
-   * order unmodified.<br/> <span class="green">ⓘ This is a static initialization attribute. It will
-   * not have any effect if modified using JavaScript after the spec is rendered.</span>
+   * Sorts endpoints within each tag group by path, HTTP method, or summary. Without it, or with
+   * 'none', they have the order of the spec.<br/> <span class="green">ⓘ This is a static
+   * initialization attribute. It will not have any effect if modified using JavaScript after the spec
+   * is rendered.</span><br/> <span class="orange bold">Removed in RapiDoc 16:</span> endpoints then
+   * always have the order of the spec, or of <span class="mono yellow">filter-operations</span>.
+   * @default none
    * @group Spec & Content
    */
   @property({ type: String, attribute: "sort-endpoints-by" })

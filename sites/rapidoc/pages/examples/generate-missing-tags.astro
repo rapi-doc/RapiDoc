@@ -1,0 +1,85 @@
+---
+import ExampleLayout from '../../layouts/ExampleLayout.astro';
+
+// Each button sets generate-missing-tags to `value`; `hint` says what it does.
+const specUrl = '/specs/generate-missing-tags.yaml';
+const presets = [
+  { value: 'false', hint: 'Every operation is under one tag, General' },
+  { value: 'true', hint: 'A tag for the first part of each path, without v1 and api' },
+  { value: 'rest, 3', hint: 'The same, skipping rest and 3 too' },
+];
+const initial = 'true';
+---
+
+<ExampleLayout>
+  <rapi-doc
+    id="thedoc"
+    spec-url={specUrl}
+    render-style="tag"
+    generate-missing-tags={initial}
+    show-header="false"
+    allow-authentication="false"
+    show-method-in-nav-bar="as-colored-text"
+    use-path-in-nav-bar="true"
+    mock-server="true"
+  >
+    <div slot="fixed-header" class="tags-panel">
+      <code>generate-missing-tags</code>
+      <div class="rd-nav-pills tags-presets" role="group" aria-label="Value of generate-missing-tags">
+        {
+          presets.map(({ value, hint }) => (
+            <button
+              type="button"
+              class:list={['rd-pill', 'tags-value', { active: value === initial }]}
+              aria-pressed={String(value === initial)}
+              data-value={value}
+              title={hint}
+            >
+              {value}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+  </rapi-doc>
+
+  <style is:global>
+    /* Slotted into <rapi-doc>, so these are global; the pills come from global.css */
+    .tags-panel {
+      display: flex;
+      max-height: none; /* <rapi-doc> keeps this slot to 40px */
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--rd-border-hover);
+      background: var(--rd-bg-input);
+      font-family: var(--rd-font-mono);
+      font-size: 13px;
+      color: var(--rd-text-bright);
+    }
+    .tags-presets .tags-value {
+      font-family: var(--rd-font-mono);
+      font-size: 12px;
+      color: var(--rd-text-bright);
+    }
+  </style>
+
+  <script is:inline define:vars={{ specUrl }}>
+    const doc = document.getElementById('thedoc');
+    const buttons = [...document.querySelectorAll('.tags-value')];
+    buttons.forEach((button) => {
+      button.addEventListener('click', async () => {
+        buttons.forEach((other) => {
+          other.classList.toggle('active', other === button);
+          other.setAttribute('aria-pressed', String(other === button));
+        });
+        doc.setAttribute('generate-missing-tags', button.dataset.value);
+        // Tags are made while the spec loads, and the one on screen may be gone: load it again, from the start
+        await doc.loadSpec(specUrl);
+        doc.scrollToPath('overview');
+      });
+    });
+  </script>
+</ExampleLayout>

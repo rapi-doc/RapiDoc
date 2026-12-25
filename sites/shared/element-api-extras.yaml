@@ -10,10 +10,12 @@ Slots:
 Extensions:
   description: Vendor extensions (x-* attributes) supported in your OpenAPI specifications to enrich RapiDoc presentations.
   items:
-    - name: x-code-sample
-      description: Provides multi-language code snippets (cURL, Python, JavaScript, Go, etc.) for an endpoint.
-    - name: x-codeSample
-      description: Alternative camelCase syntax for x-code-sample. Provides multi-language code snippets for an endpoint.
+    - name: x-codeSamples
+      description: |
+        Code samples of your own on an operation, one tab each. A list of objects with <code>lang</code>, <code>source</code> and an optional <code>label</code> for the tab.
+      example: /examples/code-samples
+    - name: x-code-samples
+      description: Same as <span class="mono yellow">x-codeSamples</span>, which wins when an operation has both.
     - name: x-badges
       description: |
         Annotates endpoints with short, color-coded badges (e.g., "Internal", "Beta", "v2"). A list of objects with <code>label</code> and <code>color</code> (<code>red</code>, <code>green</code>, <code>orange</code>, <code>blue</code>, <code>primary-color</code>, or <code>none</code> to attach the label without showing it). Combine with <span class="mono yellow">filter-operations="!badge:Internal"</span> to filter out restricted or internal APIs from public documentation.<br/>
@@ -50,6 +52,7 @@ Extensions:
       description: |
         On an operation, a path, a tag or an <span class="mono yellow">x-tagGroups</span> group: leaves it out of the sidebar, the page and the exported MCP server. The spec file still has it, so this doesn't protect anything: remove what must stay private from the spec you publish.
       default: "false"
+      example: /examples/hidden-operations
     - name: x-hidden
       allowed:
         - "true"
@@ -67,6 +70,9 @@ Extensions:
         - "true"
         - "false"
       description: Specifies whether parameter example values should be visibly rendered on the documentation card.
+    - name: x-enumDescriptions
+      description: |
+        On a schema with an <code>enum</code>, says what each value means: an object of value and text, or a list in the order of the <code>enum</code>. The dialog of <span class="mono yellow">try-style="dialog"</span> shows the text beside the value.
     - name: x-client-id
       description: Pre-fills the OAuth2 client ID in authentication modals.
     - name: x-client-secret

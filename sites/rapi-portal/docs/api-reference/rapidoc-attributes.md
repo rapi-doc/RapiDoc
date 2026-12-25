@@ -86,8 +86,8 @@ These attributes apply to the reference pages, the sidebar, the pages per tag an
 | :--- | :--- |
 | `filter-operations` | Shows only [some operations](https://rapidocui.com/examples/filter-operations), such as `"!tag:Admin"`. |
 | `generate-missing-tags` | Groups operations without a tag by the first part of their path, skipping a version or `api` (`/v1/users` goes under `users`). Set it to a list to skip other parts too: with `"rest, 3"`, `/rest/api/3/issue` goes under `issue`. When off, which is the default, they share one page, `/apis/<id>/general`. |
-| `sort-tags` | Sorts tags by name. |
-| `sort-endpoints-by` | Sorts each tag's operations by `path`, `method` or `summary`. |
+| `sort-tags` | Sorts tags by name. RapiDoc 16 removes it: list `tags` in the spec in the order you want. |
+| `sort-endpoints-by` | Sorts each tag's operations by `path`, `method` or `summary`. RapiDoc 16 removes it: operations then have the order of the spec, or of `filter-operations`. |
 | `show-unused-tags` | Keeps tags that have a description but no operations. |
 
 A filter only chooses what is shown: the published spec file still has every operation. To keep pages from some readers, use [access rules](/docs/access/access-rules/).

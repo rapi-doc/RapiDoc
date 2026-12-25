@@ -28,7 +28,7 @@ RapiDoc is a fast, responsive, and customizable Web Component that renders beaut
   - Dark and Light themes out of the box.
   - Easily customizable brand colors, typography, logos, and header styling.
 - **Customizable Layouts:**
-  - Three distinct rendering styles: `read`, `view`, and `focused`.
+  - Four rendering styles: `read` (one long page), `view` (collapsible operations), `focused` (one operation at a time) and `tag` (one tag at a time, with all its operations).
   - Inject custom content using web component slots (`fixed-header`, `overview`, `servers`, `auth`).
 - **Fast & Lightweight:** Built using [Lit](https://lit.dev/) with zero unnecessary overhead.
 - **Arazzo Workflows (RapiFlow):** `rapidoc/flow` registers `<rapi-flow>`, which draws the workflows of an Arazzo spec and runs them in the browser. The same workflows run as API tests in CI with `rapidoc flow run` from [`@rapidoc/cli`](https://www.npmjs.com/package/@rapidoc/cli), with JUnit XML, CTRF, HAR and HTML reports ([Running in CI](https://flow.rapidocui.com/docs/ci/)).
