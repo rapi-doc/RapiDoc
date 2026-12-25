@@ -8,22 +8,14 @@
  */
 
 import fs from "node:fs";
-import yaml from "yaml";
 import { methodPathSlug, operationAnchorSource } from "@rapidoc/prerender";
 import { compileWorkflows, indexOperations, parseArazzo, validateArazzo } from "@rapidoc/mcp";
+import { readSpecFile } from "../config/spec-file.js";
 
 const HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
 const LISTED_OPERATIONS = 3;
 
-/** Reads a local spec (JSON or YAML). Throws when it cannot be read or parsed. */
-export function readSpecFile(fullPath) {
-  const raw = fs.readFileSync(fullPath, "utf8");
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return yaml.parse(raw);
-  }
-}
+export { readSpecFile };
 
 /**
  * Operations whose anchor is built from their summary.

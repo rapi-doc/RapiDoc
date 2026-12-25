@@ -1,11 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import GithubSlugger from "github-slugger";
-import yaml from "yaml";
-import { toKebabCase } from "@rapidoc/prerender";
-import { OperationSlugger } from "@rapidoc/prerender/internal";
+import { operationLinks, parseSpecTags } from "@rapidoc/prerender/internal";
 import { docPageUrl } from "../config/doc-paths.js";
 import { splitFrontmatter } from "../config/doc-source.js";
+import { readSpecFile, specOptionsOf } from "../config/spec-file.js";
 import { activeTab } from "../components/header-nav.js";
 
 /** The label of a docs result whose page is in no navigation tab. */
@@ -118,131 +117,48 @@ export function extractDocSections(
   return records;
 }
 
-/** The HTTP methods of a path item, in the order RapiDoc's parser reads them (anchors depend on it). */
-const HTTP_METHODS = ["get", "put", "post", "delete", "patch", "head", "options", "trace", "query"];
-
-/** `/orders/{id}` as `OrdersId`, the way the parser names an operation without an operationId. */
-const pascalCase = (pathName) =>
-  String(pathName)
-    .replace(/[{}]/g, "")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .replace(/[^a-zA-Z0-9]+(.)/g, (_, chr) => chr.toUpperCase())
-    .replace(/^[a-z]/, (chr) => chr.toUpperCase());
-
-const isHidden = (item) =>
-  [item?.["x-internal"], item?.["x-hidden"]].some((value) => value === true || value === "true");
-
-/** An OpenAPI 3.2 tag without `kind`, or with `nav`, is a section of the sidebar; other kinds only label. */
-const isNavTag = (tag) => !tag?.kind || tag.kind === "nav";
-
-/**
- * Every operation of a spec with the link the API sidebar gives it (`getNavBarHtml` of
- * `@rapidoc/prerender` with `routingMode: 'tag-pages'`): the page of its first tag and the anchor
- * `<rapi-doc>` gives the operation there, from the same slugger (`OperationSlugger`), in the parser's
- * order (the parity is checked by `tests/search.test.js`). Operations the sidebar hides (`x-internal`, `x-hidden`, on the operation, its path or its
- * tag) are marked `hidden`.
- *
- * @param {object} spec - The OpenAPI document
- * @returns {Array<{ method: string, path: string, operation: object, pathItem: object, tag: string, link: string, hidden: boolean }>}
- *   `link` is relative to the API's page: `/<tag slug>#<anchor>`, or `#<anchor>` for untagged operations
- */
-export function operationLinks(spec) {
-  const slugger = new OperationSlugger();
-  const declaredTags = new Map(
-    (Array.isArray(spec.tags) ? spec.tags : []).map((tag) => [String(tag.name).toLowerCase(), tag]),
-  );
-  const hasTagGroups = ["x-tagGroups", "x-tag-groups"].some((key) => spec[key]?.length > 0);
-  const found = [];
-  const items = [...Object.entries(spec.paths || {}), ...Object.entries(spec.webhooks || {})];
-
-  for (const [pathName, pathItem] of items) {
-    if (!pathItem || typeof pathItem !== "object") continue;
-    const operations = HTTP_METHODS.filter((method) => pathItem[method]).map((method) => [
-      method,
-      pathItem[method],
-    ]);
-    for (const [name, operation] of Object.entries(pathItem.additionalOperations || {})) {
-      if (operation && typeof operation === "object")
-        operations.push([name.toLowerCase(), operation]);
-    }
-
-    for (const [method, operation] of operations) {
-      const own =
-        Array.isArray(operation.tags) && operation.tags.length > 0 ? operation.tags : null;
-      const navTags = (own || []).filter((name) =>
-        isNavTag(declaredTags.get(String(name).toLowerCase())),
-      );
-      const tags = navTags.length > 0 ? navTags : own || ["General"];
-      const slugSource = {
-        method,
-        path: pathName,
-        operationId: operation.operationId,
-        summary: operation.summary || operation.description,
-      };
-      // Without a tag prefix the sidebar builds the anchor from the parsed operation, whose operationId is
-      // never empty (method + path when the spec has none)
-      const sidebarSource = {
-        method,
-        path: pathName,
-        operationId: operation.operationId || `${method}${pascalCase(pathName)}`,
-        summary: operation.summary || "",
-      };
-      // Every tag the operation is under takes an anchor, as in the parser, so later ones come out the same
-      const links = tags.map((tag) => {
-        const tagSlug = toKebabCase(tag);
-        const elementId = slugger.slug(slugSource, hasTagGroups ? tagSlug : "");
-        if (!tagSlug || tagSlug === "general") return `#${elementId}`;
-        const prefix = `${tagSlug}--`;
-        const anchor = elementId.startsWith(prefix)
-          ? elementId.slice(prefix.length)
-          : slugger.slugOp(sidebarSource);
-        return `/${tagSlug}#${anchor}`;
-      });
-      const shown = tags.findIndex((tag) => !isHidden(declaredTags.get(String(tag).toLowerCase())));
-      found.push({
-        method,
-        path: pathName,
-        operation,
-        pathItem,
-        tag: tags[Math.max(shown, 0)],
-        link: links[Math.max(shown, 0)],
-        hidden: isHidden(operation) || isHidden(pathItem) || shown === -1,
-      });
-    }
-  }
-  return found;
-}
-
 /**
  * Indexes an OpenAPI specification file into searchable operation records. Each record's URL is the
  * operation's link in the API sidebar (its tag's page and anchor); operations the sidebar hides are
  * left out.
  *
  * @param {object} api - API configuration entry
+ * @param {object} [rapidoc] - The config's `rapidoc:`, whose filter and sort attributes also apply here
  * @returns {Array<object>} List of API search records
  */
-export function indexOpenApiSpec(api) {
+export function indexOpenApiSpec(api, rapidoc) {
   const records = [];
   if (!api.fullPath || !fs.existsSync(api.fullPath)) {
     return records;
   }
 
   try {
-    const content = fs.readFileSync(api.fullPath, "utf8");
-    const parsed = yaml.parse(content);
-    if (!parsed || !parsed.paths) return records;
-
-    for (const { method, path: endpoint, operation, tag, link, hidden } of operationLinks(parsed)) {
-      if (hidden) continue;
+    const spec = readSpecFile(api.fullPath);
+    if (!spec || typeof spec !== "object") return records;
+    const links = operationLinks(parseSpecTags(spec, specOptionsOf(rapidoc)), {
+      basePath: api.path,
+      routingMode: "tag-pages",
+    });
+    // In the order of the spec, and an operation's own first tag before its others
+    const paths = [...Object.keys(spec.paths || {}), ...Object.keys(spec.webhooks || {})];
+    const pathOrder = new Map(paths.map((name, index) => [name, index]));
+    const tagOrder = ([operation, { tag }]) =>
+      (operation.rawOperation.tags || []).indexOf(tag.name);
+    const listed = [...links].sort(
+      (a, b) => pathOrder.get(a[0].path) - pathOrder.get(b[0].path) || tagOrder(a) - tagOrder(b),
+    );
+    const indexed = new Set();
+    for (const [parsed, { tag, href }] of listed) {
+      const { method, path: endpoint, rawOperation: operation } = parsed;
+      const id = `api-${api.id}-${method}-${endpoint}`;
+      if (indexed.has(id)) continue; // in several tags: one result, under the first
+      indexed.add(id);
       const methodUpper = method.toUpperCase();
       const title = operation.summary || operation.operationId || `${methodUpper} ${endpoint}`;
       const operationId = operation.operationId || "";
-      const shownTag = Array.isArray(operation.tags) && operation.tags.length > 0 ? tag : "";
+      const shownTag = tag.name === "General" ? "" : tag.name;
 
-      const paramNames = Array.isArray(operation.parameters)
-        ? operation.parameters.map((p) => p.name).join(" ")
-        : "";
+      const paramNames = parsed.parameters.map((p) => p?.name || "").join(" ");
 
       const searchContent = [
         title,
@@ -256,7 +172,7 @@ export function indexOpenApiSpec(api) {
         .join(" ");
 
       records.push({
-        id: `api-${api.id}-${method}-${endpoint}`,
+        id,
         type: "api",
         title,
         subtitle: `${methodUpper} ${endpoint}`,
@@ -264,7 +180,7 @@ export function indexOpenApiSpec(api) {
         endpoint,
         tag: shownTag,
         category: api.title || `${api.id.toUpperCase()} API`,
-        url: `${api.path}${link}`,
+        url: href,
         content: stripMarkup(searchContent).slice(0, 500),
       });
     }
@@ -337,7 +253,7 @@ export function buildSearchIndex(config, projectDir, docFiles = []) {
               title: `${api.title} · ${version.label}`,
             }
           : api;
-      records.push(...indexOpenApiSpec(target));
+      records.push(...indexOpenApiSpec(target, config.rapidoc));
     }
   }
 

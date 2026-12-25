@@ -3,6 +3,7 @@
  */
 import { html } from "lit";
 import logoTemplate from "~/templates/logo-template";
+import { isExpandedStyle } from "~/utils/render-style";
 
 export default function headerTemplate() {
   return html`<header class="row main-header regular-font" part="section-header">
@@ -59,7 +60,7 @@ export default function headerTemplate() {
       }
       <slot name="header"></slot>
       ${
-        this.allowSearch === "false" || "read focused".includes(this.renderStyle)
+        this.allowSearch === "false" || isExpandedStyle(this.renderStyle)
           ? ""
           : html`
               <input
@@ -77,7 +78,7 @@ export default function headerTemplate() {
             `
       }
       ${
-        this.allowAdvancedSearch === "false" || "read focused".includes(this.renderStyle)
+        this.allowAdvancedSearch === "false" || isExpandedStyle(this.renderStyle)
           ? ""
           : html`
               <button

@@ -11,6 +11,7 @@ import codeSamplesTemplate from "~/templates/code-samples-template";
 import callbackTemplate from "~/templates/callback-template";
 import { pathSecurityTemplate } from "~/templates/security-scheme-template";
 import { badgeColorVar, getMatchedPaths, rapidocApiKey } from "~/utils/common-utils";
+import { navigationSections, visibleOperations } from "~/utils/spec-navigation";
 import { tryReasonFor, tryStateFor } from "~/utils/try-filter";
 
 function toggleExpand(path) {
@@ -295,7 +296,7 @@ export default function endpointTemplate(isMini = false, pathsExpanded = false) 
                       </div>`
                     : ""
                 }
-                ${tag.paths
+                ${visibleOperations(tag)
                   .filter((v) => {
                     if (this.searchVal) {
                       return getMatchedPaths(this.searchVal, v, tag.name);
@@ -320,16 +321,10 @@ export default function endpointTemplate(isMini = false, pathsExpanded = false) 
     }
   `;
 
-  const hasTagGroups = this.resolvedSpec.tagGroups && this.resolvedSpec.tagGroups.length > 0;
-  const assignedTagNames = new Set();
-  if (hasTagGroups) {
-    this.resolvedSpec.tagGroups.forEach((group) => {
-      (group.tags || []).forEach((tag) => assignedTagNames.add(tag.name.toLowerCase()));
-    });
-  }
-  const remainingTags = hasTagGroups
-    ? (this.resolvedSpec.tags || []).filter((tag) => !assignedTagNames.has(tag.name.toLowerCase()))
-    : [];
+  // <rapi-doc-mini> shows the operations its page names, also hidden ones
+  const sections = isMini
+    ? [{ group: null, tags: this.resolvedSpec.tags || [] }]
+    : navigationSections(this.resolvedSpec);
 
   return html`${
     isMini
@@ -343,43 +338,38 @@ export default function endpointTemplate(isMini = false, pathsExpanded = false) 
           &nbsp; sections
         </div>`
   }
-  ${
-    hasTagGroups
+  ${sections.map(({ group, tags }) =>
+    group
       ? html`
-          ${this.resolvedSpec.tagGroups.map(
-            (group) => html`
-              <div class="regular-font section-gap section-tag-group ${group.expanded ? "expanded" : "collapsed"}" id="${group.elementId}">
-                <div
-                  class="section-tag-group-header"
-                  @click="${() => {
-                    group.expanded = !group.expanded;
-                    this.requestUpdate();
-                  }}"
-                >
-                  <h2
-                    class="rapidoc-heading sub-title tag-group"
-                    part="heading heading-2"
-                    style="color:var(--foreground); font-size:var(--h4-font-size); font-weight:700; text-transform:uppercase; letter-spacing:0.05em;"
-                  >
-                    ${group.displayName || group.name}
-                  </h2>
-                  <div class="section-tag-group-icon"></div>
-                </div>
-                <div class="section-tag-group-body">
-                  ${
-                    group.description
-                      ? html`<div class="regular-font regular-font-size m-markdown" style="padding-bottom:12px">
-                          ${unsafeHTML(sanitizeHTML(marked(group.description || "")))}
-                        </div>`
-                      : ""
-                  }
-                  ${group.tags.map((tag) => renderTagSection(tag))}
-                </div>
-              </div>
-            `,
-          )}
-          ${remainingTags.map((tag) => renderTagSection(tag))}
+          <div class="regular-font section-gap section-tag-group ${group.expanded ? "expanded" : "collapsed"}" id="${group.elementId}">
+            <div
+              class="section-tag-group-header"
+              @click="${() => {
+                group.expanded = !group.expanded;
+                this.requestUpdate();
+              }}"
+            >
+              <h2
+                class="rapidoc-heading sub-title tag-group"
+                part="heading heading-2"
+                style="color:var(--foreground); font-size:var(--h4-font-size); font-weight:700; text-transform:uppercase; letter-spacing:0.05em;"
+              >
+                ${group.displayName || group.name}
+              </h2>
+              <div class="section-tag-group-icon"></div>
+            </div>
+            <div class="section-tag-group-body">
+              ${
+                group.description
+                  ? html`<div class="regular-font regular-font-size m-markdown" style="padding-bottom:12px">
+                      ${unsafeHTML(sanitizeHTML(marked(group.description || "")))}
+                    </div>`
+                  : ""
+              }
+              ${tags.map((tag) => renderTagSection(tag))}
+            </div>
+          </div>
         `
-      : this.resolvedSpec.tags.map((tag) => renderTagSection(tag))
-  }`;
+      : tags.map((tag) => renderTagSection(tag)),
+  )}`;
 }

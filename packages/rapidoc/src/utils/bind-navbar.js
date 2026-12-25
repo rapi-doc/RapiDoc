@@ -41,6 +41,23 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
     );
   }
 
+  // The item whose link is the page's address: with a page per tag, the path says which tag it is
+  function findLinkOfAddress() {
+    const addressOf = ({ pathname, hash }) => `${pathname.replace(/\/+$/, "")}${hash}`;
+    const address = addressOf(window.location);
+    const links = [...sidebarEl.querySelectorAll("a[data-content-id]")];
+    return (
+      links.find((link) => addressOf(link) === address) ||
+      // The start page is linked as #overview
+      (window.location.hash
+        ? null
+        : links.find(
+            (link) =>
+              link.dataset.contentId === "overview" && addressOf(link) === `${address}#overview`,
+          ))
+    );
+  }
+
   // 2. Set active navigation link and auto-expand parent containers
   function setActiveNavId(targetId, shouldUpdateHistory = true) {
     const link = findMatchingLink(targetId);
@@ -91,10 +108,11 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
     ) {
       const href = navEl.getAttribute("href");
       const hashIdx = href ? href.indexOf("#") : -1;
-      // A tag's link on a tag page (tag-pages routing) has no hash: its section is in data-content-id
+      // With a page per tag, a tag's link has no hash and an operation's leaves out the tag: the
+      // section's own id is in data-content-id
       const elementId =
-        (hashIdx !== -1 ? href.substring(hashIdx + 1) : "") ||
         navEl.getAttribute("data-content-id") ||
+        (hashIdx !== -1 ? href.substring(hashIdx + 1) : "") ||
         navEl.getAttribute("data-op-slug") ||
         navEl.id?.replace(/^link-/, "");
 
@@ -103,10 +121,11 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
       if (elementId && rapiDocEl && typeof rapiDocEl.scrollToPath === "function") {
         e.preventDefault();
         setActiveNavId(elementId, false);
-        rapiDocEl.scrollToPath(elementId);
+        // Before the scroll: the browser keeps the position the reader leaves for Back to return to
         if (updateHistory && href) {
           window.history.pushState(null, "", href);
         }
+        rapiDocEl.scrollToPath(elementId);
       }
     }
   };
@@ -149,18 +168,23 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
   }
 
   // 6. Popstate / hash sync
-  const handleHashSync = () => {
-    if (window.location.hash) {
-      const hash = window.location.hash.replace(/^#/, "");
-      if (hash) {
-        setActiveNavId(hash, false);
-        if (rapiDocEl && typeof rapiDocEl.scrollToPath === "function") {
-          rapiDocEl.scrollToPath(hash);
-        }
-      }
+  const goToSection = (elementId) => {
+    if (!elementId) return;
+    setActiveNavId(elementId, false);
+    if (rapiDocEl && typeof rapiDocEl.scrollToPath === "function") {
+      rapiDocEl.scrollToPath(elementId);
     }
   };
-  window.addEventListener("popstate", handleHashSync);
+  const handleHashSync = () => {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (hash) goToSection(findLinkOfAddress()?.dataset.contentId || hash);
+  };
+  // Back and Forward also go between addresses without a hash: a tag's page, or the start page
+  const handlePopState = () => {
+    if (window.location.hash) handleHashSync();
+    else goToSection(findLinkOfAddress()?.dataset.contentId);
+  };
+  window.addEventListener("popstate", handlePopState);
   window.addEventListener("hashchange", handleHashSync);
 
   // Initial sync on load and spec load
@@ -177,7 +201,7 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
     sidebarEl.removeEventListener("pointerover", syncNavItemTitle);
     if (filterInput && handleFilter) filterInput.removeEventListener("input", handleFilter);
     if (rapiDocEl) rapiDocEl.removeEventListener("nav-active-change", handleNavActiveChange);
-    window.removeEventListener("popstate", handleHashSync);
+    window.removeEventListener("popstate", handlePopState);
     window.removeEventListener("hashchange", handleHashSync);
   };
 }

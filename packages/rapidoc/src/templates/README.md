@@ -24,7 +24,8 @@ Default exports are section templates; named exports are helpers used by other t
   `callbackTemplate`, `codeSamplesTemplate`, `advancedSearchDialogTemplate`, `logoTemplate`.
 - Used by hosts: `setApiServer` (`server-template.js`); `applyApiKey`, `onClearAllApiKeys`,
   `recoverPersistedApiKeys` (`security-scheme-template.js`); `expandedEndpointBodyTemplate`
-  (static renderer); navbar helpers such as `expandCollapseNavBarTag` (`utils/bind-navbar.js`).
+  (static renderer); `tagHeaderTemplate` (a tag's title, slot and description, in read and focused
+  modes); navbar helpers such as `expandCollapseNavBarTag` (`utils/bind-navbar.js`).
 - Inside `<api-request>`: `inputParametersTemplate`, `requestBodyTemplate`, `apiCallTemplate`;
   `tryInputsOn(host)` (`request-params-template.js`): whether request fields take input (Try on,
   and not `try-style="dialog"`). In dialog mode `apiCallTemplate` renders the last-result chip and
@@ -52,6 +53,8 @@ Default exports are section templates; named exports are helpers used by other t
 - **Exported parts.** A part added inside `<api-request>` / `<api-response>` must be added to the
   `exportparts` lists in `endpoint-template.js`, `expanded-endpoint-template.js` and
   `callback-template.js` (the lists differ today); the semantic-markup test catches omissions.
+- **Hidden items.** Templates take tags and operations from `utils/spec-navigation.js`, which leaves out
+  `x-internal` and `x-hidden` ones. `<rapi-doc-mini>` still shows a hidden operation its page names.
 - **String flags.** Host flags are compared as exact strings (`=== "true"` or `=== "false"`),
   never by truthiness; `[focused-endpoint-template.js:focusedEndpointTemplate]` also accepts
   boolean `false` for `showInfo`.

@@ -20,6 +20,27 @@ export function resolveSpecInput(
 /** The sidebar's HTML from a parsed model; `getNavBarHtml` without loading the spec. */
 export function renderNavBarHtml(resolvedSpec: ResolvedSpec, options?: NavBarOptions): string;
 
+/**
+ * The tags, tag groups and operations of a spec object, without resolving its `$ref`s: synchronous, with
+ * the ids and order `resolveSpecInput` gives. Changes the object (`filterOperations` removes operations).
+ */
+export function parseSpecTags(
+  spec: object,
+  options?: {
+    generateMissingTags?: boolean;
+    sortTags?: boolean;
+    sortEndpointsBy?: SpecOptions["sortEndpointsBy"];
+    filterOperations?: string;
+    showUnusedTags?: boolean;
+  },
+): { tags: Record<string, any>[]; tagGroups: Record<string, any>[] };
+
+/** The sidebar's link to every shown operation, by the model's operation object, in the sidebar's order. */
+export function operationLinks(
+  resolvedSpec: ResolvedSpec,
+  options?: { basePath?: string; routingMode?: "single-page" | "tag-pages" },
+): Map<object, { tag: Record<string, any>; elementId: string; slug: string; href: string }>;
+
 /** Serializes a Lit `TemplateResult` to HTML without a DOM. */
 export function renderTemplateToString(result: any, options?: { stripComments?: boolean }): string;
 export function escapeHtml(str: string): string;

@@ -29,6 +29,8 @@ const ROOTS = [
   "utils/spec-loader.js",
   "utils/schema-utils.js",
   "utils/slugger.js",
+  "utils/spec-navigation.js",
+  "utils/render-style.js",
   "utils/arazzo/index.js",
   "utils/flow-animation/index.js",
 ];

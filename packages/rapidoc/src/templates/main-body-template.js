@@ -19,6 +19,7 @@ import advancedSearchDialogTemplate from "~/templates/advanced-search-dialog-tem
 import componentsTemplate from "~/templates/components-template";
 import downloadsTemplate from "~/templates/downloads-template";
 import "~/components/api-try-dialog";
+import { isExpandedStyle } from "~/utils/render-style";
 
 export default function mainBodyTemplate(isMini = false, pathsExpanded = false) {
   if (!this.resolvedSpec) {
@@ -70,7 +71,7 @@ export default function mainBodyTemplate(isMini = false, pathsExpanded = false) 
     <div id="the-main-body" class="body ${this.showSideNav === "floating" ? "nav-floating" : ""} ${this.cssClasses}" dir="${this.pageDirection}">
       <!-- Side Nav -->
       ${
-        (this.renderStyle === "read" || this.renderStyle === "focused") &&
+        isExpandedStyle(this.renderStyle) &&
         (this.showSideNav === "true" || this.showSideNav === "floating") &&
         this.resolvedSpec
           ? navbarTemplate.call(this)

@@ -23,6 +23,7 @@ Spec pipeline:
 - `spec-parser.js`: default `ProcessSpec` (spec URL, text or object to the render model of
   tags, tag groups, components, security schemes, servers, `specLocation`); `isTagExpanded`,
   `groupByTagGroups`, `groupByParentTags`, `normalizeExampleObjects`; `resolveServerUrl`,
+  `parseSpecTags` (tags, groups and ids only, synchronous, `$ref`s unresolved: the portal's search);
   `resolveServer` and `substituteServerVariables` (server URLs, also for the server-variable inputs
   of `templates/server-template.js`).
 - `spec-loader.js`: `createBrowserFetchPlugin` (the fetch plugin for the parser's `load()`),
@@ -30,6 +31,11 @@ Spec pipeline:
   `rapipdf` (`packages/rapipdf`) bundles it by relative path, with `schema-utils.js`.
 - `slugger.js`: `OperationSlugger` (`slug`, `slugOp`, `slugTag`, `slugTagGroup`, `reset`),
   `operationAnchorSource`, `methodPathSlug`, `toKebabCase`, `clampWordBoundary`, `createSlugger`.
+- `spec-navigation.js`: what of the parsed spec is shown, and where. `navigationSections` (tag groups, then
+  the other tags, in sidebar order), `visibleTags`, `visibleOperations`, `firstOperation`, and `resolveLink`
+  (an element id to the overview, tag, heading or operation it names). `x-internal` and `x-hidden` items are
+  left out by all of them; read tags through these, not `resolvedSpec.tags`, in anything that shows them.
+- `render-style.js`: `RENDER_STYLES`, `isExpandedStyle`, `defaultLayoutOf`, `sectionGapClass`.
 - `common-utils.js`: search (`advancedSearch`, `getMatchedPaths`), `debounce`, `sleep`,
   clipboard and download helpers, `rapidocApiKey`, `setOwn`/`assignOwn` (own-property writes for
   keys from the spec).

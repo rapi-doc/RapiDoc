@@ -62,6 +62,8 @@ packages/rapidoc/src/
 │   ├── schema-utils.js      # Type resolver, constraints, schema tree building, and sample generation
 │   ├── mock-interceptor.js  # Client-side mock server fetch interceptor
 │   ├── slugger.js           # OperationSlugger (stable operation anchors used by portal nav)
+│   ├── spec-navigation.js   # Shown tags in sidebar order, and what a link points to (body, sidebars, portal search)
+│   ├── render-style.js      # What the render styles share: valid values, default layout, section spacing
 │   └── common-utils.js      # General helpers (slugs, sanitization, copy)
 ├── rapidoc.ts           # Main <rapi-doc> custom element implementation
 ├── rapidoc-mini.ts      # Embedded mini widget (<rapi-doc-mini>)

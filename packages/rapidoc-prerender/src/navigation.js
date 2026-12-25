@@ -14,11 +14,11 @@ import { escapeHtml } from "./serializer.js";
 import { OperationSlugger, toKebabCase } from "../../rapidoc/src/utils/slugger.js";
 import { bindNavBar } from "../../rapidoc/src/utils/bind-navbar.js";
 import {
-  isInternalOrHidden,
-  navBadgeDot,
-  navIconSvg,
-  navItemTitle,
-} from "../../rapidoc/src/utils/common-utils.js";
+  navigationSections,
+  visibleOperations,
+  visibleTags,
+} from "../../rapidoc/src/utils/spec-navigation.js";
+import { navBadgeDot, navIconSvg, navItemTitle } from "../../rapidoc/src/utils/common-utils.js";
 
 /** Values of show-method-in-nav-bar (rapidoc.ts accepts the same). */
 const METHOD_STYLES = ["false", "as-plain-text", "as-colored-text", "as-colored-block"];
@@ -38,11 +38,6 @@ export function getMethodBadge(method, format = "3-char") {
     return m.substring(0, 3).toUpperCase();
   }
   return m.toUpperCase();
-}
-
-/** A tag's operations, without the hidden ones (x-internal, x-hidden). */
-function getTagOperations(tag) {
-  return (tag.paths || []).filter((p) => !isInternalOrHidden(p));
 }
 
 /** An operation as getSpecNavigation returns it: these fields and no others (index.d.ts: NavigationOperation). */
@@ -72,104 +67,87 @@ export async function getSpecNavigation(specInput, options) {
   const resolvedSpec = await resolveSpecInput(specInput, o);
   const slugger = new OperationSlugger();
 
-  const allTags = (resolvedSpec.tags || [])
-    .filter((t) => !isInternalOrHidden(t))
-    .map((t) => {
-      const paths = getTagOperations(t).map(toNavigationOperation);
-      return {
-        name: t.name || t.displayName || "",
-        displayName: t.displayName || t.name || "",
-        description: t.description || "",
-        elementId: t.elementId || slugger.slugTag(t.name),
-        expanded: t.expanded !== false,
-        paths,
-        ...(t.descriptionOnly ? { descriptionOnly: true } : {}),
-      };
-    })
-    .filter((t) => t.paths.length > 0 || t.descriptionOnly);
-
-  const assignedTagNames = new Set();
-  const tagGroups = (resolvedSpec.tagGroups || [])
-    .filter((group) => !isInternalOrHidden(group))
-    .map((group) => {
-      const groupTags = (group.tags || [])
-        .filter((t) => !isInternalOrHidden(t))
-        .map((t) => {
-          assignedTagNames.add((t.name || "").toLowerCase());
-          const paths = getTagOperations(t).map(toNavigationOperation);
-          return {
-            name: t.name || t.displayName || "",
-            displayName: t.displayName || t.name || "",
-            description: t.description || "",
-            elementId: t.elementId || slugger.slugTag(t.name),
-            expanded: t.expanded !== false,
-            paths,
-            ...(t.descriptionOnly ? { descriptionOnly: true } : {}),
-          };
-        })
-        .filter((t) => t.paths.length > 0 || t.descriptionOnly);
-
-      if (groupTags.length === 0) return null;
-      return {
-        name: group.name || group.displayName || "",
-        displayName: group.displayName || group.name || "",
-        description: group.description || "",
-        elementId: group.elementId || slugger.slugTagGroup(group.name),
-        expanded: group.expanded !== false,
-        tags: groupTags,
-      };
-    })
-    .filter(Boolean);
-
-  const remainingTags =
-    tagGroups.length > 0 ? allTags.filter((t) => !assignedTagNames.has(t.name.toLowerCase())) : [];
+  const toNavigationTag = (t) => ({
+    name: t.name || t.displayName || "",
+    displayName: t.displayName || t.name || "",
+    description: t.description || "",
+    elementId: t.elementId || slugger.slugTag(t.name),
+    expanded: t.expanded !== false,
+    paths: visibleOperations(t).map(toNavigationOperation),
+    ...(t.descriptionOnly ? { descriptionOnly: true } : {}),
+  });
+  const sections = navigationSections(resolvedSpec);
+  const tagGroups = sections
+    .filter(({ group }) => group)
+    .map(({ group, tags }) => ({
+      name: group.name || group.displayName || "",
+      displayName: group.displayName || group.name || "",
+      description: group.description || "",
+      elementId: group.elementId || slugger.slugTagGroup(group.name),
+      expanded: group.expanded !== false,
+      tags: tags.map(toNavigationTag),
+    }));
+  const ungrouped = sections.find(({ group }) => !group)?.tags || [];
 
   return {
     title: resolvedSpec.info?.title || "",
     version: resolvedSpec.info?.version || "",
     description: resolvedSpec.info?.description || "",
     tagGroups,
-    tags: allTags,
-    remainingTags,
+    tags: visibleTags(resolvedSpec).map(toNavigationTag),
+    remainingTags: tagGroups.length > 0 ? ungrouped.map(toNavigationTag) : [],
   };
+}
+
+/**
+ * The sidebar's link to every shown operation. With `tag-pages`, an operation is on its tag's page and
+ * the anchor leaves out the tag (`/orders#create-order` for `orders--create-order`), unless that short
+ * anchor is another operation's: the second copy of an operation that is in two tags keeps its full id.
+ *
+ * @param {object} resolvedSpec - The parsed model, or the result of `parseSpecTags`
+ * @param {{ basePath?: string, routingMode?: "single-page" | "tag-pages" }} [options]
+ * @returns {Map<object, { tag: object, elementId: string, slug: string, href: string }>} By operation, in
+ *   the sidebar's order
+ */
+export function operationLinks(resolvedSpec, { basePath = "", routingMode = "single-page" } = {}) {
+  const slugger = new OperationSlugger();
+  const entries = navigationSections(resolvedSpec).flatMap(({ tags }) =>
+    tags.flatMap((tag) => {
+      const tagSlug = toKebabCase(tag.name);
+      const prefix = tagSlug && tagSlug !== "general" ? `${tagSlug}--` : "";
+      return visibleOperations(tag).map((operation) => {
+        const elementId = operation.elementId || `${prefix}${slugger.slugOp(operation)}`;
+        let slug = elementId;
+        if (prefix) {
+          slug = elementId.startsWith(prefix)
+            ? elementId.slice(prefix.length)
+            : slugger.slugOp(operation);
+        }
+        return { operation, tag, tagSlug: prefix && tagSlug, elementId, slug };
+      });
+    }),
+  );
+  // Whose short anchor it is: an operation with exactly that id, else the first one listed
+  const owners = new Map(entries.map((entry) => [entry.elementId, entry.elementId]));
+  for (const { slug, elementId } of entries) if (!owners.has(slug)) owners.set(slug, elementId);
+
+  return new Map(
+    entries.map(({ operation, tag, tagSlug, elementId, slug }) => {
+      const isTagPage = routingMode === "tag-pages" && tagSlug;
+      const anchor = isTagPage && owners.get(slug) === elementId ? slug : elementId;
+      const href = `${basePath}${isTagPage ? `/${tagSlug}` : ""}#${anchor}`;
+      return [operation, { tag, elementId, slug, href }];
+    }),
+  );
 }
 
 /**
  * Renders a single operation item link.
  */
-function renderOperation(op, tagSlug, ctx) {
-  if (!op || isInternalOrHidden(op)) return "";
+function renderOperation(op, ctx) {
   const method = op.method ? op.method.toLowerCase() : "get";
   const path = op.path || "";
-
-  // Extract clean operation slug without tag prefix
-  let opSlug;
-  let hierarchicalId;
-
-  if (op.elementId) {
-    hierarchicalId = op.elementId;
-    if (tagSlug && tagSlug !== "general") {
-      const prefix = `${tagSlug}--`;
-      opSlug = hierarchicalId.startsWith(prefix)
-        ? hierarchicalId.slice(prefix.length)
-        : ctx.slugger.slugOp(op);
-    } else {
-      opSlug = hierarchicalId;
-    }
-  } else {
-    opSlug = ctx.slugger.slugOp(op);
-    hierarchicalId = tagSlug && tagSlug !== "general" ? `${tagSlug}--${opSlug}` : opSlug;
-  }
-
-  let href;
-  let contentId;
-  if (ctx.routingMode === "tag-pages" && tagSlug && tagSlug !== "general") {
-    href = `${ctx.cleanBase}/${tagSlug}#${opSlug}`;
-    contentId = opSlug;
-  } else {
-    href = `${ctx.cleanBase}#${hierarchicalId}`;
-    contentId = hierarchicalId;
-  }
+  const { href, slug: opSlug, elementId: contentId } = ctx.links.get(op);
 
   const label = ctx.usePathInNavBar
     ? `<span class="mono-font">${escapeHtml(path)}</span>`
@@ -223,14 +201,13 @@ function badgeDotHtml(mode, xBadges) {
  * Renders a tag accordion section and its underlying operations.
  */
 function renderTag(tag, ctx) {
-  if (!tag || isInternalOrHidden(tag)) return "";
-  const visiblePaths = getTagOperations(tag);
-  if (visiblePaths.length === 0 && !tag.descriptionOnly) return "";
   const tagSlug = toKebabCase(tag.name);
   const elementId = tag.elementId || ctx.slugger.slugTag(tag.name);
   const title = tag.displayName || tag.name || "";
   const isExpanded = tag.expanded !== false;
-  const pathsHtml = visiblePaths.map((op) => renderOperation(op, tagSlug, ctx)).join("");
+  const pathsHtml = visibleOperations(tag)
+    .map((op) => renderOperation(op, ctx))
+    .join("");
   const tagHref =
     ctx.routingMode === "tag-pages" && tagSlug && tagSlug !== "general"
       ? `${ctx.cleanBase}/${tagSlug}`
@@ -284,13 +261,7 @@ function renderTag(tag, ctx) {
 /**
  * Renders a 3-tier tag group accordion.
  */
-function renderGroup(group, ctx) {
-  if (!group || isInternalOrHidden(group)) return "";
-  const groupTagsHtml = (group.tags || [])
-    .map((t) => renderTag(t, ctx))
-    .filter(Boolean)
-    .join("");
-  if (!groupTagsHtml) return "";
+function renderGroup(group, groupTagsHtml, ctx) {
   const groupId = group.elementId || ctx.slugger.slugTagGroup(group.name);
   const title = group.displayName || group.name || "";
 
@@ -437,7 +408,7 @@ export function renderNavBarHtml(resolvedSpec = {}, options) {
     showMethodInNavBar,
     showBadgesInNavBar,
     usePathInNavBar,
-    resolvedSpec,
+    links: operationLinks(resolvedSpec, { basePath: cleanBase, routingMode }),
     slugger,
   };
 
@@ -466,33 +437,13 @@ export function renderNavBarHtml(resolvedSpec = {}, options) {
       </a>`;
   }
 
-  let bodyHtml;
   const hasTagGroups = Boolean(resolvedSpec.tagGroups && resolvedSpec.tagGroups.length > 0);
-  if (hasTagGroups) {
-    const assignedTagNames = new Set();
-    const groupsHtml = resolvedSpec.tagGroups
-      .filter((g) => !isInternalOrHidden(g))
-      .map((group) => {
-        (group.tags || []).forEach((t) => assignedTagNames.add((t.name || "").toLowerCase()));
-        return renderGroup(group, ctx);
-      })
-      .filter(Boolean)
-      .join("");
-
-    const remainingTagsHtml = (resolvedSpec.tags || [])
-      .filter((t) => !assignedTagNames.has((t.name || "").toLowerCase()) && !isInternalOrHidden(t))
-      .map((t) => renderTag(t, ctx))
-      .filter(Boolean)
-      .join("");
-
-    bodyHtml = groupsHtml + remainingTagsHtml;
-  } else {
-    bodyHtml = (resolvedSpec.tags || [])
-      .filter((t) => !isInternalOrHidden(t))
-      .map((t) => renderTag(t, ctx))
-      .filter(Boolean)
-      .join("");
-  }
+  const bodyHtml = navigationSections(resolvedSpec)
+    .map(({ group, tags }) => {
+      const tagsHtml = tags.map((tag) => renderTag(tag, ctx)).join("");
+      return group ? renderGroup(group, tagsHtml, ctx) : tagsHtml;
+    })
+    .join("");
 
   // Dedicated in-place filter input header (without redundant SEARCH modal button)
   const searchHeaderHtml = includeSearch ? getNavFilterHtml({ searchPlaceholder }) : "";

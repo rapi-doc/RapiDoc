@@ -13,7 +13,10 @@ import { rapidocThemeAttributes } from '../components/rapidoc-theme.js';
 
 export async function getStaticPaths() {
   // A spec that cannot be loaded stops a build; in `rapidoc dev` only that API's page shows the error.
-  const paths = await apiReferencePaths(portalConfig.apis, { deferSpecErrors: import.meta.env.DEV });
+  const paths = await apiReferencePaths(portalConfig.apis, {
+    deferSpecErrors: import.meta.env.DEV,
+    rapidoc: portalConfig.rapidoc,
+  });
   return paths.map((page) => ({ ...page, props: { ...page.props, portalConfig } }));
 }
 
@@ -41,7 +44,7 @@ const navAttributes = {
 // The spec is loaded once per run (engine/api-routes.js) and throws when it cannot be: no page without its sidebar.
 const sidebarNavHtml = redirectTo
   ? ''
-  : renderNavBarHtml(await loadVersionSpec(api, version), {
+  : renderNavBarHtml(await loadVersionSpec(api, version, portalConfig.rapidoc), {
       basePath: withBase(version.path),
       activeHref: withBase(currentPath),
       routingMode: 'tag-pages',
@@ -72,7 +75,7 @@ const rapidocAttributes = {
   'update-route': 'false',
   'auto-height': 'true',
   'color-scheme': 'auto',
-  'goto-path': activeTagSlug || undefined,
+  'goto-path': activeTagSlug ? `tag--${activeTagSlug}` : undefined,
   'oauth-receiver': withBase(OAUTH_RECEIVER_PATH),
 };
 ---

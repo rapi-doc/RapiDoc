@@ -7,6 +7,7 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { safeUrl, sanitizeHTML } from "../utils/sanitize.js";
 import Slugger from "github-slugger";
 import { marked } from "marked";
+import { sectionGapClass } from "~/utils/render-style";
 
 function headingRenderer() {
   const slugger = new Slugger();
@@ -23,7 +24,7 @@ export default function overviewTemplate() {
     <section
       id="overview"
       part="section-overview"
-      class="observe-me ${this.renderStyle === "view" ? "section-gap" : "section-gap--read-mode"}"
+      class="observe-me ${sectionGapClass(this.renderStyle)}"
     >
       ${
         this.resolvedSpec?.info
