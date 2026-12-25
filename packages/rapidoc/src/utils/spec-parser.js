@@ -859,6 +859,8 @@ function groupByTags(
           badgeTagNames: badgeTags.map((t) => t.name),
           xCodeSamples: pathOrHookObj["x-codeSamples"] || pathOrHookObj["x-code-samples"] || "",
           rawOperation: pathOrHookObj,
+          // Here by name only: its page has a part of the spec of its own (isOnOtherPage)
+          isPartial: pathOrHookObj["x-partial"] === true,
           xInternal: pathOrHookObj["x-internal"] ?? pathItem?.["x-internal"] ?? undefined,
           xHidden: pathOrHookObj["x-hidden"] ?? pathItem?.["x-hidden"] ?? undefined,
         });

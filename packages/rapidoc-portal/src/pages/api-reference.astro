@@ -8,6 +8,7 @@ import { renderNavBarHtml } from '@rapidoc/prerender/internal';
 import portalConfig from 'virtual:rapidoc-portal/config';
 import { OAUTH_RECEIVER_PATH } from '../engine/sync-assets.js';
 import { apiReferencePaths, loadVersionSpec } from '../engine/api-routes.js';
+import { pageSpecOf } from '../engine/page-specs.js';
 import { withBase } from '../components/base-path.js';
 import { rapidocThemeAttributes } from '../components/rapidoc-theme.js';
 
@@ -53,6 +54,9 @@ const sidebarNavHtml = redirectTo
       itemClassName: 'portal-sidebar-op-item',
       ...navAttributes,
     });
+
+// Only this page's part of a large spec; "" when <rapi-doc> loads the whole one from spec-url.
+const pageSpec = redirectTo ? '' : pageSpecOf(api, version, portalConfig.rapidoc, activeTagSlug);
 
 const navCss = getNavCss('.portal-sidebar');
 const themeTokensCss = getThemeTokensCss(themePreset);
@@ -131,7 +135,7 @@ const rapidocAttributes = {
         </Callout>
       </div>
     )}
-    <rapi-doc {...rapidocAttributes}></rapi-doc>
+    <rapi-doc {...rapidocAttributes} data-prefetch-tags={pageSpec && !portalConfig.auth ? '' : undefined}>{pageSpec && <script is:inline type="application/json" slot="rapidoc-spec" set:html={pageSpec}></script>}</rapi-doc>
   </main>
 </PortalLayout>
 )}
@@ -327,6 +331,26 @@ const rapidocAttributes = {
     sidebar.addEventListener('click', (event) => {
       if (event.target.closest('a') && sidebar.matches(':popover-open')) sidebar.hidePopover();
     });
+
+    // With a part of the spec in each page, another tag is another page: fetch it when the reader stops on
+    // its link. Not with sign-in, whose pages the browser may not keep.
+    if (rapiDocEl.hasAttribute('data-prefetch-tags') && !navigator.connection?.saveData) {
+      const fetched = new Set();
+      let timer;
+      const prefetch = (event) => {
+        clearTimeout(timer);
+        const link = event.composedPath().find((el) => el.localName === 'a');
+        const section = link?.dataset.sectionId || link?.dataset.contentId;
+        if (!section || fetched.has(link.pathname) || !rapiDocEl.isOnOtherPage?.(section)) return;
+        timer = setTimeout(() => {
+          fetched.add(link.pathname);
+          const hint = Object.assign(document.createElement('link'), { rel: 'prefetch', href: link.pathname });
+          document.head.append(hint);
+        }, 80);
+      };
+      document.addEventListener('pointerover', prefetch);
+      document.addEventListener('focusin', prefetch);
+    }
 
     // Sidebar links scroll <rapi-doc>, and scrolling <rapi-doc> highlights the current link.
     const bindNav = () => rapiDocEl.bindNavBar(nav);

@@ -901,6 +901,18 @@
           "category": {
             "description": "Group on the API catalog page (default General).",
             "type": "string"
+          },
+          "splitByTag": {
+            "description": "Write into each tag's page only its part of the spec, so the page loads faster. Default auto: for spec files over 1 MB. Needs render-style tag; a spec that is a URL is never split.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "auto"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
           }
         },
         "required": [

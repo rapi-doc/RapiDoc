@@ -41,9 +41,18 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
     );
   }
 
+  const pathOf = ({ pathname }) => pathname.replace(/\/+$/, "");
+
+  // Whether the browser has to load the page of a link: the spec here has its section by name only, or
+  // is not there yet to show it
+  function isPageLoad(link, elementId) {
+    if (!link.matches("a") || pathOf(link) === pathOf(window.location)) return false;
+    const spec = rapiDocEl?.resolvedSpec;
+    return !spec || spec.isSpecLoading || Boolean(rapiDocEl.isOnOtherPage?.(elementId));
+  }
+
   // The item whose link is the page's address: with a page per tag, the path says which tag it is
   function findLinkOfAddress() {
-    const pathOf = ({ pathname }) => pathname.replace(/\/+$/, "");
     const addressOf = (location) => `${pathOf(location)}${location.hash}`;
     const address = addressOf(window.location);
     const anchor = window.location.hash.slice(1);
@@ -129,6 +138,13 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
       if (new URL(href, window.location.href).href === window.location.href) return;
       window.history.pushState(null, "", href);
     },
+    // A section whose page of the site has to be loaded (isOnOtherPage of the element)
+    loadPage: (href, isRedirect) => {
+      const url = new URL(href, window.location.href);
+      if (pathOf(url) === pathOf(window.location)) return; // never this page again
+      if (isRedirect) window.location.replace(url.href);
+      else window.location.assign(url.href);
+    },
   };
   if (rapiDocEl) {
     rapiDocEl._navBinding = navBinding;
@@ -162,6 +178,7 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
         navEl.getAttribute("data-op-slug") ||
         navEl.id?.replace(/^link-/, "");
 
+      if (rapiDocEl && isPageLoad(navEl, elementId)) return;
       // A click on a closed tag's name opens it as well as going to its section
       if (navEl.closest(".nav-bar-tag")) expandCollapseNavBarTag(navEl, "expand");
       if (elementId && rapiDocEl && typeof rapiDocEl.scrollToPath === "function") {

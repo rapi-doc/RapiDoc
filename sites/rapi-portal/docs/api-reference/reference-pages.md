@@ -23,12 +23,40 @@ An API with [versions](/docs/api-reference/versions/) has these URLs for its def
 
 - **A version picker** at the top of the sidebar, when the API has [several versions](/docs/api-reference/versions/).
 - **A sidebar** on the left lists the tags and their operations, with the HTTP method of each. It is static HTML, so it shows at once, before the reference has loaded, and it stays in view while the page scrolls. Its filter box narrows the list as you type.
-- **One tag at a time**: previous and next links at the end lead through the API, and moving to another tag does not load a page. To show the whole API at once, [change `render-style`](/docs/api-reference/rapidoc-attributes/#one-tag-at-a-time).
+- **One tag at a time**: previous and next links at the end lead through the API, and moving to another tag does not load a page (except in [large specs](#large-specs)). To show the whole API at once, [change `render-style`](/docs/api-reference/rapidoc-attributes/#one-tag-at-a-time).
 - **The reference** shows each operation's parameters, request body, responses and examples, with schemas as an expandable tree or a table.
 - **Try** sends a real request to the spec's server from the reader's browser and shows the response.
 - **Authentication** lets readers enter an API key, a bearer token, or sign in with OAuth 2 before they try.
 
 The page follows the portal: same header, footer, theme and accent color, and light or dark with the rest of the site.
+
+## Large specs
+
+A spec file over 1 MB is split when the portal is built: each tag's page has only the operations of that tag, with the schemas they use, instead of loading the whole spec. In our test with GitHub's API (an 8.6 MB file), a tag showed in about 0.2 seconds instead of 1.2.
+
+What changes with a split:
+
+- Moving to another tag loads that tag's page. The browser fetches it when the reader points at the link, so it opens quickly.
+- Each page is larger, and a schema that several tags use is in each of their pages, so the built site is larger too.
+- The download button still gives the whole spec.
+
+Set `splitByTag` to split a smaller spec too, or to turn the split off:
+
+```yaml title="rapidoc.config.yaml"
+apis:
+  - id: billing
+    spec: ./specs/billing.yaml
+    splitByTag: false   # auto (default), true or false
+```
+
+The page loads the whole spec, whatever `splitByTag` says, when:
+
+- the spec is a URL (readers get its latest version), or is in several files;
+- `render-style` is not `tag`;
+- `show-components` or `mcp` is on, since they need the whole API;
+- the tag has more than half of the spec.
+
+With `splitByTag: true`, `rapidoc build` and `rapidoc dev` say why a spec is not split. A spec without tags has one page with all its operations: add tags, or set [`generate-missing-tags`](/docs/api-reference/rapidoc-attributes/).
 
 ## Linking to an operation
 

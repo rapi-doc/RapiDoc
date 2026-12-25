@@ -115,6 +115,7 @@ apis:
   - id: shipments # reference page /apis/shipments; also used by `api:` and {% api-operation api="..." %}
     spec: ./specs/shipments.json # file or URL
     category: Core # catalog group (default General)
+    splitByTag: auto # each tag's page has only its part of the spec: auto (specs over 1 MB), true or false
     # title, description               # default: info.title / info.description of the spec
 
 workflows:
