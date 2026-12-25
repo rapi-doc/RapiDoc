@@ -1,5 +1,41 @@
 # @rapidoc/portal
 
+## 1.4.0
+
+### Minor Changes
+
+- d1e138b: `generate-missing-tags` skips a version or `api` at the start of a path: `/v1/customers/{id}` goes under `customers`, not `v1`. An API whose paths all start with `/v1` gets a tag for each resource. If you use the option with such paths, links to the old tag (`#tag--v1`, or `/apis/<id>/v1` in a portal) no longer lead to one.
+
+  It also takes a list of other path parts to skip: with `generate-missing-tags="rest, 3"`, `/rest/api/3/issue` goes under `issue`. Before, any value but `true` turned the option off; now only `false` or an empty value does.
+
+  The types and the JSON Schema of the attributes accept such a list, and the terms `allow-try` takes (`!deprecated`). They allowed only `true` and `false`.
+
+- c147766: API reference pages show one tag at a time: the default `render-style` is now `tag`. A tag's page has its description and all its operations, with links to the previous and next tag, and big APIs show much sooner. Moving to another tag changes the address without loading a page, and Back returns. For the whole API on one page, as before, set `render-style: read` under `rapidoc:`. Portals that set `render-style` keep theirs.
+
+  - Operations without a tag have a page, `/apis/<id>/general`. Before, they were linked on the API's overview; those links still work. When 50 or more operations of an API have no tag, `rapidoc build`, `dev` and `validate` print a note.
+  - The version picker, and the link to the current version, go to the tag the reader has moved to, not the one the page was opened on.
+  - New portals from `rapidoc init` and `npm create rapidoc` start with `render-style: tag`.
+
+### Patch Changes
+
+- bc11e01: `filter-operations`, `generate-missing-tags`, `sort-tags`, `sort-endpoints-by` and `show-unused-tags` under `rapidoc:` now also apply to the API sidebar, the pages per tag and the search. Before, a filtered operation stayed in the sidebar, and a generated tag had no page.
+
+  Other fixes:
+
+  - Large YAML specs with many aliases, such as GitHub's, are in the search. They were left out with a warning.
+  - Back between two tag pages shows the tag of the address.
+  - With `render-style: focused`, a tag's page opens on that tag instead of the API's overview.
+
+- Updated dependencies [c147766]
+- Updated dependencies [d1e138b]
+- Updated dependencies [88198a9]
+- Updated dependencies [b6c47bb]
+- Updated dependencies [b6c47bb]
+- Updated dependencies [bc11e01]
+  - rapidoc@15.5.0
+  - @rapidoc/prerender@1.4.0
+  - @rapidoc/mcp@1.4.0
+
 ## 1.3.0
 
 ### Patch Changes
