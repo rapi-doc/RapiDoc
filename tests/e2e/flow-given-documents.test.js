@@ -85,6 +85,38 @@ describe("E2E: <rapi-flow> loadArazzo", () => {
     assert.deepEqual(givenRequests, [], "nothing was fetched from the given addresses");
   });
 
+  it("a paired mini lists the workflow's calls, not the spec's webhooks", async () => {
+    await page.evaluate(async () => {
+      const [arazzo, shop] = await Promise.all(
+        ["/flow/shop.arazzo.yaml", "/flow/shop.yaml"].map((u) => fetch(u).then((r) => r.text())),
+      );
+      const hook =
+        "\nwebhooks:\n  itemSold:\n    post:\n      summary: Item sold\n      responses: { '200': { description: OK } }\n";
+      await document.getElementById("flow").loadArazzo(arazzo, {
+        url: "/given/shop.arazzo.yaml",
+        sources: { shop: `${shop.replace(/^(\s*title:).*$/m, "$1 Shop with a webhook")}${hook}` },
+      });
+    });
+    const operations = () =>
+      page.evaluate(() =>
+        document
+          .getElementById("mini")
+          .resolvedSpec?.tags.flatMap((t) => t.paths.map((p) => `${p.method} ${p.path}`)),
+      );
+    await page.waitForFunction(
+      () => document.getElementById("mini").resolvedSpec?.info?.title === "Shop with a webhook",
+    );
+    assert.deepEqual(await operations(), ["get /items", "get /items/{id}"]);
+    // The webhook is there: `/**` shows it
+    await page.evaluate(() =>
+      document.getElementById("mini").setAttribute("filter-operations", "/**"),
+    );
+    await page.waitForFunction(() =>
+      document.getElementById("mini").shadowRoot.textContent.includes("itemSold"),
+    );
+    assert.ok((await operations()).includes("post itemSold"));
+  });
+
   it("takes a source keyed by its URL, and a paired <rapi-doc> keeps that URL", async () => {
     const result = await loadGiven("doc", "url");
     assert.deepEqual(result.problems, []);

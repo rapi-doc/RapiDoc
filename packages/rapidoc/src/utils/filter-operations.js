@@ -13,6 +13,10 @@
  *   deprecated           deprecated operations
  *   !<term>              leaves out what <term> matches
  *
+ * A webhook has a name, not a path: its name, its operationId, `tag:`, `badge:` and `deprecated`
+ * match it. Of the paths only the one that stands for everything does (`/**`, `POST /**`), so
+ * `tag:store /**` keeps the webhooks and `GET /pet/{petId}` shows that operation alone.
+ *
  * Paths, methods, tags and badges compare without case; operationIds exactly. A term is an
  * operationId only when it is none of the other kinds: an id that starts with `tag:` or `badge:`,
  * or is the word `deprecated`, is read as that kind; select such an operation by `METHOD /path`. Shown operations keep
@@ -63,17 +67,25 @@ function pathMatcher(pattern) {
   return (path) => re.test(path.toLowerCase());
 }
 
-/** One term as a test of an operation `{ method, path, operationId, tags, badges, deprecated }`. */
+/** A path term as a test of an operation; of webhooks, `/**` matches all and any other path none. */
+function pathTest(pattern) {
+  const matchPath = pathMatcher(pattern);
+  return (op) => (op.isWebhook ? pattern === "/**" : matchPath(op.path));
+}
+
+/**
+ * One term as a test of an operation
+ * `{ method, path, operationId, tags, badges, deprecated, isWebhook }`.
+ */
 function parseTerm(token, next) {
   // `GET /path`: a method followed by a path is one term
   if (METHODS.has(token.toLowerCase()) && next?.startsWith("/")) {
     const method = token.toLowerCase();
-    const matchPath = pathMatcher(next);
-    return { consumed: 2, test: (op) => op.method === method && matchPath(op.path) };
+    const matchPath = pathTest(next);
+    return { consumed: 2, test: (op) => op.method === method && matchPath(op) };
   }
   if (token.startsWith("/")) {
-    const matchPath = pathMatcher(token);
-    return { consumed: 1, test: (op) => matchPath(op.path) };
+    return { consumed: 1, test: pathTest(token) };
   }
   const prefixed = token.match(/^(tag|badge):(.+)$/i);
   if (prefixed) {
@@ -84,7 +96,10 @@ function parseTerm(token, next) {
   if (token.toLowerCase() === "deprecated") {
     return { consumed: 1, test: (op) => op.deprecated };
   }
-  return { consumed: 1, test: (op) => op.operationId === token };
+  return {
+    consumed: 1,
+    test: (op) => op.operationId === token || (op.isWebhook && op.path === token),
+  };
 }
 
 /**
@@ -112,8 +127,8 @@ export function parseOperationFilter(text) {
   return include.length || exclude.length ? { include, exclude } : null;
 }
 
-/** What the terms look at, from an OpenAPI operation object and where it is. */
-export function operationFacts(method, path, operation) {
+/** What the terms look at, from an OpenAPI operation object and where it is (a webhook's name as `path`). */
+export function operationFacts(method, path, operation, isWebhook = false) {
   const badges = Array.isArray(operation?.["x-badges"]) ? operation["x-badges"] : [];
   return {
     method: String(method).toLowerCase(),
@@ -122,6 +137,7 @@ export function operationFacts(method, path, operation) {
     tags: Array.isArray(operation?.tags) ? operation.tags.map(String) : [],
     badges: badges.map((b) => String(b?.label ?? "")).filter(Boolean),
     deprecated: Boolean(operation?.deprecated),
+    isWebhook,
   };
 }
 

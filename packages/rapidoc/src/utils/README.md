@@ -214,9 +214,9 @@ UI helpers:
   without `window` and `CSS.highlights`; highlighting never mutates the DOM.
 - **Operation filter** (`[filter-operations.js]`): `parseOperationFilter(text)` reads
   `filter-operations` (operationIds, `METHOD /path`, paths, `*` / `**` globs, `tag:`, `badge:`,
-  `deprecated`, `!` to exclude; null when it filters nothing), `operationFacts(method, path, op)`
+  `deprecated`, `!` to exclude; null when it filters nothing), `operationFacts(method, path, op, isWebhook)`
   what the terms look at, `operationRank(filter, facts)` the first include term matched (-1: left
-  out). `ProcessSpec` drops left-out operations, and orders each tag's operations, and the tags,
+  out). A webhook (`isWebhook`) is matched by its name, not by a path, except `/**`. `ProcessSpec` drops left-out operations, and orders each tag's operations, and the tags,
   by that rank. Covered by
   `tests/unit/filter-operations.test.js`.
 - **Try by operation** (`[try-filter.js:tryStateFor]`): `allow-try` takes the same terms; an
