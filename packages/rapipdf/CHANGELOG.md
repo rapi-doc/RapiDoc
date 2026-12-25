@@ -1,5 +1,11 @@
 # rapipdf
 
+## 4.0.1
+
+### Patch Changes
+
+- b4e5e15: Generated examples no longer read `x-additionalPropertiesName`: the names of additional properties are `property1` and `property2`. Give the schema an `example` for others.
+
 ## 4.0.0
 
 ### Major Changes

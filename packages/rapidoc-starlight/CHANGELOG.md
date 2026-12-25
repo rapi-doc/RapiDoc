@@ -1,5 +1,20 @@
 # @rapidoc/starlight
 
+## 0.3.0
+
+### Minor Changes
+
+- b4e5e15: Serves RapiDoc 16. Your own options are unchanged; attributes that RapiDoc 16 removed (`sort-tags`, `sort-endpoints-by`, `sort-schemas`, `show-badges-in-nav-bar`) no longer have an effect. See the [v15 to v16 guide](https://rapidocui.com/docs/rapidoc/migration/v15-to-v16/).
+
+### Patch Changes
+
+- Updated dependencies [b4e5e15]
+- Updated dependencies [b4e5e15]
+- Updated dependencies [b4e5e15]
+  - @rapidoc/prerender@2.0.0
+  - @rapidoc/embed@1.1.0
+  - rapidoc@16.0.0
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @rapidoc/server
 
+## 2.0.0
+
+### Patch Changes
+
+- Updated dependencies [b4e5e15]
+  - @rapidoc/mcp@2.0.0
+
 ## 1.5.0
 
 ### Patch Changes
