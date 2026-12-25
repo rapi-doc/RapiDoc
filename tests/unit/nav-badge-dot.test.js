@@ -102,13 +102,4 @@ describe("the sidebar's badge dot", () => {
       "Register\nBadges: Beta",
     );
   });
-
-  it("is left out with showBadgesInNavBar false", async () => {
-    const spec = await ProcessSpec.call({}, petstore);
-    assert.doesNotMatch(renderNavBarHtml(spec, { showBadgesInNavBar: "false" }), /nav-badge-dot/);
-    assert.doesNotMatch(
-      renderNavBarHtml(spec, { "show-badges-in-nav-bar": "false" }),
-      /nav-badge-dot/,
-    );
-  });
 });

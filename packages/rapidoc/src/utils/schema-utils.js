@@ -1282,15 +1282,14 @@ function buildSampleObj(schema, config, level) {
       }
 
       if (typeof schema.additionalProperties === "object" && schema.additionalProperties !== null) {
-        const propName = schema.additionalProperties["x-additionalPropertiesName"] || "property";
         mergePropertyExamples(
           obj,
-          `${propName}1`,
+          "property1",
           schemaToSampleObj(schema.additionalProperties, config, level + 1),
         );
         mergePropertyExamples(
           obj,
-          `${propName}2`,
+          "property2",
           schemaToSampleObj(schema.additionalProperties, config, level + 1),
         );
       }

@@ -32,6 +32,15 @@ export const MANAGED_RAPIDOC_ATTRIBUTES = {
   "primary-color": "theme.primary",
 };
 
+/** <rapi-doc> attributes that no longer exist, with what to use instead. */
+export const REMOVED_RAPIDOC_ATTRIBUTES = {
+  "sort-tags": "list `tags` in the spec in the order you want",
+  "sort-endpoints-by":
+    "operations have the order of the spec; `filter-operations` can give them another one",
+  "sort-schemas": "schemas have the order of the spec",
+  "show-badges-in-nav-bar": "hide the dots with the CSS `.nav-badge-dot { display: none; }`",
+};
+
 export class ConfigError extends Error {
   /**
    * @param {string} file

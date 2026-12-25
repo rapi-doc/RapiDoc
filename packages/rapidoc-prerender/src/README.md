@@ -30,9 +30,8 @@ Public (`index.js`):
   model (`tagGroups`, `tags`, `remainingTags`, operations). An operation has exactly the fields of
   `NavigationOperation` [navigation.js:toNavigationOperation], never the parser's object.
 - `getNavBarHtml(specInput, options?)` [navigation.js]: sidebar HTML. Options mirror `<rapi-doc>`'s
-  sidebar attributes, including `showBadgesInNavBar` (`dot` by default: a dot in the first badge's
-  color on items whose operation shows a badge, from `navBadgeDot` of
-  `rapidoc/src/utils/common-utils.js`, as `<rapi-doc>` draws it).
+  sidebar attributes. An item whose operation shows a badge has a dot in the first badge's color, from
+  `navBadgeDot` of `rapidoc/src/utils/common-utils.js`, as `<rapi-doc>` draws it.
 - `getNavFilterHtml(options?)` [navigation.js]: the filter box alone.
 - `getBundledCss(options?)` [index.js]: the element's CSS; `scope` is its only option.
 - Re-exports: `bindNavBar` (browser-side, `../../rapidoc/src/utils/bind-navbar.js`); `getNavCss`,
@@ -67,8 +66,7 @@ One reader for every function [options.js:readOptions]:
   exception is `renderRapiDoc`: any name it does not know is taken for an attribute of
   `<rapi-doc>` and written to the element, so a typo there is not caught.
 - A name given in both forms throws.
-- The spec options (`SPEC_OPTIONS`: `sortTags`, `sortSchemas`, `sortEndpointsBy`,
-  `generateMissingTags`, `filterOperations`, `showUnusedTags`, `apiKeyName`, `apiKeyLocation`,
+- The spec options (`SPEC_OPTIONS`: `generateMissingTags`, `filterOperations`, `showUnusedTags`, `apiKeyName`, `apiKeyLocation`,
   `apiKeyValue`, `serverUrl`) are accepted wherever a spec is loaded, except by `renderSchema`.
 
 Defaults:
@@ -77,8 +75,7 @@ Defaults:
   `schemaStyle: "tree"`, `allowAdvancedSearch: true`, ... [render.js:ELEMENT_DEFAULTS]) and, in DSD
   output, writes an attribute only for an option the caller passed. The element then reads the same
   defaults, so what it renders on taking over matches the HTML. No option needs a different value
-  for pre-rendering. One known difference: `sortEndpointsBy` is `"none"` here (the spec's order) and
-  `"path"` on the element, so pass it to get the same order before and after the element loads.
+  for pre-rendering.
 - `renderEndpoint` and `renderSchema` produce static light-DOM HTML that no element takes over;
   their defaults are their own: `layout: "column"`, `schemaStyle: "table"`, `allowTry: false`.
 

@@ -129,7 +129,7 @@ async function whyUrlFails(url, parserSaid) {
  * cannot be loaded or parsed throws; a path that is not a file throws "file not found".
  *
  * @param {string|Object} specInput - URL, file path, JSON or YAML text, a spec object, or an already parsed model
- * @param {Object} [options] - The spec options (`sortTags`, `filterOperations`, `showUnusedTags`, ...)
+ * @param {Object} [options] - The spec options (`filterOperations`, `showUnusedTags`, ...)
  * @returns {Promise<Object>} The parsed model
  */
 export async function resolveSpecInput(specInput, options) {
@@ -172,9 +172,6 @@ export async function resolveSpecInput(specInput, options) {
   const resolved = await ProcessSpec(
     rawSpec,
     o.generateMissingTags,
-    isTrue(o.sortTags),
-    isTrue(o.sortSchemas),
-    o.sortEndpointsBy ?? "none",
     o.apiKeyName ?? "",
     o.apiKeyLocation ?? "",
     o.apiKeyValue ?? "",

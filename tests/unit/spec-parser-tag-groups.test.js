@@ -398,7 +398,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     );
   });
 
-  it("should respect x-tag-expanded for both tags and tag-groups (boolean, string, camelCase)", async () => {
+  it("should respect x-tag-expanded for both tags and tag-groups (boolean or string), and no other spelling", async () => {
     const specObj = {
       openapi: "3.1.0",
       info: { title: "Test Portal", version: "1.0.0" },
@@ -411,7 +411,9 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
         {
           name: "Expanded Group",
           "x-tag-expanded": true,
-          tags: ["expanded-tag", "camel-tag"],
+          tags: ["expanded-tag", "camel-tag", "short-tag", "plain-tag"],
+          expanded: false,
+          displayName: "Not read",
         },
       ],
       tags: [
@@ -419,6 +421,8 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
         { name: "string-collapsed-tag", "x-tag-expanded": "false" },
         { name: "expanded-tag", "x-tag-expanded": true },
         { name: "camel-tag", "x-tagExpanded": false },
+        { name: "short-tag", "x-expanded": false },
+        { name: "plain-tag", expanded: false },
       ],
       paths: {
         "/test1": { get: { tags: ["collapsed-tag"], responses: { 200: { description: "OK" } } } },
@@ -426,7 +430,12 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
           get: { tags: ["string-collapsed-tag"], responses: { 200: { description: "OK" } } },
         },
         "/test3": { get: { tags: ["expanded-tag"], responses: { 200: { description: "OK" } } } },
-        "/test4": { get: { tags: ["camel-tag"], responses: { 200: { description: "OK" } } } },
+        "/test4": {
+          get: {
+            tags: ["camel-tag", "short-tag", "plain-tag"],
+            responses: { 200: { description: "OK" } },
+          },
+        },
       },
     };
 
@@ -439,7 +448,6 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     const collapsedTag = parsed.tags.find((t) => t.name === "collapsed-tag");
     const stringCollapsedTag = parsed.tags.find((t) => t.name === "string-collapsed-tag");
     const expandedTag = parsed.tags.find((t) => t.name === "expanded-tag");
-    const camelTag = parsed.tags.find((t) => t.name === "camel-tag");
 
     assert.equal(collapsedTag.expanded, false, "collapsed-tag should have expanded=false");
     assert.equal(
@@ -448,7 +456,14 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
       "string-collapsed-tag should have expanded=false",
     );
     assert.equal(expandedTag.expanded, true, "expanded-tag should have expanded=true");
-    assert.equal(camelTag.expanded, false, "camel-tag should have expanded=false");
+    for (const name of ["camel-tag", "short-tag", "plain-tag"]) {
+      assert.equal(parsed.tags.find((t) => t.name === name).expanded, true, name);
+    }
+    assert.equal(parsed.tagGroups[1].displayName, "Expanded Group", "only x-displayName");
+
+    const { "x-tagGroups": groups, ...rest } = specObj;
+    const lowerCase = await ProcessSpec({ ...rest, "x-taggroups": groups }, false);
+    assert.deepEqual(lowerCase.tagGroups, [], "x-taggroups is not read");
   });
 
   it("should auto-expand the parent tag via expandParentNavContainers (a tag group is a fixed label)", async () => {

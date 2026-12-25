@@ -82,17 +82,13 @@ describe("spec-navigation", () => {
     for (const [document, options] of [
       [spec(), {}],
       [spec({ "x-tagGroups": [{ name: "Shop", tags: ["Orders"] }] }), {}],
-      [spec({ paths: untagged }), { generateMissingTags: true, sortTags: true }],
+      [spec({ paths: untagged }), { generateMissingTags: true }],
       [spec(), { filterOperations: "tag:Users, !purge", showUnusedTags: true }],
-      [spec(), { sortEndpointsBy: "method" }],
     ]) {
-      const o = { sortEndpointsBy: "none", filterOperations: "", ...options };
+      const o = { filterOperations: "", ...options };
       const full = await ProcessSpec(
         structuredClone(document),
         Boolean(o.generateMissingTags),
-        Boolean(o.sortTags),
-        false,
-        o.sortEndpointsBy,
         "",
         "",
         "",

@@ -21,25 +21,24 @@ describe("E2E: Sections, Navigation & Client Routing", () => {
     if (serverInstance?.server) serverInstance.server.close();
   });
 
-  it("respects alphabetical sort-tags attribute", async () => {
-    await loadHarness(page, baseUrl, {
-      spec: "/specs/01-sections.yaml",
-      "render-style": "read",
-      "sort-tags": "true",
-    });
-
-    const tagOrder = await page.evaluate(() => {
-      const doc = document.getElementById("thedoc");
-      const tags = Array.from(doc.shadowRoot.querySelectorAll(".nav-bar-tag, .sub-title.tag"));
-      return tags.map((t) => t.textContent.trim()).filter(Boolean);
-    });
-
-    // Check that Animals appears before Zebra when sorted
-    const animalsIndex = tagOrder.findIndex((t) => t.includes("Animals"));
-    const zebraIndex = tagOrder.findIndex((t) => t.includes("Zebra"));
-    if (animalsIndex !== -1 && zebraIndex !== -1) {
-      assert.ok(animalsIndex < zebraIndex, "Animals should precede Zebra when sort-tags is true");
-    }
+  it("shows tags in the order of the spec; the removed sort-tags has no effect", async () => {
+    const tagsWith = async (attributes) => {
+      await loadHarness(page, baseUrl, {
+        spec: "/specs/01-sections.yaml",
+        "render-style": "read",
+        ...attributes,
+      });
+      return page.evaluate(() =>
+        document.getElementById("thedoc").resolvedSpec.tags.map((tag) => tag.name),
+      );
+    };
+    const names = await tagsWith({});
+    assert.notDeepEqual(
+      names,
+      [...names].sort(),
+      "the fixture's tags are not in alphabetical order",
+    );
+    assert.deepEqual(await tagsWith({ "sort-tags": "true", "sort-endpoints-by": "path" }), names);
   });
 
   it("updates route hash on endpoint navigation when update-route is true", async () => {

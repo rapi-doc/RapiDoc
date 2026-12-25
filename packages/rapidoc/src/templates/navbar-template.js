@@ -14,9 +14,8 @@ import {
 } from "~/utils/common-utils";
 import { navigationSections } from "~/utils/spec-navigation";
 
-/** A sidebar item's badge dot (show-badges-in-nav-bar="dot"): the first badge's color, every label */
-function navBadgeDotTemplate(mode, xBadges) {
-  if (mode === "false") return "";
+/** The dot of a sidebar item whose operation shows a badge: the first badge's color, every label */
+function navBadgeDotTemplate(xBadges) {
   const dot = navBadgeDot(xBadges);
   if (!dot) return "";
   const labels = dot.labels.join(", ");
@@ -432,7 +431,7 @@ export default function navbarTemplate() {
                       ${p.isWebhook ? html`<span class="nav-bar-webhook">WEBHOOK</span>` : ""}
                       ${this.usePathInNavBar === "true" ? html`<span class="mono-font">${p.path}</span>` : p.summary || p.shortSummary}
                     </span>
-                    ${navBadgeDotTemplate(this.showBadgesInNavBar, p.xBadges)}
+                    ${navBadgeDotTemplate(p.xBadges)}
                   </a>`;
                 })}
               </div>

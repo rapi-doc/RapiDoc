@@ -136,7 +136,7 @@ footer:
         - { label: Examples, href: /examples/ }
         - { label: Spec Sandbox, href: /sandbox/ }
         - { label: Live Configurator, href: /examples/controller-showcase/ }
-        - { label: Migration guides, href: /docs/rapidoc/migration/v14-to-v15/ }
+        - { label: Migration guides, href: /docs/rapidoc/migration/v15-to-v16/ }
         - { label: Test Matrix, href: /tests/ }
         - { label: Performance, href: /tests/performance/ }
     - title: Project
@@ -207,6 +207,7 @@ navigation:
       - label: "Migration Guides"
         collapsed: true
         items:
+          - { slug: rapidoc/migration/v15-to-v16, label: "v15 to v16" }
           - { slug: rapidoc/migration/v14-to-v15, label: "v14 to v15" }
           - { slug: rapidoc/migration/v13-to-v14, label: "v13 to v14" }
           - { slug: rapidoc/migration/v12-to-v13, label: "v12 to v13" }

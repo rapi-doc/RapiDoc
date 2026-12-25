@@ -3,6 +3,8 @@ title: What's new in 1.0
 description: RapiDoc Portal 1.0, in sync with RapiDoc 15 and the rest of the family. What the version promise covers, how to upgrade from 0.x, and the new sidebar.
 ---
 
+> The current version is 2.0, which comes with RapiDoc 16: [Upgrading from 1.x to 2.0](/docs/getting-started/upgrading-to-2-0/) lists what it removes. This page is about 1.0.
+
 RapiDoc Portal **1.0** comes with RapiDoc 15: the portal, the CLI, the server, the mock and the integrations were reviewed end to end together with `<rapi-doc>`, and now share the same names, one sidebar and the same safer defaults. It marks a new start for the family, and with it the portal's versions make a promise: **a change that breaks your portal comes only in a new major version.**
 
 ## What the promise covers

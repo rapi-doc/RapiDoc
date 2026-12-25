@@ -29,20 +29,12 @@ function hasTagGroups(spec) {
  */
 export function parseSpecTags(
   spec,
-  {
-    generateMissingTags = false,
-    sortTags = false,
-    sortEndpointsBy = "none",
-    filterOperations = "",
-    showUnusedTags = false,
-  } = {},
+  { generateMissingTags = false, filterOperations = "", showUnusedTags = false } = {},
 ) {
   const operationRanks = filterPaths(spec, filterOperations);
   const tags = groupByTags(
     spec,
-    sortEndpointsBy,
     generateMissingTags,
-    sortTags,
     hasTagGroups(spec),
     showUnusedTags,
     operationRanks,
@@ -53,9 +45,6 @@ export function parseSpecTags(
 export default async function ProcessSpec(
   specUrl,
   generateMissingTags = false,
-  sortTags = false,
-  sortSchemas = false,
-  sortEndpointsBy = "none",
   attrApiKey = "",
   attrApiKeyLocation = "",
   attrApiKeyValue = "",
@@ -192,9 +181,7 @@ export default async function ProcessSpec(
     // Tags with Paths and WebHooks
     const tags = groupByTags(
       jsonParsedSpec,
-      sortEndpointsBy,
       generateMissingTags,
-      sortTags,
       hasTagGroups(jsonParsedSpec),
       showUnusedTags,
       operationRanks,
@@ -205,7 +192,7 @@ export default async function ProcessSpec(
     const tagGroups = groupByTagGroups(jsonParsedSpec, tags);
 
     // Components
-    const components = getComponents(jsonParsedSpec, sortSchemas);
+    const components = getComponents(jsonParsedSpec);
 
     // Info Description Headers
     const infoDescriptionHeaders = jsonParsedSpec.info?.description
@@ -436,7 +423,7 @@ function getHeadersFromMarkdown(markdownContent) {
   return headers || [];
 }
 
-function getComponents(openApiSpec, sortSchemas = false) {
+function getComponents(openApiSpec) {
   if (!openApiSpec.components) {
     return [];
   }
@@ -461,10 +448,6 @@ function getComponents(openApiSpec, sortSchemas = false) {
 
     switch (component) {
       case "schemas":
-        if (sortSchemas) {
-          subComponents.sort((c1, c2) => c1.name.localeCompare(c2.name));
-        }
-
         cmpName = "Schemas";
         cmpDescription =
           "Schemas allows the definition of input and output data types. These types can be objects, but also primitives and arrays.";
@@ -532,11 +515,8 @@ export function isTagExpanded(obj) {
   if (!obj) {
     return true;
   }
-  const val = obj["x-tag-expanded"] ?? obj["x-tagExpanded"] ?? obj["x-expanded"] ?? obj.expanded;
-  if (val === false || val === "false") {
-    return false;
-  }
-  return true;
+  const val = obj["x-tag-expanded"];
+  return val !== false && val !== "false";
 }
 
 /** A tag's name in the navigation: `x-displayName`, else the OpenAPI 3.2 `summary`, else its name */
@@ -645,9 +625,7 @@ function tagMakerOf(value) {
 
 function groupByTags(
   openApiSpec,
-  sortEndpointsBy = "none",
   generateMissingTags = false,
-  sortTags = false,
   prefixIdsWithTag = false,
   showUnusedTags = false,
   operationRanks = new Map(),
@@ -667,7 +645,7 @@ function groupByTags(
     "options",
     "trace",
     "query",
-  ]; // this is also used for ordering endpoints by methods
+  ]; // also the order of the operations of a path
   const slugger = new OperationSlugger();
   const tagHierarchy = getTagHierarchy(openApiSpec);
 
@@ -892,38 +870,15 @@ function groupByTags(
     return false;
   });
   // filter-operations: operations in the order of the first term they match, and tags in the order
-  // of their first operation; sort-endpoints-by and sort-tags, when set, decide instead
+  // of their first operation. Without it, everything keeps the order of the spec.
   const rankOf = (p) => operationRanks.get(`${String(p.method).toLowerCase()} ${p.path}`) ?? 0;
   const byFilter = operationRanks.size > 0;
   tagsWithSortedPaths.forEach((tag) => {
-    if (byFilter && (!sortEndpointsBy || sortEndpointsBy === "none")) {
+    if (byFilter) {
       tag.paths.sort((a, b) => rankOf(a) - rankOf(b));
-    }
-    if (sortEndpointsBy !== "none") {
-      if (sortEndpointsBy === "method") {
-        tag.paths.sort((a, b) => {
-          const idxA = supportedMethods.indexOf(a.method);
-          const idxB = supportedMethods.indexOf(b.method);
-          if (idxA !== -1 && idxB !== -1) {
-            return idxA - idxB;
-          }
-          if (idxA !== -1) {
-            return -1;
-          }
-          if (idxB !== -1) {
-            return 1;
-          }
-          return a.method.localeCompare(b.method);
-        });
-      } else if (sortEndpointsBy === "summary") {
-        tag.paths.sort((a, b) => a.shortSummary.localeCompare(b.shortSummary));
-      } else if (sortEndpointsBy === "path") {
-        tag.paths.sort((a, b) => a.path.localeCompare(b.path));
-      }
     }
     tag.firstPathId = tag.paths[0]?.elementId || "";
   });
-  if (sortTags) return tagsWithSortedPaths.sort((a, b) => a.name.localeCompare(b.name));
   if (byFilter) {
     const first = (tag) => Math.min(Infinity, ...tag.paths.map(rankOf));
     return tagsWithSortedPaths.sort((a, b) => first(a) - first(b));
@@ -940,8 +895,7 @@ function groupByTags(
  * @returns {Array<object>} Array of tag group objects, or empty array if no tag groups are defined.
  */
 export function groupByTagGroups(openApiSpec, tags = []) {
-  const rawGroups =
-    openApiSpec?.["x-tagGroups"] || openApiSpec?.["x-tag-groups"] || openApiSpec?.["x-taggroups"];
+  const rawGroups = openApiSpec?.["x-tagGroups"] || openApiSpec?.["x-tag-groups"];
   if (!rawGroups || !Array.isArray(rawGroups) || rawGroups.length === 0) {
     return groupByParentTags(openApiSpec, tags);
   }
@@ -968,7 +922,7 @@ export function groupByTagGroups(openApiSpec, tags = []) {
     if (groupTags.length > 0) {
       const group = {
         name: g.name,
-        displayName: g["x-displayName"] || g.displayName || g.name,
+        displayName: g["x-displayName"] || g.name,
         description: g.description || "",
         elementId: slugger.slugTagGroup(g.name),
         tags: groupTags,

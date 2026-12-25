@@ -11,8 +11,8 @@ site:
     text: Portal
   favicon: /rapidoc-leaves.svg
   banner:
-    message: RapiDoc Portal 1.0 is here, in sync with RapiDoc 15.
-    href: /docs/getting-started/whats-new/
+    message: RapiDoc Portal 2.0 is here, with RapiDoc 16.
+    href: /docs/getting-started/upgrading-to-2-0/
     background: "#f6a821"
     color: "#1c1917"
 # Google Analytics: the same property as rapidocui.com; content_group tells the sites apart.
@@ -109,6 +109,7 @@ navigation:
         items:
           - { slug: getting-started/introduction }
           - { slug: getting-started/whats-new, badge: New }
+          - { slug: getting-started/upgrading-to-2-0 }
           - { slug: getting-started/upgrading-to-1-0 }
           - { slug: getting-started/quickstart }
           - { slug: getting-started/project-structure }

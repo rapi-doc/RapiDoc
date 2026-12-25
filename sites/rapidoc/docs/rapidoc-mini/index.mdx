@@ -46,7 +46,7 @@ An `operationId` is matched only when the term is none of the other kinds: an id
 
 `allow-try` takes the same terms, to turn **Try** on only for the operations they select: `allow-try="!deprecated !tag:pending-implementation"`. The operations they leave out keep their request documentation and show a disabled **TRY DISABLED** button.
 
-The operations are shown in the order of the first term they match, so a list of operationIds keeps its order, unless `sort-endpoints-by` is set:
+The operations are shown in the order of the first term they match, so a list of operationIds keeps its order:
 
 ```html
 <rapi-doc-mini

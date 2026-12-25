@@ -113,8 +113,6 @@ const ATTRIBUTE_CONTROLS: Record<string, AttributeControl> = {
   scale: {},
   "use-path-in-nav-bar": {},
   "show-method-in-nav-bar": {},
-  "show-badges-in-nav-bar": {},
-  "sort-tags": {},
   "info-description-headings-in-navbar": {},
   "update-route": {},
   "default-schema-tab": {},
@@ -439,7 +437,6 @@ export const PRESETS: Record<string, string[]> = {
   nav: [
     "use-path-in-nav-bar",
     "show-method-in-nav-bar",
-    "sort-tags",
     "update-route",
   ],
   sections: [

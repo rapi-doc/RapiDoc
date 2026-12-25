@@ -73,7 +73,7 @@ function hiddenByTags(spec) {
       byName.set(lower(tag.name), tag);
     }
   }
-  const groups = spec["x-tagGroups"] || spec["x-tag-groups"] || spec["x-taggroups"];
+  const groups = spec["x-tagGroups"] || spec["x-tag-groups"];
   const hasGroups = Array.isArray(groups) && groups.length > 0;
 
   const isGroupHidden = (name) => {

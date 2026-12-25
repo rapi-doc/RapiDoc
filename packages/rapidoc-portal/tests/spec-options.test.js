@@ -98,11 +98,15 @@ describe("rapidoc: attributes that choose operations", () => {
     });
   });
 
-  it("filter-operations and sort-tags: the same operations everywhere", async () => {
-    const rapidoc = { "filter-operations": "!purgeOrders, !ping", "sort-tags": "true" };
+  it("filter-operations: the same operations everywhere", async () => {
+    const rapidoc = { "filter-operations": "!purgeOrders, !ping" };
     await portalOf(rapidoc, ({ pages, links, search }) => {
-      assert.deepEqual(pages, ["/apis/shop", "/apis/shop/orders", "/apis/shop/users"]);
+      assert.deepEqual(pages, ["/apis/shop", "/apis/shop/users", "/apis/shop/orders"]);
       assert.ok(![...links, ...search].some((url) => /purge|ping/.test(url)));
+    });
+    // The terms' order is the tags' order too: Users is first in the spec
+    await portalOf({ "filter-operations": "purgeOrders /** !ping" }, ({ pages }) => {
+      assert.deepEqual(pages, ["/apis/shop", "/apis/shop/orders", "/apis/shop/users"]);
     });
     await portalOf({ "filter-operations": "listUsers" }, ({ pages }) => {
       assert.deepEqual(pages, ["/apis/shop", "/apis/shop/users"]);

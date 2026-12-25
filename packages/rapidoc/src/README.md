@@ -135,8 +135,7 @@ other member is internal; templates call internal members freely through `this`.
 - **String flags.** Boolean-like attributes are the strings `"true"` / `"false"`, compared exactly,
   never by truthiness. `[rapidoc.ts:connectedCallback]` replaces an unknown enumerated value with a
   fixed fallback so templates can compare with `===`. `<rapi-doc-mini>` normalizes a smaller set
-  (`[rapidoc-mini.ts:connectedCallback]`): its `layout` falls back to `row`, `sort-endpoints-by`
-  has no `none`, and it does not move `theme="light|dark"` into `color-scheme`.
+  (`[rapidoc-mini.ts:connectedCallback]`): its `layout` falls back to `row`, and it does not move `theme="light|dark"` into `color-scheme`.
 - **Rewrites in `<rapi-doc>`.** `theme="light"|"dark"` moves into `color-scheme`;
   `color-scheme="auto"` is resolved by `AutoColorSchemeController` before normalization; a missing
   or invalid `layout` is derived from `render-style` (`column` for `read`/`focused`, `row` for

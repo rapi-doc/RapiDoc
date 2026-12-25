@@ -1,0 +1,80 @@
+---
+title: Upgrading from v15 to v16
+description: RapiDoc 16 removes the sorting attributes, show-badges-in-nav-bar and the extra spellings of some spec extensions. What applies instead, and how to get the old order back.
+tableOfContents: false
+---
+
+RapiDoc 16 removes options that did what the spec already decides, and spellings of spec extensions that existed twice. Nothing else changes. A removed attribute is ignored: it causes no error, and has no effect.
+
+**You have nothing to change** if your page uses none of `sort-tags`, `sort-endpoints-by`, `sort-schemas` and `show-badges-in-nav-bar`, and your spec none of the [extension spellings](#3-spec-extensions-have-one-spelling) below.
+
+## 1. Sorting is removed
+
+`sort-tags`, `sort-endpoints-by` and `sort-schemas` are gone from `<rapi-doc>` and `<rapi-doc-mini>`. Tags, operations and schemas are shown in the order of the spec, as they already were without these attributes.
+
+| v15 | v16 |
+| :-- | :-- |
+| `sort-tags="true"` | List `tags` at the root of the spec in the order you want |
+| `sort-endpoints-by="path"`, `"summary"` | The order of `paths` in the spec |
+| `sort-endpoints-by="method"` | `filter-operations="GET /** POST /** PUT /** /**"` |
+| `sort-endpoints-by="none"` | Remove it: this is what v16 does |
+| `sort-schemas="true"` | The order of `components.schemas` in the spec |
+
+### When you can't change the spec
+
+[`filter-operations`](/docs/rapidoc/reference/#filter-operations) shows operations in the order of its terms. End the list with `/**`, which stands for everything else, and nothing is left out:
+
+```html
+<!-- Two tags first, then the others -->
+<rapi-doc spec-url="openapi.yaml" filter-operations="tag:orders tag:users /**"></rapi-doc>
+
+<!-- In each tag GET first, then POST, then the rest -->
+<rapi-doc spec-url="openapi.yaml" filter-operations="GET /** POST /** /**"></rapi-doc>
+```
+
+The tags follow their first operation, so ordering by method can also move tags, and an operation with two tags moves both. Tags inside an `x-tagGroups` group keep the order of the group.
+
+For any other order, change the spec in the `before-render` event, before RapiDoc reads it. This sorts tags by name and operations by path:
+
+```html
+<rapi-doc id="api" spec-url="openapi.yaml"></rapi-doc>
+<script>
+  document.getElementById("api").addEventListener("before-render", ({ detail: { spec } }) => {
+    spec.tags?.sort((a, b) => a.name.localeCompare(b.name));
+    spec.paths = Object.fromEntries(
+      Object.entries(spec.paths).sort(([a], [b]) => a.localeCompare(b)),
+    );
+  });
+</script>
+```
+
+Only tags listed under `tags` at the root of the spec can be sorted this way. The event runs in the browser, so it does not change a sidebar rendered at build time, such as RapiDoc Portal's; `filter-operations` does.
+
+## 2. `show-badges-in-nav-bar` is removed
+
+The dot on sidebar items whose operation shows a badge is always there. Hide it with CSS:
+
+```css
+rapi-doc::part(nav-badge-dot) {
+  display: none;
+}
+```
+
+In RapiDoc Portal, and in a sidebar from `@rapidoc/prerender`, it is `.nav-badge-dot { display: none; }`.
+
+## 3. Spec extensions have one spelling
+
+| In the spec, v15 | v16 | If you leave it |
+| :-- | :-- | :-- |
+| `x-taggroups` | `x-tagGroups` or `x-tag-groups` | The tags are not grouped |
+| `x-tagExpanded`, `x-expanded` or `expanded` on a tag or a group | `x-tag-expanded` | The tag starts open |
+| `displayName` on a group in `x-tagGroups` | `x-displayName`, or the group's `name` | The group shows its `name` |
+| `x-additionalPropertiesName` | An `example` on the schema, with the property names you want | The generated example has `property1` and `property2` |
+
+Links to an operation change with `x-taggroups`: with groups, an operation's link has its tag in front (`#orders--list-orders`). Rename the extension and the links stay as they are.
+
+## 4. If you use the other packages
+
+- **RapiDoc Portal**: a `rapidoc:` block with a removed attribute stops the build, and the error says what to use instead. See [Upgrading from 1.x to 2.0](https://portal.rapidocui.com/docs/getting-started/upgrading-to-2-0/).
+- **`@rapidoc/prerender`**: `sortTags`, `sortSchemas`, `sortEndpointsBy` and `showBadgesInNavBar` are unknown options, which is an error.
+- **The integrations** (Express, Fastify, Hono, NestJS, Starlight, VitePress, Docusaurus, FastAPI, Django, ASP.NET Core, Spring Boot, Go) pass attributes to the element as they are: remove these from your `options`.

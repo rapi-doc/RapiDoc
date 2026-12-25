@@ -17,9 +17,6 @@ test("OpenAPI 3.2 Petstore spec parsing", async (t) => {
     {},
     petstoreYaml,
     false, // generateMissingTags
-    false, // sortTags
-    false, // sortSchemas
-    "method", // sortEndpointsBy
   );
   const tag = (name) => parsedSpec.tags.find((one) => one.name === name);
 
@@ -69,15 +66,18 @@ test("OpenAPI 3.2 Petstore spec parsing", async (t) => {
     assert.deepEqual(badgesOf("purge"), ["Pending implementation"]);
   });
 
-  await t.test('Endpoints are correctly ordered with sortEndpointsBy="method"', () => {
-    const methods = tag("pet").paths.map((p) => p.method);
+  await t.test("The operations of a path are in the order of their methods", () => {
     // Standard methods in supportedMethods order (get, put, post, delete, ..., query), then additional operations
+    const methodsOf = (path) =>
+      tag("pet")
+        .paths.filter((p) => p.path === path)
+        .map((p) => p.method);
+    assert.deepEqual(methodsOf("/pet"), ["put", "post"]);
+    const methods = methodsOf("/pet/{petId}");
     const index = (method) => methods.indexOf(method);
-    assert.ok(index("get") < index("put"), "GET should precede PUT");
-    assert.ok(index("put") < index("post"), "PUT should precede POST in supportedMethods");
+    assert.ok(index("get") < index("post"), "GET should precede POST");
     assert.ok(index("post") < index("delete"), "POST should precede DELETE");
-    assert.ok(index("delete") < index("query"), "DELETE should precede QUERY");
-    assert.ok(index("query") < index("copy"), "QUERY should precede custom COPY");
+    assert.ok(index("delete") < index("copy"), "DELETE should precede custom COPY");
   });
 
   await t.test("Theme tokens include --method-query, --method-trace, and --method-default", () => {

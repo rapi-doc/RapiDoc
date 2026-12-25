@@ -15,9 +15,6 @@ export const toAttributeName = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1-
 /** The options that decide how a spec is read, each an attribute of <rapi-doc>. */
 export const SPEC_OPTIONS = [
   "generateMissingTags",
-  "sortTags",
-  "sortSchemas",
-  "sortEndpointsBy",
   "apiKeyName",
   "apiKeyLocation",
   "apiKeyValue",

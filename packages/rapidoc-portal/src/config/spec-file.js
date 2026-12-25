@@ -26,8 +26,6 @@ const isTrue = (value) => value === true || value === "true";
 export function specOptionsOf(rapidoc = {}) {
   return {
     generateMissingTags: rapidoc["generate-missing-tags"],
-    sortTags: isTrue(rapidoc["sort-tags"]),
-    sortEndpointsBy: rapidoc["sort-endpoints-by"] || "none",
     filterOperations: String(rapidoc["filter-operations"] || ""),
     showUnusedTags: isTrue(rapidoc["show-unused-tags"]),
   };
