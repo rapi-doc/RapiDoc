@@ -1,5 +1,17 @@
 # @rapidoc/prerender
 
+## 2.1.0
+
+### Minor Changes
+
+- c8995a9: Every page of an API reference has its content in its HTML, in any `render-style`, so search engines and AI tools that run no JavaScript can read it: the overview, and each tag with its operations, parameters, request bodies, responses and schemas. A page too large for all of that has less for every operation, and `rapidoc build` names it. Readers see the content before RapiDoc has loaded, and nothing moves when it has. Each tag's page has a title and description of its own, in place of the API's. `prerender` under an API turns this off (`false`) or lifts the size limit (`true`); the default is `auto`.
+- 0c2aceb: `renderRapiDoc` and `renderEndpoint` write out every operation in full: parameters, request bodies, responses with their headers, callbacks and schemas, so search engines and tools that run no JavaScript can read them. They used to be empty until `<rapi-doc>` took over. The pre-rendered page now has `<rapi-doc>`'s real default layout, and nothing moves when the element takes over. A Swagger 2 spec object is no longer changed by rendering it, which lost its authentication in the page.
+
+### Patch Changes
+
+- 751411a: Tags whose names gave the same ID, or an empty one, have IDs of their own (`用户` is `tag--用户`, `C++` after `C` is `tag--c-2`), so each can be linked to and opened; every other ID is unchanged. A `<rapi-doc>` moved to another place in the page keeps its content. Links to the operations of a tag named "Overview" work in a spec with tag groups.
+- 751411a: `rapidoc build` stops when `access` protects an API but not the pages of its tags, which have its operations in them (`path: /apis/orders` in place of `/apis/orders/**`), and names the pages. It no longer runs out of memory on schemas that share many parts: a page stops being written once it is over its size limit. Tags with the same slug have a page each. A version named like a tag of the default version is an error there too, instead of two pages with one address.
+
 ## 2.0.0
 
 ### Major Changes

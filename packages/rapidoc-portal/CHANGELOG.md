@@ -1,5 +1,23 @@
 # @rapidoc/portal
 
+## 2.1.0
+
+### Minor Changes
+
+- c8995a9: Every page of an API reference has its content in its HTML, in any `render-style`, so search engines and AI tools that run no JavaScript can read it: the overview, and each tag with its operations, parameters, request bodies, responses and schemas. A page too large for all of that has less for every operation, and `rapidoc build` names it. Readers see the content before RapiDoc has loaded, and nothing moves when it has. Each tag's page has a title and description of its own, in place of the API's. `prerender` under an API turns this off (`false`) or lifts the size limit (`true`); the default is `auto`.
+
+### Patch Changes
+
+- 751411a: `rapidoc build` stops when `access` protects an API but not the pages of its tags, which have its operations in them (`path: /apis/orders` in place of `/apis/orders/**`), and names the pages. It no longer runs out of memory on schemas that share many parts: a page stops being written once it is over its size limit. Tags with the same slug have a page each. A version named like a tag of the default version is an error there too, instead of two pages with one address.
+- Updated dependencies [0c2aceb]
+- Updated dependencies [c8995a9]
+- Updated dependencies [751411a]
+- Updated dependencies [751411a]
+- Updated dependencies [0c2aceb]
+  - rapidoc@16.0.1
+  - @rapidoc/prerender@2.1.0
+  - @rapidoc/mcp@2.1.0
+
 ## 2.0.0
 
 ### Major Changes
