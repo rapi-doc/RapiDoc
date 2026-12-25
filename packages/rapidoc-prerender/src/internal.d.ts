@@ -27,7 +27,7 @@ export function renderNavBarHtml(resolvedSpec: ResolvedSpec, options?: NavBarOpt
 export function parseSpecTags(
   spec: object,
   options?: {
-    generateMissingTags?: boolean;
+    generateMissingTags?: boolean | string;
     sortTags?: boolean;
     sortEndpointsBy?: SpecOptions["sortEndpointsBy"];
     filterOperations?: string;

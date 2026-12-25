@@ -160,7 +160,7 @@ These are accepted by `renderRapiDoc`, `renderEndpoint`, `getNavBarHtml` and `ge
 | `filterOperations` | | Which operations to keep, as [`filter-operations`](/docs/rapidoc/reference/#filter-operations). |
 | `sortTags`, `sortSchemas` | `false` | Sort tags or schemas by name. |
 | `sortEndpointsBy` | `'none'` | `'path'`, `'method'`, `'summary'` or `'none'` (the spec's order). The element's own default is `'path'`: pass the option to get the same order before and after the element loads. |
-| `generateMissingTags` | `false` | Give an operation without a tag one named after its path. |
+| `generateMissingTags` | `false` | Give an operation without a tag one named after its path (`/v1/users` gives `users`). A string such as `"rest, 3"` lists more path parts to skip. |
 | `showUnusedTags` | `false` | Keep tags no operation uses when they have a description. |
 | `apiKeyName`, `apiKeyLocation`, `apiKeyValue`, `serverUrl` | | As on the element. |
 

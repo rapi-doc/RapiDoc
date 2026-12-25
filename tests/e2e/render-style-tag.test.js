@@ -609,6 +609,26 @@ describe('E2E: render-style="tag"', () => {
     assert.equal(await page.evaluate(() => window.scrollY), 0);
   });
 
+  it("generate-missing-tags: makes the tags from paths, without the parts it lists", async () => {
+    await load({ "generate-missing-tags": "rest, 3" });
+    const tags = await page.evaluate(async () => {
+      const el = document.getElementById("thedoc");
+      const get = { responses: { 200: { description: "OK" } } };
+      const loaded = new Promise((resolve) => {
+        el.addEventListener("spec-loaded", resolve, { once: true });
+      });
+      await el.loadSpec({
+        openapi: "3.1.0",
+        info: { title: "T", version: "1" },
+        paths: { "/rest/api/3/issue/{id}": { get }, "/rest/api/3/project": { get } },
+      });
+      await loaded;
+      return el.resolvedSpec.tags.map((tag) => tag.name);
+    });
+    assert.deepEqual(tags, ["issue", "project"]);
+    assertNoPageErrors(page);
+  });
+
   it("starts a new tag at the top when the page scrolls instead of the element (auto-height)", async () => {
     await page.setViewportSize({ width: 1280, height: 500 });
     await load({ "auto-height": "true", "goto-path": "tag--orders" });

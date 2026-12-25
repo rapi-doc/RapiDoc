@@ -90,6 +90,14 @@ describe("rapidoc: attributes that choose operations", () => {
     });
   });
 
+  it("generate-missing-tags with path parts to skip: the same tag everywhere", async () => {
+    await portalOf({ "generate-missing-tags": "ping" }, ({ pages, links, search }) => {
+      assert.ok(pages.includes("/apis/shop/now"));
+      assert.ok(links.includes("/apis/shop/now"));
+      assert.ok(search.includes("/apis/shop/now#ping"));
+    });
+  });
+
   it("filter-operations and sort-tags: the same operations everywhere", async () => {
     const rapidoc = { "filter-operations": "!purgeOrders, !ping", "sort-tags": "true" };
     await portalOf(rapidoc, ({ pages, links, search }) => {

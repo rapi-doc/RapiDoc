@@ -350,6 +350,7 @@ describe("rapidoc metadata", () => {
     const byName = Object.fromEntries(attributes.map((a) => [a.name, a]));
     assert.equal(byName["allow-try"].kind, "boolean");
     assert.equal(byName["allow-try"].default, "true");
+    assert.ok(byName["allow-try"].open && !byName.mcp.open, "only one takes other strings");
     assert.equal(byName["render-style"].kind, "enum");
     assert.deepEqual(byName["render-style"].values, ["read", "view", "focused", "tag"]);
     assert.equal(byName.theme.open, true, "a note in the list makes it open");
@@ -364,7 +365,11 @@ describe("rapidoc metadata", () => {
   it("builds a JSON Schema with one property per attribute", () => {
     const schema = buildOptionsSchema(manifest, pkg);
     assert.equal(Object.keys(schema.properties).length, attributes.length);
-    assert.deepEqual(schema.properties["allow-try"].enum, [true, false, "true", "false"]);
+    assert.deepEqual(schema.properties.mcp.enum, [true, false, "true", "false"]);
+    for (const name of ["allow-try", "generate-missing-tags"]) {
+      assert.equal(schema.properties[name].enum, undefined, `${name} takes other strings too`);
+      assert.deepEqual(schema.properties[name].type, ["boolean", "string"]);
+    }
     assert.deepEqual(schema.properties["render-style"].enum, ["read", "view", "focused", "tag"]);
     assert.equal(schema.properties.theme.enum, undefined);
     assert.equal(schema.properties["mock-server-delay"].type, "number");
@@ -416,7 +421,8 @@ describe("rapidoc metadata", () => {
 
   it("builds types with every attribute, event and method of each element", () => {
     const types = buildTypes(elements);
-    assert.match(types, /"allow-try"\?: "true" \| "false";/);
+    assert.match(types, /"mcp"\?: "true" \| "false";/);
+    assert.match(types, /"allow-try"\?: "true" \| "false" \| \(string & \{\}\);/);
     assert.match(types, /"spec-loaded": CustomEvent;/);
     assert.match(types, /loadSpec\(spec\?: any, options\?: any\): any;/);
     assert.match(types, /"rapi-doc": RapiDocElement;/);

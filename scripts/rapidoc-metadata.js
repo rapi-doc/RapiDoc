@@ -62,8 +62,8 @@ export function plainText(html = "") {
 
 /**
  * The attributes of <rapi-doc>, in manifest order, hidden ones included.
- * `kind` is `boolean` (the strings "true" and "false"), `enum` (`values`; `open` when other strings
- * are accepted too), `number` or `string`. `default` is set only when the manifest gives a real value.
+ * `kind` is `boolean` (the strings "true" and "false"), `enum` (`values`), `number` or `string`. A
+ * boolean or enum that accepts other strings too is `open`. `default` is set only when the manifest gives a real value.
  */
 export function listAttributes(manifest) {
   const attributes = [];
@@ -85,10 +85,8 @@ export function listAttributes(manifest) {
         description: plainText(item.description),
       };
       if (item.summary) attribute.summary = item.summary;
-      if (kind === "enum") {
-        attribute.values = values;
-        if (values.length < allowed.length) attribute.open = true;
-      }
+      if (kind === "enum") attribute.values = values;
+      if (values.length > 0 && values.length < allowed.length) attribute.open = true;
       if (item.default !== undefined && !isNote(item.default)) {
         const value = kind === "number" ? Number(item.default) : String(item.default);
         const known = kind === "boolean" ? ["true", "false"] : attribute.values;
@@ -120,7 +118,8 @@ export function buildOptionsSchema(manifest, pkg) {
     const property = { description: attribute.description };
     if (attribute.kind === "boolean") {
       property.type = ["boolean", "string"];
-      property.enum = [true, false, "true", "false"];
+      if (attribute.open) property.examples = [true, false];
+      else property.enum = [true, false, "true", "false"];
     } else if (attribute.kind === "enum" && !attribute.open) {
       property.type = "string";
       property.enum = attribute.values;
@@ -156,7 +155,9 @@ function elementDeclaration({ tag, className, manifest }) {
     description: DESCRIPTIONS[tag],
     attributes: listAttributes(manifest).map((attribute) => {
       let text = "string";
-      if (attribute.kind === "boolean") text = '"true" | "false"';
+      if (attribute.kind === "boolean") {
+        text = attribute.open ? '"true" | "false" | string' : '"true" | "false"';
+      }
       if (attribute.kind === "number") text = "number";
       if (attribute.kind === "enum") {
         text = attribute.values.map((value) => JSON.stringify(value)).join(" | ");
@@ -227,7 +228,9 @@ function elementTypes({ tag, className, manifest }) {
   const attributes = listAttributes(manifest)
     .map((attribute) => {
       let type = "string";
-      if (attribute.kind === "boolean") type = '"true" | "false"';
+      if (attribute.kind === "boolean") {
+        type = attribute.open ? '"true" | "false" | (string & {})' : '"true" | "false"';
+      }
       if (attribute.kind === "number") type = "number | string";
       if (attribute.kind === "enum") {
         type = attribute.values.map((value) => JSON.stringify(value)).join(" | ");

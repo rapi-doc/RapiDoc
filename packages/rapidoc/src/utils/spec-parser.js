@@ -617,6 +617,32 @@ export function normalizeExampleObjects(node, seen = new WeakSet()) {
   }
 }
 
+// A path part that says nothing about the operation: `api`, or a version (v1, v2.1, v1beta1)
+const PATH_PREFIX = /^(api|v\d+(\.\d+)*((alpha|beta|rc|preview)\d*)?)$/i;
+
+/**
+ * Reads `generate-missing-tags`: `true`, or a list of path parts to skip besides `api` and versions
+ * (`rest, 3`). The only reader of its value, so the page, the sidebar and the portal agree.
+ *
+ * @param {boolean | string} value - As on `<rapi-doc>`
+ * @returns {((path: string) => string) | null} Makes the tag of a path; null when the option is off.
+ *   The tag is the path's first part that is not skipped (`/api/v1/customers/{id}` gives `customers`),
+ *   or its first part when nothing else is left or a parameter comes next (`/v1/{account}`).
+ */
+function tagMakerOf(value) {
+  const terms = String(value ?? "")
+    .toLowerCase()
+    .split(/[\s,/]+/)
+    .filter(Boolean);
+  if (terms.length === 0 || terms.join() === "false") return null;
+  const skipped = new Set(terms);
+  return (path) => {
+    const parts = path.replace(/^\/+|\/+$/g, "").split("/");
+    const own = parts.find((part) => !PATH_PREFIX.test(part) && !skipped.has(part.toLowerCase()));
+    return own && !own.startsWith("{") ? own : parts[0];
+  };
+}
+
 function groupByTags(
   openApiSpec,
   sortEndpointsBy = "none",
@@ -627,6 +653,7 @@ function groupByTags(
   operationRanks = new Map(),
   specLocation = undefined,
 ) {
+  const tagFromPath = tagMakerOf(generateMissingTags);
   // Path- and operation-level servers resolve against the spec's address too (copies: the spec is not changed)
   const resolveServers = (servers) =>
     Array.isArray(servers) ? servers.map((s) => ({ ...s, ...resolveServer(s, specLocation) })) : [];
@@ -698,18 +725,7 @@ function groupByTags(
       // If path.methods are tagged, else generate it from path
       const pathTags = pathOrHookObj.tags || [];
       if (pathTags.length === 0) {
-        if (generateMissingTags) {
-          const pathOrHookNameKey = pathOrHookName.replace(/^\/+|\/+$/g, "");
-          const firstWordEndIndex = pathOrHookNameKey.indexOf("/");
-          if (firstWordEndIndex === -1) {
-            pathTags.push(pathOrHookNameKey);
-          } else {
-            // firstWordEndIndex -= 1;
-            pathTags.push(pathOrHookNameKey.substring(0, firstWordEndIndex));
-          }
-        } else {
-          pathTags.push("General");
-        }
+        pathTags.push(tagFromPath ? tagFromPath(pathOrHookName) : "General");
       }
 
       // OpenAPI 3.2: an operation goes under its navigation tags; tags of another kind (badge,

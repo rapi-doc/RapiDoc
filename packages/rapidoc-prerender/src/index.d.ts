@@ -12,8 +12,8 @@ export type BooleanLike = boolean | "true" | "false";
 
 /** How a spec is read: the same options as `<rapi-doc>`'s attributes of these names. */
 export interface SpecOptions {
-  /** Give operations without a tag one named after their path's first segment (default `false`: they go under "General"). */
-  generateMissingTags?: BooleanLike;
+  /** Give operations without a tag one named after their path's first segment, after any `api` or version (default `false`: they go under "General"). A string such as `"rest, 3"` lists more parts to skip. */
+  generateMissingTags?: BooleanLike | (string & {});
   sortTags?: BooleanLike;
   sortSchemas?: BooleanLike;
   /** Default `"none"`: the spec's order. (`<rapi-doc>` itself defaults to `"path"`.) */

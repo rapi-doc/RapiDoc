@@ -37,7 +37,7 @@ One tag at a time: its description, then all its operations in full, in one cont
 - **A click goes straight to its target**, without a scroll animation: a sidebar item, a link in a description, or a previous or next link. The sidebar shows the current item at once.
 - **Changing tag is a step in the browser's history**, so Back returns to the tag before. Values typed into **Try** are cleared, unless you use `try-style="dialog"`.
 - **See it on nested tags**: the [Nested Tags example](/examples/nested-tags) has an Options panel to switch between these settings and the other modes.
-- **It needs tags.** A spec without any has a single page, as slow as `read`. `generate-missing-tags="true"` groups operations by the first part of their path, which helps when those parts differ (`/users`, `/orders`), not when they are all `/v1`.
+- **It needs tags.** A spec without any has a single page, as slow as `read`. `generate-missing-tags="true"` groups operations by the first part of their path (`/users`, `/orders`), skipping a version or `api` at the start (`/v1/users`). For other prefixes, list the parts to skip: `generate-missing-tags="rest, 3"` puts `/rest/api/3/issue` under `issue`.
 
 A small link above a tag's title also goes to the previous page, also in `focused` mode. Hide the links at the end with `rapi-doc::part(section-tag-pagination) { display: none; }`, and the one at the top with `rapi-doc::part(tag-pagination-top) { display: none; }`.
 
