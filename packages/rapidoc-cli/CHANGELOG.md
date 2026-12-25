@@ -1,5 +1,20 @@
 # @rapidoc/cli
 
+## 2.1.0
+
+### Patch Changes
+
+- Updated dependencies [0c2aceb]
+- Updated dependencies [c8995a9]
+- Updated dependencies [751411a]
+- Updated dependencies [751411a]
+  - rapidoc@16.0.1
+  - @rapidoc/portal@2.1.0
+  - @rapidoc/mcp@2.1.0
+  - create-rapidoc@2.1.0
+  - @rapidoc/mock@2.1.0
+  - @rapidoc/server@2.1.0
+
 ## 2.0.0
 
 ### Major Changes
