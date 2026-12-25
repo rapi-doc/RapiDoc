@@ -122,3 +122,84 @@ describe("filter-operations: in the parsed spec", () => {
     assert.equal((await listed("")).length, 6);
   });
 });
+
+describe("filter-operations: webhooks", () => {
+  const withHooks = {
+    ...spec,
+    webhooks: {
+      newPet: { post: { operationId: "onNewPet", tags: ["pet"] } },
+      orderSent: { post: { tags: ["store"], deprecated: true } },
+      // Named like a path: still a webhook
+      "/store/order": { post: { operationId: "onOrder", tags: ["store"] } },
+    },
+  };
+  const shownBy = async (text, from = withHooks) => {
+    const parsed = await ProcessSpec(structuredClone(from), false, "", "", "", "", text);
+    assert.equal(parsed.specLoadError, false);
+    const ops = parsed.tags.flatMap((t) => t.paths);
+    return {
+      paths: ops.filter((p) => !p.isWebhook).map((p) => `${p.method} ${p.path}`),
+      webhooks: ops.filter((p) => p.isWebhook).map((p) => p.path),
+    };
+  };
+  const ALL = ["/store/order", "newPet", "orderSent"];
+
+  it("a method and path, a path, an id and a path glob show no webhook", async () => {
+    for (const text of ["POST /store/order", "/store/order", "placeOrder", "/store/**"]) {
+      assert.deepEqual(await shownBy(text), { paths: ["post /store/order"], webhooks: [] }, text);
+    }
+  });
+
+  it("a name, an id, a tag and deprecated select them", async () => {
+    const cases = {
+      newPet: ["newPet"],
+      onNewPet: ["newPet"],
+      onOrder: ["/store/order"],
+      "tag:store": ["/store/order", "orderSent"],
+      deprecated: ["orderSent"],
+      "POST /store/order newPet": ["newPet"],
+    };
+    for (const [text, expected] of Object.entries(cases)) {
+      assert.deepEqual((await shownBy(text)).webhooks.sort(), expected, text);
+    }
+  });
+
+  it("/** stands for everything, webhooks too", async () => {
+    for (const text of ["", "/**", "tag:store /**", "GET /** POST /** /**", "POST /**"]) {
+      assert.deepEqual((await shownBy(text)).webhooks.sort(), ALL, text);
+    }
+    assert.deepEqual((await shownBy("GET /**")).webhooks, []);
+    assert.deepEqual(await shownBy("!/**"), { paths: [], webhooks: [] });
+  });
+
+  it("! terms leave out what they match, and nothing else", async () => {
+    assert.deepEqual((await shownBy("!deprecated")).webhooks.sort(), ["/store/order", "newPet"]);
+    assert.deepEqual((await shownBy("!newPet")).webhooks.sort(), ["/store/order", "orderSent"]);
+    assert.deepEqual((await shownBy("!/store/order")).webhooks.sort(), ALL);
+  });
+
+  it("orders a webhook and a path of the same name each by its own term", async () => {
+    const parsed = await ProcessSpec(
+      structuredClone(withHooks),
+      false,
+      "",
+      "",
+      "",
+      "",
+      "onOrder GET /petition POST /store/order",
+    );
+    assert.deepEqual(
+      parsed.tags.flatMap((t) => t.paths.map((p) => [p.path, p.isWebhook])),
+      [
+        ["/store/order", true],
+        ["/petition", false],
+        ["/store/order", false],
+      ],
+    );
+  });
+
+  it("works on a spec that has only webhooks", async () => {
+    const { paths: _, ...only } = withHooks;
+    assert.deepEqual(await shownBy("newPet", only), { paths: [], webhooks: ["newPet"] });
+  });
+});

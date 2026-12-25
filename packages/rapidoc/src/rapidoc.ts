@@ -298,7 +298,8 @@ export default class RapiDoc extends LitElement {
    * <span class="mono yellow">deprecated</span>; <span class="mono yellow">!</span> before a term
    * leaves out what it matches (<span class="mono yellow">!badge:Internal</span>). Shown operations
    * keep the order of the first term they match, so a list of operationIds shows them in that
-   * order.
+   * order. A webhook has a name instead of a path: its name selects it, as do its operationId, tags
+   * and badges, and <span class="mono yellow">/**</span>, which stands for everything.
    * @summary Show only some operations
    * @group Spec & Content
    * @example /examples/filter-operations

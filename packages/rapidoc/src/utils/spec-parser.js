@@ -317,12 +317,6 @@ export default async function ProcessSpec(
 }
 
 /**
- * Leaves out the operations `filter-operations` does not show (filter-operations.js), in place, and
- * returns where each shown operation goes: its rank (the first include term it matches) by
- * "<method> <path>", for groupByTags to order them. A path keeps its path-level fields
- * (`parameters`, `servers`, ...) while it has an operation left; webhooks are not filtered.
- */
-/**
  * A relative server URL (`/v1`, `api/v1`, `../v2`) made absolute against the spec's address, or against the page's
  * for a spec that has none (OpenAPI: a server URL is relative to the document). Absolute, protocol-relative and
  * templated (`{scheme}://...`, `{basePath}/api`) URLs are returned as they are, and so is every URL outside a
@@ -368,55 +362,70 @@ export function resolveServer(server, specLocation, values = {}) {
   return { url, computedUrl };
 }
 
+/** An operation's key in the ranks of filterPaths; a webhook can be named like a path. */
+function rankKey(method, path, isWebhook) {
+  return `${isWebhook ? "webhook " : ""}${String(method).toLowerCase()} ${path}`;
+}
+
+/**
+ * Leaves out the operations and webhooks `filter-operations` does not show (filter-operations.js),
+ * in place, and returns where each shown one goes: its rank (the first include term it matches) by
+ * rankKey, for groupByTags to order them. A path keeps its path-level fields (`parameters`,
+ * `servers`, ...) while it has an operation left.
+ */
 function filterPaths(openApiObject, filterText = "") {
   const filter = parseOperationFilter(filterText);
   const ranks = new Map();
-  if (!filter || !openApiObject.paths) return ranks;
-  const filteredPaths = {};
+  if (!filter) return ranks;
   // OpenAPI 3.2 tags of kind: badge are badges too: badge: matches their label or name
   const badgeTags = new Map(
     (Array.isArray(openApiObject.tags) ? openApiObject.tags : [])
       .filter((t) => t?.kind === "badge" && typeof t.name === "string")
       .map((t) => [t.name.toLowerCase(), [t["x-displayName"] || t.summary || t.name, t.name]]),
   );
-  const factsOf = (method, path, operation) => {
-    const facts = operationFacts(method, path, operation);
+  const factsOf = (method, path, operation, isWebhook) => {
+    const facts = operationFacts(method, path, operation, isWebhook);
     const fromTags = (Array.isArray(operation?.tags) ? operation.tags : []).flatMap(
       (name) => badgeTags.get(String(name).toLowerCase()) || [],
     );
     return fromTags.length ? { ...facts, badges: [...facts.badges, ...fromTags] } : facts;
   };
-  const keep = (method, path, operation) => {
-    const rank = operationRank(filter, factsOf(method, path, operation));
-    if (rank < 0) return false;
-    ranks.set(`${method.toLowerCase()} ${path}`, rank);
-    return true;
-  };
-  for (const [path, item] of Object.entries(openApiObject.paths)) {
-    const kept = {};
-    let operations = 0;
-    for (const [key, value] of Object.entries(item || {})) {
-      if (key === "additionalOperations" && value && typeof value === "object") {
-        const additional = {};
-        for (const [method, operation] of Object.entries(value)) {
-          if (keep(method, path, operation)) setOwn(additional, method, operation);
-        }
-        if (Object.keys(additional).length) {
-          kept.additionalOperations = additional;
-          operations += 1;
-        }
-      } else if (!["parameters", "servers", "summary", "description"].includes(key)) {
-        if (keep(key, path, value)) {
+  const filterItems = (items, isWebhook) => {
+    const keep = (method, path, operation) => {
+      const rank = operationRank(filter, factsOf(method, path, operation, isWebhook));
+      if (rank < 0) return false;
+      ranks.set(rankKey(method, path, isWebhook), rank);
+      return true;
+    };
+    const filtered = {};
+    for (const [path, item] of Object.entries(items)) {
+      const kept = {};
+      let operations = 0;
+      for (const [key, value] of Object.entries(item || {})) {
+        if (key === "additionalOperations" && value && typeof value === "object") {
+          const additional = {};
+          for (const [method, operation] of Object.entries(value)) {
+            if (keep(method, path, operation)) setOwn(additional, method, operation);
+          }
+          if (Object.keys(additional).length) {
+            kept.additionalOperations = additional;
+            operations += 1;
+          }
+        } else if (!["parameters", "servers", "summary", "description"].includes(key)) {
+          if (keep(key, path, value)) {
+            setOwn(kept, key, value);
+            operations += 1;
+          }
+        } else {
           setOwn(kept, key, value);
-          operations += 1;
         }
-      } else {
-        setOwn(kept, key, value);
       }
+      if (operations) setOwn(filtered, path, kept);
     }
-    if (operations) setOwn(filteredPaths, path, kept);
-  }
-  openApiObject.paths = filteredPaths;
+    return filtered;
+  };
+  if (openApiObject.paths) openApiObject.paths = filterItems(openApiObject.paths, false);
+  if (openApiObject.webhooks) openApiObject.webhooks = filterItems(openApiObject.webhooks, true);
   return ranks;
 }
 
@@ -901,7 +910,7 @@ function groupByTags(
   });
   // filter-operations: operations in the order of the first term they match, and tags in the order
   // of their first operation. Without it, everything keeps the order of the spec.
-  const rankOf = (p) => operationRanks.get(`${String(p.method).toLowerCase()} ${p.path}`) ?? 0;
+  const rankOf = (p) => operationRanks.get(rankKey(p.method, p.path, p.isWebhook)) ?? 0;
   const byFilter = operationRanks.size > 0;
   tagsWithSortedPaths.forEach((tag) => {
     if (byFilter) {
