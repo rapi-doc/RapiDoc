@@ -1,5 +1,8 @@
 /**
  * Renders request body form inputs, JSON/XML textareas, MIME type dropdown, and schema preview panels for <api-request>.
+ *
+ * `this.staticView` is set only by @rapidoc/prerender, for plain HTML with no script on the page: its `examples` and
+ * `tabs` take the place of the editable example and of the EXAMPLE / SCHEMA buttons, which need one.
  */
 import { html } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
@@ -53,6 +56,31 @@ function urlEncodedFieldEncoding(mimeType, fieldEncoding) {
   return { style, explode: String(explode) };
 }
 
+/** The schema of an object sent as one form field */
+function schemaViewTemplate(data) {
+  return this.schemaStyle === "table"
+    ? html`
+        <schema-table
+          .data="${data}"
+          schema-expand-level="${this.schemaExpandLevel}"
+          schema-description-expanded="${this.schemaDescriptionExpanded}"
+          allow-schema-description-expand-toggle="${this.allowSchemaDescriptionExpandToggle}"
+          exportparts="schema-description:schema-description, schema-multiline-toggle:schema-multiline-toggle"
+        >
+        </schema-table>
+      `
+    : html`
+        <schema-tree
+          .data="${data}"
+          schema-expand-level="${this.schemaExpandLevel}"
+          schema-description-expanded="${this.schemaDescriptionExpanded}"
+          allow-schema-description-expand-toggle="${this.allowSchemaDescriptionExpandToggle}"
+          exportparts="schema-description:schema-description, schema-multiline-toggle:schema-multiline-toggle"
+        >
+        </schema-tree>
+      `;
+}
+
 export function formDataParamAsObjectTemplate(
   fieldName,
   fieldSchema,
@@ -73,6 +101,14 @@ export function formDataParamAsObjectTemplate(
     "text",
     false,
   );
+
+  if (this.staticView) {
+    return this.staticView.tabs(
+      this,
+      this.staticView.examples(formdataPartExample),
+      schemaViewTemplate.call(this, formdataPartSchema),
+    );
+  }
 
   return html`
     <div part="tab-panel" class="tab-panel row" style="min-height:220px; border-left: 6px solid var(--border); align-items: stretch;">
@@ -139,29 +175,7 @@ export function formDataParamAsObjectTemplate(
         data-tab="schema"
         style="display:${this.activeSchemaTab !== "example" ? "block" : "none"}; padding-left:5px; width:100%;"
       >
-        ${
-          this.schemaStyle === "table"
-            ? html`
-                <schema-table
-                  .data="${formdataPartSchema}"
-                  schema-expand-level="${this.schemaExpandLevel}"
-                  schema-description-expanded="${this.schemaDescriptionExpanded}"
-                  allow-schema-description-expand-toggle="${this.allowSchemaDescriptionExpandToggle}"
-                  exportparts="schema-description:schema-description, schema-multiline-toggle:schema-multiline-toggle"
-                >
-                </schema-table>
-              `
-            : html`
-                <schema-tree
-                  .data="${formdataPartSchema}"
-                  schema-expand-level="${this.schemaExpandLevel}"
-                  schema-description-expanded="${this.schemaDescriptionExpanded}"
-                  allow-schema-description-expand-toggle="${this.allowSchemaDescriptionExpandToggle}"
-                  exportparts="schema-description:schema-description, schema-multiline-toggle:schema-multiline-toggle"
-                >
-                </schema-tree>
-              `
-        }
+        ${schemaViewTemplate.call(this, formdataPartSchema)}
       </div>`}
     </div>
   `;
@@ -489,7 +503,9 @@ export default function requestBodyTemplate() {
           this.selectedRequestBodyExample =
             reqBodyExamples.length > 0 ? reqBodyExamples[0].exampleId : "";
         }
-        reqBodyExampleHtml = html`
+        reqBodyExampleHtml = this.staticView
+          ? this.staticView.examples(reqBodyExamples)
+          : html`
           ${reqBodyExampleHtml}
           <div class="example-panel">
             ${
@@ -599,7 +615,7 @@ ${v.exampleFormat === "text" ? v.exampleValue : JSON.stringify(v.exampleValue, n
         this.selectedRequestBodyType,
       )
     ) {
-      if (reqBody.mimeType === this.selectedRequestBodyType) {
+      if (reqBody.mimeType === this.selectedRequestBodyType && !this.staticView) {
         reqBodyFileInputHtml = html`
           <input
             id="input-request-body-param-file"
@@ -679,7 +695,9 @@ ${v.exampleFormat === "text" ? v.exampleValue : JSON.stringify(v.exampleValue, n
         this.selectedRequestBodyType.includes("xml") ||
         this.selectedRequestBodyType.includes("text") ||
         this.selectedRequestBodyType.includes("jose")
-          ? html` <div part="tab-panel" class="tab-panel col">
+          ? this.staticView
+            ? this.staticView.tabs(this, reqBodyExampleHtml, reqBodySchemaHtml)
+            : html` <div part="tab-panel" class="tab-panel col">
               <div
                 part="tab-btn-row"
                 class="tab-buttons row"

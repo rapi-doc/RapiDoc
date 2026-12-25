@@ -6,7 +6,7 @@ description: "Render a RapiDoc API reference to HTML at build time with @rapidoc
 import { Aside, Tabs, TabItem } from '@rapidoc/portal/components';
 import PrerenderEndpointDemo from '../../components/PrerenderEndpointDemo.astro';
 
-`<rapi-doc>` renders in the browser, so until its script runs the page is empty, and a crawler that doesn't run JavaScript sees nothing. `@rapidoc/prerender` renders the same templates at build time, in Node or Bun, and returns HTML: the reference shows on the first paint, and search engines index it. Load `rapidoc` in the page too, and the element takes over the pre-rendered markup for **Try**, search and navigation.
+`<rapi-doc>` renders in the browser, so until its script runs the page is empty, and a crawler that doesn't run JavaScript sees nothing. `@rapidoc/prerender` renders the same templates at build time, in Node or Bun, and returns HTML: the reference shows on the first paint, and a search engine or a tool that runs no JavaScript can read every operation, with its parameters, request body, responses and schemas. Load `rapidoc` in the page too, and the element takes over the pre-rendered markup for **Try**, search and navigation.
 
 ```bash
 npm install @rapidoc/prerender
@@ -26,6 +26,7 @@ import { renderRapiDoc } from '@rapidoc/prerender';
 
 const reference = await renderRapiDoc({
   spec: './specs/petstore.yaml', // a file, a URL, spec text or a spec object
+  specUrl: '/petstore.yaml', // where the element loads it from in the browser
   renderStyle: 'read',
   theme: 'ember',
   colorScheme: 'dark',
@@ -47,7 +48,10 @@ fs.writeFileSync('./dist/api.html', `<!doctype html>
 ---
 import { renderRapiDoc } from '@rapidoc/prerender';
 
-const reference = await renderRapiDoc({ spec: './public/specs/petstore.json', renderStyle: 'read' });
+const reference = await renderRapiDoc({
+  spec: './public/specs/petstore.json',
+  specUrl: '/specs/petstore.json',
+});
 ---
 
 <html lang="en">
@@ -83,7 +87,7 @@ export default async function ApiReferencePage() {
 The output looks like this:
 
 ```html
-<rapi-doc render-style="read" theme="ember" color-scheme="dark">
+<rapi-doc spec-url="/petstore.yaml" render-style="read" theme="ember" color-scheme="dark">
   <template shadowrootmode="open">
     <style>/* the element's styles */</style>
     <!-- navigation, tags, operations and schemas, as the element renders them -->
@@ -91,13 +95,24 @@ The output looks like this:
 </rapi-doc>
 ```
 
-Only the options you pass become attributes. For everything else the element uses its own defaults, and the HTML is rendered with those same defaults, so nothing changes when the element takes over.
+Only the options you pass become attributes. For everything else the element uses its own defaults, and the HTML is rendered with those same defaults, so nothing moves when the element takes over.
 
-With `outputMode: 'html'` (or `'light'`) you get plain light-DOM HTML in a `<div class="rapidoc-prerender-container">` with scoped styles instead: static, with nothing for the element to take over.
+The element needs the spec to take over. A spec you pass as a URL or an object is in the output already, as `spec-url` or inline. With a file path or spec text, set `specUrl` to the address the browser can load it from; without it the page stays as rendered, and its buttons do nothing.
+
+### What is in the HTML
+
+- **Every operation shown**: its description, parameters, request bodies, responses with their headers, callbacks and schemas. What the element shows only after a click, such as the SCHEMA tab or the second response, is in the HTML too, hidden until the element takes over.
+- **`read` and `view`** have the whole API in one page. In `view` the operations are closed, with their content hidden in the HTML.
+- **`focused` and `tag`** have only the page shown: set `focusedElementId`, and render a page per operation or tag to have them all.
+- **Very large APIs**: once the schemas in a page come to 10 MB, those after them are written one level deep. Googlebot [reads the first 2 MB](https://developers.google.com/search/docs/crawling-indexing/googlebot) of a page, so give an API of that size a page per tag, with `renderStyle: 'tag'`.
+
+Not in the HTML: the curl command of `show-curl-before-try`, and what `<rapi-doc>` itself leaves out, such as the deepest levels of a schema with thousands of properties.
+
+With `outputMode: 'html'` (or `'light'`) you get plain light-DOM HTML in a `<div class="rapidoc-prerender-container">` with scoped styles instead: static, with nothing for the element to take over. Tabs and responses are `<details>` elements, which open without a script; there are no Copy or **Try** buttons, unless you pass `allowTry: true`, and descriptions are shown in full.
 
 ## Render one endpoint or one schema
 
-`renderEndpoint` and `renderSchema` render a single operation or schema, for a guide or a blog post built at build time. Their output is light-DOM HTML with its own styles, so it needs no JavaScript at all. This card was rendered when this site was built:
+`renderEndpoint` and `renderSchema` render a single operation or schema, for a guide or a blog post built at build time. Their output is light-DOM HTML with its own styles, and it needs no JavaScript: the examples, schemas and responses of an operation open and close as `<details>` elements. This card was rendered when this site was built:
 
 <PrerenderEndpointDemo />
 
@@ -134,7 +149,7 @@ The defaults are those of `<rapi-doc>`.
 | :--- | :--- | :--- |
 | `spec` | (required) | A file path, a URL, spec text (JSON or YAML) or a spec object. |
 | `renderStyle` | `'read'` | `'read'`, `'view'`, `'focused'` or `'tag'`. |
-| `layout` | `'row'` | `'row'` or `'column'`: request and response side by side, or one above the other. In tag mode the default is `'column'`. |
+| `layout` | `'column'` | `'row'` or `'column'`: request and response side by side, or one above the other. In `view` mode the default is `'row'`. |
 | `theme` | `'amber'` | A preset (`ember`, `carbon`, `cobalt`, `jade`, `indigo`, `amber`) or a hex color. |
 | `colorScheme` | `'dark'` | `'dark'`, `'light'`, `'system'` or `'auto'`. |
 | `schemaStyle` | `'tree'` | `'tree'` or `'table'`. |
@@ -197,5 +212,5 @@ For a site that draws its own navigation beside a headless `<rapi-doc>`, as the 
 `getSpecNavigation(spec)` returns the same tags and operations as data, to build your own: `title`, `version`, `description`, `tagGroups`, `tags` and `remainingTags`. Each tag has `name`, `displayName`, `description`, `elementId`, `expanded` and `paths`, its operations, each with exactly `method`, `path`, `summary`, `description`, `elementId` (its anchor in `<rapi-doc>`), `operationId`, `deprecated` and `isWebhook`. Operations and tags marked `x-internal` or `x-hidden` are left out.
 
 <Aside>
-  The pre-rendered HTML comes from the same templates as the element, so the two match.
+  The pre-rendered HTML comes from the same templates and components as the element, so the two match. Use versions of `@rapidoc/prerender` and `rapidoc` released together.
 </Aside>

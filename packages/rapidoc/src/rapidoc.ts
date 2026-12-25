@@ -1322,6 +1322,22 @@ export default class RapiDoc extends LitElement {
 
   _clearDsdIfNeeded() {
     if (this._hasDsd && this.shadowRoot) {
+      // What the reader scrolled before the spec was ready: the new elements start at the top
+      const scrolled = [".main-content", ".nav-scroll"]
+        .map((selector) => ({
+          selector,
+          top: this.shadowRoot.querySelector(selector)?.scrollTop || 0,
+        }))
+        .filter(({ top }) => top > 0);
+      if (scrolled.length > 0) {
+        // After every element inside has rendered, and before the browser paints
+        requestAnimationFrame(() => {
+          scrolled.forEach(({ selector, top }) => {
+            const el = this.shadowRoot.querySelector(selector);
+            if (el && el.scrollTop === 0) el.scrollTop = top;
+          });
+        });
+      }
       this.shadowRoot.replaceChildren();
       if (this.renderOptions) {
         delete this.renderOptions.renderBefore;

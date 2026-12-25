@@ -106,11 +106,12 @@ try {
   .rd-prerender-demo-header code {
     color: var(--rd-docs-fg);
   }
-  .rd-prerender-demo-body {
-    padding: 20px;
+  .rd-prerender-demo-body :global(.rapidoc-endpoint-container) {
+    box-sizing: border-box;
+    padding: 0 20px;
   }
   .rd-prerender-demo-body :global(.rd-prerender-error) {
-    margin: 0;
+    margin: 20px;
     color: var(--rd-red);
   }
 </style>

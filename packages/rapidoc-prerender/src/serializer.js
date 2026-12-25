@@ -7,6 +7,7 @@
 
 import { CSSResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
+import { repeat } from "lit/directives/repeat.js";
 
 // Minimal polyfill for customElements registry in pure Node/Bun environments
 if (typeof globalThis.customElements === "undefined") {
@@ -47,13 +48,46 @@ function escapeText(str) {
  */
 const RAW_MARKUP_DIRECTIVES = new Set(["unsafeHTML", "unsafeSVG"]);
 const KEYED = keyed(null, null)._$litDirective$;
+const REPEAT = repeat([], () => "")._$litDirective$;
+
+/** The value of a property binding: `live(value)` is its value. */
+const unwrapLive = (value) =>
+  typeof value?._$litDirective$ === "function" ? value.values?.[0] : value;
+
+const ENTITIES = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&#x21a9;": "↩",
+};
+const unescapeHtml = (text) => text.replace(/&(?:amp|lt|gt|quot|#39|#x21a9);/g, (m) => ENTITIES[m]);
+
+/** The attributes of a start tag this file wrote (`<tag a="..." b`). */
+function parseAttributes(startTag) {
+  const attributes = {};
+  for (const [, name, value = ""] of startTag.matchAll(/\s([\w:-]+)(?:="([^"]*)")?/g)) {
+    attributes[name] = unescapeHtml(value);
+  }
+  return attributes;
+}
+
+/** Request fields, whose value a template sets as a property and a reader should see */
+const FIELD_TAGS = new Set(["input", "textarea", "tag-input"]);
+
+/**
+ * Inside a component (`options.fields` is set), attributes only its script reads: the `data-*` of
+ * fields and buttons, and the ids of fields, which repeat in every operation.
+ */
+const SCRIPT_ATTRIBUTE = /\s(data-[\w-]+|id)="[^"]*$/;
 
 /**
  * Recursively serializes a Lit TemplateResult, directive, CSSResult, primitive, or array
  * into a pure static HTML string.
  *
  * - Event listeners (`@click="..."`) are stripped.
- * - Non-attribute property bindings (`.prop="..."`) are stripped.
+ * - Non-attribute property bindings (`.prop="..."`) are stripped, except a true `.checked`.
  * - Boolean attributes (`?disabled="..."`) are converted to standard HTML attributes if truthy, or omitted if falsy.
  * - Strings from plain bindings are HTML-escaped, as Lit does in the browser (`&<>` in text,
  *   plus quotes in attribute values). Unquoted attribute bindings (`value=${x}`) are quoted.
@@ -65,10 +99,54 @@ const KEYED = keyed(null, null)._$litDirective$;
  * @param {any} result - The value or TemplateResult to serialize.
  * @param {Object} [options]
  * @param {boolean} [options.stripComments=false] - Whether to strip HTML comments.
+ * @param {{has: Function, render: Function}} [options.components] - Custom elements to write out: for a
+ *   tag it `has`, `render(tag, attributes, properties)` gives `{ tag, attributes, inner }`. Without it an
+ *   element is an empty tag.
+ * @param {Object[]} [options.fields] - Set inside a component: filled with its request fields, as
+ *   `{ hasExample, hasValue }`, whose values are then written too
  * @returns {string} Serialized HTML string.
  */
 export function renderTemplateToString(result, options = {}) {
   return serializeValue(result, options, false);
+}
+
+/**
+ * Finishes the start tag `open` at the `>` in `str`: a component is written out in place of its (empty)
+ * element, and a field gets its value.
+ *
+ * @returns {{ out: string, rest: string }} The HTML so far, and what of `str` is still to be written
+ */
+function closeStartTag(open, out, str, end, options) {
+  const { tag, field, properties } = open;
+  if (field) {
+    const { value } = properties;
+    field.hasValue = Array.isArray(value) ? value.length > 0 : String(value ?? "") !== "";
+  }
+  if (!open.isComponent) {
+    const value = String(properties.value ?? "");
+    if (!value) return { out, rest: str };
+    if (tag === "textarea") {
+      // The parser drops one line break after the start tag
+      return {
+        out: `${out}${str.slice(0, end + 1)}\n${escapeText(value)}`,
+        rest: str.slice(end + 1),
+      };
+    }
+    return { out: `${out} value="${escapeHtml(value)}"`, rest: str };
+  }
+
+  const endTag = `</${tag}>`;
+  const endTagAt = str.indexOf(endTag, end);
+  if (endTagAt === -1) throw new Error(`<${tag}> must be closed right after its start tag.`);
+  const startTag = out.slice(open.start) + str.slice(0, end);
+  const element = options.components.render(tag, parseAttributes(startTag), properties);
+  const attributes = Object.entries(element.attributes)
+    .map(([name, value]) => ` ${name}="${escapeHtml(value)}"`)
+    .join("");
+  return {
+    out: `${out.slice(0, open.start)}<${element.tag}${attributes}>${element.inner}</${element.tag}>`,
+    rest: str.slice(endTagAt + endTag.length),
+  };
 }
 
 /**
@@ -78,7 +156,7 @@ export function renderTemplateToString(result, options = {}) {
  * @returns {string}
  */
 function serializeValue(result, options, inAttribute) {
-  if (result == null || result === false) {
+  if (result == null) {
     return "";
   }
 
@@ -86,7 +164,8 @@ function serializeValue(result, options, inAttribute) {
     return inAttribute ? escapeHtml(result) : escapeText(result);
   }
 
-  if (typeof result === "number" || typeof result === "bigint") {
+  // Lit writes a boolean as text too, and an example's values are booleans at times
+  if (["number", "bigint", "boolean"].includes(typeof result)) {
     return String(result);
   }
 
@@ -119,6 +198,11 @@ function serializeValue(result, options, inAttribute) {
     if (result._$litDirective$ === KEYED) {
       return serializeValue(result.values[1], options, inAttribute);
     }
+    // repeat(items, keyFn, template) and repeat(items, template)
+    if (result._$litDirective$ === REPEAT) {
+      const [items, keyFn, template = keyFn] = result.values;
+      return serializeValue([...items].map(template), options, inAttribute);
+    }
     // guard([deps], () => fn)
     if (result.values && typeof result.values[1] === "function") {
       return serializeValue(result.values[1](), options, inAttribute);
@@ -142,6 +226,8 @@ function serializeValue(result, options, inAttribute) {
     let skipNextLeadingQuote = false;
     // Whether the parser position is inside a start tag (between `<` and `>`), so a binding is an attribute value
     let inTag = false;
+    // The start tag being written, when it needs more than its text: a component, or a request field
+    let open = null;
 
     for (let i = 0; i < result.strings.length; i++) {
       let str = result.strings[i];
@@ -157,6 +243,28 @@ function serializeValue(result, options, inAttribute) {
           str = str.slice(1);
         }
         skipNextLeadingQuote = false;
+      }
+
+      if (open) {
+        const end = str.indexOf(">");
+        if (end !== -1) {
+          const closed = closeStartTag(open, out, str, end, options);
+          out = closed.out;
+          str = closed.rest;
+          open = null;
+        }
+      }
+      if (inTag && lastOpen !== -1 && options.components) {
+        const start = str.lastIndexOf("<");
+        const tag = str.slice(start).match(/^<([a-z][\w-]*)/)?.[1];
+        const isComponent = options.components.has(tag);
+        if (isComponent || (options.fields && FIELD_TAGS.has(tag))) {
+          open = { tag, isComponent, start: out.length + start, properties: {}, field: null };
+          if (options.fields && FIELD_TAGS.has(tag)) {
+            open.field = { hasExample: false, hasValue: false };
+            options.fields.push(open.field);
+          }
+        }
       }
 
       if (i < result.values.length) {
@@ -176,11 +284,13 @@ function serializeValue(result, options, inAttribute) {
         // 2. Property bindings: e.g. .config="..." or .config=...
         const propMatch = str.match(/\.([\w.-]+)=(["']?)$/);
         if (propMatch) {
+          if (open) open.properties[propMatch[1]] = unwrapLive(val);
           str = str.slice(0, propMatch.index).trimEnd();
           if (propMatch[2]) {
             skipNextLeadingQuote = true;
           }
-          out += str;
+          // A checked box or option is part of what the page shows
+          out += propMatch[1] === "checked" && unwrapLive(val) ? `${str} checked` : str;
           continue;
         }
 
@@ -195,6 +305,16 @@ function serializeValue(result, options, inAttribute) {
           }
           const isTruthy = Boolean(val && val !== "false");
           out += str + (isTruthy ? ` ${attrName}` : "");
+          continue;
+        }
+
+        const scriptMatch = options.fields && inTag && str.match(SCRIPT_ATTRIBUTE);
+        if (scriptMatch && result.strings[i + 1]?.startsWith('"')) {
+          if (open?.field && scriptMatch[1] === "data-example") {
+            open.field.hasExample = serializeValue(val, options, true) !== "";
+          }
+          out += str.slice(0, scriptMatch.index);
+          skipNextLeadingQuote = true;
           continue;
         }
 

@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { renderRapiDoc } from "@rapidoc/prerender";
 import { renderTemplateToString } from "../../packages/rapidoc-prerender/src/internal.js";
 import { renderLongFormatExamples } from "~/templates/request-params-template";
@@ -101,6 +102,17 @@ function partsOf(html) {
   );
 }
 
+/** The operation templates' own source: pre-rendered HTML has no <api-request> and <api-response> in it. */
+const elementTags = () =>
+  ["expanded-endpoint-template", "endpoint-template", "callback-template"]
+    .map((name) =>
+      fs.readFileSync(
+        new URL(`../../packages/rapidoc/src/templates/${name}.js`, import.meta.url),
+        "utf8",
+      ),
+    )
+    .join("\n");
+
 describe("Semantic heading markup", () => {
   it("read mode: h1 API title, h2 sections and tags, h3 operations, without skipping levels", async () => {
     const html = await render({ renderStyle: "read" });
@@ -138,7 +150,18 @@ describe("Semantic heading markup", () => {
     );
     assert.deepEqual(
       headings.map((h) => `h${h.level} ${h.text}`),
-      ["h2 Shipments", "h3 List shipments", "h4 Code samples", "h4 Callbacks", "h5 onDelivered"],
+      [
+        "h2 Shipments",
+        "h3 List shipments",
+        "h4 Code samples",
+        "h4 Request",
+        "h5 Query-string parameters",
+        "h4 Callbacks",
+        "h5 onDelivered",
+        "h6 Callback request",
+        "h6 Callback response",
+        "h4 Response",
+      ],
     );
   });
 
@@ -169,11 +192,10 @@ describe("Semantic heading markup", () => {
     }
   });
 
-  it("exports every parameter-list part from <api-request> and <api-response>", async () => {
-    const html = await render({ renderStyle: "read" });
-    const exported = [...html.matchAll(/<api-(request|response)\b[^>]*exportparts="([^"]*)"/g)].map(
-      (m) => m[2],
-    );
+  it("exports every parameter-list part from <api-request> and <api-response>", () => {
+    const exported = [
+      ...elementTags().matchAll(/<api-(request|response)\b[^>]*exportparts="([^"]*)"/g),
+    ].map((m) => m[2]);
     assert.ok(exported.length > 1, "api-request and api-response have exportparts");
     for (const name of [
       "param-list",
@@ -194,7 +216,7 @@ describe("Semantic heading markup", () => {
   });
 
   // FILL EXAMPLE has a part of its own, so it can be hidden without the other btn-fill buttons (#1073)
-  it("exports btn-fill-example wherever btn-clear is exported", async () => {
+  it("exports btn-fill-example wherever btn-clear is exported", () => {
     const tryBar = renderTemplateToString(
       apiCallTemplate.call({
         parameters: [{ name: "q" }],
@@ -211,8 +233,7 @@ describe("Semantic heading markup", () => {
       tryBar,
       /<button[^>]*part="btn btn-outline btn-fill btn-fill-example"[^>]*>\s*FILL EXAMPLE/,
     );
-    const html = await render({ renderStyle: "read" });
-    const lists = [...html.matchAll(/exportparts="([^"]*)"/g)]
+    const lists = [...elementTags().matchAll(/exportparts="([^"]*)"/g)]
       .map((m) => m[1])
       .filter((list) => /(^|[\s,])btn-clear:btn-clear(,|\s|$)/.test(list));
     assert.ok(lists.length > 0, "some element exports btn-clear");
