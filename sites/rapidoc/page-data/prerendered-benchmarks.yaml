@@ -1,0 +1,25 @@
+# The Large APIs demo's measurements (rapi-portal-demo/large-apis/data/measurements.json, `component` and
+# `default` rows): headless Chrome, 10 Mbps with 40 ms delay, median of three runs. Copy new numbers here
+# after running that demo's scripts/measure.mjs.
+measured: 2026-12-25
+pages:
+  - name: GitHub, gists
+    url: https://demo.rapidocui.com/large-apis/apis/github/gists/
+    component: 1.97 s
+    portalContent: 0.21 s
+    portalReady: 0.51 s
+  - name: GitHub, branch protection
+    url: https://demo.rapidocui.com/large-apis/apis/github/repos-branch-protection/
+    component: 1.99 s
+    portalContent: 0.22 s
+    portalReady: 0.58 s
+  - name: Stripe, refunds
+    url: https://demo.rapidocui.com/large-apis/apis/stripe/refunds/
+    component: 1.67 s
+    portalContent: 0.17 s
+    portalReady: 0.54 s
+  - name: Stripe, customers
+    url: https://demo.rapidocui.com/large-apis/apis/stripe/customers/
+    component: 1.91 s
+    portalContent: 0.20 s
+    portalReady: 0.81 s
