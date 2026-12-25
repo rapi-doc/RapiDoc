@@ -57,6 +57,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@lit-labs/rollup-plugin-minify-html-literals": "^0.2.0",
     "vite": "^8.4.6"
   },
   "engines": {

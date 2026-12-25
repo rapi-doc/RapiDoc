@@ -161,12 +161,13 @@ const sampleSpec = {
 };
 
 describe("Isomorphic Template Serializer (renderTemplateToString)", () => {
-  it("should serialize simple strings, numbers, and nullish values", () => {
+  it("should serialize simple strings, numbers, booleans and nullish values, as Lit does", () => {
     assert.equal(renderTemplateToString("hello"), "hello");
     assert.equal(renderTemplateToString(42), "42");
     assert.equal(renderTemplateToString(null), "");
     assert.equal(renderTemplateToString(undefined), "");
-    assert.equal(renderTemplateToString(false), "");
+    assert.equal(renderTemplateToString(false), "false");
+    assert.equal(renderTemplateToString(true), "true");
   });
 
   it("should strip event listener expressions (@click, @change, @input)", () => {
@@ -380,8 +381,8 @@ describe("Static Document Pre-Rendering (renderRapiDoc)", () => {
       "no attribute without an option: the element's own defaults apply",
     );
     // ...and the HTML is rendered with those defaults, so the element changes nothing on taking over
-    assert.ok(byDefault.includes('schema-style="tree"'), "schemas as trees, as the element");
-    assert.ok(!byDefault.includes('schema-style="table"'));
+    assert.ok(byDefault.includes("<prerendered-schema-tree"), "schemas as trees, as the element");
+    assert.ok(!byDefault.includes("<prerendered-schema-table"));
     assert.ok(byDefault.includes("advanced-search-dialog"), "advanced search on, as the element");
 
     const withOptions = await renderRapiDoc({
@@ -398,11 +399,11 @@ describe("Static Document Pre-Rendering (renderRapiDoc)", () => {
       ),
       "the options passed, and not includeStyles or inlineSpec, which are not attributes",
     );
-    assert.ok(!withOptions.includes('schema-style="tree"'));
+    assert.ok(!withOptions.includes("<prerendered-schema-tree"));
     assert.ok(!withOptions.includes("advanced-search-dialog"));
 
     const light = await renderRapiDoc({ spec: sampleSpec, outputMode: "light" });
-    assert.ok(light.includes('data-layout="row"') && light.includes('data-schema-style="tree"'));
+    assert.ok(light.includes('data-layout="column"') && light.includes('data-schema-style="tree"'));
   });
 
   it("should serialize customized options onto <rapi-doc> tag and reflect them in static shadow DOM", async () => {

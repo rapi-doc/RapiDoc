@@ -41,12 +41,16 @@ export const allStyles = [
  *
  * @param {Object} [options]
  * @param {string} [options.scope=''] - A selector to use in place of `:host` (light-DOM pre-rendering)
+ * @param {Object[]} [options.without=[]] - Members of `allStyles` to leave out
  * @returns {string} Fully concatenated CSS string
  */
 export function getBundledCss(options = {}) {
-  const { scope = "" } = options;
+  const { scope = "", without = [] } = options;
 
-  let combinedCss = allStyles.map((s) => (s && s.cssText ? s.cssText : String(s || ""))).join("\n");
+  let combinedCss = allStyles
+    .filter((s) => !without.includes(s))
+    .map((s) => (s && s.cssText ? s.cssText : String(s || "")))
+    .join("\n");
 
   // If rendering in Light DOM without Shadow DOM, adapt :host selectors to the container
   if (scope && scope !== ":host") {

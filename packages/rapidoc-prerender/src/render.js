@@ -49,12 +49,12 @@ import ProcessSpec from "../../rapidoc/src/utils/spec-parser.js";
 import mainBodyTemplate from "../../rapidoc/src/templates/main-body-template.js";
 import { expandedEndpointBodyTemplate } from "../../rapidoc/src/templates/expanded-endpoint-template.js";
 import { schemaToAST } from "../../rapidoc/src/utils/schema-utils.js";
-import SchemaTable from "../../rapidoc/src/components/schema-table.ts";
-import SchemaTree from "../../rapidoc/src/components/schema-tree.ts";
-import { getBundledCss } from "../../rapidoc/src/styles/css-bundle.js";
+import { defaultLayoutOf } from "../../rapidoc/src/utils/render-style.js";
 import { DEFAULT_THEME } from "../../rapidoc/src/styles/theme-tokens.js";
 import { parse as parseYaml } from "yaml";
-import { renderTemplateToString, escapeHtml } from "./serializer.js";
+import { html } from "lit";
+import { createRenderer, getPrerenderCss } from "./components.js";
+import { escapeHtml } from "./serializer.js";
 import { SPEC_OPTIONS, isTrue, pick, readOptions, toAttributeName } from "./options.js";
 
 const isHttpUrl = (text) => /^https?:\/\//i.test(text);
@@ -149,7 +149,8 @@ export async function resolveSpecInput(specInput, options) {
 
   const o = readOptions("resolveSpecInput", options, { attributes: SPEC_OPTIONS });
 
-  let rawSpec = specInput;
+  // The parser upgrades older specs in place: the caller's object, and the copy of it in the page, stay as given
+  let rawSpec = typeof specInput === "string" ? specInput : structuredClone(specInput);
   let label = "(the object given)";
   if (typeof specInput === "string") {
     const trimmed = specInput.trim();
@@ -198,7 +199,6 @@ export async function resolveSpecInput(specInput, options) {
 /** What `<rapi-doc>` uses when an attribute is not set; renderRapiDoc renders with the same values. */
 const ELEMENT_DEFAULTS = {
   renderStyle: "read",
-  layout: "row",
   theme: DEFAULT_THEME,
   colorScheme: "dark",
   showHeader: "true",
@@ -211,12 +211,58 @@ const ELEMENT_DEFAULTS = {
   allowTry: "true",
   schemaStyle: "tree",
   schemaExpandLevel: 99999,
+  schemaDescriptionExpanded: "false",
+  allowSchemaDescriptionExpandToggle: "true",
+  schemaHideReadOnly: "default",
+  schemaHideWriteOnly: "default",
   defaultSchemaTab: "example",
+  fillRequestFieldsWithExample: "true",
+  showCurlBeforeTry: "false",
+  tryStyle: "inline",
+  fetchCredentials: "",
+  mockServer: "false",
   pageDirection: "ltr",
   showTagOperations: "count",
   showTagList: "true",
   showComponents: "false",
+  showMethodInNavBar: "as-colored-text",
+  usePathInNavBar: "false",
+  navItemOverflow: "ellipsis",
+  infoDescriptionHeadingsInNavBar: "false",
+  allowSpecUrlLoad: "true",
+  allowSpecFileLoad: "true",
+  allowSpecFileDownload: "false",
+  headingText: "",
+  cssClasses: "",
+  persistAuth: "false",
+  mcp: "false",
 };
+
+/** What plain HTML has instead: no script opens a cut-off description, or sends a request. */
+const STATIC_DEFAULTS = {
+  schemaDescriptionExpanded: "true",
+  allowSchemaDescriptionExpandToggle: "false",
+  allowTry: "false",
+};
+
+/** The settings `<rapi-doc>` hands to the elements inside it (its `config`). */
+const configOf = (settings) =>
+  pick(settings, [
+    "renderStyle",
+    "schemaStyle",
+    "defaultSchemaTab",
+    "schemaExpandLevel",
+    "schemaDescriptionExpanded",
+    "allowSchemaDescriptionExpandToggle",
+    "schemaHideReadOnly",
+    "schemaHideWriteOnly",
+    "fillRequestFieldsWithExample",
+    "allowTry",
+    "showCurlBeforeTry",
+    "tryStyle",
+    "fetchCredentials",
+    "mockServer",
+  ]);
 
 /** Options of renderRapiDoc that are not attributes of <rapi-doc>. */
 const RENDER_OWN_OPTIONS = [
@@ -280,24 +326,23 @@ export async function renderRapiDoc(options) {
       passed[name] = typeof value === "boolean" ? String(value) : value;
     }
   }
-  const settings = { ...ELEMENT_DEFAULTS, ...passed };
-  if (settings.renderStyle === "tag" && !passed.layout) settings.layout = "column";
+  // Plain HTML has no <rapi-doc> to take it over
+  const isStatic = outputMode === "html" || outputMode === "light";
+  const settings = { ...ELEMENT_DEFAULTS, ...(isStatic ? STATIC_DEFAULTS : {}), ...passed };
+  settings.layout ||= defaultLayoutOf(settings.renderStyle);
   const { renderStyle, layout, theme, colorScheme, schemaStyle } = settings;
 
   const resolvedSpec = await resolveSpecInput(spec, pick(o, SPEC_OPTIONS));
 
   const context = {
     ...settings,
-    // Plain HTML has no <rapi-doc> to take it over, so buttons that need one are left out
-    isStaticHtml: outputMode === "html" || outputMode === "light",
+    showSummaryWhenCollapsed: true,
+    // Buttons that need the element are left out
+    isStaticHtml: isStatic,
+    // Closed rows (render style "view") have their operation in the HTML, hidden
+    isPrerendering: true,
     resolvedSpec,
-    config: {
-      renderStyle,
-      schemaStyle,
-      schemaExpandLevel: settings.schemaExpandLevel,
-      defaultSchemaTab: settings.defaultSchemaTab,
-      allowTry: settings.allowTry,
-    },
+    config: configOf(settings),
     selectedServer: resolvedSpec.servers?.[0],
     focusedElementId:
       o.focusedElementId ||
@@ -307,13 +352,14 @@ export async function renderRapiDoc(options) {
     handleHref: () => {},
   };
 
-  const templateResult = mainBodyTemplate.call(context);
-  const serializedBody = renderTemplateToString(templateResult);
+  // In plain HTML nothing opens a closed row, so every operation is open
+  const templateResult = mainBodyTemplate.call(context, false, isStatic);
+  const serializedBody = createRenderer({ isStatic })(templateResult);
 
-  if (outputMode === "html" || outputMode === "light") {
+  if (isStatic) {
     const scopeClass = "rapidoc-prerender-container";
     const cssText = includeStyles
-      ? `<style>${getBundledCss({ scope: `.${scopeClass}` })}</style>`
+      ? `<style>${getPrerenderCss({ scope: `.${scopeClass}` })}</style>`
       : "";
     return `<div class="${scopeClass}" data-theme="${escapeHtml(theme)}" data-color-scheme="${escapeHtml(colorScheme)}" data-render-style="${escapeHtml(renderStyle)}" data-layout="${escapeHtml(layout)}" data-schema-style="${escapeHtml(schemaStyle)}">
 ${cssText}
@@ -322,7 +368,7 @@ ${serializedBody}
   }
 
   // Default: Declarative Shadow DOM (DSD)
-  const cssText = includeStyles ? `<style>${getBundledCss()}</style>` : "";
+  const cssText = includeStyles ? `<style>${getPrerenderCss()}</style>` : "";
   const specScript =
     inlineSpec !== false && typeof spec === "object" && spec !== null
       ? `  <script type="application/json" slot="rapidoc-spec">${JSON.stringify(spec).replace(/</g, "\\u003c")}</script>\n`
@@ -424,19 +470,21 @@ export async function renderEndpoint(options) {
     );
   }
 
-  const context = {
-    resolvedSpec,
+  const settings = {
+    ...ELEMENT_DEFAULTS,
+    ...STATIC_DEFAULTS,
     renderStyle,
     layout,
     theme,
     colorScheme,
-    fillRequestFieldsWithExample: "true",
+    schemaStyle,
     allowTry: String(allowTry),
-    config: {
-      renderStyle,
-      schemaStyle,
-      allowTry: String(allowTry),
-    },
+  };
+  const context = {
+    ...settings,
+    isStaticHtml: true,
+    resolvedSpec,
+    config: configOf(settings),
     selectedServer: resolvedSpec.servers?.[0],
   };
 
@@ -447,11 +495,11 @@ export async function renderEndpoint(options) {
     matchedTagDescription,
     isFirstOperation,
   );
-  const serializedHtml = renderTemplateToString(renderedTemplate);
+  const serializedHtml = createRenderer({ isStatic: true })(renderedTemplate);
 
   const containerClass = "rapidoc-endpoint-container";
   const cssText = includeStyles
-    ? `<style>${getBundledCss({ scope: `.${containerClass}` })}</style>`
+    ? `<style>${getPrerenderCss({ scope: `.${containerClass}` })}</style>`
     : "";
 
   return `<div class="${containerClass} ${escapeHtml(renderStyle)}-mode" data-theme="${escapeHtml(theme)}" data-color-scheme="${escapeHtml(colorScheme)}">
@@ -511,14 +559,15 @@ export async function renderSchema(options) {
   }
 
   const ast = schemaToAST(resolvedSchema);
-  const view = schemaStyle === "tree" ? new SchemaTree() : new SchemaTable();
-  view.data = ast;
-  view.schemaExpandLevel = schemaExpandLevel;
-  const serializedHtml = renderTemplateToString(view.render());
+  const view =
+    schemaStyle === "tree"
+      ? html`<schema-tree .data="${ast}" .schemaExpandLevel="${schemaExpandLevel}"></schema-tree>`
+      : html`<schema-table .data="${ast}" .schemaExpandLevel="${schemaExpandLevel}"></schema-table>`;
+  const serializedHtml = createRenderer({ isStatic: true })(view);
 
   const containerClass = "rapidoc-schema-container";
   const cssText = includeStyles
-    ? `<style>${getBundledCss({ scope: `.${containerClass}` })}</style>`
+    ? `<style>${getPrerenderCss({ scope: `.${containerClass}` })}</style>`
     : "";
 
   return `<div class="${containerClass}" data-theme="${escapeHtml(theme)}" data-color-scheme="${escapeHtml(colorScheme)}">

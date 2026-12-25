@@ -312,7 +312,13 @@ export default function endpointTemplate(isMini = false, pathsExpanded = false) 
                         data-first-operation-in-tag="${idx === 0 ? "true" : nothing}"
                       >
                         ${endpointHeadTemplate.call(this, path, pathsExpanded)}
-                        ${pathsExpanded || path.expanded ? endpointBodyTemplate.call(this, path) : ""}
+                        ${
+                          pathsExpanded || path.expanded
+                            ? endpointBodyTemplate.call(this, path)
+                            : this.isPrerendering // the row stays closed, its text is in the HTML
+                              ? html`<div style="display:none">${endpointBodyTemplate.call(this, path)}</div>`
+                              : ""
+                        }
                       </section>`,
                   )}
               </div>

@@ -27,13 +27,15 @@ export interface SpecOptions {
 export interface RenderRapiDocOptions extends SpecOptions {
   /** A file path, a URL, JSON or YAML text, or a spec object. */
   spec: string | object;
+  /** Where the element loads the spec from in the browser: needed to take over when `spec` is a file path or text. */
+  specUrl?: string;
   /** Default `"read"`. */
   renderStyle?: "read" | "view" | "focused" | "tag";
   /** A preset (`ember`, `carbon`, `cobalt`, `jade`, `indigo`, `amber`) or a hex color. Default `"amber"`. */
   theme?: string;
   /** Default `"dark"`. `"auto"` follows the page's theme in the browser; the HTML is rendered dark. */
   colorScheme?: "dark" | "light" | "system" | "auto";
-  /** Default `"row"`. */
+  /** Default `"column"`, and `"row"` with `renderStyle: "view"`, as `<rapi-doc>`. */
   layout?: "row" | "column";
   showHeader?: BooleanLike;
   showSideNav?: BooleanLike;

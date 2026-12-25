@@ -71,7 +71,7 @@ One reader for every function [options.js:readOptions]:
 
 Defaults:
 
-- `renderRapiDoc` renders with `<rapi-doc>`'s own defaults (`layout: "row"`,
+- `renderRapiDoc` renders with `<rapi-doc>`'s own defaults (`layout` from `defaultLayoutOf`,
   `schemaStyle: "tree"`, `allowAdvancedSearch: true`, ... [render.js:ELEMENT_DEFAULTS]) and, in DSD
   output, writes an attribute only for an option the caller passed. The element then reads the same
   defaults, so what it renders on taking over matches the HTML. No option needs a different value
@@ -82,8 +82,18 @@ Defaults:
 ## Invariants
 
 - No DOM required: `render.js`, `navigation.js` and `serializer.js` do not reference `document`
-  or `window`. Templates are serialized by `renderTemplateToString`, not `@lit-labs/ssr`; schemas
-  by calling `SchemaTable` / `SchemaTree` `.render()` directly. Only `bindNavBar` needs a browser.
+  or `window`. Templates are serialized by `renderTemplateToString`, not `@lit-labs/ssr`. Only `bindNavBar` needs a browser.
+- The elements inside an operation (`<api-request>`, `<api-response>`, the schema views, `<json-tree>`,
+  `<tag-input>`) are written out from their own `render()` [components.js:createRenderer], into the page and
+  not into a shadow root each. Their tags are renamed (`<prerendered-api-request>`), so the script upgrades
+  none of them, and their styles are added once, nested under those names [components.js:getPrerenderCss].
+- In DSD output what shows is what the element shows at first, to the pixel
+  (`tests/e2e/prerender-takeover.test.js`): a rule of the page that reaches into one of these elements, which a
+  shadow root would stop, is set back in `components.js`. What the element shows only after a click follows in
+  `<div style="display:none">`, without classes and icons. Plain HTML has `<details>` instead.
+- Once the schemas of a page come to `FULL_SCHEMAS_LIMIT` (10 MB), later ones are written one level deep:
+  every schema of an API like Stripe's would take gigabytes, more than Node can hold.
+- The caller's spec object is not changed: the parser upgrades a copy.
 - Errors are thrown, not returned. A spec that cannot be loaded or parsed throws
   `Cannot load the OpenAPI spec <what>: <why>` from every function that takes a spec
   [render.js:resolveSpecInput]: a URL that does not answer, text or a file that is not JSON or
@@ -115,7 +125,7 @@ Defaults:
   link to the tag and a `<button>` that opens and closes it, side by side; the current item's link
   has `aria-current="true"`
   [navigation.js:renderNavBarHtml].
-- The serializer drops event (`@x`) and property (`.x`) bindings, emits `unsafeHTML` /
+- The serializer drops event (`@x`) and property (`.x`) bindings (except a true `.checked`), and emits `unsafeHTML` /
   `unsafeSVG` string values raw, and treats text as escaped (`& < >`) and attribute values via
   `escapeHtml`.
 
@@ -133,6 +143,7 @@ Defaults:
 ## Verification
 
 - Run `npm run test:unit` from the repo root; `tests/unit/static-renderer.test.js` covers this
-  folder.
+  folder, with `prerender-operations.test.js` for the content of operations, and
+  `tests/e2e/prerender-takeover.test.js` compares the output with the element in a browser (it reads `dist/`).
 - After changes here or in the `packages/rapidoc/src` code it renders, rebuild with
   `npm run build:prerender` from the root (or `npm run build` in `packages/rapidoc-prerender`).
