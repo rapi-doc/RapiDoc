@@ -7,6 +7,7 @@ import {
   createSlugger,
   methodPathSlug,
   operationAnchorSource,
+  uniqueTagSlugs,
 } from "../../packages/rapidoc/src/utils/slugger.js";
 import ProcessSpec from "../../packages/rapidoc/src/utils/spec-parser.js";
 
@@ -213,5 +214,21 @@ describe("OperationSlugger and Clean Route Name Generation", () => {
     assert.equal(slugger.slug(op("get", "/history/items"), "billing"), "billing--list-items-1");
     // the same summary under another tag is no collision
     assert.equal(slugger.slug(op("get", "/items"), "catalog"), "catalog--list-items");
+  });
+
+  it("uniqueTagSlugs changes only slugs that are empty or taken", () => {
+    const slugs = (...names) =>
+      [...uniqueTagSlugs(names)]
+        .sort((a, b) => names.indexOf(a[0]) - names.indexOf(b[0]))
+        .map(([, slug]) => slug);
+    assert.deepEqual(slugs("User Management", "Pets", "Größe"), ["user-management", "pets", "gre"]);
+    assert.deepEqual(slugs("用户", "订单"), ["用户", "订单"]);
+    assert.deepEqual(slugs("C", "C++", "C#"), ["c", "c-2", "c-3"]);
+    assert.deepEqual(
+      slugs("C", "C++", "C 2"),
+      ["c", "c-3", "c-2"],
+      "a name keeps the slug it has alone",
+    );
+    assert.deepEqual(slugs("!!!", "???", "Pets", "Pets"), ["tag-2", "tag-3", "pets"]);
   });
 });

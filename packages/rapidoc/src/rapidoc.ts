@@ -29,6 +29,7 @@ import ThemeTokens, {
 
 import {
   advancedSearch,
+  elementIdOfHash,
   getMatchedPaths,
   getMatchedComponents,
   rapidocApiKey,
@@ -987,7 +988,8 @@ export default class RapiDoc extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     this.initIntersectionObserver();
-    if (this.shadowRoot && this.shadowRoot.querySelector(".main-content")) {
+    // Only before the first render: an element moved in the page has what it rendered itself
+    if (!this.hasUpdated && this.shadowRoot?.querySelector(".main-content")) {
       this._hasDsd = true;
     }
     const parent = this.parentElement;
@@ -1980,7 +1982,7 @@ export default class RapiDoc extends LitElement {
   getElementIDFromURL() {
     if (!window.location.hash) return "";
     // With a page per tag, the path says which tag's operation a short #hash is
-    return this._navBinding?.sectionOfAddress() || window.location.hash.substring(1);
+    return this._navBinding?.sectionOfAddress() || elementIdOfHash();
   }
 
   /** The address of a section, for links to it: `#id`, or as in the sidebar connected by `bindNavBar`. */

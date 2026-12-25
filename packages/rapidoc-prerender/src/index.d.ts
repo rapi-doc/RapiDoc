@@ -116,6 +116,8 @@ export interface NavigationTag {
   name: string;
   /** `x-displayName` when the spec sets it, else `name`. */
   displayName: string;
+  /** Unique in the spec: the end of `elementId`, and of the address of the tag's page in a portal. */
+  slug: string;
   description: string;
   elementId: string;
   expanded: boolean;

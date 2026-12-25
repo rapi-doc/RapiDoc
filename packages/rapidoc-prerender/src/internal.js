@@ -9,4 +9,4 @@ export { getPrerenderCss } from "./components.js";
 export { operationLinks, renderNavBarHtml, sectionLinks } from "./navigation.js";
 export { parseSpecTags } from "../../rapidoc/src/utils/spec-parser.js";
 export { renderTemplateToString, escapeHtml } from "./serializer.js";
-export { OperationSlugger } from "../../rapidoc/src/utils/slugger.js";
+export { OperationSlugger, tagSlugOf } from "../../rapidoc/src/utils/slugger.js";

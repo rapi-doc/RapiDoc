@@ -7,16 +7,50 @@ import Slugger from "github-slugger";
  * @returns {string}
  */
 export function toKebabCase(str) {
+  return kebabOf(str, /[^a-zA-Z0-9-]/g);
+}
+
+function kebabOf(str, dropped) {
   return String(str || "")
     .trim()
     .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
     .replace(/([A-Z])([A-Z][a-z])/g, "$1-$2")
     .replace(/[_\s/\\.]+/g, "-")
-    .replace(/[^a-zA-Z0-9-]/g, "")
+    .replace(dropped, "")
     .replace(/-+/g, "-")
     .replace(/^-+|-+$/g, "")
     .toLowerCase();
 }
+
+/**
+ * A slug for every tag of a spec, no two alike: `toKebabCase` of the name for the first tag that has it, and
+ * for the others the name with the letters of its own script, or a number. "用户" is `用户`, and "C++" next to
+ * "C" is `c-2`. Names listed first come first.
+ *
+ * @param {Array<string>} names
+ * @returns {Map<string, string>}
+ */
+export function uniqueTagSlugs(names) {
+  const slugs = new Map();
+  const used = new Set([""]);
+  const give = (name, slug) => {
+    if (used.has(slug)) return;
+    slugs.set(name, slug);
+    used.add(slug);
+  };
+  const others = () => [...new Set(names)].filter((name) => !slugs.has(name));
+  // Every name with a slug to itself before any other: "C 2" keeps `c-2` although "C++" is first
+  others().forEach((name) => give(name, toKebabCase(name)));
+  const ownScript = (name) => kebabOf(String(name || "").normalize("NFC"), /[^\p{L}\p{M}\p{N}-]/gu);
+  others().forEach((name) => give(name, ownScript(name)));
+  others().forEach((name) => {
+    for (let n = 2; !slugs.has(name); n += 1) give(name, `${ownScript(name) || "tag"}-${n}`);
+  });
+  return slugs;
+}
+
+/** The slug of a parsed tag: the end of its element ID, and of its page's address in a portal. */
+export const tagSlugOf = (tag) => tag.slug ?? toKebabCase(tag.name);
 
 /**
  * Clamps a slug at a word boundary to prevent URL bloat from lengthy summaries.
@@ -118,11 +152,12 @@ export class OperationSlugger {
    *
    * @param {Object} op - Operation object with { method, path, operationId, summary }
    * @param {string} [tagSlug=''] - Optional tag slug for hierarchical routing
+   * @param {string} [tagKey] - Which tag it is, when other tags have the same `tagSlug`
    * @returns {string} Unique elementId
    */
-  slug(op = {}, tagSlug = "") {
-    const opKey = tagSlug
-      ? `${tagSlug}:${(op.method || "get").toLowerCase()} ${op.path || ""}`
+  slug(op = {}, tagSlug = "", tagKey = tagSlug) {
+    const opKey = tagKey
+      ? `${tagKey}:${(op.method || "get").toLowerCase()} ${op.path || ""}`
       : `${(op.method || "get").toLowerCase()} ${op.path || ""}`;
 
     if (this.opMap.has(opKey)) {

@@ -19,6 +19,7 @@ Every section, tag and operation in `<rapi-doc>` has a stable element ID. You ca
 | API Servers | `servers` | |
 | Authentication | `auth` | |
 | Tag | `tag--` + tag name in kebab-case | `User Management & Auth` → `tag--user-management-auth` |
+| Tag whose name gives an ID another tag has, or none | With its own script's letters, or a number | `用户` → `tag--用户`; `C++` after `C` → `tag--c-2` |
 | Tag group (`x-tagGroups`, or a 3.2 parent tag) | `tag-group--` + group or parent tag name in kebab-case | `Shipment Logistics` → `tag-group--shipment-logistics` |
 | Operation | see below | `getUserById` → `get-user-by-id` |
 | Heading in a description | see [Markdown Headings](/docs/rapidoc/customizing/markdown-headings/#links-to-headings) | `overview--authentication` |

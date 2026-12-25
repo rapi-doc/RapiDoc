@@ -1,4 +1,4 @@
-import { syncNavItemTitle } from "./common-utils.js";
+import { elementIdOfHash, syncNavItemTitle } from "./common-utils.js";
 import {
   expandCollapseNavBarTag,
   expandParentNavContainers,
@@ -55,7 +55,7 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
   function findLinkOfAddress() {
     const addressOf = (location) => `${pathOf(location)}${location.hash}`;
     const address = addressOf(window.location);
-    const anchor = window.location.hash.slice(1);
+    const anchor = elementIdOfHash();
     const links = [...sidebarEl.querySelectorAll("a[data-content-id]")];
     return (
       links.find((link) => addressOf(link) === address) ||
@@ -239,7 +239,7 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
     }
   };
   const handleHashSync = () => {
-    const hash = window.location.hash.replace(/^#/, "");
+    const hash = elementIdOfHash();
     if (hash) goToSection(findLinkOfAddress()?.dataset.contentId || hash);
   };
   // Back and Forward also go between addresses without a hash: a tag's page, or the start page

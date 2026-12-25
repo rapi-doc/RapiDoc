@@ -12,7 +12,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { createZoneMatcher, PUBLIC_ZONE } from "./rules.js";
+import { createZoneMatcher, PUBLIC_ZONE, SIGNED_IN_ZONE } from "./rules.js";
 import { pageUrlOfMarkdown } from "../engine/llms.js";
 
 export const SERVER_MANIFEST = "rapidoc-server.json";
@@ -51,6 +51,25 @@ export class AccessRuleError extends Error {
       ].join("\n"),
     );
     this.name = "AccessRuleError";
+  }
+}
+
+/** Pages of an API that more readers may open than the API itself, by no rule of their own. */
+export class ApiPageAccessError extends Error {
+  constructor(pages) {
+    const lines = [...Map.groupBy(pages, ({ version }) => version.path)].map(([apiPath, found]) => {
+      const urls = found.map(({ url }) => url);
+      const more = urls.length > 3 ? ` and ${urls.length - 3} more` : "";
+      return `  - ${apiPath} is protected, but not ${urls.slice(0, 3).join(", ")}${more}: use path: ${apiPath}/**`;
+    });
+    super(
+      [
+        "The access rules protect an API but not all of its pages, which have its operations in them:",
+        ...lines,
+        "For a page that is meant to have other readers, add a rule with its own path.",
+      ].join("\n"),
+    );
+    this.name = "ApiPageAccessError";
   }
 }
 
@@ -111,7 +130,7 @@ function filterSitemap(xml, zoneOf) {
     if (!loc) return entry;
     let pathname;
     try {
-      pathname = new URL(loc).pathname;
+      pathname = decodeURI(new URL(loc).pathname);
     } catch {
       return entry;
     }
@@ -151,7 +170,8 @@ async function writePagefindBundles(pagesByZone, publicDir, protectedDir, zones)
 }
 
 /**
- * Splits `outDir` in place after `astro build`. Throws AccessRuleError when a rule matches nothing.
+ * Splits `outDir` in place after `astro build`. Throws AccessRuleError when a rule matches nothing, and
+ * ApiPageAccessError when a protected API has pages no rule covers.
  *
  * @param {string} outDir - Output of astro build
  * @param {object} portalConfig - Normalized config with `auth`
@@ -237,6 +257,27 @@ export async function splitOutput(outDir, portalConfig) {
     .filter(({ index }) => !matcher.matched.has(index));
   if (unmatched.length) throw new AccessRuleError(unmatched);
 
+  // A page belongs to the version with the longest path: /apis/<id>/<v>/<tag> also starts with /apis/<id>
+  const versionOfPage = (url) =>
+    versions
+      .filter((version) => url.startsWith(`${version.path}/`))
+      .sort((a, b) => b.path.length - a.path.length)[0];
+  const uncoveredPages = [];
+  const publicByRule = [];
+  for (const [zone, pages] of pagesByZone) {
+    for (const { url, file } of pages) {
+      const version = versionOfPage(url);
+      const apiZone = version && matcher.zoneOf(version.path);
+      // Two lists of members can't be compared; everyone, and everyone signed in, are more than any other
+      const isWider = apiZone !== PUBLIC_ZONE && (zone === PUBLIC_ZONE || zone === SIGNED_IN_ZONE);
+      if (!version || !isWider || apiZone === zone) continue;
+      if (!fs.readFileSync(file, "utf8").includes("<rapi-doc ")) continue; // a redirect
+      if (!matcher.hasOwnRule(url, version.path)) uncoveredPages.push({ url, version });
+      else if (zone === PUBLIC_ZONE) publicByRule.push({ url, version });
+    }
+  }
+  if (uncoveredPages.length) throw new ApiPageAccessError(uncoveredPages);
+
   const zones = protectedZones(portalConfig);
 
   // The portal's own search (search-index.json): public records for everyone, the rest per zone.
@@ -265,12 +306,18 @@ export async function splitOutput(outDir, portalConfig) {
       );
     }
   }
+  for (const { url, version } of publicByRule) {
+    warnings.push(
+      `${url} is public by a rule of its own: everyone can read its operations of the protected API "${version.id}".`,
+    );
+  }
   const protectedSpecs = new Map(
     specFiles
       .filter(({ url }) => manifestFiles[url.slice(1)])
       .map(({ url, version }) => [url, version.id]),
   );
   for (const page of pagesByZone.get(PUBLIC_ZONE) || []) {
+    if (publicByRule.some(({ url }) => url === page.url)) continue;
     const html = fs.readFileSync(page.file, "utf8");
     for (const [specUrl, id] of protectedSpecs) {
       // spec-url of <rapi-doc-mini>, openapi-url of <rapi-flow>

@@ -3,8 +3,8 @@ import PortalLayout from '../components/PortalLayout.astro';
 import PortalMobileNav from '../components/PortalMobileNav.astro';
 import PortalSidebarTabs from '../components/PortalSidebarTabs.astro';
 import Callout from '../components/Callout.astro';
-import { getNavCss, getThemeTokensCss, toKebabCase } from '@rapidoc/prerender';
-import { renderNavBarHtml } from '@rapidoc/prerender/internal';
+import { getNavCss, getThemeTokensCss } from '@rapidoc/prerender';
+import { renderNavBarHtml, tagSlugOf } from '@rapidoc/prerender/internal';
 import portalConfig from 'virtual:rapidoc-portal/config';
 import { OAUTH_RECEIVER_PATH } from '../engine/sync-assets.js';
 import { apiReferencePaths, loadVersionSpec } from '../engine/api-routes.js';
@@ -101,10 +101,10 @@ const { title, description } = redirectTo ? { title: '' } : pageMeta(spec, api, 
 
 // Moving to another tag does not load a page, so the page has their titles, by element ID ("" for the overview).
 // With a part of the spec in each page, only the overview is there without a page load.
-const titledTags = redirectTo ? [] : spec.tags.filter((tag) => !pageSpec || toKebabCase(tag.name) === activeTagSlug);
+const titledTags = redirectTo ? [] : spec.tags.filter((tag) => !pageSpec || tagSlugOf(tag) === activeTagSlug);
 const tagTitles = Object.fromEntries(redirectTo ? [] : [
   ['', pageTitle(portalConfig, pageMeta(spec, api, version).title)],
-  ...titledTags.map((tag) => [tag.elementId, pageTitle(portalConfig, pageMeta(spec, api, version, toKebabCase(tag.name)).title)]),
+  ...titledTags.map((tag) => [tag.elementId, pageTitle(portalConfig, pageMeta(spec, api, version, tagSlugOf(tag)).title)]),
 ]);
 ---
 
@@ -173,7 +173,8 @@ const tagTitles = Object.fromEntries(redirectTo ? [] : [
           setScheme();
           new MutationObserver(setScheme).observe(page, { attributeFilter: ['data-theme'] });
           const root = el.shadowRoot;
-          const id = location.hash.slice(1);
+          let id = location.hash.slice(1);
+          try { id = decodeURIComponent(id); } catch { /* not encoded: as it is */ }
           // Where RapiDoc goes without one: in the read and view styles to the tag, in the middle of the API
           const start = {
             tag: () => null,
@@ -377,7 +378,7 @@ const tagTitles = Object.fromEntries(redirectTo ? [] : [
     const versionSelect = document.getElementById('portal-api-version-select');
     const versionPath = versionSelect?.querySelector('option[selected]')?.value ?? '';
     const inVersion = (base, tags) => {
-      const tag = location.pathname.slice(versionPath.length).replace(/^\/|\/$/g, '');
+      const tag = decodeURI(location.pathname.slice(new URL(versionPath, location.href).pathname.length)).replace(/^\/|\/$/g, '');
       if (!tag) return base + location.hash;
       return tags.split(' ').includes(tag) ? `${base}/${tag}${location.hash}` : base;
     };

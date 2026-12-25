@@ -3,8 +3,7 @@
  * it, written into the page (`apis[].splitByTag`, spec-parts.js).
  */
 import fs from "node:fs";
-import { toKebabCase } from "@rapidoc/prerender";
-import { parseSpecTags } from "@rapidoc/prerender/internal";
+import { parseSpecTags, tagSlugOf } from "@rapidoc/prerender/internal";
 import { readSpecFile, specOptionsOf } from "../config/spec-file.js";
 import { createSpecSplitter, operationKey } from "./spec-parts.js";
 
@@ -46,7 +45,7 @@ function splitterOf(api, version, rapidoc) {
     const operations = new Map(); // tag slug -> its operations
     // A copy: filter-operations takes operations out of the spec it is given
     for (const tag of parseSpecTags(structuredClone(spec), options).tags) {
-      const slug = toKebabCase(tag.name);
+      const slug = tagSlugOf(tag);
       operations.set(slug, [...(operations.get(slug) || []), ...tag.paths.map(operationKey)]);
     }
     splitters.set(key, {

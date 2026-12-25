@@ -134,4 +134,32 @@ describe("E2E: loadSpec() updates the spec target", () => {
     assert.equal(after.hasDownload, false);
     assert.equal(after.title, "Inline");
   });
+
+  it("keeps its content when it is moved to another place in the page, and still loads a spec", async () => {
+    await loadHarness(page, baseUrl, { spec: "/specs/01-sections.yaml", "render-style": "tag" });
+    await waitLoaded();
+    const text = () =>
+      page.evaluate(() => document.getElementById("thedoc").shadowRoot.textContent.length);
+    const before = await text();
+    await page.evaluate(async () => {
+      const place = document.body.appendChild(document.createElement("section"));
+      const doc = document.getElementById("thedoc");
+      place.append(doc);
+      doc.requestUpdate();
+      await doc.updateComplete;
+    });
+    assert.equal(await text(), before);
+    await page.evaluate(() =>
+      document.getElementById("thedoc").loadSpec("/specs/02-datatypes.yaml"),
+    );
+    await waitLoaded();
+    const shown = await page.evaluate(() => {
+      const doc = document.getElementById("thedoc");
+      return doc.shadowRoot
+        .querySelector(".main-content")
+        .textContent.includes(doc.resolvedSpec.info.title);
+    });
+    assert.equal(shown, true, "the new spec is on the page");
+    assert.match((await state()).specUrl, /02-datatypes/);
+  });
 });

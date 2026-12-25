@@ -40,6 +40,16 @@ export function assignOwn(target, source) {
   return target;
 }
 
+/** The element ID in the page's address; a browser writes letters outside ASCII encoded there. */
+export function elementIdOfHash() {
+  const hash = window.location.hash.slice(1);
+  try {
+    return decodeURIComponent(hash);
+  } catch {
+    return hash;
+  }
+}
+
 export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

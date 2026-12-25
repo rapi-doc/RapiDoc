@@ -65,6 +65,8 @@ access:
       allow: { groups: [finance] }
 ```
 
+Without `/**` the rule is for the API's overview and spec only. The pages of its tags would stay public, with the operations in them, so the build fails and names them.
+
 This covers every [version](/docs/api-reference/versions/) of the API too. To treat one version differently, put a rule for its URLs before the API's rule, since the first match decides:
 
 ```yaml title="rapidoc.config.yaml"
@@ -75,6 +77,8 @@ access:
     - path: /apis/billing/**
       allow: { groups: [finance] }
 ```
+
+To show one tag of a protected API to everyone, give its page a rule of its own, before the API's rule: `path: /apis/billing/invoices` with `allow: public`. The build then warns that the page is public. The spec stays protected, so "Try" and moving to other tags need sign-in.
 
 ## What is protected
 
@@ -97,3 +101,4 @@ Always public: the site's scripts, styles and fonts, the RapiDoc bundle, the log
 
 - A protected API whose spec is a URL: the build warns, because the spec stays public at that URL. Protect it where it is hosted.
 - A public page that embeds an operation of a protected API: the build warns, because the operation won't load for readers who may not see the API.
+- A tag page of a protected API that a rule of its own makes public: the build warns, because everyone can read its operations.

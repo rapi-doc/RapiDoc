@@ -3,7 +3,7 @@ import { operationFacts, operationRank, parseOperationFilter } from "./filter-op
 import { parse as parseYaml } from "yaml";
 import { marked } from "marked";
 import { invalidCharsRegEx, rapidocApiKey, setOwn, sleep } from "./common-utils.js";
-import { OperationSlugger, toKebabCase } from "./slugger.js";
+import { OperationSlugger, toKebabCase, uniqueTagSlugs } from "./slugger.js";
 import { breakCircularRefs, createBrowserFetchPlugin, isUrlLike, pageUrl } from "./spec-loader.js";
 
 function toPascalCase(str) {
@@ -626,6 +626,27 @@ function tagMakerOf(value) {
   };
 }
 
+/** The names of a spec's tags: those operations have first, as the others are mostly not shown. */
+function tagNames(openApiSpec, generatedTag) {
+  const items = [openApiSpec.paths, openApiSpec.webhooks].flatMap((x) => Object.entries(x || {}));
+  const used = new Set(
+    items.flatMap(([name, item]) =>
+      Object.entries({ ...item, ...item?.additionalOperations })
+        .filter(
+          ([key, value]) =>
+            value &&
+            typeof value === "object" &&
+            !["parameters", "servers", "additionalOperations"].includes(key) &&
+            !key.startsWith("x-"),
+        )
+        .map(([, operation]) => operation)
+        .flatMap(({ tags }) => (tags?.length > 0 ? tags : [generatedTag(name)])),
+    ),
+  );
+  const declared = Array.isArray(openApiSpec.tags) ? openApiSpec.tags.map(({ name }) => name) : [];
+  return [...declared.filter((name) => used.has(name)), ...used, ...declared];
+}
+
 function groupByTags(
   openApiSpec,
   generateMissingTags = false,
@@ -651,12 +672,15 @@ function groupByTags(
   ]; // also the order of the operations of a path
   const slugger = new OperationSlugger();
   const tagHierarchy = getTagHierarchy(openApiSpec);
+  const generatedTag = (pathOrHookName) => (tagFromPath ? tagFromPath(pathOrHookName) : "General");
+  const tagSlugs = uniqueTagSlugs(tagNames(openApiSpec, generatedTag));
 
   const tags =
     openApiSpec.tags && Array.isArray(openApiSpec.tags) && openApiSpec.tags.length > 0
       ? openApiSpec.tags.map((v) => ({
           show: true,
-          elementId: slugger.slugTag(v.name),
+          slug: tagSlugs.get(v.name),
+          elementId: `tag--${tagSlugs.get(v.name)}`,
           name: v.name,
           displayName: tagDisplayName(v, v.name),
           description: v.description || "",
@@ -706,7 +730,7 @@ function groupByTags(
       // If path.methods are tagged, else generate it from path
       const pathTags = pathOrHookObj.tags || [];
       if (pathTags.length === 0) {
-        pathTags.push(tagFromPath ? tagFromPath(pathOrHookName) : "General");
+        pathTags.push(generatedTag(pathOrHookName));
       }
 
       // OpenAPI 3.2: an operation goes under its navigation tags; tags of another kind (badge,
@@ -737,7 +761,8 @@ function groupByTags(
         if (!tagObj) {
           tagObj = {
             show: true,
-            elementId: slugger.slugTag(tag),
+            slug: tagSlugs.get(tag),
+            elementId: `tag--${tagSlugs.get(tag)}`,
             name: tag,
             displayName: tagDisplayName(specTagsItem, tag),
             description: specTagsItem?.description || "",
@@ -801,7 +826,8 @@ function groupByTags(
         const operationId = pathOrHookObj.operationId || fallbackOpId;
         // An operation in several tags is shown in each, so each copy needs its own id: the first has the
         // plain one, later ones start with their tag, as every id does in a spec with tag groups
-        const tagSlug = prefixIdsWithTag || tagIndex > 0 ? toKebabCase(tag) : "";
+        const tagKey = prefixIdsWithTag || tagIndex > 0 ? tagSlugs.get(tag) : "";
+        const tagSlug = tagIndex > 0 ? tagKey : tagKey && toKebabCase(tag);
         const elementId = slugger.slug(
           {
             method: methodName,
@@ -810,6 +836,7 @@ function groupByTags(
             summary: pathOrHookObj.summary || pathOrHookObj.description,
           },
           tagSlug,
+          tagKey,
         );
 
         // Update Responses

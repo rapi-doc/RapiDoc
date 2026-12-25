@@ -11,7 +11,7 @@
 import { resolveSpecInput } from "./render.js";
 import { SPEC_OPTIONS, isTrue, pick, readOptions } from "./options.js";
 import { escapeHtml } from "./serializer.js";
-import { OperationSlugger, toKebabCase } from "../../rapidoc/src/utils/slugger.js";
+import { OperationSlugger, tagSlugOf, toKebabCase } from "../../rapidoc/src/utils/slugger.js";
 import { bindNavBar } from "../../rapidoc/src/utils/bind-navbar.js";
 import {
   navigationSections,
@@ -70,6 +70,7 @@ export async function getSpecNavigation(specInput, options) {
   const toNavigationTag = (t) => ({
     name: t.name || t.displayName || "",
     displayName: t.displayName || t.name || "",
+    slug: tagSlugOf(t),
     description: t.description || "",
     elementId: t.elementId || slugger.slugTag(t.name),
     expanded: t.expanded !== false,
@@ -113,9 +114,16 @@ export function operationLinks(resolvedSpec, { basePath = "", routingMode = "sin
   const slugger = new OperationSlugger();
   const entries = navigationSections(resolvedSpec).flatMap(({ tags }) =>
     tags.flatMap((tag) => {
-      const tagSlug = toKebabCase(tag.name);
-      const prefix = tagSlug && tagSlug !== "general" ? `${tagSlug}--` : "";
+      const tagSlug = tagSlugOf(tag);
       return visibleOperations(tag).map((operation) => {
+        // An operation's ID can start with the plain slug of the name, though the tag's own has a number
+        const prefix =
+          [tagSlug, toKebabCase(tag.name)]
+            .filter((start) => start && start !== "general")
+            .map((start) => `${start}--`)
+            .find(
+              (start, i, all) => i === all.length - 1 || operation.elementId?.startsWith(start),
+            ) || "";
         const elementId = operation.elementId || `${prefix}${slugger.slugOp(operation)}`;
         let slug = elementId;
         if (prefix) {
@@ -200,7 +208,7 @@ function badgeDotHtml(xBadges) {
  * Renders a tag accordion section and its underlying operations.
  */
 function renderTag(tag, ctx) {
-  const tagSlug = toKebabCase(tag.name);
+  const tagSlug = tagSlugOf(tag);
   const elementId = tag.elementId || ctx.slugger.slugTag(tag.name);
   const title = tag.displayName || tag.name || "";
   const isExpanded = tag.expanded !== false;
@@ -323,7 +331,7 @@ export function sectionLinks(resolvedSpec, basePath) {
   const links = operationLinks(resolvedSpec, { basePath, routingMode: "tag-pages" });
   const hrefs = new Map([...links.values()].map(({ elementId, href }) => [elementId, href]));
   for (const tag of visibleTags(resolvedSpec)) {
-    hrefs.set(tag.elementId, `${basePath}/${toKebabCase(tag.name)}`);
+    hrefs.set(tag.elementId, `${basePath}/${tagSlugOf(tag)}`);
   }
   return (elementId) => hrefs.get(elementId) || `${basePath}#${elementId}`;
 }
