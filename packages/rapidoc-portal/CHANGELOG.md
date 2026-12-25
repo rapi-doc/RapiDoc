@@ -1,5 +1,18 @@
 # @rapidoc/portal
 
+## 2.2.0
+
+### Minor Changes
+
+- 372c2fd: With `auth.tryIt`, **Run workflow** on an embedded workflow sends the signed-in reader's access token, as **Try** does.
+
+### Patch Changes
+
+- Updated dependencies [c59af6f]
+  - rapidoc@16.0.2
+  - @rapidoc/prerender@2.2.0
+  - @rapidoc/mcp@2.2.0
+
 ## 2.1.0
 
 ### Minor Changes
