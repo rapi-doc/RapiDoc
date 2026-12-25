@@ -740,7 +740,7 @@ const instanceId = `rd-pretty-${targetId}-${Math.random().toString(36).slice(2, 
           let currentVal = target.getAttribute(attr);
           if (attr === 'layout' && (currentVal === null || currentVal === '')) {
             const currentRenderStyle = target.getAttribute('render-style') || target.renderStyle || 'focused';
-            currentVal = currentRenderStyle === 'read' || currentRenderStyle === 'focused' ? 'column' : 'row';
+            currentVal = currentRenderStyle === 'view' ? 'row' : 'column';
           }
           let isMatching = false;
 
@@ -839,7 +839,7 @@ const instanceId = `rd-pretty-${targetId}-${Math.random().toString(36).slice(2, 
               } catch (_) {}
             }
             if (attr === 'render-style') {
-              const syncLayout = val === 'read' || val === 'focused' ? 'column' : 'row';
+              const syncLayout = val === 'view' ? 'row' : 'column';
               target.setAttribute('layout', syncLayout);
               if ('layout' in target) {
                 target.layout = syncLayout;

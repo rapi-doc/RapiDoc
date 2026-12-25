@@ -52,11 +52,14 @@ import {
   createZip,
 } from "~/utils/mcp-generator";
 import { bindNavBar } from "~/utils/bind-navbar";
+import { pagesOf } from "~/templates/tag-page-template";
 import { methodPathSlug } from "~/utils/slugger";
-import { defaultLayoutOf, RENDER_STYLES } from "~/utils/render-style";
+import { defaultLayoutOf, isPagedStyle, RENDER_STYLES } from "~/utils/render-style";
 import {
   firstOperation,
+  pageOfLink,
   resolveLink,
+  startPage,
   visibleOperations,
   visibleTags,
 } from "~/utils/spec-navigation";
@@ -221,6 +224,11 @@ export default class RapiDoc extends LitElement {
     this._observerLockCleanup = null;
     // Set on the reader's first pointer, key, wheel or touch input (see getContentScrollBehavior)
     this._readerHasInteracted = false;
+    // render-style="tag": the page on screen
+    this._shownPageId = "";
+    this._isStyleChange = false;
+    this._tagListEl = null;
+    this._tagListObserver = null;
     this._onFirstInteraction = null;
     this._onHashChange = null;
     // Spec loads carry a token; only the latest load may apply its result (see loadSpec)
@@ -318,28 +326,55 @@ export default class RapiDoc extends LitElement {
 
   // Layout & Scrolling
   /**
-   * Controls the overall documentation presentation layout. Three distinct modes are supported:
+   * Controls the overall documentation presentation layout. Four distinct modes are supported:
    * <ul> <li> <span class="yellow">view</span>: Optimized for interactive exploration with
    * collapsible operations | <a href="/examples/render-view">Example</a> </li> <li> <span
    * class="yellow">read</span>: Continuous narrative page layout, ideal for reading through API
    * specifications from top to bottom | <a href="/examples/render-read">Example</a> </li> <li>
    * <span class="yellow">focused</span>: Displays a single endpoint at a time with a dedicated
    * sidebar, ideal for large enterprise schemas | <a href="/examples/render-focused">Example</a>
-   * </li> </ul>
-   * @summary Display mode: Read for docs, View with tabs, Focused for single endpoint
+   * </li> <li> <span class="yellow">tag</span>: One tag at a time: its description, then all its
+   * operations in one continuous page, with links to the previous and next tag. As light as focused on
+   * large specs, and reads like read | <a href="/examples/render-tag">Example</a> </li> </ul>
+   * @summary Display mode: Read for docs, View with tabs, Focused for single endpoint, Tag for one tag at a time
    * @group Layout & Scrolling
    */
   @property({ type: String, attribute: "render-style" })
-  renderStyle: "read" | "view" | "focused" = "read";
+  renderStyle: "read" | "view" | "focused" | "tag" = "read";
+
+  /**
+   * With <span class="mono yellow">render-style="tag"</span> or <span class="mono
+   * yellow">"focused"</span>: what a tag's page shows below the tag's description. <span class="mono
+   * yellow">count</span> is one line with the number of operations by HTTP method, <span class="mono
+   * yellow">list</span> a link to each operation with its method, path and summary, and <span class="mono
+   * yellow">false</span> nothing. In <span class="mono yellow">tag</span> mode the operations follow, so a
+   * tag with only one shows neither.
+   * @summary What a tag's page shows below its description: a count, a list of links or nothing
+   * @group Layout & Scrolling
+   */
+  @property({ type: String, attribute: "show-tag-operations" })
+  showTagOperations: "count" | "list" | "false" = "count";
+
+  /**
+   * With <span class="mono yellow">render-style="tag"</span> or <span class="mono
+   * yellow">"focused"</span>: list the tags at the end of the first page, each with a link, its number
+   * of operations and one line of its description. When a description has more, an icon beside its
+   * title switches to the whole descriptions. Nested tags are shown with every level. An API with
+   * one tag, or without the overview (<span class="mono yellow">show-info="false"</span>), has no list.
+   * @summary List the tags at the end of the first page
+   * @group Layout & Scrolling
+   */
+  @property({ type: String, attribute: "show-tag-list" })
+  showTagList: "true" | "false" = "true";
 
   /**
    * Controls the multi-column orientation of request parameters and response panels on desktop
    * screens (>768px). In 'row' layout, request and response sections sit side-by-side; in 'column'
-   * layout, they stack vertically. Defaults to 'column' when render-style is 'read' or 'focused',
-   * and 'row' when render-style is 'view'.
+   * layout, they stack vertically. Defaults to 'column' when render-style is 'read', 'focused'
+   * or 'tag', and 'row' when render-style is 'view'.
    * @summary Request and response layout: row (side-by-side) or column (stacked)
    * @group Layout & Scrolling
-   * @default column (read, focused) / row (view)
+   * @default column (read, focused, tag) / row (view)
    */
   @property({ type: String, reflect: true })
   layout: "row" | "column" = "row";
@@ -578,7 +613,7 @@ export default class RapiDoc extends LitElement {
 
   /**
    * Toggles the components section (schemas, responses, examples, request bodies, headers, security
-   * schemes) in both the document body and sidebar menu (available in focused render-style).
+   * schemes) in both the document body and sidebar menu (not in the view render-style, which has no sidebar).
    * @summary Show the components section
    * @group Header & Sections
    */
@@ -948,6 +983,12 @@ export default class RapiDoc extends LitElement {
   // Internal state, reactive so a change re-renders
   @state() loading = false;
   @state() focusedElementId = "";
+
+  /** The tag list of the first page shows whole descriptions, not one line of each */
+  @state() tagListExpanded = false;
+
+  /** A row of the tag list is too narrow for its line of text, so there is more to show */
+  @state() isTagListCut = false;
   // try-style="dialog": the scheme the Authorize modal over the Try dialog sets up, while it is open
   @state() tryAuthSchemeId = "";
   @state() advancedSearchMatches: any;
@@ -1005,6 +1046,9 @@ export default class RapiDoc extends LitElement {
 
     if (!RENDER_STYLES.includes(this.renderStyle)) {
       this.renderStyle = "focused";
+    }
+    if (!["count", "list", "false"].includes(this.showTagOperations)) {
+      this.showTagOperations = "count";
     }
 
     if (this.hasAttribute("layout")) {
@@ -1271,6 +1315,11 @@ export default class RapiDoc extends LitElement {
     this._onFirstInteraction = null;
   }
 
+  /** Whether navigation goes straight to its target, without a scroll animation. */
+  get _jumps() {
+    return this.renderStyle === "tag" || this._isStyleChange;
+  }
+
   /**
    * Behavior of scrolls that move the content to a section. Scrolls before the reader's first input are
    * load-time navigation (location hash, goto-path, back/forward) and jump, like the browser's own
@@ -1279,7 +1328,8 @@ export default class RapiDoc extends LitElement {
    * section at the top of the page (and rewrite the URL to it).
    */
   getContentScrollBehavior() {
-    return this._readerHasInteracted ? this.scrollBehavior : "instant";
+    // render-style="tag": a click goes straight to its target, in the same tag or another one
+    return this._readerHasInteracted && !this._jumps ? this.scrollBehavior : "instant";
   }
 
   infoDescriptionHeadingRenderer() {
@@ -1362,6 +1412,22 @@ export default class RapiDoc extends LitElement {
     };
   }
 
+  /** Measures the rows of the tag list when it appears and whenever its width changes. */
+  observeTagList() {
+    const listEl = this.shadowRoot?.querySelector(".tag-list") || null;
+    if (listEl === this._tagListEl) return;
+    this._tagListEl = listEl;
+    this._tagListObserver?.disconnect();
+    if (!listEl) return;
+    this._tagListObserver ??= new ResizeObserver(() => {
+      const rows = [...(this._tagListEl?.querySelectorAll(".tag-list-description") || [])];
+      // Whole descriptions are not cut: what was measured before still holds
+      if (this.tagListExpanded && this.isTagListCut) return;
+      this.isTagListCut = rows.some((row) => row.scrollHeight > row.clientHeight + 1);
+    });
+    this._tagListObserver.observe(listEl);
+  }
+
   updated(changedProperties) {
     // try-style="dialog": a key set or removed (here, in the Authorize modal or by an OAuth reply)
     // updates the open Try dialog's auth list and headers
@@ -1369,6 +1435,7 @@ export default class RapiDoc extends LitElement {
     if (tryDialogEl?.shadowRoot?.querySelector("dialog")?.open) tryDialogEl.requestUpdate();
     super.updated?.(changedProperties);
     scheduleHighlight(this.shadowRoot);
+    this.observeTagList();
 
     if (changedProperties.has("theme")) {
       const normalizedTheme = normalizeTheme(this.theme);
@@ -1432,6 +1499,27 @@ export default class RapiDoc extends LitElement {
     });
   }
 
+  /** After a change of render-style: goes to the reader's section at once, without scrolling through the page. */
+  async showInNewStyle(place: string) {
+    const renderStyle = this.renderStyle;
+    await this.updateComplete;
+    if (renderStyle !== this.renderStyle) return; // changed again
+    this._isStyleChange = true;
+    try {
+      if (place || renderStyle === "tag") await this.scrollToPath(place);
+    } finally {
+      this._isStyleChange = false;
+    }
+    if (renderStyle === "read") this.observeNewPage();
+  }
+
+  /** The page on screen was replaced (tag and focused style): follow the scroll through the new one. */
+  observeNewPage(hasSections = true) {
+    this.intersectionObserver.disconnect();
+    this._intersectingElements?.clear();
+    if (hasSections) this.observeExpandedContent();
+  }
+
   observeExpandedContent() {
     // Main Container
     const observeOverviewEls = this.shadowRoot.querySelectorAll(".observe-me");
@@ -1492,12 +1580,15 @@ export default class RapiDoc extends LitElement {
       }
     }
     if (name === "render-style") {
-      if (newVal === "read") {
-        window.setTimeout(() => {
-          this.observeExpandedContent();
-        }, 100);
-      } else {
-        this.intersectionObserver.disconnect();
+      this._shownPageId = "";
+      this.intersectionObserver?.disconnect();
+      if (this.resolvedSpec?.tags) {
+        // Changed at runtime: stay on the section the reader is on. Taken now, before the new page's
+        // sections come into view
+        const place = this._activeElementId || this.gotoPath;
+        window.setTimeout(() => this.showInNewStyle(place), 0);
+      } else if (newVal === "read") {
+        window.setTimeout(() => this.observeExpandedContent(), 100);
       }
       if (!this._userSetLayout) {
         this.applyDefaultLayout(newVal);
@@ -1806,6 +1897,12 @@ export default class RapiDoc extends LitElement {
         this.selectedServer = this.resolvedSpec.servers[0];
       }
     }
+    if (this.renderStyle === "tag" && !this.focusedElementId) {
+      // Render the linked tag at once, not the start page first
+      this.focusedElementId = this.resolveOperationAlias(
+        this.getElementIDFromURL() || this.gotoPath || "",
+      );
+    }
     this.requestUpdate();
     while (!(await this.updateComplete));
     if (token !== this._specLoadSeq) {
@@ -1823,12 +1920,18 @@ export default class RapiDoc extends LitElement {
     if (this._intersectingElements) {
       this._intersectingElements.clear();
     }
+    this._shownPageId = "";
+    // Another spec: its tag list is measured anew
+    this.tagListExpanded = false;
+    this.isTagListCut = false;
+    this._tagListEl = null;
+    this.observeTagList();
     if (this.renderStyle === "read") {
       await sleep(100);
       if (token !== this._specLoadSeq) {
         return;
       }
-      this.observeExpandedContent(); // This will auto-highlight the selected nav-item in read-mode
+      this.observeExpandedContent(); // This will auto-highlight the selected nav-item while scrolling (tag: showPageOf)
     }
 
     this.isIntersectionObserverActive = true;
@@ -1859,6 +1962,9 @@ export default class RapiDoc extends LitElement {
       }
     } else if (this.gotoPath) {
       this.scrollToPath(this.gotoPath);
+    } else if (this.renderStyle === "tag") {
+      // After a filter change without the address: stay on the reader's tag, else the start page
+      this.scrollToPath(placeId || startPage(pagesOf(this))?.id);
     } else if (this.renderStyle === "focused") {
       // If goto-path is provided and no location-hash is present then try to scroll to default element
       if (!this.gotoPath) {
@@ -2041,7 +2147,10 @@ export default class RapiDoc extends LitElement {
   }
 
   onIntersect(entries) {
-    if (this.isIntersectionObserverActive === false) {
+    // In tag and focused style a new page's sections come into view while the observer is held: they are
+    // noted, so that the first scroll after it knows them
+    const isHeld = this.isIntersectionObserverActive === false;
+    if (isHeld && !isPagedStyle(this.renderStyle)) {
       return;
     }
 
@@ -2057,7 +2166,7 @@ export default class RapiDoc extends LitElement {
       }
     }
 
-    if (this._intersectingElements.size === 0) {
+    if (isHeld || this._intersectingElements.size === 0) {
       return;
     }
 
@@ -2135,23 +2244,24 @@ export default class RapiDoc extends LitElement {
             navScrollEl.querySelector(".nav-bar-search-container");
           const topOffset = headerEl ? headerEl.offsetHeight : 0;
 
-          if (newNavEl.offsetTop <= topOffset + 30) {
+          const scrollRect = navScrollEl.getBoundingClientRect();
+          const itemRect = newNavEl.getBoundingClientRect();
+          // From the top of the sidebar's content: offsetTop counts from the item's own tag
+          const itemTop = itemRect.top - scrollRect.top + navScrollEl.scrollTop;
+
+          if (itemTop <= topOffset + 30) {
             if (navScrollEl.scrollTop > 0) {
               const behavior = this.scrollBehavior === "auto" ? "auto" : "smooth";
               navScrollEl.scrollTo({ top: 0, behavior });
             }
           } else {
-            const scrollRect = navScrollEl.getBoundingClientRect();
-            const itemRect = newNavEl.getBoundingClientRect();
             const isOutOfView =
               itemRect.top < scrollRect.top + topOffset + 15 ||
               itemRect.bottom > scrollRect.bottom - 40;
             if (isOutOfView) {
               const behavior = this.scrollBehavior === "auto" ? "auto" : "smooth";
               // Land the item below the sticky search header (which sits inside the scroll area), not under it
-              const targetTop =
-                itemRect.top - scrollRect.top + navScrollEl.scrollTop - topOffset - 20;
-              navScrollEl.scrollTo({ top: targetTop, behavior });
+              navScrollEl.scrollTo({ top: itemTop - topOffset - 20, behavior });
             }
           }
         }
@@ -2161,6 +2271,13 @@ export default class RapiDoc extends LitElement {
 
   // Called by anchor tags created using markdown
   handleHref(e) {
+    // Focused mode leaves links to the browser (hashchange), which does nothing for the hash it is on
+    const link: HTMLAnchorElement = e.target.closest?.("a");
+    const isSameHash = Boolean(link?.hash) && link.hash === window.location.hash;
+    if (this.renderStyle === "tag" || (this.renderStyle === "focused" && isSameHash)) {
+      this.followLinkInTag(e);
+      return;
+    }
     if (e.target.tagName.toLowerCase() === "a") {
       if (e.target.getAttribute("href").startsWith("#")) {
         const gotoEl = this.shadowRoot.getElementById(
@@ -2169,6 +2286,70 @@ export default class RapiDoc extends LitElement {
         if (gotoEl) this.scrollToSection(gotoEl, gotoEl.id);
       }
     }
+  }
+
+  /** A link to a section can be to another page (tag and focused style), which is not shown yet. */
+  followLinkInTag(e) {
+    const link: HTMLAnchorElement = e.target.closest?.("a");
+    // Links in descriptions have the page's address in front (renderAnchorLink)
+    const isInPage =
+      link?.getAttribute("href")?.startsWith("#") || link?.classList.contains("anchor-link");
+    if (!isInPage || !link.hash) return;
+    // A link opened in a new tab or window is the browser's business
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const elementId = this.resolveOperationAlias(link.hash.slice(1));
+    if (!this.pageOf(elementId) && !this.getTargetElement(elementId)) return;
+    e.preventDefault();
+    this.scrollToPath(elementId);
+  }
+
+  /** render-style="tag": the page that shows a section, or undefined. */
+  pageOf(elementId: string) {
+    return pageOfLink(this.resolvedSpec, pagesOf(this), elementId);
+  }
+
+  /**
+   * render-style="tag": shows the page that holds a section, and waits until it is there. Returns the
+   * ID to scroll to, or "" when there is none, or another page was asked for in the meantime.
+   */
+  async showPageOf(elementId: string): Promise<string> {
+    let page = this.pageOf(elementId);
+    if (!page) {
+      // An anchor in a description, or a link to nothing: stay on this page
+      if (this._shownPageId) return this.getTargetElement(elementId) ? elementId : "";
+      page = startPage(pagesOf(this));
+      if (!page) return "";
+      elementId = page.id;
+    }
+    if (page.id === this._shownPageId) return elementId;
+
+    // The link that was followed goes away with the page it is on
+    const hadFocus = this.shadowRoot
+      .querySelector(".operations-root")
+      ?.contains(this.shadowRoot.activeElement);
+    // Another page is a new history entry, unless the address is there already (Back, or a link's own
+    // navigation). Before the change, so the browser keeps the scroll position the reader leaves.
+    if (
+      this._shownPageId &&
+      this.updateRoute === "true" &&
+      this.resolveOperationAlias(this.getElementIDFromURL()) !== elementId
+    ) {
+      window.history.pushState(null, "", `${this.getComponentBaseURL()}#${elementId}`);
+    }
+    this._shownPageId = page.id;
+    this.focusedElementId = elementId;
+    await sleep(0); // the page and the elements in it render in microtasks
+    if (this.focusedElementId !== elementId) return "";
+
+    this.observeNewPage();
+    if (hadFocus) {
+      const heading: HTMLElement =
+        this.shadowRoot.querySelector('[part~="section-tag-title"]') ||
+        this.shadowRoot.querySelector(".operations-root :is(h1, h2)");
+      heading?.setAttribute("tabindex", "-1");
+      heading?.focus({ preventScroll: true });
+    }
+    return this.getTargetElement(elementId) ? elementId : page.id;
   }
 
   /**
@@ -2249,7 +2430,8 @@ export default class RapiDoc extends LitElement {
     const observedId = targetEl?.id || targetId;
     this.isIntersectionObserverActive = false;
     if (this._intersectingElements) {
-      this._intersectingElements.clear();
+      // tag and focused style keep the list right while the observer is held (onIntersect)
+      if (!isPagedStyle(this.renderStyle)) this._intersectingElements.clear();
       if (targetEl && observedId) {
         this._intersectingElements.set(observedId, targetEl);
       }
@@ -2374,14 +2556,15 @@ export default class RapiDoc extends LitElement {
    * Returns the operation's own element id for such an anchor, otherwise elementId unchanged.
    */
   resolveOperationAlias(elementId: string): string {
-    if (!elementId || this.getTargetElement(elementId)) return elementId;
+    if (!elementId || resolveLink(this.resolvedSpec, elementId)) return elementId;
+    // In render-style="tag" the page has only one tag, whose element could be another tag's copy
+    if (this.renderStyle !== "tag" && this.getTargetElement(elementId)) return elementId;
     const normalize = (id: string) =>
       id
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "");
     const wanted = normalize(elementId);
-    if (resolveLink(this.resolvedSpec, elementId)) return elementId;
     const operations = visibleTags(this.resolvedSpec).flatMap(visibleOperations);
     const match =
       operations.find((op) => normalize(methodPathSlug(op.method, op.path)) === wanted) ||
@@ -2422,19 +2605,33 @@ export default class RapiDoc extends LitElement {
     isFirstNavItem = false,
   ) {
     elementId = this.resolveOperationAlias(elementId);
+    if (this.renderStyle === "tag") {
+      elementId = await this.showPageOf(elementId);
+      if (!elementId) return;
+      // The top of a page also shows what is above its first section
+      isFirstNavItem ||= elementId === this._shownPageId;
+    }
     if (this.renderStyle === "focused") {
       // for focused mode update this.focusedElementId to update the rendering, else it wont find the needed html elements
       // focusedElementId will get validated in the template
       this.focusedElementId = elementId;
       await sleep(0);
+      // Only the first page has sections to scroll through: the overview, servers and authentication
+      const type = resolveLink(this.resolvedSpec, elementId)?.type;
+      this.observeNewPage(type === "overview" || type === "servers" || type === "auth");
     }
     if (this.renderStyle === "view") {
       this.expandAndGotoOperation(elementId, expandPath, true);
     } else {
       const contentEl = this.getTargetElement(elementId);
       const isValidElementId = Boolean(contentEl);
+      const navBehavior = this._jumps ? "instant" : this.scrollBehavior;
       if (contentEl) {
-        this.scrollToSection(contentEl, elementId, isFirstNavItem);
+        // Focused mode: to the start of the page, where the link to the previous one is
+        const link = this.renderStyle === "focused" && resolveLink(this.resolvedSpec, elementId);
+        const isPage = link && (link.type === "tag" || link.type === "operation");
+        const pageEl = isPage && contentEl.closest(".section-gap--focused-mode");
+        this.scrollToSection((pageEl || contentEl) as HTMLElement, elementId, isFirstNavItem);
       }
       if (isValidElementId) {
         // In focused mode, <api-request> and <api-response> component instances are reused across endpoint switches
@@ -2473,9 +2670,9 @@ export default class RapiDoc extends LitElement {
                 scrollRect.top +
                 navScrollEl.scrollTop -
                 navScrollEl.clientHeight / 2;
-              navScrollEl.scrollTo({ top: targetTop, behavior: this.scrollBehavior });
+              navScrollEl.scrollTo({ top: targetTop, behavior: navBehavior });
             } else {
-              newNavEl.scrollIntoView({ behavior: this.scrollBehavior, block: "center" });
+              newNavEl.scrollIntoView({ behavior: navBehavior, block: "center" });
             }
           }
           await sleep(0);

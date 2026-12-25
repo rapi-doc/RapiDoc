@@ -7,13 +7,15 @@ import { Steps } from '@rapidoc/portal/components';
 
 RapiDoc renders specs with over a thousand operations, but large specs need the right settings. In order of impact:
 
-## 1. Use `view` or `focused` mode
+## 1. Use `tag`, `view` or `focused` mode
 
-`read` mode renders every operation at once. On an 8 MB spec with 1,128 operations it takes about 6 seconds, against about 1 second in `view` or `focused` mode (see [Render Modes](/docs/rapidoc/performance/render-modes/#measured-load-times)).
+`read` mode renders every operation at once. On an 8 MB spec with 1,128 operations it takes 3 to 5 seconds, against about 1 second in the other modes (see [Render Modes](/docs/rapidoc/performance/render-modes/#measured-load-times)).
 
 ```html
-<rapi-doc spec-url="/openapi.json" render-style="focused"></rapi-doc>
+<rapi-doc spec-url="/openapi.json" render-style="tag"></rapi-doc>
 ```
+
+`tag` shows one tag at a time with all its operations, `focused` one operation at a time. If the spec has no tags, use `focused` or `view`.
 
 ## 2. Convert Swagger 2.0 ahead of time
 

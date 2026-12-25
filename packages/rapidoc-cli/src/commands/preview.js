@@ -42,7 +42,7 @@ function rapidocBundle() {
   return bundle;
 }
 
-function page({ title, specUrl, theme, live }) {
+function page({ title, specUrl, theme, renderStyle, live }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -53,7 +53,7 @@ function page({ title, specUrl, theme, live }) {
 <script type="module" src="/rapidoc-min.js"></script>
 </head>
 <body>
-<rapi-doc spec-url="${escapeHtml(specUrl)}" show-header="false" color-scheme="auto"${theme ? ` theme="${escapeHtml(theme)}"` : ""}></rapi-doc>
+<rapi-doc spec-url="${escapeHtml(specUrl)}" show-header="false" color-scheme="auto" render-style="${escapeHtml(renderStyle)}"${theme ? ` theme="${escapeHtml(theme)}"` : ""}></rapi-doc>
 ${
   live
     ? `<script>
@@ -97,10 +97,19 @@ export default {
       value: "name",
       description: "<rapi-doc> theme (for example ember, cobalt, mono)",
     },
+    "render-style": {
+      type: "string",
+      value: "style",
+      choices: ["read", "view", "focused", "tag"],
+      default: "read",
+      description:
+        "One long page, collapsible operations, one operation at a time or one tag at a time",
+    },
   },
   examples: [
     "rapidoc preview openapi.yaml",
     "rapidoc preview specs/orders.yaml --open --port 4100",
+    "rapidoc preview openapi.yaml --render-style tag",
     "rapidoc preview https://example.com/openapi.json",
   ],
 
@@ -127,7 +136,13 @@ export default {
       specUrl = `/spec/${encodePath(path.basename(fullPath))}`;
     }
 
-    const html = page({ title, specUrl, theme: values.theme, live: Boolean(folder) });
+    const html = page({
+      title,
+      specUrl,
+      theme: values.theme,
+      renderStyle: values["render-style"],
+      live: Boolean(folder),
+    });
     const listeners = new Set();
     const send = (res, status, type, body) => {
       res.writeHead(status, { "content-type": type, "cache-control": "no-store" });

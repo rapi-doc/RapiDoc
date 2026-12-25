@@ -90,6 +90,8 @@ interface AttributeControl {
 /** The attributes the tuner has a control for, in display order within each group. */
 const ATTRIBUTE_CONTROLS: Record<string, AttributeControl> = {
   "render-style": {},
+  "show-tag-list": {},
+  "show-tag-operations": {},
   "schema-style": {},
   layout: {},
   "heading-text": { values: ["", "API Explorer"] },

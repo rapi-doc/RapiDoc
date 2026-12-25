@@ -1,6 +1,6 @@
 ---
 title: Render Modes
-description: Compare RapiDoc's read, view and focused render styles, with measured load times on large specs.
+description: Compare RapiDoc's read, view, focused and tag render styles, with measured load times on large specs.
 ---
 
 import { Aside } from '@rapidoc/portal/components';
@@ -11,7 +11,7 @@ The `render-style` attribute decides how `<rapi-doc>` lays out operations. It is
 <rapi-doc spec-url="/openapi.yaml" render-style="focused"></rapi-doc>
 ```
 
-## The three modes
+## The four modes
 
 ### `read` (default)
 
@@ -23,22 +23,38 @@ Tags with collapsible operations. Several operations can be open at once, and co
 
 ### `focused`
 
-A sidebar listing every operation, and one operation at a time in the main area. Only the selected operation is rendered, so it stays fast on very large specs and on slow devices.
+A sidebar listing every operation, and one operation at a time in the main area. Only the selected operation is rendered, so it stays fast on very large specs and on slow devices. The overview, API servers and authentication share the first page.
+
+`show-tag-list` and `show-tag-operations` work as in [`tag`](#tag) mode: the first page ends with a list of the tags, and a tag's page has a count of its operations or, with `show-tag-operations="list"`, a link to each. The operations themselves are not on a tag's page here, so `list` is often the better choice. A small link at the top goes to the previous page: an operation, a tag or the first page.
+
+### `tag`
+
+One tag at a time: its description, then all its operations in full, in one continuous page. The sidebar, and the previous and next links at the end, go to another tag. It reads like `read`, but only one tag is rendered, so it stays fast on large specs.
+
+- **Every tag with operations has a page**, also in nested tags (`x-tagGroups`, or OpenAPI 3.2 `parent`). A page has the tag's own operations, not those of the tags below it, and shows the names above it, such as Store › Returns › Refunds.
+- **`show-tag-operations`** sets what is between the description and the operations: `count` (default) is one line such as "7 operations · 3 GET · 4 POST", `list` links to each operation, and `false` shows nothing.
+- **The first page** has the overview, API servers and authentication, and then a list of the tags, each with its number of operations and one line of its description. When a description has more than that, an expand icon beside the title shows the descriptions in full, with their tables, lists and links. Nested tags are indented at every level, with the parents that have no operations too; the sidebar shows only the top level as a heading. `show-tag-list="false"` hides the list.
+- **A click goes straight to its target**, without a scroll animation: a sidebar item, a link in a description, or a previous or next link. The sidebar shows the current item at once.
+- **Changing tag is a step in the browser's history**, so Back returns to the tag before. Values typed into **Try** are cleared, unless you use `try-style="dialog"`.
+- **See it on nested tags**: the [Nested Tags example](/examples/nested-tags) has an Options panel to switch between these settings and the other modes.
+- **It needs tags.** A spec without any has a single page, as slow as `read`. `generate-missing-tags="true"` groups operations by the first part of their path, which helps when those parts differ (`/users`, `/orders`), not when they are all `/v1`.
+
+A small link above a tag's title also goes to the previous page, also in `focused` mode. Hide the links at the end with `rapi-doc::part(section-tag-pagination) { display: none; }`, and the one at the top with `rapi-doc::part(tag-pagination-top) { display: none; }`.
 
 ## Measured load times
 
-Time to load, parse and render, measured in headless Chrome with RapiDoc 11.0.0:
+Time to load, parse and render, measured in headless Chrome with schemas collapsed (`schema-expand-level="1"`). `tag` opens on a tag of typical size: 13 operations in the GitHub spec.
 
-| Spec | Size | Operations | `focused` | `view` | `read` |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Bookstore (OpenAPI 3.2) | 13.8 KB | 12 | ~56 ms | ~37 ms | ~31 ms |
-| Stripe (OpenAPI 3.0, deep schemas) | 7.00 MB | 644 | ~666 ms | ~650 ms | ~9.22 s |
-| GitHub (OpenAPI 3.1) | 8.19 MB | 1,128 | ~997 ms | ~990 ms | ~5.95 s |
+| Spec | Size | Operations | `focused` | `tag` | `view` | `read` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Petstore (OpenAPI 3.2) | 29.1 KB | 22 | ~53 ms | ~50 ms | ~31 ms | ~40 ms |
+| Stripe (OpenAPI 3.0, deep schemas) | 7.00 MB | 644 | ~807 ms | no tags | ~730 ms | ~4.95 s |
+| GitHub (OpenAPI 3.1) | 8.19 MB | 1,128 | ~1.11 s | ~1.1 s | ~1.04 s | ~3.46 s |
 
-On small specs the mode makes no difference. On large ones, `read` is many times slower than the other two. The [performance tests](/tests/performance) have the details and the scripts that produce them.
+On small specs the mode makes no difference. On large ones, `read` is several times slower than the others. The [performance tests](/tests/performance) have the details and the scripts that produce them.
 
 <Aside type="tip" title="Which one to choose">
-  If you don't know how large the specs you'll show will get, use `view` or `focused`. Keep `read` for specs of up to a few hundred operations.
+  If you don't know how large the specs you'll show will get, use `tag`, `view` or `focused`. Keep `read` for specs of up to a few hundred operations.
 </Aside>
 
 ## Switching modes at runtime

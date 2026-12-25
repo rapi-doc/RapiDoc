@@ -61,6 +61,7 @@ test("controller-registry", async (t) => {
       { label: "read", rawVal: "read", isDefault: true },
       { label: "view", rawVal: "view" },
       { label: "focused", rawVal: "focused" },
+      { label: "tag", rawVal: "tag" },
     ]);
     assert.equal(CONTROL_REGISTRY.mcp.type, "toggle", "true/false is a toggle");
     for (const control of Object.values(CONTROL_REGISTRY)) {
@@ -81,11 +82,11 @@ test("controller-registry", async (t) => {
     () => {
       const renderStyle = CONTROL_REGISTRY["render-style"];
       assert.equal(renderStyle.tip, attributes["render-style"].summary);
-      assert.match(renderStyle.description, /Three distinct modes/);
+      assert.match(renderStyle.description, /Four distinct modes/);
       assert.equal(renderStyle.defaultText, "read");
       assert.equal(CONTROL_REGISTRY["allow-try"].defaultText, "true");
       assert.equal(CONTROL_REGISTRY["heading-text"].defaultText, "(empty)");
-      assert.match(CONTROL_REGISTRY.layout.defaultText, /column \(read, focused\)/);
+      assert.match(CONTROL_REGISTRY.layout.defaultText, /column \(read, focused, tag\)/);
       assert.equal(CONTROL_REGISTRY["regular-font"].defaultText, undefined, "not an attribute");
       for (const control of Object.values(CONTROL_REGISTRY)) {
         const attribute = attributes[control.attr];

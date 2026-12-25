@@ -564,7 +564,9 @@ function getTagHierarchy(openApiSpec) {
       byName.set(t.name.toLowerCase(), t);
     }
   }
-  const rootOf = (name) => {
+  // The tags above a tag, from the top
+  const ancestorsOf = (name) => {
+    const ancestors = [];
     const seen = new Set();
     let current = byName.get(name.toLowerCase());
     while (current && typeof current.parent === "string" && !seen.has(current)) {
@@ -572,15 +574,17 @@ function getTagHierarchy(openApiSpec) {
       const parentTag = byName.get(current.parent.toLowerCase());
       if (!parentTag || seen.has(parentTag)) break;
       current = parentTag;
+      ancestors.unshift(current);
     }
-    return current;
+    return ancestors;
   };
+  const rootOf = (name) => ancestorsOf(name)[0] || byName.get(name.toLowerCase());
   const parentNames = new Set(
     [...byName.values()]
       .filter((t) => typeof t.parent === "string" && byName.has(t.parent.toLowerCase()))
       .map((t) => t.parent.toLowerCase()),
   );
-  return { byName, rootOf, parentNames };
+  return { byName, rootOf, ancestorsOf, parentNames };
 }
 
 /**
@@ -944,7 +948,7 @@ export function groupByTagGroups(openApiSpec, tags = []) {
     });
 
     if (groupTags.length > 0) {
-      groups.push({
+      const group = {
         name: g.name,
         displayName: g["x-displayName"] || g.displayName || g.name,
         description: g.description || "",
@@ -953,6 +957,12 @@ export function groupByTagGroups(openApiSpec, tags = []) {
         expanded: isTagExpanded(g),
         xInternal: g["x-internal"] ?? undefined,
         xHidden: g["x-hidden"] ?? undefined,
+      };
+      groups.push(group);
+      // What is above the tag, for its page in render-style="tag"; a tag in two groups is under the first
+      const { name, displayName, description, elementId, xInternal, xHidden } = group;
+      groupTags.forEach((tag) => {
+        tag.ancestors ??= [{ name, displayName, description, elementId, xInternal, xHidden }];
       });
     }
   });
@@ -971,7 +981,7 @@ export function groupByTagGroups(openApiSpec, tags = []) {
  * @returns {Array<object>} Tag group objects, or an empty array when no tag has a parent.
  */
 export function groupByParentTags(openApiSpec, tags = []) {
-  const { rootOf, parentNames } = getTagHierarchy(openApiSpec);
+  const { rootOf, ancestorsOf, parentNames } = getTagHierarchy(openApiSpec);
   if (parentNames.size === 0) return [];
   const slugger = new OperationSlugger();
   const groups = new Map();
@@ -992,6 +1002,15 @@ export function groupByParentTags(openApiSpec, tags = []) {
       };
       groups.set(root, group);
     }
+    tag.ancestors = ancestorsOf(tag.name).map((ancestor) => ({
+      name: ancestor.name,
+      displayName: tagDisplayName(ancestor, ancestor.name),
+      description: ancestor.description || "",
+      elementId: ancestor === root ? group.elementId : "",
+      isTag: true,
+      xInternal: ancestor["x-internal"] ?? undefined,
+      xHidden: ancestor["x-hidden"] ?? undefined,
+    }));
     if (tag.name.toLowerCase() === root.name.toLowerCase()) {
       group.tags.unshift(tag);
     } else {

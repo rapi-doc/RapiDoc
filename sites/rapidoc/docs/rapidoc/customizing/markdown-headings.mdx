@@ -13,7 +13,7 @@ Many specs carry real documentation in their descriptions: a getting-started sec
 
 ## Set it up
 
-1. Turn it on, in `read` or `focused` mode (`view` mode has no sidebar):
+1. Turn it on, in `read`, `focused` or `tag` mode (`view` mode has no sidebar):
 
    ```html
    <rapi-doc
@@ -77,7 +77,7 @@ rapi-doc::part(section-navbar-h2) {
 
 ## Headings don't show up?
 
-- `info-description-headings-in-navbar="true"` is on the element, and `render-style` is `read` or `focused`.
+- `info-description-headings-in-navbar="true"` is on the element, and `render-style` is `read`, `focused` or `tag`.
 - The heading is `#` or `##` followed by a space (`# Introduction`, not `#Introduction`).
 - It is in `info.description` or a tag's `description`.
 - For overview headings, the overview is shown: `show-info` is not `false`.

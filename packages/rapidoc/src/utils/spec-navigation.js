@@ -80,3 +80,140 @@ export function resolveLink(resolvedSpec, elementId) {
   }
   return null;
 }
+
+/**
+ * The pages of `render-style="tag"`, in the order of the sidebar: one per tag with operations of its
+ * own (or only a description to show), and one for each section that is on.
+ *
+ * @param {object} resolvedSpec - The parsed spec
+ * @param {{ info?: boolean, servers?: boolean, auth?: boolean, components?: boolean }} sections
+ * @returns {Array<{ id: string, type: "intro" | "tag" | "component", label: string, tag?: object, sections?: string[] }>}
+ */
+export function specPages(resolvedSpec, sections = {}) {
+  const pages = [];
+  // The overview, servers and authentication are often a few lines each: they share one page
+  const intro = [
+    sections.info && { id: "overview", label: "Overview" },
+    sections.servers && { id: "servers", label: "API Servers" },
+    sections.auth && { id: "auth", label: "Authentication" },
+  ].filter(Boolean);
+  if (intro.length > 0) {
+    pages.push({
+      id: intro[0].id,
+      type: "intro",
+      label: sections.info ? intro[0].label : intro.map(({ label }) => label).join(" and "),
+      sections: intro.map(({ id }) => id),
+    });
+  }
+  // A tag listed in two groups has one page
+  for (const tag of new Set(navigationSections(resolvedSpec).flatMap((section) => section.tags))) {
+    pages.push({ id: tag.elementId, type: "tag", label: tag.displayName || tag.name, tag });
+  }
+  const component = resolvedSpec?.components?.find((c) => c.subComponents?.length > 0);
+  if (sections.components && component) {
+    const id = `cmp--${component.name.toLowerCase()}`;
+    pages.push({ id, type: "component", label: "Components" });
+  }
+  return pages;
+}
+
+/** The page of `specPages` that shows an element ID, or undefined. A tag group's ID gives its first tag. */
+export function pageOfLink(resolvedSpec, pages, elementId) {
+  const id = String(elementId || "").replace(/^#/, "");
+  const link = resolveLink(resolvedSpec, id);
+  const tag =
+    link?.tag ||
+    (!link &&
+      navigationSections(resolvedSpec).find(({ group }) => group?.elementId === id)?.tags[0]);
+  if (tag) return pages.find((page) => page.tag === tag);
+  // Reached only by a link: the slot has no place of its own in the sidebar
+  if (link?.type === "operations-top") return { id, type: id, label: "" };
+  return link
+    ? pages.find((page) => page.type === link.type || page.sections?.includes(link.type))
+    : undefined;
+}
+
+/** The page to open first: the overview, else the first tag with operations. */
+export function startPage(pages) {
+  return (
+    pages.find((page) => page.sections?.includes("overview")) ||
+    pages.find((page) => visibleOperations(page.tag).length > 0) ||
+    pages[0]
+  );
+}
+
+/**
+ * Where a tag's page is in nested tags: the names above it, from the top, each with the ID of its own
+ * page if it has one, and the descriptions to show on this page because the tag or group they belong to
+ * has no page and this is the first one below it.
+ *
+ * @param {Array<object>} pages - From `specPages`
+ * @param {object} tag
+ * @returns {{ parents: Array<{ label: string, pageId: string }>, introductions: Array<{ label: string, description: string, elementId: string }> }}
+ */
+export function tagContext(pages, tag) {
+  const tags = pages.filter((page) => page.tag).map((page) => page.tag);
+  const isBelow = (t, name) => t.ancestors?.some((ancestor) => ancestor.name === name);
+  const pageOfAncestor = (ancestor) =>
+    ancestor.isTag ? tags.find((t) => t.name.toLowerCase() === ancestor.name.toLowerCase()) : null;
+  const ancestors = (tag.ancestors || []).filter((ancestor) => !isInternalOrHidden(ancestor));
+  return {
+    parents: ancestors.map((ancestor) => ({
+      label: ancestor.displayName,
+      pageId: pageOfAncestor(ancestor)?.elementId || "",
+    })),
+    introductions: ancestors
+      .filter(
+        (ancestor) =>
+          ancestor.description &&
+          !pageOfAncestor(ancestor) &&
+          tags.find((t) => isBelow(t, ancestor.name)) === tag,
+      )
+      .map(({ displayName, description, elementId }) => ({
+        label: displayName,
+        description,
+        elementId: elementId || "",
+      })),
+  };
+}
+
+/**
+ * The shown tags as a tree, with every level of nested tags; the sidebar has only the top one. A tag
+ * group, and a parent tag with nothing of its own to show, has no `tag`.
+ *
+ * @param {object} resolvedSpec - The parsed spec
+ * @returns {Array<{ label: string, description: string, tag: object | null, children: Array<object> }>}
+ */
+export function tagTree(resolvedSpec) {
+  const roots = [];
+  for (const { group, tags } of navigationSections(resolvedSpec)) {
+    const nodes = new Map();
+    // A group and a tag in it can have the same name; a parent tag and its own entry are one node
+    const nodeOf = ({ name, displayName, description }, isTag, siblings) => {
+      const key = `${isTag ? "tag" : "group"}:${name.toLowerCase()}`;
+      if (!nodes.has(key)) {
+        const node = {
+          label: displayName || name,
+          description: description || "",
+          tag: null,
+          children: [],
+        };
+        nodes.set(key, node);
+        siblings.push(node);
+      }
+      return nodes.get(key);
+    };
+    for (const tag of tags) {
+      // A tag listed in two groups keeps only the first as its ancestor
+      const own = tag.ancestors || [];
+      const ancestors = group && own.length > 0 && own[0].name !== group.name ? [group] : own;
+      let siblings = roots;
+      for (const ancestor of ancestors) {
+        if (isInternalOrHidden(ancestor)) continue;
+        siblings = nodeOf(ancestor, Boolean(ancestor.isTag), siblings).children;
+      }
+      nodeOf(tag, true, siblings).tag = tag;
+    }
+  }
+  return roots;
+}

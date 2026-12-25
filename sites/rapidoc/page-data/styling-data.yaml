@@ -157,6 +157,33 @@ parts:
       - name: "section-tag-description"
         target: "<div>"
         description: 'A tag''s description in <rapi-doc-mini> with show-tags="true", indented to line up with the method badges.'
+      - name: "section-tag-list"
+        target: "<section>"
+        description: 'With render-style="tag" or "focused", the list of tags at the end of the first page.'
+      - name: "section-tag-list-title"
+        target: "<h2>"
+        description: 'With render-style="tag" or "focused", the heading of the list of tags.'
+      - name: "tag-list-toggle"
+        target: "<button>"
+        description: 'With render-style="tag" or "focused", the icon button beside the title of the list of tags that shows its descriptions in full, or one line of each. It is there only when a description has more to show.'
+      - name: "section-tag-operations"
+        target: "<p>, <ul>"
+        description: 'With render-style="tag" or "focused", the number of operations, or the list of links to them, below a tag''s description (show-tag-operations).'
+      - name: "section-tag-parents"
+        target: "<p>"
+        description: 'With render-style="tag", the names above a nested tag, over its title.'
+      - name: "section-tag-pagination"
+        target: "<nav>"
+        description: 'With render-style="tag", the links to the previous and next page.'
+      - name: "tag-pagination-top"
+        target: "<a>"
+        description: 'With render-style="tag" or "focused", the small link to the previous page, at the top.'
+      - name: "tag-pagination-previous"
+        target: "<a>"
+        description: 'With render-style="tag", the link to the previous page.'
+      - name: "tag-pagination-next"
+        target: "<a>"
+        description: 'With render-style="tag", the link to the next page.'
       - name: "section-operations-in-tag"
         target: "<section>"
         description: "Container wrapping all operations belonging to a tag."

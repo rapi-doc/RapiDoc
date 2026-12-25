@@ -1,0 +1,321 @@
+openapi: 3.2.0
+info:
+  title: Corner Shop API
+  version: 1.0.0
+  description: |-
+    A small online shop whose tags are nested three levels deep with OpenAPI 3.2's `parent`.
+
+    Open **Options** to compare the render styles. In `tag` and `focused` style, `show-tag-list` shows
+    or hides the list of tags on this page, and `show-tag-operations` sets what is below a tag's description.
+
+    Some links to try: [place an order](#create-order), or start with the [products](#tag--products).
+servers:
+  - url: https://api.corner-shop.example/v1
+    description: Made up. The answers come from RapiDoc's mock server.
+security:
+  - shopKey: []
+tags:
+  - name: catalog
+    summary: Catalog
+    description: What the shop sells. This tag has no operations of its own.
+  - name: products
+    summary: Products
+    description: The items on the shelf, with their price and stock. To buy one, [place an order](#create-order).
+    parent: catalog
+  - name: reviews
+    summary: Reviews
+    description: What customers say about a product.
+    parent: catalog
+  - name: sales
+    summary: Sales
+    description: From the order to the money back.
+  - name: orders
+    summary: Orders
+    description: |-
+      An order holds one or more [products](#tag--products). It can be cancelled until it ships; see
+      [cancel an order](#cancel-order). After that, [ask for a refund](#create-refund).
+
+      | Status | Can be cancelled | Can be refunded |
+      | :--- | :--- | :--- |
+      | `placed` | Yes | No |
+      | `shipped` | No | Yes |
+      | `delivered` | No | Yes, for 30 days |
+
+      **Before you place one**
+
+      - Check the stock of each product.
+      - Add up the quantities: an order takes at most 50 items.
+    parent: sales
+  - name: returns
+    summary: Returns
+    description: |-
+      Everything that comes back to the shop. A tag in the middle, with no operations of its own.
+
+      1. Pick a [refund](#tag--refunds) or an [exchange](#tag--exchanges).
+      2. Send the product back.
+      3. The shop checks it within two days.
+    parent: sales
+  - name: refunds
+    summary: Refunds
+    description: Money back for an order that has shipped.
+    parent: returns
+  - name: exchanges
+    summary: Exchanges
+    description: Another size or color for the same product.
+    parent: returns
+  - name: customers
+    summary: Customers
+    description: The people who buy. This tag is not nested.
+paths:
+  /products:
+    get:
+      tags: [products]
+      operationId: listProducts
+      summary: List products
+      parameters:
+        - { name: category, in: query, schema: { type: string, enum: [bread, cheese, fruit] } }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+      responses:
+        "200":
+          description: The products
+          content:
+            application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Product" } } }
+    post:
+      tags: [products]
+      operationId: createProduct
+      summary: Add a product
+      requestBody: { $ref: "#/components/requestBodies/Product" }
+      responses:
+        "201": { $ref: "#/components/responses/Product" }
+  /products/{productId}:
+    parameters:
+      - { $ref: "#/components/parameters/productId" }
+    get:
+      tags: [products]
+      operationId: getProduct
+      summary: Get a product
+      responses:
+        "200": { $ref: "#/components/responses/Product" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [products]
+      operationId: updateProduct
+      summary: Change a product
+      requestBody: { $ref: "#/components/requestBodies/Product" }
+      responses:
+        "200": { $ref: "#/components/responses/Product" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [products]
+      operationId: deleteProduct
+      summary: Remove a product
+      responses:
+        "204": { description: Removed }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /products/{productId}/reviews:
+    parameters:
+      - { $ref: "#/components/parameters/productId" }
+    get:
+      tags: [reviews]
+      operationId: listReviews
+      summary: List the reviews of a product
+      responses:
+        "200":
+          description: The reviews
+          content:
+            application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Review" } } }
+    post:
+      tags: [reviews]
+      operationId: createReview
+      summary: Write a review
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: "#/components/schemas/Review" } }
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Review" } }
+  /orders:
+    get:
+      tags: [orders]
+      operationId: listOrders
+      summary: List orders
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/OrderStatus" } }
+      responses:
+        "200":
+          description: The orders, newest first
+          content:
+            application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Order" } } }
+    post:
+      tags: [orders]
+      operationId: createOrder
+      summary: Place an order
+      description: The order starts as `placed`. [Get the order](#get-order) to follow it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customerId, lines]
+              properties:
+                customerId: { type: string, examples: [cus_42] }
+                lines: { type: array, items: { $ref: "#/components/schemas/OrderLine" } }
+      responses:
+        "201": { $ref: "#/components/responses/Order" }
+  /orders/{orderId}:
+    parameters:
+      - { $ref: "#/components/parameters/orderId" }
+    get:
+      tags: [orders]
+      operationId: getOrder
+      summary: Get an order
+      responses:
+        "200": { $ref: "#/components/responses/Order" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [orders]
+      operationId: cancelOrder
+      summary: Cancel an order
+      description: Only before it ships. After that, [ask for a refund](#create-refund).
+      responses:
+        "204": { description: Cancelled }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /orders/{orderId}/refunds:
+    parameters:
+      - { $ref: "#/components/parameters/orderId" }
+    get:
+      tags: [refunds]
+      operationId: listRefunds
+      summary: List the refunds of an order
+      responses:
+        "200":
+          description: The refunds
+          content:
+            application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Refund" } } }
+    post:
+      tags: [refunds]
+      operationId: createRefund
+      summary: Ask for a refund
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: "#/components/schemas/Refund" } }
+      responses:
+        "201":
+          description: Accepted
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Refund" } }
+  /orders/{orderId}/exchanges:
+    parameters:
+      - { $ref: "#/components/parameters/orderId" }
+    post:
+      tags: [exchanges]
+      operationId: createExchange
+      summary: Exchange a product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId]
+              properties:
+                productId: { type: string, examples: [prd_7] }
+                note: { type: string, examples: [One size larger] }
+      responses:
+        "201": { $ref: "#/components/responses/Order" }
+  /customers:
+    get:
+      tags: [customers]
+      operationId: listCustomers
+      summary: List customers
+      responses:
+        "200":
+          description: The customers
+          content:
+            application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Customer" } } }
+  /customers/{customerId}:
+    parameters:
+      - { name: customerId, in: path, required: true, schema: { type: string, examples: [cus_42] } }
+    get:
+      tags: [customers]
+      operationId: getCustomer
+      summary: Get a customer
+      responses:
+        "200":
+          description: The customer
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Customer" } }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  securitySchemes:
+    shopKey: { type: apiKey, in: header, name: X-Shop-Key }
+  parameters:
+    productId: { name: productId, in: path, required: true, schema: { type: string, examples: [prd_7] } }
+    orderId: { name: orderId, in: path, required: true, schema: { type: string, examples: [ord_1001] } }
+  requestBodies:
+    Product:
+      required: true
+      content:
+        application/json: { schema: { $ref: "#/components/schemas/Product" } }
+  responses:
+    Product:
+      description: The product
+      content:
+        application/json: { schema: { $ref: "#/components/schemas/Product" } }
+    Order:
+      description: The order
+      content:
+        application/json: { schema: { $ref: "#/components/schemas/Order" } }
+    NotFound:
+      description: Nothing has this ID
+      content:
+        application/json:
+          schema: { type: object, properties: { message: { type: string, examples: [Not found] } } }
+  schemas:
+    Product:
+      type: object
+      required: [name, price]
+      properties:
+        id: { type: string, readOnly: true, examples: [prd_7] }
+        name: { type: string, examples: [Sourdough loaf] }
+        category: { type: string, enum: [bread, cheese, fruit] }
+        price: { type: number, minimum: 0, examples: [4.5] }
+        stock: { type: integer, minimum: 0, examples: [12] }
+    Review:
+      type: object
+      required: [stars]
+      properties:
+        stars: { type: integer, minimum: 1, maximum: 5, examples: [5] }
+        text: { type: string, examples: [Great crust.] }
+    OrderStatus: { type: string, enum: [placed, shipped, delivered, cancelled] }
+    OrderLine:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId: { type: string, examples: [prd_7] }
+        quantity: { type: integer, minimum: 1, examples: [2] }
+    Order:
+      type: object
+      properties:
+        id: { type: string, examples: [ord_1001] }
+        customerId: { type: string, examples: [cus_42] }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        lines: { type: array, items: { $ref: "#/components/schemas/OrderLine" } }
+        total: { type: number, examples: [9] }
+    Refund:
+      type: object
+      required: [amount]
+      properties:
+        amount: { type: number, minimum: 0, examples: [4.5] }
+        reason: { type: string, enum: [damaged, late, changed-mind] }
+    Customer:
+      type: object
+      properties:
+        id: { type: string, examples: [cus_42] }
+        name: { type: string, examples: [Sam Baker] }
+        email: { type: string, format: email, examples: [sam@example.com] }

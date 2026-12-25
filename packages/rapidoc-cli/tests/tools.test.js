@@ -49,7 +49,7 @@ test("rapidoc preview", async (t) => {
       const dir = tempDir(t);
       fs.cpSync(path.join(FIXTURES, "multi"), dir, { recursive: true });
       const preview = start(
-        ["preview", path.join(dir, "root.yaml"), "--port", "0"],
+        ["preview", path.join(dir, "root.yaml"), "--port", "0", "--render-style", "tag"],
         /URL: +(http:\/\/\S+)/,
       );
       t.after(() => preview.child.kill());
@@ -57,6 +57,7 @@ test("rapidoc preview", async (t) => {
 
       const html = await (await fetch(url)).text();
       assert.match(html, /<rapi-doc spec-url="\/spec\/root\.yaml"/);
+      assert.match(html, /<rapi-doc [^>]*render-style="tag"/);
       assert.match(html, /new EventSource\("\/events"\)/, "the page listens for reloads");
 
       const bundle = await fetch(new URL("/rapidoc-min.js", url));

@@ -11,6 +11,7 @@ import { pathSecurityTemplate } from "~/templates/security-scheme-template";
 import codeSamplesTemplate from "~/templates/code-samples-template";
 import callbackTemplate from "~/templates/callback-template";
 import tagHeaderTemplate from "~/templates/tag-header-template";
+import { isContinuousStyle } from "~/utils/render-style";
 import { navigationSections, visibleOperations } from "~/utils/spec-navigation";
 import "~/components/api-request";
 import "~/components/api-response";
@@ -48,7 +49,7 @@ export function expandedEndpointBodyTemplate(
     ? codeSamplesTemplate.call(this, path.xCodeSamples)
     : "";
   return html`
-    ${this.renderStyle === "read" && !isFirst ? html`<div class="divider" part="operation-divider"></div>` : ""}
+    ${isContinuousStyle(this.renderStyle) && !isFirst ? html`<div class="divider" part="operation-divider"></div>` : ""}
     <div
       class="expanded-endpoint-body observe-me ${path.method} ${path.deprecated ? "deprecated" : ""} "
       part="section-operation ${path.elementId}"

@@ -1,0 +1,29 @@
+---
+import ExampleLayout from '../../layouts/ExampleLayout.astro';
+---
+
+<ExampleLayout
+  autoRenderRapiDoc={true}
+  specUrl="/specs/nested-tags.yaml"
+  controls={[
+    'render-style',
+    'show-tag-list',
+    'show-tag-operations',
+    'layout',
+    'schema-style',
+    'show-info',
+    'allow-server-selection',
+    'allow-authentication',
+    'show-components',
+    'show-method-in-nav-bar',
+    'use-path-in-nav-bar',
+    'sort-tags',
+    'theme',
+    'color-scheme',
+  ]}
+  rapidocProps={{
+    'render-style': 'tag',
+    'show-header': 'false',
+    'mock-server': 'true',
+  }}
+/>

@@ -32,7 +32,7 @@ export interface RenderRapiDocOptions extends SpecOptions {
   /** A file path, a URL, JSON or YAML text, or a spec object. */
   spec: string | object;
   /** Default `"read"`. */
-  renderStyle?: "read" | "view" | "focused";
+  renderStyle?: "read" | "view" | "focused" | "tag";
   /** A preset (`ember`, `carbon`, `cobalt`, `jade`, `indigo`, `amber`) or a hex color. Default `"amber"`. */
   theme?: string;
   /** Default `"dark"`. `"auto"` follows the page's theme in the browser; the HTML is rendered dark. */
@@ -61,6 +61,10 @@ export interface RenderRapiDocOptions extends SpecOptions {
   inlineSpec?: boolean;
   /** The operation shown first in focused mode (default `"overview"`, or the first operation when `showInfo` is off). */
   focusedElementId?: string;
+  /** With `renderStyle: "tag"` or `"focused"`, what is shown below a tag's description. Default `"count"`. */
+  showTagOperations?: "count" | "list" | "false" | false;
+  /** With `renderStyle: "tag"` or `"focused"`, list the tags at the end of the first page. Default `true`. */
+  showTagList?: BooleanLike;
   /** Any other attribute of `<rapi-doc>`, in camelCase or kebab-case: written to the element (DSD output). */
   [attribute: string]: unknown;
 }

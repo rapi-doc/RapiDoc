@@ -5,10 +5,11 @@ benchmarks:
     format: OpenAPI 3.2.0
     fileSize: 29.1 KB
     operations: 22
-    focusedModeTime: ~54 ms
+    focusedModeTime: ~53 ms
+    tagModeTime: ~50 ms
     viewModeTime: ~31 ms
-    readModeTime: ~62 ms
-    domNodesFocused: ~187 nodes
+    readModeTime: ~40 ms
+    domNodesFocused: ~197 nodes
     scrollStability: 60 FPS
     badge: Baseline
   - id: stripe
@@ -17,10 +18,11 @@ benchmarks:
     format: OpenAPI 3.0.0
     fileSize: 7.00 MB
     operations: 644
-    focusedModeTime: ~783 ms
-    viewModeTime: ~824 ms
-    readModeTime: ~4.61 s
-    domNodesFocused: ~1,998 nodes
+    focusedModeTime: ~807 ms
+    tagModeTime: ""
+    viewModeTime: ~730 ms
+    readModeTime: ~4.95 s
+    domNodesFocused: ~2,008 nodes
     scrollStability: 60 FPS
     badge: Deep Schema
   - id: github
@@ -29,14 +31,15 @@ benchmarks:
     format: OpenAPI 3.1.0
     fileSize: 8.19 MB
     operations: 1128
-    focusedModeTime: ~1.07 s
-    viewModeTime: ~1.11 s
-    readModeTime: ~3.59 s
-    domNodesFocused: ~3,833 nodes
+    focusedModeTime: ~1.11 s
+    tagModeTime: ~1.10 s
+    viewModeTime: ~1.04 s
+    readModeTime: ~3.46 s
+    domNodesFocused: ~3,843 nodes
     scrollStability: 60 FPS
     badge: Large Spec
-rapidocVersion: 14.1.0
-lastUpdated: 2026-11-17T15:24:44.416Z
+rapidocVersion: 15.4.0
+lastUpdated: 2026-12-25T05:49:08.839Z
 parserBenchmarks:
   - id: petstore-3-2
     name: Petstore 3.2 (Baseline)

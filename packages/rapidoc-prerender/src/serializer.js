@@ -6,6 +6,7 @@
  */
 
 import { CSSResult } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 
 // Minimal polyfill for customElements registry in pure Node/Bun environments
 if (typeof globalThis.customElements === "undefined") {
@@ -45,6 +46,7 @@ function escapeText(str) {
  * Matched by the static `directiveName` (survives minification, unlike class names).
  */
 const RAW_MARKUP_DIRECTIVES = new Set(["unsafeHTML", "unsafeSVG"]);
+const KEYED = keyed(null, null)._$litDirective$;
 
 /**
  * Recursively serializes a Lit TemplateResult, directive, CSSResult, primitive, or array
@@ -112,6 +114,10 @@ function serializeValue(result, options, inAttribute) {
     if (RAW_MARKUP_DIRECTIVES.has(result._$litDirective$.directiveName)) {
       const markup = result.values?.[0];
       return typeof markup === "string" ? markup : serializeValue(markup, options, inAttribute);
+    }
+    // keyed(key, value)
+    if (result._$litDirective$ === KEYED) {
+      return serializeValue(result.values[1], options, inAttribute);
     }
     // guard([deps], () => fn)
     if (result.values && typeof result.values[1] === "function") {

@@ -35,7 +35,10 @@ Spec pipeline:
   the other tags, in sidebar order), `visibleTags`, `visibleOperations`, `firstOperation`, and `resolveLink`
   (an element id to the overview, tag, heading or operation it names). `x-internal` and `x-hidden` items are
   left out by all of them; read tags through these, not `resolvedSpec.tags`, in anything that shows them.
-- `render-style.js`: `RENDER_STYLES`, `isExpandedStyle`, `defaultLayoutOf`, `sectionGapClass`.
+  For `render-style="tag"`: `specPages` (its pages, in sidebar order), `pageOfLink`, `startPage` and
+  `tagContext` (the names above a nested tag, and the descriptions its page shows for them, from the
+  `ancestors` the parser puts on a tag).
+- `render-style.js`: `RENDER_STYLES`, `isExpandedStyle`, `isContinuousStyle`, `isPagedStyle`, `defaultLayoutOf`, `sectionGapClass`.
 - `common-utils.js`: search (`advancedSearch`, `getMatchedPaths`), `debounce`, `sleep`,
   clipboard and download helpers, `rapidocApiKey`, `setOwn`/`assignOwn` (own-property writes for
   keys from the spec).
