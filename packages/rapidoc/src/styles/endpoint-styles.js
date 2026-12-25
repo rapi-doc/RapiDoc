@@ -120,6 +120,205 @@ export default css`
     padding-top: 0.5em;
   }
 
+  /* The paged styles (tag, focused): the links between pages, and the lists of tags and operations */
+  .tag-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 24px;
+    margin-bottom: 8px;
+    font-size: var(--font-size-small);
+  }
+  /* Narrow: one above the other, clear of the menu button in the corner */
+  @container (max-width: 767px) {
+    .tag-top {
+      flex-direction: column;
+      padding-top: 16px;
+      padding-inline: 0 56px;
+    }
+  }
+  .tag-previous {
+    color: var(--muted-foreground);
+    overflow-wrap: anywhere;
+  }
+  .tag-previous:hover,
+  .tag-previous:focus-visible {
+    color: var(--primary-text);
+    text-decoration: none;
+  }
+  .tag-previous .tag-pagination-arrow {
+    display: inline-block;
+  }
+  .tag-parents {
+    margin: 0;
+    font-size: var(--font-size-small);
+    color: var(--muted-foreground);
+  }
+  .tag-parents a {
+    color: inherit;
+  }
+  .tag-introduction {
+    margin-top: 16px;
+  }
+  .tag-operations-count {
+    margin: 12px 0 0;
+    font-size: var(--font-size-small);
+    color: var(--muted-foreground);
+  }
+  .tag-operations-method {
+    white-space: nowrap;
+  }
+  .tag-operations-list {
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-regular);
+    border-top: 1px solid var(--border);
+  }
+  .tag-operations-list > li > a,
+  .tag-operations-list .tag-list-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--border);
+    color: var(--foreground);
+    text-decoration: none;
+  }
+  .tag-operations-list > li > a:hover,
+  .tag-operations-list a.tag-list-row:hover {
+    background: var(--code-bg);
+  }
+  .tag-operations-list .method-fg {
+    min-width: 56px;
+    font-size: var(--font-size-small);
+  }
+  .tag-operations-path {
+    direction: ltr;
+    overflow-wrap: anywhere;
+  }
+  .tag-operations-summary {
+    color: var(--muted-foreground);
+  }
+  .tag-list-children {
+    margin: 0;
+    margin-inline-start: 8px;
+    padding: 0;
+    padding-inline-start: 20px;
+    list-style: none;
+    border-inline-start: 1px solid var(--border);
+  }
+  .tag-list-parent .tag-list-name {
+    color: var(--muted-foreground);
+  }
+  .tag-list-name {
+    flex: 1;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .tag-list-count {
+    font-size: var(--font-size-small);
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+  .tag-list-description {
+    flex-basis: 100%;
+    color: var(--muted-foreground);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+  }
+  @container (max-width: 767px) {
+    .tag-list-description {
+      -webkit-line-clamp: 2;
+    }
+  }
+  .tag-operations-list .tag-list-row.open {
+    border-bottom: none;
+  }
+  .tag-list-markdown {
+    padding: 0 4px 12px;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .tag-list-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tag-list-header > .rapidoc-heading.sub-title {
+    margin: 0;
+  }
+  .tag-list-toggle {
+    display: inline-flex;
+    padding: 6px;
+    border: none;
+    border-radius: min(var(--radius), 0.5rem);
+    background: none;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .tag-list-toggle:hover {
+    background: var(--code-bg);
+    color: var(--foreground);
+  }
+  .tag-list-toggle svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tag-list-description:empty {
+    display: none;
+  }
+  .tag-pagination {
+    display: flex;
+    margin-top: 24px;
+    gap: 12px;
+  }
+  .tag-pagination-link {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: calc(50% - 6px);
+    box-sizing: border-box;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: min(var(--radius), 0.5rem);
+    color: var(--foreground);
+    text-decoration: none;
+  }
+  .tag-pagination-link:hover,
+  .tag-pagination-link:focus-visible {
+    border-color: var(--primary);
+    text-decoration: none;
+  }
+  .tag-pagination-link.next {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+  .tag-pagination-link.next .tag-pagination-label {
+    flex-direction: row-reverse;
+  }
+  .tag-pagination-hint {
+    display: block;
+    font-size: var(--font-size-small);
+    color: var(--muted-foreground);
+  }
+  .tag-pagination-label {
+    display: flex;
+    gap: 6px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  [dir='rtl'] .tag-pagination-arrow {
+    transform: scaleX(-1);
+  }
+
   .rapidoc-heading.title.tag-group {
     margin: 0;
     font-size: var(--font-size-regular);

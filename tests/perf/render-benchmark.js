@@ -5,7 +5,7 @@
  *
  * Uses puppeteer-core to launch headless Chrome and measures real in-browser
  * specification loading, DOM generation, and visual paint times across
- * Focused, View, and Read render modes.
+ * Focused, Tag, View, and Read render modes. Tag opens on a tag of typical size (`tag` of the spec).
  *
  * Usage:
  *   node tests/perf/render-benchmark.js
@@ -58,13 +58,15 @@ const TEST_SPECS = [
     name: "Petstore 3.2",
     file: "petstore-3.2.yaml",
     size: "29.1 KB",
-    thresholds: { focused: 120, view: 120, read: 150 },
+    tag: "tag--pet",
+    thresholds: { focused: 120, tag: 120, view: 120, read: 150 },
   },
   {
     id: "stripe",
     name: "Stripe (Deep Schemas)",
     file: "stripe-deep-schema.yaml",
     size: "7.00 MB",
+    // No tags, so nothing to show one at a time
     thresholds: { focused: 950, view: 950, read: 12000 },
   },
   {
@@ -72,11 +74,12 @@ const TEST_SPECS = [
     name: "GitHub (Large Spec)",
     file: "github-large.yaml",
     size: "8.19 MB",
-    thresholds: { focused: 1400, view: 1400, read: 9000 },
+    tag: "tag--code-scanning",
+    thresholds: { focused: 1400, tag: 1500, view: 1400, read: 9000 },
   },
 ];
 
-const RENDER_MODES = ["focused", "view", "read"];
+const RENDER_MODES = ["focused", "tag", "view", "read"];
 
 // Self-contained static HTTP server to serve rapidoc bundle and specs
 function createStaticServer() {
@@ -136,7 +139,7 @@ function createStaticServer() {
       return count;
     }
 
-    window.benchmarkRender = function(specUrl, renderMode) {
+    window.benchmarkRender = function(specUrl, renderMode, tag) {
       return new Promise((resolve) => {
         const container = document.getElementById('container');
         container.innerHTML = '';
@@ -145,6 +148,9 @@ function createStaticServer() {
         const el = document.createElement('rapi-doc');
         el.setAttribute('spec-url', specUrl);
         el.setAttribute('render-style', renderMode);
+        if (renderMode === 'tag') el.setAttribute('goto-path', tag);
+        // The last measurement leaves its section in the address
+        history.replaceState(null, '', location.pathname);
         el.setAttribute('schema-style', 'table');
         el.setAttribute('schema-expand-level', '1');
         el.setAttribute('show-header', 'false');
@@ -223,11 +229,16 @@ async function run() {
       const specUrl = `/specs/${spec.file}`;
 
       for (const mode of RENDER_MODES) {
+        if (mode === "tag" && !spec.tag) continue;
         process.stdout.write(`  Measuring ${spec.name} [${mode.toUpperCase()}]... `);
 
         // Run in-browser benchmark with safety timeout
         const result = await Promise.race([
-          page.evaluate(({ url, m }) => window.benchmarkRender(url, m), { url: specUrl, m: mode }),
+          page.evaluate(({ url, m, t }) => window.benchmarkRender(url, m, t), {
+            url: specUrl,
+            m: mode,
+            t: spec.tag,
+          }),
           new Promise((_, reject) =>
             setTimeout(() => reject(new Error("Render timeout exceeded 20s")), 20000),
           ),
@@ -337,6 +348,7 @@ function saveRenderBenchmarkResults(specResults) {
       focusedModeTime: modes.focused
         ? formatTime(modes.focused.elapsedMs)
         : existing.focusedModeTime || "",
+      tagModeTime: modes.tag ? formatTime(modes.tag.elapsedMs) : existing.tagModeTime || "",
       viewModeTime: modes.view ? formatTime(modes.view.elapsedMs) : existing.viewModeTime || "",
       readModeTime: modes.read ? formatTime(modes.read.elapsedMs) : existing.readModeTime || "",
       domNodesFocused: modes.focused

@@ -72,6 +72,11 @@ export default css`
     padding: 0 8px;
     padding-bottom: min(70vh, 600px);
   }
+  /* Less than read: the previous and next links come first */
+  .main-content-inner--tag-mode {
+    padding: 0 8px;
+    padding-bottom: min(40vh, 320px);
+  }
   .main-content::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -93,7 +98,8 @@ export default css`
     scroll-margin-top: var(--scroll-margin-top);
   }
 
-  :host([auto-height]:not([auto-height='false'])) .main-content-inner--read-mode {
+  :host([auto-height]:not([auto-height='false'])) .main-content-inner--read-mode,
+  :host([auto-height]:not([auto-height='false'])) .main-content-inner--tag-mode {
     padding-bottom: 40px;
   }
   .section-tag-header {

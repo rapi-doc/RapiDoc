@@ -216,6 +216,9 @@ const ELEMENT_DEFAULTS = {
   schemaExpandLevel: 99999,
   defaultSchemaTab: "example",
   pageDirection: "ltr",
+  showTagOperations: "count",
+  showTagList: "true",
+  showComponents: "false",
 };
 
 /** Options of renderRapiDoc that are not attributes of <rapi-doc>. */
@@ -242,7 +245,7 @@ const RENDER_OWN_OPTIONS = [
  *
  * @param {Object} options
  * @param {string|Object} options.spec - File path, URL, JSON or YAML text, or object
- * @param {'read'|'view'|'focused'} [options.renderStyle='read']
+ * @param {'read'|'view'|'focused'|'tag'} [options.renderStyle='read']
  * @param {string} [options.theme='amber'] - A preset ('ember', 'carbon', 'cobalt', 'jade', 'indigo', 'amber') or a hex color
  * @param {'dark'|'light'|'system'|'auto'} [options.colorScheme='dark']
  * @param {'row'|'column'} [options.layout='row']
@@ -260,7 +263,9 @@ const RENDER_OWN_OPTIONS = [
  * @param {'dsd'|'html'|'light'} [options.outputMode='dsd']
  * @param {boolean} [options.includeStyles=true] - Inline the element's CSS in the output
  * @param {boolean} [options.inlineSpec=true] - Inline an object `spec` for the element (DSD)
- * @param {string} [options.focusedElementId] - The operation shown first in focused mode
+ * @param {string} [options.focusedElementId] - What focused mode shows first, or the tag (or an operation in it) of tag mode
+ * @param {'count'|'list'|'false'} [options.showTagOperations='count'] - Below a tag's description in tag and focused mode
+ * @param {boolean|string} [options.showTagList=true] - The list of tags on the first page in tag and focused mode
  * @returns {Promise<string>} HTML
  */
 export async function renderRapiDoc(options) {
@@ -279,12 +284,15 @@ export async function renderRapiDoc(options) {
     }
   }
   const settings = { ...ELEMENT_DEFAULTS, ...passed };
+  if (settings.renderStyle === "tag" && !passed.layout) settings.layout = "column";
   const { renderStyle, layout, theme, colorScheme, schemaStyle } = settings;
 
   const resolvedSpec = await resolveSpecInput(spec, pick(o, SPEC_OPTIONS));
 
   const context = {
     ...settings,
+    // Plain HTML has no <rapi-doc> to take it over, so buttons that need one are left out
+    isStaticHtml: outputMode === "html" || outputMode === "light",
     resolvedSpec,
     config: {
       renderStyle,

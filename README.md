@@ -52,7 +52,7 @@ RapiDoc started as `<rapi-doc>`, a web component that turns an OpenAPI spec into
 </html>
 ```
 
-- **OpenAPI 3.0, 3.1 and Swagger 2.0,** with large specs (thousands of operations) kept fast by three render styles: `read`, `view` and `focused`.
+- **OpenAPI 3.0, 3.1 and Swagger 2.0,** with large specs (thousands of operations) kept fast by four render styles: `read`, `view`, `focused` and `tag`.
 - **Try every operation** from the page, with API keys, HTTP Basic, bearer tokens and OAuth 2.0, or answer requests in the page with the built-in mock (`mock-server`).
 - **Any framework:** plain HTML, React, Vue, Angular, Svelte or Lit. `<rapi-doc>` is a standard custom element, with TypeScript types for React and Vue.
 - **Your brand:** light and dark color schemes, theme presets, CSS custom properties, CSS parts and slots for your own markup.

@@ -6,6 +6,7 @@ import { html } from "lit";
 // Templates
 import expandedEndpointTemplate from "~/templates/expanded-endpoint-template";
 import focusedEndpointTemplate from "~/templates/focused-endpoint-template";
+import tagPageTemplate from "~/templates/tag-page-template";
 import overviewTemplate from "~/templates/overview-template";
 import endpointTemplate from "~/templates/endpoint-template";
 import serverTemplate from "~/templates/server-template";
@@ -99,7 +100,9 @@ export default function mainBodyTemplate(isMini = false, pathsExpanded = false) 
                           ${
                             this.renderStyle === "focused"
                               ? html`${this.showInfo === "false" ? downloadsTemplate.call(this) : ""}${focusedEndpointTemplate.call(this)}`
-                              : html`
+                              : this.renderStyle === "tag"
+                                ? tagPageTemplate.call(this)
+                                : html`
                                   ${this.showInfo === "true" ? overviewTemplate.call(this) : ""} ${downloadsTemplate.call(this)}
                                   ${this.allowServerSelection === "true" ? serverTemplate.call(this) : ""}
                                   ${this.allowAuthentication === "true" ? securitySchemeTemplate.call(this, tryAnywhere(this.allowTry)) : ""}

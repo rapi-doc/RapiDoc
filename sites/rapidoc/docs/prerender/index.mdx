@@ -133,8 +133,8 @@ The defaults are those of `<rapi-doc>`.
 | Option | Default | |
 | :--- | :--- | :--- |
 | `spec` | (required) | A file path, a URL, spec text (JSON or YAML) or a spec object. |
-| `renderStyle` | `'read'` | `'read'`, `'view'` or `'focused'`. |
-| `layout` | `'row'` | `'row'` or `'column'`: request and response side by side, or one above the other. |
+| `renderStyle` | `'read'` | `'read'`, `'view'`, `'focused'` or `'tag'`. |
+| `layout` | `'row'` | `'row'` or `'column'`: request and response side by side, or one above the other. In tag mode the default is `'column'`. |
 | `theme` | `'amber'` | A preset (`ember`, `carbon`, `cobalt`, `jade`, `indigo`, `amber`) or a hex color. |
 | `colorScheme` | `'dark'` | `'dark'`, `'light'`, `'system'` or `'auto'`. |
 | `schemaStyle` | `'tree'` | `'tree'` or `'table'`. |
@@ -142,7 +142,9 @@ The defaults are those of `<rapi-doc>`.
 | `defaultSchemaTab` | `'example'` | `'example'` or `'schema'`. |
 | `showHeader`, `showSideNav`, `showInfo` | `true` | Show or hide those parts, as on the element. |
 | `allowTry`, `allowSearch`, `allowAdvancedSearch`, `allowServerSelection`, `allowAuthentication` | `true` | Include those features, as on the element. |
-| `focusedElementId` | `'overview'` | The operation shown first in focused mode. |
+| `focusedElementId` | `'overview'` | What is shown: an operation in focused mode, a tag (`tag--orders`) or an operation in it in tag mode. |
+| `showTagOperations` | `'count'` | In tag and focused mode, what is below a tag's description: `'count'`, `'list'` or `false`. |
+| `showTagList` | `true` | In tag and focused mode, list the tags at the end of the first page. |
 | `pageDirection` | `'ltr'` | `'ltr'` or `'rtl'`. |
 | `outputMode` | `'dsd'` | `'dsd'` (Declarative Shadow DOM), or `'html'` / `'light'` for plain light-DOM HTML. |
 | `includeStyles` | `true` | Inline the element's styles in the output. |

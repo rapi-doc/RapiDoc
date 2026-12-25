@@ -42,6 +42,7 @@ Options and arguments can come in any order (`rapidoc build --out-dir site ./por
 | `--host <host>` | dev, serve, mock, preview | Address to listen on. `serve`: default `$HOST`, else `0.0.0.0`. `dev`, `mock` and `preview`: default `localhost`, this machine only; `0.0.0.0` shares them with your network. |
 | `--open` | dev, preview | Open the page in the browser. |
 | `--theme <name>` | preview | `<rapi-doc>` theme. |
+| `--render-style <style>` | preview | `read` (default), `view`, `focused` or `tag`. |
 | `--mount-path <path>` | serve | Path requests arrive under, when a proxy strips part of the portal's path. Default `$RAPIDOC_MOUNT_PATH`, else the path of `site.url`. |
 | `--issuer <url>` | mock | OpenID Connect issuer whose tokens are accepted. Default `$RAPIDOC_MOCK_ISSUER`. |
 | `--audience <id>` | mock | Audience tokens must be issued for. Default `$RAPIDOC_MOCK_AUDIENCE`. |

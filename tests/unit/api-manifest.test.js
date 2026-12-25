@@ -351,7 +351,7 @@ describe("rapidoc metadata", () => {
     assert.equal(byName["allow-try"].kind, "boolean");
     assert.equal(byName["allow-try"].default, "true");
     assert.equal(byName["render-style"].kind, "enum");
-    assert.deepEqual(byName["render-style"].values, ["read", "view", "focused"]);
+    assert.deepEqual(byName["render-style"].values, ["read", "view", "focused", "tag"]);
     assert.equal(byName.theme.open, true, "a note in the list makes it open");
     assert.ok(!byName.theme.values.some((value) => value.startsWith("(")));
     assert.equal(byName.mcp.kind, "boolean");
@@ -365,7 +365,7 @@ describe("rapidoc metadata", () => {
     const schema = buildOptionsSchema(manifest, pkg);
     assert.equal(Object.keys(schema.properties).length, attributes.length);
     assert.deepEqual(schema.properties["allow-try"].enum, [true, false, "true", "false"]);
-    assert.deepEqual(schema.properties["render-style"].enum, ["read", "view", "focused"]);
+    assert.deepEqual(schema.properties["render-style"].enum, ["read", "view", "focused", "tag"]);
     assert.equal(schema.properties.theme.enum, undefined);
     assert.equal(schema.properties["mock-server-delay"].type, "number");
   });

@@ -1,5 +1,5 @@
 /**
- * Renders a tag's title, its `tag--{tag-name}` slot and its description (`read` and `focused`).
+ * Renders a tag's title, its `tag--{tag-name}` slot and its description (`read`, `focused` and `tag`).
  */
 import { fixRenderedAnchorLinks } from "~/utils/markdown-utils";
 import { html, nothing } from "lit";

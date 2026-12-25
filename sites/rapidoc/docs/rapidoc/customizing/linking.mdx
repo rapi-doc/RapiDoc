@@ -109,7 +109,7 @@ tags:
 | `goto-path` | | An ID to scroll to once the spec has loaded, when the URL has no hash. |
 | `scroll-behavior` | `smooth` | `smooth` or `auto` (jump). |
 
-Opening a URL with a hash scrolls to that ID.
+Opening a URL with a hash scrolls to that ID. With `render-style="tag"` it opens the tag that holds it first.
 
 ### In a single-page app
 
@@ -122,7 +122,7 @@ doc.addEventListener('nav-active-change', (e) => {
 });
 ```
 
-RapiDoc updates the URL with `history.replaceState`, which doesn't fire `hashchange`, so listen for `nav-active-change` rather than `hashchange`.
+RapiDoc updates the URL with `history.replaceState` (and `pushState` when `render-style="tag"` changes tag), which doesn't fire `hashchange`, so listen for `nav-active-change` rather than `hashchange`.
 
 ## Navigating from JavaScript
 

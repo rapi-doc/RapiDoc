@@ -5,6 +5,7 @@ import {
   firstOperation,
   navigationSections,
   resolveLink,
+  tagTree,
   visibleTags,
 } from "../../packages/rapidoc/src/utils/spec-navigation.js";
 
@@ -101,5 +102,54 @@ describe("spec-navigation", () => {
       );
       assert.deepEqual(ids(parseSpecTags(structuredClone(document), options)), ids(full));
     }
+  });
+
+  it("gives the tags as a tree with every level, with and without operations of their own", async () => {
+    // A name in parentheses has no page of its own
+    const tree = (nodes) =>
+      nodes.map(({ label, tag, children }) => {
+        const name = tag ? label : `(${label})`;
+        return children.length > 0 ? [name, tree(children)] : name;
+      });
+    const nested = await ProcessSpec({
+      openapi: "3.2.0",
+      info: { title: "T", version: "1" },
+      tags: [
+        { name: "Refunds", parent: "Returns" },
+        { name: "Returns", parent: "Sales" },
+        { name: "Sales" },
+        { name: "Orders", parent: "Sales" },
+        { name: "Lines", parent: "Orders" },
+        { name: "Below hidden", parent: "Hidden" },
+        { name: "Hidden", parent: "Sales", "x-internal": true },
+        { name: "Other" },
+      ],
+      paths: {
+        "/refunds": { get: op(["Refunds"], "a") },
+        "/lines": { get: op(["Lines"], "b") },
+        "/orders": { get: op(["Orders"], "c") },
+        "/other": { get: op(["Other"], "d") },
+        "/below": { get: op(["Below hidden"], "e") },
+      },
+    });
+    assert.deepEqual(tree(tagTree(nested)), [
+      ["(Sales)", [["(Returns)", ["Refunds"]], ["Orders", ["Lines"]], "Below hidden"]],
+      "Other",
+    ]);
+
+    // Tag groups: one level, also when a group has the name of its tag or shares a tag
+    const grouped = await ProcessSpec(
+      spec({
+        "x-tagGroups": [
+          { name: "Users", tags: ["Users", "Orders"] },
+          { name: "Shop", tags: ["Orders"] },
+        ],
+      }),
+    );
+    assert.deepEqual(tree(tagTree(grouped)), [
+      ["(Users)", ["Users", "Orders"]],
+      ["(Shop)", ["Orders"]],
+    ]);
+    assert.deepEqual(tree(tagTree(await ProcessSpec(spec()))), ["Users", "Orders"]);
   });
 });

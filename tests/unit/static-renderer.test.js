@@ -1219,3 +1219,82 @@ describe("A spec that cannot be loaded throws", () => {
     }
   });
 });
+
+describe('renderRapiDoc with renderStyle "tag"', () => {
+  const spec = "tests/fixtures/specs/12-nested-tags.yaml";
+  const render = (options) =>
+    renderRapiDoc({ spec, renderStyle: "tag", outputMode: "html", ...options });
+  const operationsIn = (markup) =>
+    [...markup.matchAll(/<div[^>]*part="section-operation ([^"]+)"/g)].map((match) => match[1]);
+
+  it("renders the overview, or the tag that focusedElementId names", async () => {
+    assert.deepEqual(operationsIn(await render()), []);
+    const page = await render({ focusedElementId: "tag--orders" });
+    assert.deepEqual(operationsIn(page), ["list-orders", "create-order", "get-order"]);
+    assert.match(page, /3 operations · /);
+    assert.match(page, /part="tag-pagination-next" href="#tag--refunds"/);
+    // An operation gives its tag, and without the overview the first tag is the start page
+    assert.deepEqual(operationsIn(await render({ focusedElementId: "list-refunds" })), [
+      "list-refunds",
+    ]);
+    assert.equal(operationsIn(await render({ showInfo: false })).length, 3);
+  });
+
+  it("takes showTagOperations and the layout of the element", async () => {
+    const list = await render({ focusedElementId: "tag--orders", showTagOperations: "list" });
+    assert.match(list, /class="tag-operations-list"/);
+    assert.match(list, /expanded-req-resp-container column-layout/);
+    const none = await render({ focusedElementId: "tag--orders", showTagOperations: false });
+    assert.doesNotMatch(none, /part="section-tag-operations"/);
+  });
+
+  it("offers whole descriptions in the tag list only when one has more than its row", async () => {
+    let outputMode = "dsd";
+    const hasToggle = async (...descriptions) => {
+      const tags = descriptions.map((description, i) => ({ name: `t${i}`, description }));
+      const paths = Object.fromEntries(
+        tags.map(({ name }) => [`/${name}`, { get: { tags: [name], responses: {} } }]),
+      );
+      const info = { title: "T", version: "1" };
+      const markup = await render({
+        spec: { openapi: "3.1.0", info, tags, paths },
+        outputMode,
+      });
+      assert.match(markup, /part="section-tag-list"/);
+      return markup.includes('part="tag-list-toggle"');
+    };
+    assert.equal(await hasToggle("", ""), false);
+    // Whether a long text fits is measured on the page
+    assert.equal(await hasToggle("Short.", "many words ".repeat(30)), false);
+    assert.equal(await hasToggle("Short, with a [link](#tag--t1).", "**Also** short."), false);
+    for (const more of [
+      "One.\n\nTwo.",
+      "- a\n- b",
+      "| a |\n|---|\n| 1 |",
+      "# Title",
+      "![Flow](flow.png)",
+    ]) {
+      assert.equal(await hasToggle("Short.", more), true, more);
+    }
+    outputMode = "html";
+    assert.equal(await hasToggle("Short.", "- a\n- b"), false, "plain HTML has nothing to click");
+  });
+
+  it("has the same tag list, operations summary and top link in focused mode", async () => {
+    const focused = { renderStyle: "focused" };
+    assert.match(await render(focused), /part="section-tag-list"/);
+    assert.doesNotMatch(
+      await render({ ...focused, showTagList: false }),
+      /part="section-tag-list"/,
+    );
+    const tag = await render({
+      ...focused,
+      focusedElementId: "tag--orders",
+      showTagOperations: "list",
+    });
+    assert.match(tag, /class="tag-operations-list"/);
+    assert.match(tag, /part="tag-pagination-top" href="#overview"/);
+    const operation = await render({ ...focused, focusedElementId: "create-order" });
+    assert.match(operation, /part="tag-pagination-top" href="#list-orders"/);
+  });
+});

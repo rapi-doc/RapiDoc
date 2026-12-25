@@ -1,0 +1,244 @@
+/**
+ * render-style="tag": one page at a time. A tag's page has the tag's documentation and then all its
+ * operations in full; the overview, servers and authentication share a page, and components have one.
+ */
+import { html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { marked } from "marked";
+import { firstLineHtml } from "../utils/markdown-utils.js";
+import { sanitizeHTML } from "../utils/sanitize.js";
+import {
+  pageOfLink,
+  specPages,
+  startPage,
+  tagContext,
+  tagTree,
+  visibleOperations,
+} from "~/utils/spec-navigation";
+import { expandedEndpointBodyTemplate } from "~/templates/expanded-endpoint-template";
+import tagHeaderTemplate from "~/templates/tag-header-template";
+import introTemplate from "~/templates/intro-template";
+import downloadsTemplate from "~/templates/downloads-template";
+import componentsTemplate from "~/templates/components-template";
+import { sectionGapClass } from "~/utils/render-style";
+
+/** The pages of a <rapi-doc>, in the order of its sidebar */
+export function pagesOf(host) {
+  return specPages(host.resolvedSpec, {
+    info: host.showInfo === "true",
+    servers: host.allowServerSelection === "true",
+    auth: host.allowAuthentication === "true",
+    components: host.showComponents === "true",
+  });
+}
+
+const METHOD_ORDER = ["get", "post", "put", "patch", "delete"];
+
+function operationCountTemplate(operations) {
+  const counts = new Map(METHOD_ORDER.map((method) => [method, 0]));
+  for (const { method } of operations) counts.set(method, (counts.get(method) || 0) + 1);
+  // The build removes white space between elements: the spaces are values
+  return html`<p class="tag-operations-count" part="section-tag-operations">
+    ${operations.length} ${operations.length === 1 ? "operation" : "operations"}${[...counts]
+      .filter(([, count]) => count > 0)
+      .map(
+        ([method, count]) =>
+          html`${" · "}<span class="tag-operations-method">${count}${" "}<span class="method-fg ${method}">${method.toUpperCase()}</span></span>`,
+      )}
+  </p>`;
+}
+
+function operationListTemplate(operations) {
+  return html`<ul class="tag-operations-list" part="section-tag-operations" role="list">
+    ${operations.map(
+      (op) => html`<li>
+        <a href="#${op.elementId}">
+          <span class="method-fg bold-text ${op.method}">${op.method.toUpperCase()}</span>
+          <span class="tag-operations-path mono-font">${op.path}</span>
+          <span class="tag-operations-summary">${op.summary || op.shortSummary}</span>
+        </a>
+      </li>`,
+    )}
+  </ul>`;
+}
+
+/** Below the tag's description (show-tag-operations) */
+export function tagOperationsTemplate(operations) {
+  // In focused mode the operations are not on the page, so a single one is worth showing too
+  const least = this.renderStyle === "focused" ? 1 : 2;
+  if (operations.length < least || this.showTagOperations === "false") return "";
+  return this.showTagOperations === "list"
+    ? operationListTemplate(operations)
+    : operationCountTemplate(operations);
+}
+
+/** At the top of a page: a small link to the one before it, for a reader who scrolls up to the start */
+export function previousTemplate(pages, page) {
+  const previous = pages[pages.indexOf(page) - 1];
+  if (!previous) return "";
+  return html`<a class="tag-previous" part="tag-pagination-top" href="#${previous.id}" aria-label="Previous: ${previous.label}">
+    <span class="tag-pagination-arrow" aria-hidden="true">←</span>${" "}${previous.label}
+  </a>`;
+}
+
+function tagTemplate(page, pages) {
+  const { tag } = page;
+  const operations = visibleOperations(tag);
+  const { parents, introductions } = tagContext(pages, tag);
+  return html`
+    <section id="${tag.elementId}" part="section-tag" class="regular-font section-gap--read-mode observe-me">
+      <div class="tag-top">
+      ${previousTemplate(pages, page)}
+      ${
+        parents.length > 0
+          ? html`<p class="tag-parents" part="section-tag-parents">
+              ${parents.map(
+                ({ label, pageId }) =>
+                  html`${pageId ? html`<a href="#${pageId}">${label}</a>` : label}${" › "}`,
+              )}<span>${tag.displayName || tag.name}</span>
+            </p>`
+          : ""
+      }
+      </div>
+      ${introductions.map(
+        ({
+          label,
+          description,
+          elementId,
+        }) => html`<div class="tag-introduction" id="${elementId || nothing}" part="section-tag-group">
+          <h2 class="rapidoc-heading title tag-group" part="section-tag-group-title heading heading-2">${label}</h2>
+          <div class="m-markdown tag-group-description">${unsafeHTML(sanitizeHTML(marked(description)))}</div>
+        </div>`,
+      )}
+      ${tagHeaderTemplate.call(this, tag)} ${tagOperationsTemplate.call(this, operations)}
+    </section>
+    ${
+      operations.length > 0
+        ? html`<section class="regular-font section-gap--read-mode" part="section-operations-in-tag">
+            ${operations.map((op, idx) => expandedEndpointBodyTemplate.call(this, op, tag.name, tag.description, idx === 0))}
+          </section>`
+        : ""
+    }
+  `;
+}
+
+/** The first paragraph of a description as text: the row it is in is a link, so it can't have links */
+function firstParagraph(description) {
+  const paragraph = marked.lexer(description || "").find((token) => token.type === "paragraph");
+  return paragraph ? sanitizeHTML(firstLineHtml(paragraph).replace(/<[^>]*>/g, "")) : "";
+}
+
+/**
+ * Whether a description has something its row leaves out, whatever the width: another block, a list, a
+ * table. Whether the row cuts its text is measured on the page (`isTagListCut` of the element).
+ */
+function isMoreThanRow(description) {
+  const blocks = marked
+    .lexer(description || "")
+    .filter(({ type }) => type !== "space" && type !== "def");
+  if (blocks.length === 0) return false;
+  if (blocks.length > 1 || blocks[0].type !== "paragraph") return true;
+  return firstParagraph(description).trim() === ""; // no text: only an image
+}
+
+/** One tag of the list with those below it. A parent without a page of its own is text, not a link. */
+function tagListItemTemplate({ label, description, tag, children }, isExpanded) {
+  // In full, a description can have links, tables and lists: it is below the row, not in its link
+  const isOpen = isExpanded && Boolean(description);
+  const count = visibleOperations(tag).length;
+  const row = html`<span class="tag-list-name">${label}</span>
+    ${count > 0 ? html`<span class="tag-list-count">${count} ${count === 1 ? "operation" : "operations"}</span>` : ""}
+    ${isOpen ? "" : html`<span class="tag-list-description">${unsafeHTML(firstParagraph(description))}</span>`}`;
+  const rowClass = `tag-list-row ${tag ? "" : "tag-list-parent"} ${isOpen ? "open" : ""}`;
+  return html`<li>
+    ${
+      tag
+        ? html`<a class="${rowClass}" href="#${tag.elementId}">${row}</a>`
+        : html`<div class="${rowClass}">${row}</div>`
+    }
+    ${isOpen ? html`<div class="m-markdown tag-list-markdown">${unsafeHTML(sanitizeHTML(marked(description)))}</div>` : ""}
+    ${children.length > 0 ? html`<ul class="tag-list-children" role="list">${children.map((child) => tagListItemTemplate(child, isExpanded))}</ul>` : ""}
+  </li>`;
+}
+
+/** At the end of the first page (show-tag-list): every tag, at its own level of the hierarchy */
+export function tagListTemplate(pages) {
+  if (this.showTagList === "false" || this.showInfo !== "true") return "";
+  if (pages.filter((page) => page.tag).length < 2) return "";
+  const tree = tagTree(this.resolvedSpec);
+  // The button for whole descriptions is there only when one has more to show, and not in plain HTML
+  // (@rapidoc/prerender), where no element answers a click
+  const hasMore = (nodes) =>
+    nodes.some(({ description, children }) => isMoreThanRow(description) || hasMore(children));
+  const canExpand = !this.isStaticHtml && (this.isTagListCut || hasMore(tree));
+  const isExpanded = canExpand && this.tagListExpanded;
+  const toggleLabel = isExpanded ? "Show one line of each description" : "Show full descriptions";
+  return html`<section class="regular-font ${sectionGapClass(this.renderStyle)}" part="section-tag-list">
+    <div class="tag-list-header">
+      <h2 class="rapidoc-heading sub-title" part="section-tag-list-title heading heading-2">Tags</h2>
+      ${
+        canExpand
+          ? html`<button
+              type="button"
+              class="tag-list-toggle"
+              part="tag-list-toggle"
+              title="${toggleLabel}"
+              aria-label="${toggleLabel}"
+              aria-expanded="${isExpanded ? "true" : "false"}"
+              @click="${() => {
+                this.tagListExpanded = !this.tagListExpanded;
+              }}"
+            ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${isExpanded ? "M7 4l5 5 5-5M7 20l5-5 5 5" : "M7 9l5-5 5 5M7 15l5 5 5-5"}" /></svg></button>`
+          : ""
+      }
+    </div>
+    <ul class="tag-operations-list tag-list" role="list">
+      ${tree.map((node) => tagListItemTemplate(node, isExpanded))}
+    </ul>
+  </section>`;
+}
+
+function paginationTemplate(pages, page) {
+  const index = pages.indexOf(page);
+  const previous = pages[index - 1];
+  const next = index === -1 ? undefined : pages[index + 1];
+  if (!previous && !next) return "";
+  const link = (target, side, hint, arrow) =>
+    html`<a class="tag-pagination-link ${side}" part="tag-pagination-${side}" href="#${target.id}">
+      <span class="tag-pagination-hint">${hint}</span>
+      <span class="tag-pagination-label"><span class="tag-pagination-arrow" aria-hidden="true">${arrow}</span> ${target.label}</span>
+    </a>`;
+  return html`<nav class="tag-pagination section-gap--read-mode" part="section-tag-pagination" aria-label="Previous and next">
+    ${previous ? link(previous, "previous", "Previous", "←") : ""}
+    ${next ? link(next, "next", "Next", "→") : ""}
+  </nav>`;
+}
+
+function pageTemplate(page, pages) {
+  switch (page.type) {
+    case "intro":
+      return html`${introTemplate.call(this)}${tagListTemplate.call(this, pages)}`;
+    case "operations-top":
+      return html`<div id="operations-top" class="observe-me"><slot name="operations-top"></slot></div>`;
+    case "component":
+      return html`<div class="tag-top">${previousTemplate(pages, page)}</div>${componentsTemplate.call(this)}`;
+    default:
+      return tagTemplate.call(this, page, pages);
+  }
+}
+
+/** Links in it are followed by `handleHref`, like links in descriptions. */
+export default function tagPageTemplate() {
+  const pages = pagesOf(this);
+  const page = pageOfLink(this.resolvedSpec, pages, this.focusedElementId) || startPage(pages);
+  if (!page) return "";
+  // Without the overview, the start page has the download buttons
+  const downloads =
+    this.showInfo !== "true" && page === startPage(pages) ? downloadsTemplate.call(this) : "";
+  // A new page is new elements: what was typed or opened on the last one does not carry over
+  return keyed(
+    page.id,
+    html`${downloads}${pageTemplate.call(this, page, pages)}${paginationTemplate(pages, page)}`,
+  );
+}

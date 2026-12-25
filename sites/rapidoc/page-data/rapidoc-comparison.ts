@@ -58,9 +58,9 @@ export const rapidocComparison: Comparison = {
           cells: {
             rapidoc: {
               verdict: 'yes',
-              text: 'Three render styles',
+              text: 'Four render styles',
               href: '/docs/rapidoc/performance/render-modes/',
-              note: 'Three render styles; Read, view and focused, plus <rapi-doc-mini> for one operation',
+              note: 'Four render styles; Read, view, focused and tag, plus <rapi-doc-mini> for one operation',
             },
             redocly: { verdict: 'yes', text: 'Three panels', note: 'Three-panel layout' },
             scalar: { verdict: 'yes', text: 'Modern and classic', note: 'Modern and classic layouts' },

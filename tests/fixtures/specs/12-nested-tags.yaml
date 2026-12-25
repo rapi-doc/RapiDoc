@@ -1,0 +1,79 @@
+openapi: 3.2.0
+info:
+  title: Nested tags
+  version: 1.0.0
+  description: Start with [orders](#tag--orders).
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: store
+    summary: Store
+    description: Everything about the store.
+  - name: orders
+    summary: Orders
+    description: Orders of the store. See [ship](#ship-parcel).
+    parent: store
+  - name: returns
+    summary: Returns
+    description: What comes back.
+    parent: store
+  - name: refunds
+    summary: Refunds
+    description: Money back.
+    parent: returns
+  - name: exchanges
+    summary: Exchanges
+    parent: returns
+  - name: shipping
+    summary: Shipping
+    description: "Parcels.\n\n- By air\n- By sea"
+  - name: guide
+    summary: Guide
+    description: Only a description.
+paths:
+  /orders:
+    get:
+      tags: [orders]
+      operationId: listOrders
+      summary: List orders
+      description: "Text.\n\nText.\n\nText.\n\nText.\n\nText.\n\nText."
+      responses: { "200": { description: OK } }
+    post:
+      tags: [orders]
+      operationId: createOrder
+      summary: Create an order
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { name: { type: string }, size: { type: integer } } }
+      responses: { "201": { description: Created } }
+  /orders/{id}:
+    get:
+      tags: [orders]
+      operationId: getOrder
+      summary: Get an order
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: OK } }
+  /refunds:
+    get:
+      tags: [refunds]
+      operationId: listRefunds
+      summary: List refunds
+      responses: { "200": { description: OK } }
+  /exchanges:
+    get:
+      tags: [exchanges]
+      operationId: listExchanges
+      summary: List exchanges
+      responses: { "200": { description: OK } }
+  /parcels:
+    post:
+      tags: [shipping]
+      operationId: shipParcel
+      summary: Ship a parcel
+      responses: { "200": { description: OK } }
+    get:
+      tags: [shipping]
+      operationId: listParcels
+      summary: List parcels
+      responses: { "200": { description: OK } }

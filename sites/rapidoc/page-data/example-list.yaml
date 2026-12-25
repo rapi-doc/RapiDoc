@@ -33,7 +33,7 @@ examples:
             href: /examples/brand-fonts
 
   - Rendering Modes:
-      description: Choose between 3 distinct presentation styles to best fit your audience.
+      description: Choose between 4 distinct presentation styles to best fit your audience.
       category: Layouts & Views
       subExamples:
         - Read:
@@ -42,6 +42,9 @@ examples:
             href: /examples/render-view
         - Focused:
             href: /examples/render-focused
+        - Tag:
+            href: /examples/render-tag
+            description: One tag at a time, with all its operations on one page and links to the previous and next tag.
 
   - Built In Console:
       img: /assets/images/terminal.png
@@ -175,6 +178,9 @@ examples:
             href: /examples/arrange-by-tags
         - Nested tags (3.2):
             href: /examples/petstore-tag-nesting-3-2
+        - Nested tags, with options:
+            href: /examples/nested-tags
+            description: Tags nested three levels deep. Switch the render style, the list of tags and the list of operations in the Options panel.
 
   - Endpoint Badges:
       img: /assets/images/badge.png

@@ -20,12 +20,13 @@ Default exports are section templates; named exports are helpers used by other t
 - `mainBodyTemplate(isMini, pathsExpanded)`: page shell; picks layout from `this.renderStyle`.
 - Sections: `headerTemplate`, `navbarTemplate`, `overviewTemplate`, `downloadsTemplate`,
   `serverTemplate`, `securitySchemeTemplate`, `endpointTemplate` (view mode),
-  `expandedEndpointTemplate` (read mode), `focusedEndpointTemplate`, `componentsTemplate`,
+  `expandedEndpointTemplate` (read mode), `focusedEndpointTemplate`, `tagPageTemplate` (tag mode; its tag list, operations summary and top link are also used by focused mode), `introTemplate` (their shared first page: overview, servers, authentication),
+  `componentsTemplate`,
   `callbackTemplate`, `codeSamplesTemplate`, `advancedSearchDialogTemplate`, `logoTemplate`.
 - Used by hosts: `setApiServer` (`server-template.js`); `applyApiKey`, `onClearAllApiKeys`,
   `recoverPersistedApiKeys` (`security-scheme-template.js`); `expandedEndpointBodyTemplate`
-  (static renderer); `tagHeaderTemplate` (a tag's title, slot and description, in read and focused
-  modes); navbar helpers such as `expandCollapseNavBarTag` (`utils/bind-navbar.js`).
+  (static renderer); `tagHeaderTemplate` (a tag's title, slot and description, in read, focused
+  and tag modes); navbar helpers such as `expandCollapseNavBarTag` (`utils/bind-navbar.js`).
 - Inside `<api-request>`: `inputParametersTemplate`, `requestBodyTemplate`, `apiCallTemplate`;
   `tryInputsOn(host)` (`request-params-template.js`): whether request fields take input (Try on,
   and not `try-style="dialog"`). In dialog mode `apiCallTemplate` renders the last-result chip and
@@ -108,7 +109,8 @@ Default exports are section templates; named exports are helpers used by other t
 ## Side Effects
 
 - Render writes host state: `requestBodyTemplate` sets the selected body type and example when unset;
-  `focusedEndpointTemplate` sets `focusedElementId` and expands its nav item.
+  `focusedEndpointTemplate` sets `focusedElementId` and expands its nav item. `tagPageTemplate` only
+  reads it: `[rapidoc.ts:showPageOf]` changes the page, the history entry, the focus and the observer.
 - Handlers mutate `resolvedSpec` (`expanded` flags in `endpoint-template.js`; scheme values in
   `security-scheme-template.js`) and host tab state, then call `requestUpdate()`.
 - `localStorage` keys `rapidoc-auth:<api>` (see Persistence); no `sessionStorage`.
