@@ -1,0 +1,24 @@
+# Care Plans
+
+A plan covers a pet's check-ups for a year.
+
+{% card-grid %}
+{% card title="Basic Plan" icon="star" %}
+- One check-up
+- Yearly vaccinations
+{% /card %}
+
+{% card title="Plus Plan" icon="heart" %}
+- Two check-ups
+- **10% off** in the store
+{% /card %}
+
+{% card title="Gold Plan" icon="rocket" %}
+- Check-ups whenever you like
+- X-rays included
+{% /card %}
+{% /card-grid %}
+
+See the pets of your plan:
+
+{% api-operation api="clinic" path="/patients" method="get" /%}

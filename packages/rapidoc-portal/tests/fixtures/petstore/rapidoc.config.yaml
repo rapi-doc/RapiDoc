@@ -1,0 +1,191 @@
+# yaml-language-server: $schema=../../../schema.json
+site:
+  title: Petstore
+  description: Buy a pet, book its check-up and keep its health records.
+  logo:
+    src: /logo.svg
+    text: Petstore
+  banner:
+    message: The clinic now takes bookings online
+    href: /docs/guides/book-a-checkup
+    background: "#22a06b"
+    color: "#000000"
+theme:
+  primary: "#22a06b"
+  mode: dark
+  fonts:
+    sans:
+      family: Inter
+header:
+  links:
+    - label: Solutions
+      items:
+        - label: Pet Shop
+          href: /docs/store/find-a-pet
+          icon: storefront
+          description: Find a pet and order it
+          items:
+            - label: Find a Pet
+              href: /docs/store/find-a-pet
+              icon: magnifying-glass
+            - label: Order a Pet
+              href: /docs/guides/order-a-pet
+              icon: package
+            - label: Pet Statuses
+              href: /docs/store/pet-statuses
+              icon: check-circle
+        - label: Clinic
+          href: /docs/clinic
+          icon: heartbeat
+          description: Check-ups, vaccinations and records
+          items:
+            - label: Book a Check-up
+              href: /docs/guides/book-a-checkup
+              icon: calendar
+            - label: Reminders
+              href: /docs/clinic/reminders
+              icon: bell
+            - label: Waiting Room
+              href: /docs/clinic/waiting-room
+              icon: clock
+    - label: Products
+      items:
+        - label: Petstore API
+          href: /apis/petstore
+          icon: package
+          description: Pets, orders and users
+        - label: Clinic API
+          href: /apis/clinic
+          icon: heartbeat
+          description: Patients, visits and vaccinations
+        - label: Shelters API
+          href: /apis/shelters
+          icon: house
+          description: Pets for adoption from partner shelters
+    - label: Login
+      href: /login
+      style: button
+navigation:
+  - label: Documentation
+    icon: book
+    items:
+      - label: Start here
+        items:
+          - label: Getting Started
+            slug: getting-started
+          - label: Authentication
+            slug: authentication
+          - errors
+      - label: Pet Shop
+        items:
+          - label: Order a Pet
+            slug: guides/order-a-pet
+          - label: Find a Pet
+            slug: store/find-a-pet
+          - label: Pet Statuses
+            slug: store/pet-statuses
+          - label: Care Plans
+            slug: guides/care-plans
+      - label: Clinic
+        items:
+          - label: How the Clinic Works
+            slug: clinic
+          - label: Book a Check-up
+            slug: guides/book-a-checkup
+          - label: Reminders
+            slug: clinic/reminders
+          - label: Waiting Room
+            slug: clinic/waiting-room
+      - label: Staff
+        items:
+          - label: Vaccination Schedule
+            slug: staff/vaccination-schedule
+          - label: Refunds
+            slug: staff/refunds
+          - label: Opening the Clinic
+            slug: staff/opening
+      - label: Support
+        collapsed: true
+        autogenerate: support
+  - label: Petstore API
+    icon: code
+    api: petstore
+  - label: API Catalog
+    icon: squares-four
+    catalog: true
+workflows:
+  - file: ./workflows/order-a-pet.arazzo.yaml
+apis:
+  - id: petstore
+    spec: ./specs/petstore.yaml
+    title: Petstore API
+    category: Shop
+  - id: appointments
+    title: Appointments API
+    category: Clinic
+    versions:
+      - spec: ./specs/appointments-v2.yaml
+        version: v2
+      - spec: ./specs/appointments-v1.yaml
+        version: v1
+  - id: clinic
+    spec: ./specs/clinic.json
+    title: Clinic API
+    category: Clinic
+  - id: shelters
+    spec: ./specs/shelters.yaml
+    title: Shelters API
+    category: Partners
+  - id: billing
+    spec: ./specs/billing.yaml
+    title: Billing API
+    category: Shop
+footer:
+  cta:
+    title: Ready to bring a pet home?
+    description: Order your first pet in minutes, with live API calls from the docs.
+    links:
+      - label: Order a pet
+        href: /docs/guides/order-a-pet
+      - label: Explore the APIs
+        href: /catalog
+  newsletter:
+    title: News from the store
+    description: New pets, API releases and clinic hours, once a month.
+    action: https://example.com/newsletter/subscribe
+  columns:
+    - title: Product
+      links:
+        - label: Docs
+          href: /docs/getting-started
+        - label: API Catalog
+          href: /catalog
+    - title: Company
+      links:
+        - label: About
+          href: /about
+        - label: Careers
+          href: /careers
+    - title: Resources
+      links:
+        - label: API Reference
+          href: /apis/petstore
+        - label: Support
+          href: /docs/support/contact
+    - title: Legal
+      links:
+        - label: Privacy
+          href: /privacy
+        - label: Terms
+          href: /terms
+  social:
+    - icon: github
+      href: https://github.com/rapi-doc/RapiDoc
+    - icon: x
+      href: https://x.com
+    - icon: discord
+      href: https://discord.gg
+  copyright: © 2026 Petstore. A fictional company.
+rapidoc:
+  schema-style: tree
+  scale: lg # not the default, so the tests see that the setting arrives

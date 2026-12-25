@@ -1,5 +1,5 @@
 /**
- * App-shell layout rules for a built portal, measured in headless Chrome against rapi-portal-demo.
+ * App-shell layout rules for a built portal, measured in headless Chrome against the Petstore fixture.
  *
  * Each rule is checked on every page kind it applies to, at three viewport sizes and four
  * scroll positions (top, middle, footer half revealed, end). The shell they describe: a sticky
@@ -23,13 +23,12 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { buildPortal } from "../src/index.js";
-import { sharedCosmoBuild } from "./helpers/cosmo-build.js";
+import { sharedFixtureBuild } from "./helpers/fixture-build.js";
 import { findChromeExecutable, launchTestBrowser } from "../../../tests/helpers/test-harness.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEMO_PORTAL_DIR =
-  process.env.RAPIDOC_DEMO_PORTAL_DIR ??
-  path.resolve(__dirname, "../../../../rapi-portal-demo/cosmo-cargo");
+  process.env.RAPIDOC_DEMO_PORTAL_DIR ?? path.resolve(__dirname, "fixtures/petstore");
 const OUTPUT_DIR = process.env.RAPIDOC_LAYOUT_OUT
   ? path.resolve(process.env.RAPIDOC_LAYOUT_OUT)
   : null;
@@ -38,9 +37,9 @@ const PAGES = [
   // `tab`: the header tab marked as the current section (none on the home page).
   { id: "home", path: "/", kind: "landing", tab: null },
   { id: "catalog", path: "/catalog/", kind: "landing", tab: "API Catalog" },
-  { id: "docs", path: "/docs/shipping-process/", kind: "docs", tab: "Documentation" },
-  { id: "api", path: "/apis/shipments/", kind: "api", tab: "Shipments" },
-  { id: "api-tag", path: "/apis/shipments/tracking-notifications/", kind: "api", tab: "Shipments" },
+  { id: "docs", path: "/docs/getting-started/", kind: "docs", tab: "Documentation" },
+  { id: "api", path: "/apis/petstore/", kind: "api", tab: "Petstore API" },
+  { id: "api-tag", path: "/apis/petstore/store/", kind: "api", tab: "Petstore API" },
 ];
 
 const VIEWPORTS = [
@@ -619,7 +618,7 @@ try {
 }
 
 describe(
-  "Portal app-shell layout (rapi-portal-demo)",
+  "Portal app-shell layout (the Petstore fixture)",
   { skip: chromeAvailable ? false : "Chrome/Chromium not found" },
   () => {
     const cases = [];
@@ -631,8 +630,8 @@ describe(
     let baseUrl;
 
     before(async () => {
-      // engine.test.js's build of this run, when there is one (helpers/cosmo-build.js); else our own
-      outDir = sharedCosmoBuild();
+      // engine.test.js's build of this run, when there is one (helpers/fixture-build.js); else our own
+      outDir = sharedFixtureBuild();
       if (!outDir) {
         outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-portal-layout-"));
         await buildPortal(DEMO_PORTAL_DIR, { outDir });
@@ -742,7 +741,7 @@ describe(
         });
 
       it("mega-menu: Tab passes the trigger without opening it; arrows, Enter and Escape work", async () => {
-        const page = await openPage("/docs/shipping-process/", VIEWPORTS[0]);
+        const page = await openPage("/docs/getting-started/", VIEWPORTS[0]);
         try {
           await page.focus("#portal-search-btn");
           await page.keyboard.press("Tab");
@@ -757,13 +756,13 @@ describe(
           assert.equal(await expanded(page), "true");
           assert.match(
             await focused(page),
-            /^Shipment Tracking/,
+            /^Pet Shop/,
             "ArrowDown opens the menu and focuses its first link",
           );
           await page.keyboard.press("End");
-          assert.match(await focused(page), /^Fuel Manifests/);
+          assert.match(await focused(page), /^Waiting Room/);
           await page.keyboard.press("ArrowDown");
-          assert.match(await focused(page), /^Shipment Tracking/, "ArrowDown wraps around");
+          assert.match(await focused(page), /^Pet Shop/, "ArrowDown wraps around");
 
           await page.keyboard.press("Escape");
           assert.equal(await expanded(page), "false");
@@ -773,7 +772,7 @@ describe(
           await page.keyboard.press("Enter");
           assert.equal(await expanded(page), "true", "Enter opens the menu");
           await page.keyboard.press("Tab");
-          assert.match(await focused(page), /^Shipment Tracking/, "Tab moves into the open menu");
+          assert.match(await focused(page), /^Pet Shop/, "Tab moves into the open menu");
           await page.keyboard.press("Shift+Tab");
           await page.keyboard.press("Shift+Tab");
           assert.equal(await expanded(page), "false", "tabbing out closes the menu");
@@ -815,7 +814,7 @@ describe(
     // A tag page (/apis/<id>/<tag>) shows the tag, or scrolls to the operation in the hash. A tab that renders no frames (opened in the background) must land there too:
     // a smooth scroll would not run, and scroll-spy would then rewrite the URL to the overview.
     describe("API tag pages", () => {
-      const TAG_PATH = "/apis/shipments/tracking-notifications";
+      const TAG_PATH = "/apis/petstore/store";
 
       /** Runs in the page: for each nav-active-change, how far its section is from the top of the reading area. */
       function recordNavigation() {
@@ -919,7 +918,7 @@ describe(
               { timeout: 5000 },
             )
             .catch(() => {});
-          assert.equal(await currentUrl(page), "/apis/shipments#overview");
+          assert.equal(await currentUrl(page), "/apis/petstore#overview");
           // The overview is at the top of the reading area, or as close as the page can scroll
           const { y, distance } = await page.evaluate(() => {
             const offset =

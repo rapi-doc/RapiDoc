@@ -175,7 +175,7 @@ navigation:
   - label: Example API
     icon: code
     api: bookstore
-  - label: Live demos # example portals on demo.rapidocui.com: Bookstore (the default look), Cosmo Cargo, Rapid Parcels (sign-in)
+  - label: Live demos # example portals on demo.rapidocui.com
     icon: monitor-play
     href: https://demo.rapidocui.com/
 apis:

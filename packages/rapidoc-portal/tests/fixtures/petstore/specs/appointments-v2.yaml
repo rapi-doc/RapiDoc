@@ -1,0 +1,173 @@
+openapi: 3.1.0
+info:
+  title: Appointments API
+  version: 2.0.0
+  description: Find a free slot with a vet and book it.
+servers:
+  - url: https://api.petstore.example/appointments/v2
+tags:
+  - name: Vets
+    description: Who works at the clinic, and when.
+  - name: Bookings
+    description: Appointments of your pets.
+  - name: Waiting room
+    description: Who is next.
+security:
+  - oauth: [read:appointments]
+paths:
+  /status:
+    get:
+      operationId: getStatus
+      summary: Is the clinic open?
+      description: An operation without a tag.
+      security: []
+      responses:
+        "200":
+          description: Open or closed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  open: { type: boolean, examples: [true] }
+  /vets:
+    get:
+      operationId: listVets
+      summary: List the vets
+      tags: [Vets]
+      responses:
+        "200":
+          description: The vets
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "./common.yaml#/components/schemas/Vet" }
+  /vets/{vetId}/slots:
+    get:
+      operationId: listSlots
+      summary: List a vet's free slots
+      tags: [Vets]
+      parameters:
+        - { name: vetId, in: path, required: true, schema: { type: string } }
+        - { name: day, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Free slots
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string, format: date-time }
+        "404":
+          description: No such vet
+          content:
+            application/problem+json:
+              schema: { $ref: "./common.yaml#/components/schemas/Problem" }
+  /bookings:
+    get:
+      operationId: listBookings
+      summary: List your bookings
+      tags: [Bookings]
+      responses:
+        "200":
+          description: Your bookings
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Booking" }
+    post:
+      operationId: createBooking
+      summary: Book an appointment
+      tags: [Bookings]
+      security:
+        - oauth: [write:appointments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewBooking" }
+            examples:
+              checkup:
+                summary: A yearly check-up
+                value: { petId: 10, vetId: vet-7, start: "2027-03-02T09:30:00Z", reason: checkup }
+              vaccination:
+                summary: A vaccination
+                value: { petId: 10, vetId: vet-7, start: "2027-03-02T10:00:00Z", reason: vaccination }
+      responses:
+        "201":
+          description: Booked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "409":
+          description: Someone else took the slot
+          content:
+            application/problem+json:
+              schema: { $ref: "./common.yaml#/components/schemas/Problem" }
+  /bookings/{bookingId}:
+    delete:
+      operationId: cancelBooking
+      summary: Cancel a booking
+      tags: [Bookings]
+      security:
+        - oauth: [write:appointments]
+      parameters:
+        - { name: bookingId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Cancelled }
+  /waiting-room:
+    get:
+      operationId: watchWaitingRoom
+      summary: Watch the waiting room
+      description: Streams an event each time a patient is called.
+      tags: [Waiting room]
+      responses:
+        "200":
+          description: A stream of events
+          content:
+            text/event-stream:
+              schema: { type: string }
+              example: "event: called\ndata: {\"bookingId\":\"bk-1\",\"room\":2}\n\n"
+webhooks:
+  bookingReminder:
+    post:
+      operationId: bookingReminder
+      summary: Reminder of an appointment
+      description: Sent the day before.
+      tags: [Bookings]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Booking" }
+      responses:
+        "200": { description: Received }
+components:
+  securitySchemes:
+    oauth:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://id.petstore.example/authorize
+          tokenUrl: https://id.petstore.example/token
+          scopes:
+            read:appointments: See appointments
+            write:appointments: Book and cancel
+  schemas:
+    NewBooking:
+      type: object
+      required: [petId, vetId, start]
+      properties:
+        petId: { type: integer, examples: [10] }
+        vetId: { type: string, examples: [vet-7] }
+        start: { type: string, format: date-time }
+        reason: { type: string, enum: [checkup, vaccination, injury], default: checkup }
+    Booking:
+      allOf:
+        - $ref: "#/components/schemas/NewBooking"
+        - type: object
+          required: [id, status]
+          properties:
+            id: { type: string, examples: [bk-1] }
+            status: { type: string, enum: [booked, called, done, cancelled] }

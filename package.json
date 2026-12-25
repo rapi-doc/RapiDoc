@@ -27,7 +27,7 @@
     "build:flow-site": "npm run build:rapidoc && npm run build:mcp && npm run build:prerender && node packages/rapidoc-cli/src/index.js build sites/rapi-flow",
     "build:rapidoc:dev": "npm run build:dev --workspace=rapidoc",
     "build:size": "npm run build:size --workspace=rapidoc",
-    "build:demo": "npm run build --workspace=rapidoc && npm run build:mcp && npm run build:prerender && node packages/rapidoc-cli/src/index.js build ../rapi-portal-demo/rapid-parcels",
+    "build:demo": "npm run build --workspace=rapidoc && npm run build:mcp && npm run build:prerender && node packages/rapidoc-cli/src/index.js build ../rapi-portal-demo/large-apis",
     "lint": "oxlint --deny-warnings packages tests scripts",
     "format": "oxfmt --check packages tests scripts '!**/fixtures/**' '!**/*.mdx' '!**/*.astro' '!packages/rapidoc-portal/schema.json' '!packages/rapidoc-portal/tests/layout/measurements.json'",
     "format-fix": "oxfmt packages tests scripts '!**/fixtures/**' '!**/*.mdx' '!**/*.astro' '!packages/rapidoc-portal/schema.json' '!packages/rapidoc-portal/tests/layout/measurements.json'",

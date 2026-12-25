@@ -13,12 +13,11 @@ import {
   resolveDependencyRoot,
   WORKSPACE_DIRNAME,
 } from "../src/engine/temp-workspace.js";
-import { cosmoBuildDir, markCosmoBuildDone } from "./helpers/cosmo-build.js";
+import { fixtureBuildDir, markFixtureBuildDone } from "./helpers/fixture-build.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEMO_PORTAL_DIR =
-  process.env.RAPIDOC_DEMO_PORTAL_DIR ??
-  path.resolve(__dirname, "../../../../rapi-portal-demo/cosmo-cargo");
+  process.env.RAPIDOC_DEMO_PORTAL_DIR ?? path.resolve(__dirname, "fixtures/petstore");
 
 /** Relative paths of every entry under dir, skipping .git and never following symlinks. */
 function listTree(dir, base = dir) {
@@ -107,7 +106,7 @@ describe("RapiDoc Portal build engine", () => {
     const options = createStarlightOptions(config);
     const themeCss = renderThemeCss(config);
 
-    assert.equal(options.title, "Cosmo Cargo Inc.");
+    assert.equal(options.title, "Petstore");
     assert.ok(options.sidebar.length > 0);
     assert.ok(
       path.isAbsolute(options.components.Header),
@@ -118,7 +117,7 @@ describe("RapiDoc Portal build engine", () => {
       "route middleware should be an absolute path",
     );
     assert.deepEqual(options.tableOfContents, { minHeadingLevel: 2, maxHeadingLevel: 3 });
-    assert.ok(themeCss.includes("--sl-color-accent: #f76b39"));
+    assert.ok(themeCss.includes("--sl-color-accent: #22a06b"));
     assert.ok(themeCss.includes(".rapidoc-fullscreen-portal"));
     assert.ok(
       !themeCss.includes("__PORTAL_PRIMARY_COLOR__"),
@@ -140,7 +139,7 @@ describe("RapiDoc Portal build engine", () => {
     assert.match(themeCss, /\.frame\.is-terminal \.header \{[^}]*justify-content: flex-start/);
   });
 
-  it("should create and remove the temp workspace for rapi-portal-demo", async () => {
+  it("should create and remove the temp workspace for the Petstore fixture", async () => {
     const workspace = await createPortalWorkspace(DEMO_PORTAL_DIR);
     try {
       assert.equal(path.dirname(workspace.root), path.join(DEMO_PORTAL_DIR, WORKSPACE_DIRNAME));
@@ -157,8 +156,8 @@ describe("RapiDoc Portal build engine", () => {
         "public/assets/rapidoc-min.js",
         "public/assets/rapidoc-min.js.LICENSE.txt",
         "public/search-index.json",
-        "public/specs/shipments.json",
-        "public/workflows/track-a-shipment.arazzo.yaml",
+        "public/specs/petstore.yaml",
+        "public/workflows/order-a-pet.arazzo.yaml",
         "public/assets/rapidoc-flow-min.js",
         "public/assets/rapidoc-flow-min.js.LICENSE.txt",
       ]) {
@@ -180,18 +179,18 @@ describe("RapiDoc Portal build engine", () => {
       );
       assert.ok(gettingStartedContent.startsWith("---"), "Should have frontmatter injected");
       assert.ok(
-        gettingStartedContent.includes('title: "Welcome to the Cosmo Cargo Developer Platform"'),
+        gettingStartedContent.includes('title: "Welcome to the Petstore Developer Portal"'),
         "Should extract first heading as title",
       );
 
       // .markdoc docs become .mdoc, the extension @astrojs/markdoc loads, without MDX imports
       const guidesDir = path.join(workspace.docsContentDir, "guides");
       assert.ok(
-        fs.existsSync(path.join(guidesDir, "order-fulfillment.mdoc")),
+        fs.existsSync(path.join(guidesDir, "book-a-checkup.mdoc")),
         ".markdoc should be synced as .mdoc",
       );
-      assert.ok(!fs.existsSync(path.join(guidesDir, "order-fulfillment.markdoc")));
-      const markdocDoc = fs.readFileSync(path.join(guidesDir, "order-fulfillment.mdoc"), "utf8");
+      assert.ok(!fs.existsSync(path.join(guidesDir, "book-a-checkup.markdoc")));
+      const markdocDoc = fs.readFileSync(path.join(guidesDir, "book-a-checkup.mdoc"), "utf8");
       assert.ok(markdocDoc.startsWith("---\ntitle:"), "Markdoc docs get a title too");
       assert.ok(!markdocDoc.includes("import {"), "Markdoc docs get no component imports");
     } finally {
@@ -278,26 +277,26 @@ describe("RapiDoc Portal build engine", () => {
     assert.deepEqual(fs.readdirSync(path.join(DEMO_PORTAL_DIR, "public")).sort(), before);
   });
 
-  it("should build rapi-portal-demo into static HTML and leave no files behind", async () => {
-    // layout.test.js reuses this build when both run in one test run (helpers/cosmo-build.js)
-    const { dir: outDir, shared } = cosmoBuildDir();
+  it("should build the Petstore fixture into static HTML and leave no files behind", async () => {
+    // layout.test.js reuses this build when both run in one test run (helpers/fixture-build.js)
+    const { dir: outDir, shared } = fixtureBuildDir();
     const projectBefore = listTree(DEMO_PORTAL_DIR);
     try {
       const result = await buildPortal(DEMO_PORTAL_DIR, { outDir });
 
       assert.equal(result.success, true);
-      assert.equal(result.apisCount, 9);
+      assert.equal(result.apisCount, 5);
       assert.equal(result.outDir, outDir);
       assert.ok(
         fs.existsSync(path.join(outDir, "catalog/index.html")),
         "Catalog index.html should exist",
       );
       assert.ok(
-        fs.existsSync(path.join(outDir, "apis/shipments/index.html")),
+        fs.existsSync(path.join(outDir, "apis/petstore/index.html")),
         "API reference index.html should exist",
       );
       assert.ok(
-        fs.existsSync(path.join(outDir, "docs/documentation/index.html")),
+        fs.existsSync(path.join(outDir, "docs/getting-started/index.html")),
         "Starlight Docs index.html should exist",
       );
       assert.ok(fs.existsSync(path.join(outDir, "search-index.json")), "Search index should exist");
@@ -321,7 +320,7 @@ describe("RapiDoc Portal build engine", () => {
 
       // docs/index.markdoc is the home page; the header tabs mark the current section
       const home = read("");
-      assert.ok(home.includes("Cosmo Cargo Developer Platform"), "docs/index.* renders at /");
+      assert.ok(home.includes("Petstore Developer Portal"), "docs/index.* renders at /");
       assert.ok(!home.includes("sl-sidebar-pane"), "the splash home page has no sidebar");
       assert.match(
         home,
@@ -332,105 +331,104 @@ describe("RapiDoc Portal build engine", () => {
         html.match(
           /<a[^>]*class="portal-tab[^"]*"[^>]*aria-current="page"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/,
         )?.[1];
-      assert.equal(activeTab(read("docs/shipping-process")), "Documentation");
-      assert.equal(activeTab(read("apis/shipments")), "Shipments");
+      assert.equal(activeTab(read("docs/store/find-a-pet")), "Documentation");
+      assert.equal(activeTab(read("apis/petstore")), "Petstore API");
 
       // Docs pages link their neighbours in the portal's own pagination bar: a quiet previous button
       // and a card for the next page
-      const paginatedPage = read("docs/shipping-process");
+      const paginatedPage = read("docs/store/find-a-pet");
       assert.match(
         paginatedPage,
         /<nav class="portal-pagination[^"]*"[^>]*aria-label="Previous and next pages"/,
       );
       assert.match(
         paginatedPage,
-        /<a href="\/docs\/guides\/first-shipment\/?" rel="prev" class="portal-pagination-link is-prev[^"]*" aria-label="Previous: Book Your First Shipment"/,
+        /<a href="\/docs\/guides\/order-a-pet\/?" rel="prev" class="portal-pagination-link is-prev[^"]*" aria-label="Previous: Order a Pet"/,
       );
       assert.match(
         paginatedPage,
-        /<a href="\/docs\/warp-lane-tutorial\/?" rel="next" class="portal-pagination-link is-next is-card[^"]*"[^>]*><span class="sr-only[^"]*"[^>]*>Next<\/span><span class="portal-pagination-title[^"]*"[^>]*>Warp Lane Tutorial<\/span>/,
+        /<a href="\/docs\/store\/pet-statuses\/?" rel="next" class="portal-pagination-link is-next is-card[^"]*"[^>]*><span class="sr-only[^"]*"[^>]*>Next<\/span><span class="portal-pagination-title[^"]*"[^>]*>Pet Statuses<\/span>/,
       );
       assert.ok(!paginatedPage.includes('class="pagination-links'));
 
       // Without `rapidoc.show-method-in-nav-bar`, the API sidebar shows each method as colored text
-      const shipments = read("apis/shipments");
+      const petstore = read("apis/petstore");
       assert.match(
-        shipments,
+        petstore,
         /<span class="nav-method as-colored-text (get|post|put|patch|delete)">/,
       );
-      assert.ok(!shipments.includes('class="nav-method as-colored-block'));
+      assert.ok(!petstore.includes('class="nav-method as-colored-block'));
       assert.equal(
-        activeTab(read("apis/labels")),
+        activeTab(read("apis/appointments")),
         "API Catalog",
         "an API without a tab belongs to the catalog tab",
       );
 
-      // A versioned API: the default version at /apis/labels, the others under /apis/labels/<version>, a picker
-      const labels = read("apis/labels");
-      assert.ok(labels.includes('spec-url="/specs/labels.json"'));
+      // A versioned API: the default version at /apis/appointments, the others under /apis/appointments/<version>, a picker
+      const appointments = read("apis/appointments");
+      assert.ok(appointments.includes('spec-url="/specs/appointments.yaml"'));
       assert.match(
-        labels,
+        appointments,
         /<select id="portal-api-version-select">/,
         "the overview has no active tag",
       );
       assert.deepEqual(
         [
-          ...labels
+          ...appointments
             .match(/<select id="portal-api-version-select">.*?<\/select>/s)[0]
             .matchAll(/<option value="([^"]+)"[^>]*>([^<]+)<\/option>/g),
         ].map((m) => [m[1], m[2]]),
         [
-          ["/apis/labels", "3.0.0"],
-          ["/apis/labels/v2", "2.0.0"],
-          ["/apis/labels/v1", "1.0.0"],
+          ["/apis/appointments", "2.0.0"],
+          ["/apis/appointments/v1", "1.0.0"],
         ],
         "one option per version, labelled with info.version",
       );
       assert.ok(
-        !labels.includes('class="portal-api-version-note"'),
+        !appointments.includes('class="portal-api-version-note"'),
         "no note on the default version",
       );
-      const labelsV2 = read("apis/labels/v2/analytics");
-      assert.ok(labelsV2.includes('spec-url="/specs/labels/v2.json"'));
+      const appointmentsV1 = read("apis/appointments/v1/text-reminders");
+      assert.ok(appointmentsV1.includes('spec-url="/specs/appointments/v1.yaml"'));
       assert.ok(
-        labelsV2.includes('href="/apis/labels/v2/stamps"'),
+        appointmentsV1.includes('href="/apis/appointments/v1/bookings"'),
         "sidebar links stay in the version",
       );
       assert.match(
-        labelsV2,
-        /portal-api-version-note[\s\S]*You.re viewing 2\.0\.0[\s\S]*href="\/apis\/labels"/,
+        appointmentsV1,
+        /portal-api-version-note[\s\S]*You.re viewing 1\.0\.0[\s\S]*href="\/apis\/appointments"/,
       );
-      assert.equal(activeTab(labelsV2), "API Catalog");
+      assert.equal(activeTab(appointmentsV1), "API Catalog");
       assert.match(
-        read("apis/labels/v3/stamps"),
+        read("apis/appointments/v2/bookings"),
         /location\.replace\(redirectTo \+ location\.hash\)/,
       );
       assert.ok(
-        read("apis/labels/v3/stamps").includes('"/apis/labels/stamps"'),
+        read("apis/appointments/v2/bookings").includes('"/apis/appointments/bookings"'),
         "the pinned default version redirects",
       );
-      for (const spec of ["labels.json", "labels/v3.json", "labels/v2.json", "labels/v1.json"]) {
+      for (const spec of ["appointments.yaml", "appointments/v2.yaml", "appointments/v1.yaml"]) {
         assert.ok(fs.existsSync(path.join(outDir, "specs", spec)), `specs/${spec} is published`);
       }
-      assert.ok(read("catalog").includes("3 versions"));
+      assert.ok(read("catalog").includes("2 versions"));
       assert.ok(read("apis").includes("/catalog"), "/apis redirects to the catalog");
       assert.equal(activeTab(home), undefined);
 
       // The documentation tab's sidebar, with an autogenerated group
-      const shippingProcess = read("docs/shipping-process");
-      assert.ok(shippingProcess.includes("Space Operations"));
+      const findAPet = read("docs/store/find-a-pet");
+      assert.ok(findAPet.includes("Pet Shop"));
       assert.ok(
-        shippingProcess.includes('href="/docs/support/faq/"'),
+        findAPet.includes('href="/docs/support/faq/"'),
         "autogenerate: support lists the folder",
       );
-      const fulfillment = read("docs/guides/order-fulfillment");
+      const fulfillment = read("docs/guides/book-a-checkup");
       assert.ok(
         fulfillment.includes('class="portal-callout" role="note" data-type="info"'),
         "{% callout %} renders as a portal callout",
       );
       assert.ok(!fulfillment.includes('<aside class="starlight-aside'), "no Starlight asides");
       assert.ok(
-        read("docs/global").includes('data-type="tip"'),
+        read("docs/store/pet-statuses").includes('data-type="tip"'),
         "a :::tip block in MDX renders as a portal callout",
       );
       const auth = read("docs/authentication");
@@ -441,34 +439,28 @@ describe("RapiDoc Portal build engine", () => {
       assert.ok(fulfillment.includes("<starlight-tabs"), "{% tabs %} renders as Starlight tabs");
       assert.ok(fulfillment.includes("sl-steps"), "{% steps %} renders as Starlight steps");
       assert.ok(!fulfillment.includes("{%"), "no unrendered Markdoc tags");
-      assert.ok(read("docs/guides/loyalty-and-rewards").includes("Gold Tier"));
+      assert.ok(read("docs/guides/care-plans").includes("Gold Plan"));
 
       // {% api-operation %}: a <rapi-doc-mini> showing one operation, and the bundle only where it is used
-      const firstShipment = read("docs/guides/first-shipment");
-      assert.equal(firstShipment.match(/<rapi-doc-mini/g)?.length, 2);
-      assert.ok(firstShipment.includes('spec-url="/specs/shipments.json"'));
+      const orderAPet = read("docs/guides/order-a-pet");
+      assert.equal(orderAPet.match(/<rapi-doc-mini/g)?.length, 2);
+      assert.ok(orderAPet.includes('spec-url="/specs/petstore.yaml"'));
       assert.ok(
-        firstShipment.includes('oauth-receiver="/oauth-receiver.html"'),
+        orderAPet.includes('oauth-receiver="/oauth-receiver.html"'),
         "embeds return to the one OAuth page",
       );
       assert.ok(
-        read("apis/shipments").includes('oauth-receiver="/oauth-receiver.html"'),
+        read("apis/petstore").includes('oauth-receiver="/oauth-receiver.html"'),
         "API pages too",
       );
-      assert.ok(firstShipment.includes('filter-operations="POST /shipments"'));
+      assert.ok(orderAPet.includes('filter-operations="POST /store/order"'));
       assert.equal(
-        firstShipment.match(/paths-expanded="false"/g)?.length,
+        orderAPet.match(/paths-expanded="false"/g)?.length,
         1,
         "collapsed=true shows only the operation's header",
       );
-      assert.ok(
-        firstShipment.includes("/assets/rapidoc-min.js"),
-        "pages with an embed load RapiDoc",
-      );
-      assert.ok(
-        fulfillment.includes('spec-url="/specs/cargo-containers.json"'),
-        "an embed of another API",
-      );
+      assert.ok(orderAPet.includes("/assets/rapidoc-min.js"), "pages with an embed load RapiDoc");
+      assert.ok(fulfillment.includes('spec-url="/specs/clinic.json"'), "an embed of another API");
       assert.ok(
         !read("docs/authentication").includes("/assets/rapidoc-min.js"),
         "pages without an embed do not load RapiDoc",
@@ -476,7 +468,7 @@ describe("RapiDoc Portal build engine", () => {
 
       // {% card-grid %}: three columns by default, `columns` sets another count
       assert.match(
-        read("docs/guides/loyalty-and-rewards"),
+        read("docs/guides/care-plans"),
         /<div class="portal-card-grid[^"]*" style="--portal-grid-columns: 3"/,
       );
       assert.match(
@@ -486,7 +478,7 @@ describe("RapiDoc Portal build engine", () => {
       );
 
       // No site.url: no canonical links and no sitemap on a made-up domain
-      assert.ok(!firstShipment.includes('rel="canonical"'), "no canonical link without site.url");
+      assert.ok(!orderAPet.includes('rel="canonical"'), "no canonical link without site.url");
       assert.ok(!read("catalog").includes("developer.portal"));
       assert.deepEqual(
         fs.readdirSync(outDir).filter((name) => name.startsWith("sitemap")),
@@ -495,32 +487,22 @@ describe("RapiDoc Portal build engine", () => {
       );
 
       // {% workflow %}: a <rapi-flow> with the build-time SVG inside as fallback content
-      assert.ok(firstShipment.includes("portal-workflow not-content"), "the workflow figure");
-      assert.ok(firstShipment.includes('data-document="track-a-shipment"'));
+      assert.ok(orderAPet.includes("portal-workflow not-content"), "the workflow figure");
+      assert.ok(orderAPet.includes('data-document="order-a-pet"'));
       assert.match(
-        firstShipment,
-        /<rapi-flow[^>]* arazzo-url="\/workflows\/track-a-shipment\.arazzo\.yaml"[^>]* workflow-id="trackShipment"/,
+        orderAPet,
+        /<rapi-flow[^>]* arazzo-url="\/workflows\/order-a-pet\.arazzo\.yaml"[^>]* workflow-id="orderPet"/,
         "the runner, for that workflow",
       );
-      assert.match(
-        firstShipment,
-        /<rapi-flow[^>]* color-scheme="auto"/,
-        "follows the portal theme",
-      );
+      assert.match(orderAPet, /<rapi-flow[^>]* color-scheme="auto"/, "follows the portal theme");
+      assert.ok(orderAPet.includes('data-step-id="findPet"'), "the fallback is inline SVG");
       assert.ok(
-        firstShipment.includes('data-step-id="findShipment"'),
-        "the fallback is inline SVG",
-      );
-      assert.ok(
-        firstShipment.indexOf('data-step-id="findShipment"') > firstShipment.indexOf("<rapi-flow"),
+        orderAPet.indexOf('data-step-id="findPet"') > orderAPet.indexOf("<rapi-flow"),
         "the fallback is inside <rapi-flow>",
       );
-      assert.ok(
-        firstShipment.includes("GET /shipments/{trackingNumber}".replace("GET ", "")),
-        "steps show their path",
-      );
+      assert.ok(orderAPet.includes("/pet/findByStatus"), "steps show their path");
       assert.equal(
-        firstShipment.match(/<script type="module" src="\/assets\/rapidoc-flow-min\.js">/g)?.length,
+        orderAPet.match(/<script type="module" src="\/assets\/rapidoc-flow-min\.js">/g)?.length,
         1,
         "the page loads the <rapi-flow> bundle",
       );
@@ -528,36 +510,36 @@ describe("RapiDoc Portal build engine", () => {
         !fulfillment.includes("rapidoc-flow-min.js"),
         "pages without a workflow do not load it",
       );
-      assert.ok(fs.existsSync(path.join(outDir, "workflows", "track-a-shipment.arazzo.yaml")));
+      assert.ok(fs.existsSync(path.join(outDir, "workflows", "order-a-pet.arazzo.yaml")));
       assert.ok(fs.existsSync(path.join(outDir, "assets", "rapidoc-flow-min.js")));
 
       // MCP manifests for rapidoc serve's /mcp: one per API, one per workflow file
-      const shipmentsMcp = JSON.parse(
-        fs.readFileSync(path.join(outDir, "mcp/shipments.json"), "utf8"),
+      const petstoreMcp = JSON.parse(
+        fs.readFileSync(path.join(outDir, "mcp/petstore.json"), "utf8"),
       );
-      assert.equal(shipmentsMcp.manifestVersion, 1);
+      assert.equal(petstoreMcp.manifestVersion, 1);
       assert.ok(
-        shipmentsMcp.tools.every((tool) => tool.name.startsWith("shipments_")),
+        petstoreMcp.tools.every((tool) => tool.name.startsWith("petstore_")),
         "tool names carry the API id",
       );
-      assert.equal(result.mcp.apis.shipments.tools, shipmentsMcp.tools.length);
-      const trackMcp = JSON.parse(
-        fs.readFileSync(path.join(outDir, "mcp/workflows/track-a-shipment.json"), "utf8"),
+      assert.equal(result.mcp.apis.petstore.tools, petstoreMcp.tools.length);
+      const orderMcp = JSON.parse(
+        fs.readFileSync(path.join(outDir, "mcp/workflows/order-a-pet.json"), "utf8"),
       );
       assert.deepEqual(
-        trackMcp.tools.map((tool) => tool.name),
-        ["track_shipment"],
+        orderMcp.tools.map((tool) => tool.name),
+        ["order_pet"],
       );
-      assert.ok(trackMcp.tools[0].workflow, "a workflow tool");
-      assert.deepEqual(trackMcp.apis, { shipments: "shipments" });
-      assert.deepEqual(result.mcp.workflows["track-a-shipment"].apis, ["shipments"]);
+      assert.ok(orderMcp.tools[0].workflow, "a workflow tool");
+      assert.deepEqual(orderMcp.apis, { petstore: "petstore" });
+      assert.deepEqual(result.mcp.workflows["order-a-pet"].apis, ["petstore"]);
 
       // Pages do not name the tooling they are built with
       assert.ok(
         fs.readdirSync(path.join(outDir, "_rapidoc/assets")).length > 0,
         "build assets are under /_rapidoc/assets/",
       );
-      for (const page of ["", "docs/shipping-process", "catalog", "apis/shipments"]) {
+      for (const page of ["", "docs/store/find-a-pet", "catalog", "apis/petstore"]) {
         const html = read(page);
         assert.ok(!/<meta[^>]*name="generator"/.test(html), `no generator meta tag on /${page}`);
         assert.ok(!html.includes("/_astro/"), `no /_astro/ paths on /${page}`);
@@ -568,7 +550,7 @@ describe("RapiDoc Portal build engine", () => {
         projectBefore,
         "build must not add or remove files in the project",
       );
-      if (shared) markCosmoBuildDone(outDir);
+      if (shared) markFixtureBuildDone(outDir);
     } finally {
       if (!shared) fs.rmSync(outDir, { recursive: true, force: true });
     }

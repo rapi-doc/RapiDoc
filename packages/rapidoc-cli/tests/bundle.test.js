@@ -13,7 +13,7 @@ const FIXTURES = path.join(here, "fixtures/bundle");
 const SPLIT = path.join(FIXTURES, "split/openapi.yaml");
 const DEMO_PORTAL_DIR =
   process.env.RAPIDOC_DEMO_PORTAL_DIR ??
-  path.resolve(here, "../../../../rapi-portal-demo/cosmo-cargo");
+  path.resolve(here, "../../rapidoc-portal/tests/fixtures/petstore");
 
 const run = (args, options = {}) =>
   spawnSync("node", [CLI_PATH, ...args], { encoding: "utf8", ...options });
@@ -169,15 +169,18 @@ test("rapidoc bundle", async (t) => {
     { skip: !fs.existsSync(DEMO_PORTAL_DIR) && "demo portal not checked out" },
     (t) => {
       const dir = tempDir(t);
-      const out = path.join(dir, "shipments.yaml");
-      const result = run(["bundle", "--api", "shipments", "-o", out], { cwd: DEMO_PORTAL_DIR });
+      const out = path.join(dir, "petstore.yaml");
+      const result = run(["bundle", "--api", "petstore", "-o", out], { cwd: DEMO_PORTAL_DIR });
       assert.equal(result.status, 0, result.stderr);
-      assert.match(result.stdout, /Bundled specs\/shipments\.json → /);
-      assert.equal(parse(fs.readFileSync(out, "utf8")).info.title, "Shipment API");
+      assert.match(result.stdout, /Bundled specs\/petstore\.yaml → /);
+      assert.equal(
+        parse(fs.readFileSync(out, "utf8")).info.title,
+        "Swagger Petstore - OpenAPI 3.1",
+      );
 
       const unknown = run(["bundle", "--api", "nope"], { cwd: DEMO_PORTAL_DIR });
       assert.equal(unknown.status, 1);
-      assert.match(unknown.stderr, /No API "nope" in rapidoc\.config\.\* \(APIs: shipments, /);
+      assert.match(unknown.stderr, /No API "nope" in rapidoc\.config\.\* \(APIs: petstore, /);
     },
   );
 

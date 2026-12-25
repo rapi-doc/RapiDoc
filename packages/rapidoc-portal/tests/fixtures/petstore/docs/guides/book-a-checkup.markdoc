@@ -1,0 +1,57 @@
+# Book a Check-up
+
+From picking a vet to sitting in the waiting room.
+
+{% callout type="info" title="A reminder is on its way" %}
+The day before, the clinic sends a `bookingReminder` webhook. See [Reminders](/docs/clinic/reminders).
+{% /callout %}
+
+---
+
+## The booking
+
+{% steps %}
+{% step title="1. Find a free slot" %}
+`GET /vets/{vetId}/slots` lists them for a day.
+{% /step %}
+
+{% step title="2. Book it" %}
+{% tabs %}
+{% tab label="cURL" %}
+```bash
+curl -X POST https://api.petstore.example/appointments/v2/bookings \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "petId": 10,
+    "vetId": "vet-7",
+    "start": "2027-03-02T09:30:00Z"
+  }'
+```
+{% /tab %}
+{% tab label="JavaScript" %}
+```javascript
+const response = await fetch("https://api.petstore.example/appointments/v2/bookings", {
+  method: "POST",
+  headers: { "Authorization": "Bearer YOUR_TOKEN", "Content-Type": "application/json" },
+  body: JSON.stringify({ petId: 10, vetId: "vet-7", start: "2027-03-02T09:30:00Z" })
+});
+```
+{% /tab %}
+{% /tabs %}
+{% /step %}
+
+{% step title="3. Read the results" %}
+After the visit, they are in the pet's records.
+{% /step %}
+{% /steps %}
+
+---
+
+## Read the records
+
+{% api-operation api="clinic" path="/patients/{patientId}/visits" method="get" /%}
+
+{% callout type="warning" title="Slots go fast" %}
+When someone else takes the slot first, you get `409`. List the free slots again.
+{% /callout %}

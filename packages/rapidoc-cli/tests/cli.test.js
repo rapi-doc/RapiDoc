@@ -12,7 +12,7 @@ const __dirname = path.dirname(__filename);
 const CLI_PATH = path.resolve(__dirname, "../src/index.js");
 const DEMO_PORTAL_DIR =
   process.env.RAPIDOC_DEMO_PORTAL_DIR ??
-  path.resolve(__dirname, "../../../../rapi-portal-demo/cosmo-cargo");
+  path.resolve(__dirname, "../../rapidoc-portal/tests/fixtures/petstore");
 
 /** A one-operation OpenAPI document (GET /ping). */
 const minimalSpec = (title) =>
@@ -66,7 +66,7 @@ test("@rapidoc/cli Command-Line Tool (Milestone 6)", async (t) => {
   });
 
   await t.test("validate should verify a valid OpenAPI 3.1 specification", () => {
-    const specPath = path.join(DEMO_PORTAL_DIR, "specs/orders-api.yaml");
+    const specPath = path.join(DEMO_PORTAL_DIR, "specs/billing.yaml");
     const output = execFileSync("node", [CLI_PATH, "validate", specPath], { encoding: "utf8" });
     assert.ok(output.includes("Valid OpenAPI"));
   });
@@ -181,7 +181,7 @@ test("@rapidoc/cli Command-Line Tool (Milestone 6)", async (t) => {
       assert.equal(build.status, 1);
       assert.ok(build.stderr.includes("npm install -D @rapidoc/portal"), build.stderr);
 
-      const specPath = path.join(DEMO_PORTAL_DIR, "specs/orders-api.yaml");
+      const specPath = path.join(DEMO_PORTAL_DIR, "specs/billing.yaml");
       const validateSpec = spawnSync("node", [CLI_PATH, "validate", specPath], {
         encoding: "utf8",
         env,

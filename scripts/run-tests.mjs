@@ -48,8 +48,8 @@ const PORTAL_DIRS = [
 ].map((name) => `packages/${name}/tests`);
 
 // Files that build a site (Astro, Starlight, VitePress) or start a dev server. They run one at a time:
-// builds are CPU-bound, and engine.test.js checks that nothing changes in the Cosmo Cargo folder while
-// it builds. engine.test.js comes first: layout.test.js reuses its build (packages/rapidoc-portal/tests/helpers/cosmo-build.js).
+// builds are CPU-bound, and engine.test.js checks that nothing changes in the Petstore fixture while
+// it builds. engine.test.js comes first: layout.test.js reuses its build (packages/rapidoc-portal/tests/helpers/fixture-build.js).
 // A new test file that builds belongs here.
 const BUILD_LANE = [
   "packages/rapidoc-portal/tests/engine.test.js",

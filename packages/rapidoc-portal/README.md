@@ -29,7 +29,7 @@ my-portal/
         └── checkout.mdx
 ```
 
-Start one with `npm create rapidoc@latest my-portal`, or `npx rapidoc init` in a repo that already has OpenAPI files. The `rapi-portal-demo` repository (checked out next to this monorepo) holds the example portals: `rapid-parcels/` is the full reference project and `cosmo-cargo/` is what this repo's tests build.
+Start one with `npm create rapidoc@latest my-portal`, or `npx rapidoc init` in a repo that already has OpenAPI files. The [`rapi-portal-demo`](https://github.com/rapi-doc/rapi-portal-demo) repository holds the example portals.
 
 ---
 
@@ -44,15 +44,15 @@ The schema is strict: an unknown key fails the build with its path, e.g. `naviga
 ```yaml
 # yaml-language-server: $schema=./node_modules/@rapidoc/portal/schema.json
 site:
-  title: Cosmo Cargo Inc.
+  title: Petstore
   description: Interstellar shipping APIs.
-  url: https://cosmocargo.dev # needed for canonical URLs, the sitemap and a robots.txt naming it (a build without it has none); a path (https://acme.com/developers) is where the portal is served
+  url: https://petstore.example # needed for canonical URLs, the sitemap and a robots.txt naming it (a build without it has none); a path (https://acme.com/developers) is where the portal is served
   logo:
     src: /logo.svg # in public/; or { light: ..., dark: ... }
-    text: COSMO CARGO # wordmark next to the image
+    text: PETSTORE # wordmark next to the image
   favicon: /favicon.svg
   image: /social-card.png # preview image for shared links (og:image); needs url; 1200 x 630
-  titleTemplate: '%s · Cosmo Cargo' # %s is the page title (default '%s | <title>')
+  titleTemplate: '%s · Petstore' # %s is the page title (default '%s | <title>')
   noindex: false # true: a robots noindex tag on every page, a robots.txt that disallows all, no sitemap
   banner: # announcement bar above the header
     message: Inter-galactic shipping is live!
@@ -70,10 +70,10 @@ theme:
   css: ./styles/portal.css # or a list; loaded after the portal's own styles
 
 head: # tags added to the <head> of every page
-  - script: { src: https://plausible.io/js/script.js, defer: true, data-domain: cosmocargo.dev }
+  - script: { src: https://plausible.io/js/script.js, defer: true, data-domain: petstore.example }
   - script: window.dataLayer = window.dataLayer || []; # a string is an inline script
   - meta: { name: google-site-verification, content: abc123 }
-  - link: { rel: preconnect, href: https://api.cosmocargo.dev }
+  - link: { rel: preconnect, href: https://api.petstore.example }
 
 header: # row 1, right of the search
   themeSwitcher: true
@@ -94,17 +94,17 @@ navigation: # row 2: one tab per entry
     icon: book
     items: # this tab's sidebar
       - getting-started # doc page (path in docs/, no extension); label = page title
-      - label: Shipping
-        icon: truck # any sidebar item can have an icon
+      - label: Pet Shop
+        icon: package # any sidebar item can have an icon
         items:
-          - guides/first-shipment
-          - { label: Ship States, href: /docs/ship-states }
+          - guides/order-a-pet
+          - { label: Pet Statuses, href: /docs/store/pet-statuses }
       - label: Support
         collapsed: true
         autogenerate: support # every page in docs/support/
-  - label: Shipments
+  - label: Petstore API
     icon: code
-    api: shipments # the API's reference page
+    api: petstore # the API's reference page
   - label: API Catalog
     icon: squares-four
     catalog: true # /catalog, APIs grouped by category
@@ -112,8 +112,8 @@ navigation: # row 2: one tab per entry
     href: https://example.com/blog
 
 apis:
-  - id: shipments # reference page /apis/shipments; also used by `api:` and {% api-operation api="..." %}
-    spec: ./specs/shipments.json # file or URL
+  - id: petstore # reference page /apis/petstore; also used by `api:` and {% api-operation api="..." %}
+    spec: ./specs/petstore.yaml # file or URL
     category: Core # catalog group (default General)
     splitByTag: auto # each tag's page has only its part of the spec: auto (specs over 1 MB), true or false
     prerender: auto # each page's content in its HTML: auto (up to 1.5 MB of operations), true (all) or false (none)
@@ -122,7 +122,7 @@ apis:
 workflows:
   - file: ./workflows/checkout.arazzo.yaml # drawn by {% workflow document="checkout" /%}; sources named like an API id
     # id: checkout                           # default: the file name; published at /workflows/<id>.arazzo.yaml
-    # sources: { storeAPI: shipments }       # a source description that is not named like an API
+    # sources: { storeAPI: petstore }       # a source description that is not named like an API
 
 docs:
   dir: ./docs # default ./docs
@@ -131,10 +131,10 @@ docs:
 
 footer: # or false
   cta: # call-to-action band at the top of the footer
-    title: Ready to ship?
-    description: Book your first shipment in minutes.
+    title: Ready to bring a pet home?
+    description: Order your first pet in minutes.
     links: # up to 3; the first is a filled button unless style says otherwise
-      - { label: Get started, href: /docs/guides/first-shipment }
+      - { label: Get started, href: /docs/guides/order-a-pet }
       - { label: Contact sales, href: /contact, style: button } # primary | button
   newsletter: # email sign-up under the footer logo
     action: https://example.com/subscribe # your newsletter service's form endpoint (POST)
@@ -142,7 +142,7 @@ footer: # or false
     title: Newsletter # default; also description, button (default Subscribe)
   columns: [{ title: Company, links: [{ label: About, href: /about }] }]
   social: [{ icon: github, href: https://github.com/acme }] # github, x, discord, linkedin, youtube
-  copyright: © 2026 Cosmo Cargo, Inc.
+  copyright: © 2026 Petstore, Inc.
   branding: true # "Powered by RapiDoc"
 
 rapidoc: # <rapi-doc> attributes for the API reference pages
@@ -219,7 +219,7 @@ access:
 - **MDX (`.mdx`)**: portal components can be used without importing them: `Callout`, `Card` (+ `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`), `Badge`, `Button`, `Link`, `Steps`, `Tabs`, `TabItem`, `OpenPlaygroundButton`. Starlight components (`Aside`, `CardGrid`, `LinkCard`, `FileTree`, ...) and `Icon` (`<Icon name="rocket" />`, a [Phosphor](https://phosphoricons.com) icon at 24px, or `size={16}`) are exported from `@rapidoc/portal/components`.
 - **Markdoc (`.markdoc`)**: rendered by Astro's Markdoc integration with Starlight's components, so headings, the table of contents and code blocks work as in Markdown. Tags:
   - `{% callout type="info|tip|warning|danger" title="..." icon="..." %}`, `{% tabs %}{% tab label="..." %}`, `{% steps %}{% step title="..." %}`, `{% card-grid columns=3 %}{% card title="..." icon="..." href="..." %}`, `{% badge text="..." variant="..." /%}`. `columns` (1 to 4, default 3) is how many cards go side by side from 50rem wide. Card icons are [Phosphor](https://phosphoricons.com) names, like every icon name in the config.
-  - `{% api-operation api="<api id>" path="/shipments" method="post" title="..." /%}` embeds one live, interactive operation (`<rapi-doc-mini>`). `api` is the `id` of an entry in `apis:`; an unknown id shows a notice on the page and a build warning. Pages with an embed load the RapiDoc bundle; other docs pages don't.
+  - `{% api-operation api="<api id>" path="/store/order" method="post" title="..." /%}` embeds one live, interactive operation (`<rapi-doc-mini>`). `api` is the `id` of an entry in `apis:`; an unknown id shows a notice on the page and a build warning. Pages with an embed load the RapiDoc bundle; other docs pages don't.
   - Starlight's own Markdoc tags (`aside`, `tabitem`, `cardgrid`, `linkcard`, `filetree`, ...) work too.
   - Tags inside a code fence show as text but are still checked; ` ```markdoc {% process=false %} ` skips the check (for tags from elsewhere). `markdoc` fences are highlighted as Markdown.
 - **Callouts** look the same however they are written: `{% callout %}` or `{% aside %}` in Markdoc, `<Callout>` or `<Aside>` in MDX, and `:::tip` blocks in Markdown and MDX (title as `:::tip[Title]` or `:::tip{title="Title"}`). Types: `note`, `info`, `tip`, `success`, `caution`, `warning`, `danger`, and Zudoku's `sparkles`, `rocket`, `settings`, `zap`, `lock`, `megaphone`; `icon` picks any other Phosphor icon.
@@ -310,7 +310,7 @@ npm run build:rapidoc   # the engine refuses a missing or stale rapidoc-min.js
 npm run test:portal     # portal, CLI and create-rapidoc tests (builds rapidoc first)
 ```
 
-The tests build `cosmo-cargo/` in the sibling `../rapi-portal-demo` checkout; set `RAPIDOC_DEMO_PORTAL_DIR` to use another location.
+The tests build the portal in `tests/fixtures/petstore/`; set `RAPIDOC_DEMO_PORTAL_DIR` to use another location.
 
 ---
 

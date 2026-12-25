@@ -1,0 +1,7 @@
+{
+  "name": "petstore",
+  "version": "0.1.0",
+  "description": "Test fixture: a pet store with a clinic, as a RapiDoc portal",
+  "private": true,
+  "type": "module"
+}

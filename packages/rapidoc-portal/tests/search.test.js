@@ -18,8 +18,7 @@ import { loadConfig } from "../src/config/loader.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEMO_PORTAL_DIR =
-  process.env.RAPIDOC_DEMO_PORTAL_DIR ??
-  path.resolve(__dirname, "../../../../rapi-portal-demo/cosmo-cargo");
+  process.env.RAPIDOC_DEMO_PORTAL_DIR ?? path.resolve(__dirname, "fixtures/petstore");
 
 test("RapiDoc Portal Full-Text Search Engine (Milestone 5)", async (t) => {
   await t.test(
@@ -67,23 +66,23 @@ Content under subsection.`;
 
   await t.test("indexOpenApiSpec should index operations from OpenAPI YAML spec", () => {
     const apiConfig = {
-      id: "orders",
-      title: "BrewCraft Orders API",
-      path: "/apis/orders",
-      fullPath: path.join(DEMO_PORTAL_DIR, "specs/orders-api.yaml"),
+      id: "petstore",
+      title: "Petstore API",
+      path: "/apis/petstore",
+      fullPath: path.join(DEMO_PORTAL_DIR, "specs/petstore.yaml"),
     };
 
     const records = indexOpenApiSpec(apiConfig);
-    assert.ok(records.length >= 3, "Orders API should have multiple operations");
+    assert.equal(records.filter((r) => r.type === "api" && r.method).length, 19);
 
-    const createOrder = records.find((r) => r.method === "POST" && r.endpoint === "/orders");
-    assert.ok(createOrder, "POST /orders operation should be found");
-    assert.strictEqual(createOrder.type, "api");
-    assert.strictEqual(createOrder.title, "Create an order");
-    assert.strictEqual(createOrder.category, "BrewCraft Orders API");
+    const placeOrder = records.find((r) => r.method === "POST" && r.endpoint === "/store/order");
+    assert.ok(placeOrder, "POST /store/order operation should be found");
+    assert.strictEqual(placeOrder.type, "api");
+    assert.strictEqual(placeOrder.title, "Place an order for a pet");
+    assert.strictEqual(placeOrder.category, "Petstore API");
     assert.strictEqual(
-      createOrder.url,
-      "/apis/orders/orders#create-order",
+      placeOrder.url,
+      "/apis/petstore/store#place-order",
       "the tag's page and the operation's anchor, as the API sidebar links it",
     );
   });
@@ -148,13 +147,13 @@ Content under subsection.`;
   });
 
   await t.test(
-    "buildSearchIndex should build unified index across rapi-portal-demo docs & specs",
+    "buildSearchIndex should build unified index across the Petstore fixture docs & specs",
     async () => {
       const { config } = await loadConfig(DEMO_PORTAL_DIR);
       const docFiles = [
         path.join(DEMO_PORTAL_DIR, "docs/getting-started.md"),
-        path.join(DEMO_PORTAL_DIR, "docs/guides/order-fulfillment.markdoc"),
-        path.join(DEMO_PORTAL_DIR, "docs/tutorials/cargo-bay-reservation.mdx"),
+        path.join(DEMO_PORTAL_DIR, "docs/guides/book-a-checkup.markdoc"),
+        path.join(DEMO_PORTAL_DIR, "docs/store/find-a-pet.mdx"),
       ];
 
       const index = buildSearchIndex(config, DEMO_PORTAL_DIR, docFiles);

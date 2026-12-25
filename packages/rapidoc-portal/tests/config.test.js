@@ -18,7 +18,7 @@ import { plainSummary } from "../src/config/normalizer.js";
 
 const DEMO_PORTAL_DIR =
   process.env.RAPIDOC_DEMO_PORTAL_DIR ??
-  fileURLToPath(new URL("../../../../rapi-portal-demo/cosmo-cargo", import.meta.url));
+  fileURLToPath(new URL("./fixtures/petstore", import.meta.url));
 
 async function withTempDir(files, fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-config-test-"));
@@ -45,17 +45,17 @@ function problemsOf(raw) {
 }
 
 describe("rapidoc.config.yaml (v2)", () => {
-  it("loads rapi-portal-demo", async () => {
+  it("loads the Petstore fixture", async () => {
     const { config, format, configPath } = await loadConfig(DEMO_PORTAL_DIR);
     assert.equal(format, "yaml");
     assert.ok(configPath.endsWith("rapidoc.config.yaml"));
 
-    assert.equal(config.site.title, "Cosmo Cargo Inc.");
+    assert.equal(config.site.title, "Petstore");
     assert.equal(config.site.logo.light, "/logo.svg");
     assert.equal(config.site.banner.dismissible, true);
     assert.deepEqual(config.theme, {
-      primary: "#f76b39",
-      primaryLight: "#f76b39",
+      primary: "#22a06b",
+      primaryLight: "#22a06b",
       mode: "dark",
       fonts: {
         sans: {
@@ -72,21 +72,21 @@ describe("rapidoc.config.yaml (v2)", () => {
       config.workflows.map((w) => [w.id, w.url, w.sources, w.apiIds, w.workflowIds]),
       [
         [
-          "track-a-shipment",
-          "/workflows/track-a-shipment.arazzo.yaml",
-          { shipments: "shipments" },
-          ["shipments"],
-          ["trackShipment"],
+          "order-a-pet",
+          "/workflows/order-a-pet.arazzo.yaml",
+          { petstore: "petstore" },
+          ["petstore"],
+          ["orderPet"],
         ],
       ],
     );
-    assert.ok(config.workflows[0].fullPath.endsWith("workflows/track-a-shipment.arazzo.yaml"));
+    assert.ok(config.workflows[0].fullPath.endsWith("workflows/order-a-pet.arazzo.yaml"));
 
     assert.deepEqual(
       config.tabs.map((t) => [t.label, t.kind, t.href]),
       [
-        ["Documentation", "docs", "/docs/documentation/"],
-        ["Shipments", "api", "/apis/shipments"],
+        ["Documentation", "docs", "/docs/getting-started/"],
+        ["Petstore API", "api", "/apis/petstore"],
         ["API Catalog", "catalog", "/catalog"],
       ],
     );
@@ -95,11 +95,11 @@ describe("rapidoc.config.yaml (v2)", () => {
       ["Solutions", "Products", "Login"],
     );
 
-    assert.equal(config.apis.length, 9);
-    const shipments = config.apis.find((a) => a.id === "shipments");
-    assert.equal(shipments.path, "/apis/shipments");
-    assert.equal(shipments.isRemote, false);
-    assert.ok(fs.existsSync(shipments.fullPath));
+    assert.equal(config.apis.length, 5);
+    const petstore = config.apis.find((a) => a.id === "petstore");
+    assert.equal(petstore.path, "/apis/petstore");
+    assert.equal(petstore.isRemote, false);
+    assert.ok(fs.existsSync(petstore.fullPath));
     assert.ok(
       config.apis.every((a) => a.path === `/apis/${a.id}`),
       "every API is at /apis/<id>",
@@ -112,7 +112,7 @@ describe("rapidoc.config.yaml (v2)", () => {
 
     assert.ok(fs.existsSync(config.docs.fullPath));
     assert.equal(config.docs.home, true, "docs/index.markdoc is the home page");
-    // scale: lg shows the difference from the portal's default scale (Rapid Parcels keeps the default)
+    // scale: lg is not the portal's default
     assert.deepEqual(config.rapidoc, {
       "schema-style": "tree",
       scale: "lg",
