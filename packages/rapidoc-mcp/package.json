@@ -1,6 +1,6 @@
 {
   "name": "@rapidoc/mcp",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Turns OpenAPI and Arazzo documents into MCP tools: manifest builder, runtime and MCP server project writer for Node",
   "keywords": [
     "arazzo",

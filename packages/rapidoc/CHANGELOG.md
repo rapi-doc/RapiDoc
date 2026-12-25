@@ -1,5 +1,15 @@
 # rapidoc
 
+## 15.6.0
+
+### Minor Changes
+
+- 4cd93c6: Large APIs open faster in a portal: each tag's page has only its part of the spec, with the schemas it uses, instead of loading the whole spec. A tag of GitHub's API (an 8.6 MB spec) shows in about 0.2 seconds instead of 1.2. It is on for spec files over 1 MB; `apis[].splitByTag: true` or `false` decides for one API. With it, moving to another tag loads that tag's page, and the built site is larger.
+
+### Patch Changes
+
+- 017f8dd: The attribute reference and types say which attributes RapiDoc 16 removes: `sort-tags`, `sort-endpoints-by`, `sort-schemas` and `show-badges-in-nav-bar`. They also give the right default of `sort-endpoints-by`: without it, operations have the order of the spec, not the order of their paths.
+
 ## 15.5.0
 
 ### Minor Changes
