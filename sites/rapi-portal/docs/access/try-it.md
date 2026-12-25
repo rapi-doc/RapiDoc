@@ -5,7 +5,7 @@ description: Let Try call your API with the signed-in reader's access token.
 
 Every operation on an API reference page has a **Try** button, which sends the request to your API from the reader's browser. Without `tryIt`, readers fill in the **Authentication** panel of the reference page themselves: an API key, a token, or their own OAuth sign-in.
 
-With `auth.tryIt`, a signed-in reader presses **Try** and the request carries their own access token, from their sign-in to the portal. Your API's own permission check answers, with that reader's permissions: `200` for a reader who may call it, `403` for one who may not. There is no token to copy and paste.
+With `auth.tryIt`, a signed-in reader presses **Try** and the request carries their own access token, from their sign-in to the portal. Your API's own permission check answers, with that reader's permissions: `200` for a reader who may call it, `403` for one who may not. There is no token to copy and paste. **Run workflow** on an embedded [workflow](/docs/configuration/workflows/) sends the same token.
 
 `tryIt` is optional. It needs:
 
@@ -27,6 +27,7 @@ auth:
    - the first `oauth2` or `openIdConnect` scheme,
    - else the first HTTP `bearer` scheme.
 3. **Try** sends `Authorization: Bearer <token>` to the API.
+4. **Run workflow** asks the server for the token when the reader runs a workflow, and again if a step answers `401`. It goes to each step whose operation asks for an `oauth2`, `openIdConnect` or HTTP `bearer` scheme. A workflow or step with its own [`x-security`](https://flow.rapidocui.com/docs/extensions/) keeps that.
 
 The page keeps the token in memory only, never in local storage. It is handed only to pages of the portal itself (same origin), but every script running on those pages can fetch it, including analytics or other scripts you add with [`head`](/docs/configuration/site/#head-tags). Add only scripts you trust to a portal with `tryIt`.
 

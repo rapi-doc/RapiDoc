@@ -1,6 +1,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +14,7 @@ import {
   urlOfFile,
 } from "../src/access/split-output.js";
 import { createStarlightOptions } from "../src/engine/starlight-options.js";
+import { findChromeExecutable, launchTestBrowser } from "../../../tests/helpers/test-harness.js";
 
 const DEMO_PORTAL_DIR =
   process.env.RAPIDOC_DEMO_PORTAL_DIR ??
@@ -367,6 +369,7 @@ describe("building a portal with sign-in", () => {
         "auth:",
         "  issuer: https://idp.example.com",
         "  clientId: portal-web",
+        "  tryIt: true",
         "access:",
         "  rules:",
         "    - path: /docs/staff/**",
@@ -499,6 +502,73 @@ describe("building a portal with sign-in", () => {
     assert.ok(
       !isProtected.includes("Open in Claude") && isProtected.includes("data-portal-copy-page"),
     );
+  });
+
+  it("gives Run workflow the reader's token, fetched for the run and again after a 401", async (t) => {
+    if (!findChromeExecutable()) return t.skip("no Chrome");
+    const server = http.createServer((req, res) => {
+      const { pathname } = new URL(req.url, "http://localhost");
+      const file = path.join(
+        outDir,
+        "public",
+        pathname.endsWith("/") ? `${pathname}index.html` : pathname,
+      );
+      if (!fs.existsSync(file)) return res.writeHead(404).end();
+      const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+      res.writeHead(200, { "content-type": types[path.extname(file)] || "text/plain" });
+      fs.createReadStream(file).pipe(res);
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const browser = await launchTestBrowser();
+    try {
+      const page = await browser.newPage();
+      let tokens = 0;
+      const sent = [];
+      const json = (route, body, status = 200) =>
+        route.fulfill({
+          status,
+          headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+          contentType: "application/json",
+          body: JSON.stringify(body),
+        });
+      await page.route("**/_rapidoc/auth/me", (route) =>
+        json(route, { user: { email: "vet@example.com" } }),
+      );
+      await page.route("**/_rapidoc/auth/token", (route) =>
+        json(route, { access_token: `token-${++tokens}` }),
+      );
+      await page.route("**/_rapidoc/access/check", (route) => json(route, { locked: [] }));
+      // The API refuses the first token, as when it has expired since the page loaded
+      await page.route("https://petstore3.swagger.io/**", (route) => {
+        const authorization = route.request().headers().authorization;
+        if (route.request().method() !== "OPTIONS") sent.push(authorization);
+        if (authorization === "Bearer token-1") return json(route, {}, 401);
+        return json(route, route.request().method() === "GET" ? [{ id: 7 }] : { id: 1 });
+      });
+      await page.goto(`http://127.0.0.1:${server.address().port}/docs/guides/order-a-pet/`);
+      await page.waitForSelector(".portal-workflow-sign-in");
+      assert.match(await page.textContent(".portal-workflow-sign-in"), /vet@example\.com/);
+      const result = await page.evaluate(async () => {
+        await customElements.whenDefined("rapi-flow");
+        const el = document.querySelector("rapi-flow");
+        const done = new Promise((resolve) =>
+          el.addEventListener("after-workflow", (e) => resolve(e.detail.result), { once: true }),
+        );
+        const button = () =>
+          [...el.shadowRoot.querySelectorAll("button")].find((b) =>
+            /run workflow/i.test(b.textContent),
+          );
+        while (!button() || button().disabled) await new Promise((r) => setTimeout(r, 50));
+        button().click();
+        return done;
+      });
+      assert.ok(!result.isError, JSON.stringify(result));
+      // Placing an order asks for no sign-in in the spec, so it gets no token
+      assert.deepEqual(sent, ["Bearer token-1", "Bearer token-2", undefined]);
+    } finally {
+      await browser.close();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 
   it("adds the sign-in slot to the header", () => {
