@@ -6,6 +6,7 @@ import { findHomeDoc } from "../engine/sync-docs.js";
 import { docSlug as cleanSlug, docUrl, isDocFile } from "./doc-paths.js";
 import { normalizeAccess, RESERVED_PREFIXES } from "../access/rules.js";
 import { isExternal } from "./links.js";
+import { readSpecFile } from "./spec-file.js";
 
 /**
  * Turns a valid rapidoc.config.yaml (schema.js) into the config the portal pages read:
@@ -29,9 +30,7 @@ export const DEFAULT_LIGHT_ACCENT = { primary: "#ab6534", onPrimary: "#ffffff" }
 /** info.title / info.description / info.version of a local spec, or {} if it cannot be read. */
 function readSpecInfo(fullPath) {
   try {
-    const text = fs.readFileSync(fullPath, "utf8");
-    const spec = fullPath.endsWith(".json") ? JSON.parse(text) : YAML.parse(text);
-    return spec?.info || {};
+    return readSpecFile(fullPath)?.info || {};
   } catch {
     return {};
   }

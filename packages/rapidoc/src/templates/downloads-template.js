@@ -5,6 +5,7 @@
 import { html } from "lit";
 import { downloadResource, viewResource } from "~/utils/common-utils";
 import { parseMcpEnabled } from "~/utils/mcp-generator";
+import { sectionGapClass } from "~/utils/render-style";
 
 export default function downloadsTemplate() {
   const showSpecDownload = this.specUrl && this.allowSpecFileDownload === "true";
@@ -14,12 +15,10 @@ export default function downloadsTemplate() {
     return "";
   }
 
-  let sectionClass = "section-gap";
-  if (this.renderStyle === "focused") {
-    sectionClass = "section-gap--focused-mode";
-  } else if (this.renderStyle === "read") {
-    sectionClass = "section-gap--read-mode";
-  }
+  const sectionClass =
+    this.renderStyle === "focused"
+      ? "section-gap--focused-mode"
+      : sectionGapClass(this.renderStyle);
 
   return html`
     <section id="downloads" part="section-downloads" class="downloads-bar observe-me ${sectionClass}">

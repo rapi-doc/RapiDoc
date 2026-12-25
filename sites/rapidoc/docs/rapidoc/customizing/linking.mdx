@@ -35,6 +35,8 @@ An operation's ID comes from the first of these that applies:
 
 If two operations would get the same ID, the second gets its method in front (`post-webhooks`), then a number. With `x-tagGroups`, every operation ID starts with its tag: `users--get-user-by-id`. Groups made from OpenAPI 3.2 `parent` tags don't add that prefix.
 
+An operation in several tags is shown in each of them. The first keeps its ID, and the others start with their tag: `list-orders` in the first tag, `users--list-orders` in `Users`.
+
 An ID made from the summary changes whenever the summary is edited, so give operations an `operationId` when links to them should last. `rapidoc lint` reports operations without one.
 
 Every operation can also be reached by its **method and path**, whatever its ID: `#get-users-userid`, or `#delete-orgs-orgid-teams-teamid` for `DELETE /orgs/{orgId}/teams/{teamId}`. Case and punctuation are ignored there, so links in the format of older RapiDoc versions (`#get-/users/{userId}`) keep working.

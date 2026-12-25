@@ -12,6 +12,44 @@ function toPascalCase(str) {
     .replace(/^[a-z]/, (chr) => chr.toUpperCase());
 }
 
+/** Whether operation ids start with their tag (`<tag>--<operation>`): the spec has x-tagGroups */
+function hasTagGroups(spec) {
+  return Boolean(spec?.["x-tagGroups"]?.length > 0 || spec?.["x-tag-groups"]?.length > 0);
+}
+
+/**
+ * Only the tags, tag groups and operations of a spec object, with the ids, order and filtering
+ * `ProcessSpec` gives them. Synchronous and quick for a large spec, since it resolves no `$ref`: for
+ * uses that need links and names, not schemas (the portal's search). Changes the object it is given
+ * (`filterOperations` removes operations), so pass a copy of a spec used elsewhere.
+ *
+ * @param {object} spec - An OpenAPI document
+ * @param {object} [options] - As the `<rapi-doc>` attributes of these names
+ * @returns {{ tags: object[], tagGroups: object[] }}
+ */
+export function parseSpecTags(
+  spec,
+  {
+    generateMissingTags = false,
+    sortTags = false,
+    sortEndpointsBy = "none",
+    filterOperations = "",
+    showUnusedTags = false,
+  } = {},
+) {
+  const operationRanks = filterPaths(spec, filterOperations);
+  const tags = groupByTags(
+    spec,
+    sortEndpointsBy,
+    generateMissingTags,
+    sortTags,
+    hasTagGroups(spec),
+    showUnusedTags,
+    operationRanks,
+  );
+  return { tags, tagGroups: groupByTagGroups(spec, tags) };
+}
+
 export default async function ProcessSpec(
   specUrl,
   generateMissingTags = false,
@@ -146,11 +184,6 @@ export default async function ProcessSpec(
   // Everything after loading is also guarded: a spec that parses but trips the grouping code
   // (a server without `url`, a tag without `name`, ...) still yields a `specLoadError` result
   try {
-    const hasTagGroups = Boolean(
-      (jsonParsedSpec?.["x-tagGroups"] && jsonParsedSpec["x-tagGroups"].length > 0) ||
-      (jsonParsedSpec?.["x-tag-groups"] && jsonParsedSpec["x-tag-groups"].length > 0),
-    );
-
     // OpenAPI 3.2 Example Objects: dataValue / serializedValue read as value
     normalizeExampleObjects(jsonParsedSpec.paths);
     normalizeExampleObjects(jsonParsedSpec.webhooks);
@@ -162,7 +195,7 @@ export default async function ProcessSpec(
       sortEndpointsBy,
       generateMissingTags,
       sortTags,
-      hasTagGroups,
+      hasTagGroups(jsonParsedSpec),
       showUnusedTags,
       operationRanks,
       specLocation,
@@ -585,7 +618,7 @@ function groupByTags(
   sortEndpointsBy = "none",
   generateMissingTags = false,
   sortTags = false,
-  hasTagGroups = false,
+  prefixIdsWithTag = false,
   showUnusedTags = false,
   operationRanks = new Map(),
   specLocation = undefined,
@@ -679,7 +712,7 @@ function groupByTags(
       // audience) place it only when it has no navigation tag. `badge` tags become badges.
       const tagKindOf = (name) => tagHierarchy.byName.get(String(name).toLowerCase());
       const navPathTags = pathTags.filter((name) => isNavKind(tagKindOf(name)));
-      const placementTags = navPathTags.length > 0 ? navPathTags : pathTags;
+      const placementTags = [...new Set(navPathTags.length > 0 ? navPathTags : pathTags)];
       const badgeTags = pathTags.map(tagKindOf).filter((t) => t?.kind === "badge");
       const tagBadges = badgeTags.map((t) => ({
         label: tagDisplayName(t, t.name),
@@ -691,7 +724,7 @@ function groupByTags(
         ...tagBadges.filter((b) => !specBadges.some((sb) => sb?.label === b.label)),
       ];
 
-      placementTags.forEach((tag) => {
+      placementTags.forEach((tag, tagIndex) => {
         let tagObj;
         let specTagsItem;
 
@@ -765,7 +798,9 @@ function groupByTags(
           .replace(/^-+|-+$/g, "");
         const fallbackOpId = `${methodName}${toPascalCase(cleanPath)}`;
         const operationId = pathOrHookObj.operationId || fallbackOpId;
-        const tagSlug = hasTagGroups ? toKebabCase(tag) : "";
+        // An operation in several tags is shown in each, so each copy needs its own id: the first has the
+        // plain one, later ones start with their tag, as every id does in a spec with tag groups
+        const tagSlug = prefixIdsWithTag || tagIndex > 0 ? toKebabCase(tag) : "";
         const elementId = slugger.slug(
           {
             method: methodName,

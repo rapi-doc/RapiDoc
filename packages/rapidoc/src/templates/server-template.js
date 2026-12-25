@@ -6,6 +6,7 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { sanitizeHTML } from "../utils/sanitize.js";
 import { marked } from "marked";
 import { resolveServer } from "../utils/spec-parser.js";
+import { sectionGapClass } from "~/utils/render-style";
 
 export function setApiServer(serverUrl) {
   const serverObj = this.resolvedSpec?.servers.find((s) => s.url === serverUrl);
@@ -102,7 +103,7 @@ export default function serverTemplate() {
     id="servers"
     part="section-servers"
     style="text-align:left; direction:ltr; margin-top:24px; margin-bottom:24px;"
-    class="regular-font observe-me ${"read focused".includes(this.renderStyle) ? "section-gap--read-mode" : "section-gap"}"
+    class="regular-font observe-me ${sectionGapClass(this.renderStyle)}"
   >
     <h2 part="section-servers-title heading heading-2" class="rapidoc-heading sub-title" style="display:flex; align-items:center; gap:8px;">
       API Server

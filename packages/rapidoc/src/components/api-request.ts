@@ -29,6 +29,7 @@ import {
 import { inputParametersTemplate } from "~/templates/request-params-template";
 import requestBodyTemplate from "~/templates/request-body-template";
 import apiCallTemplate from "~/templates/api-response-template";
+import { isExpandedStyle } from "~/utils/render-style";
 
 @customElement("api-request")
 export default class ApiRequest extends LitElement {
@@ -488,9 +489,7 @@ export default class ApiRequest extends LitElement {
       @input="${this.syncTryBarState}"
       @change="${this.syncTryBarState}"
       class="col regular-font request-panel ${
-        "read focused".includes(this.renderStyle) || this.callback === "true"
-          ? "read-mode"
-          : "view-mode"
+        isExpandedStyle(this.renderStyle) || this.callback === "true" ? "read-mode" : "view-mode"
       }"
     >
       ${

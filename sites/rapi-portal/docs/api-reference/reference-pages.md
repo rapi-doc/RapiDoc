@@ -39,6 +39,8 @@ Give every operation an `operationId`. The anchor is then stable:
 
 Without an `operationId`, the anchor is built from the summary and changes when the summary is edited, so `rapidoc dev` and `rapidoc build` warn about such operations. Every operation can also be linked by its method and path, which only changes with the endpoint: `#get-orders-orderid`.
 
+An operation in two tags is on both tag pages. On the second, its anchor starts with the tag: `/apis/shop/users#users--list-orders`.
+
 ## OAuth 2 sign-in for Try
 
 Readers can sign in to your API from the API reference page and call it with **Try**, using their own account. The sign-in runs in the browser, so it works on a plain [static](/docs/deploy/static-hosting/) portal: no `auth` key and no `rapidoc serve`. It covers calls to your API only; the documentation stays public.

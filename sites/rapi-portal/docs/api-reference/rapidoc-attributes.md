@@ -53,6 +53,20 @@ rapidoc:
 
 Other navigation attributes, such as `nav-item-spacing` or `nav-bg-color`, have no effect: change the sidebar's look with [your own CSS](/docs/configuration/theme/#your-own-css).
 
+## Choosing and ordering operations
+
+These attributes apply to the reference pages, the sidebar, the pages per tag and the search, for every API:
+
+| Attribute | Effect |
+| :--- | :--- |
+| `filter-operations` | Shows only [some operations](https://rapidocui.com/examples/filter-operations), such as `"!tag:Admin"`. |
+| `generate-missing-tags` | Groups operations without a tag by the first part of their path. |
+| `sort-tags` | Sorts tags by name. |
+| `sort-endpoints-by` | Sorts each tag's operations by `path`, `method` or `summary`. |
+| `show-unused-tags` | Keeps tags that have a description but no operations. |
+
+A filter only chooses what is shown: the published spec file still has every operation. To keep pages from some readers, use [access rules](/docs/access/access-rules/).
+
 ## Attributes the portal sets itself
 
 Some attributes are part of the portal's layout, so setting them under `rapidoc:` is an error. The message names the key to use instead:

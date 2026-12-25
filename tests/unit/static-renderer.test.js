@@ -823,6 +823,44 @@ describe("Navigation & Styling Helpers (getSpecNavigation, getBundledCss)", () =
     assert.ok(tagPagesHtml.includes('href="/apis/shipments/shipments#list-shipments"'));
   });
 
+  it("getNavBarHtml links every copy of an operation in two tags, and repeated names, to its own section", async () => {
+    const op = (tags, extra) => ({ tags, responses: {}, ...extra });
+    const spec = {
+      openapi: "3.1.0",
+      info: { title: "Shared", version: "1" },
+      paths: {
+        "/a": { get: op(["Orders", "Users"], { operationId: "shared" }) },
+        "/b": {
+          get: op(["Orders"], { summary: "List" }),
+          put: op(["Orders"], { summary: "List" }),
+        },
+      },
+    };
+    const linksOf = async (document) => {
+      const html = await getNavBarHtml(document, { basePath: "/x", routingMode: "tag-pages" });
+      const items = [
+        ...html.matchAll(
+          /<a\s+href="([^"]+)"\s+class="nav-bar-path[\s\S]*?data-content-id="([^"]+)"/g,
+        ),
+      ];
+      const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+      assert.equal(new Set(ids).size, ids.length, "no id is used twice");
+      return items.map((m) => [m[1], m[2]]);
+    };
+    const flat = await linksOf(structuredClone(spec));
+    assert.deepEqual(flat[0], ["/x/orders#shared", "shared"]);
+    assert.deepEqual(flat.at(-1), ["/x/users#users--shared", "users--shared"]);
+    assert.equal(new Set(flat.map(([href]) => href)).size, 4);
+
+    // With tag groups every id starts with its tag; the short anchor is the first copy's
+    const grouped = await linksOf({
+      ...spec,
+      "x-tagGroups": [{ name: "G", tags: ["Orders", "Users"] }],
+    });
+    assert.deepEqual(grouped[0], ["/x/orders#shared", "orders--shared"]);
+    assert.deepEqual(grouped.at(-1), ["/x/users#users--shared", "users--shared"]);
+  });
+
   it("getNavBarHtml makes a tag's name a link to the tag and its arrow a button beside it", async () => {
     const html = await getNavBarHtml(sampleSpec, {
       basePath: "/apis/shipments",

@@ -20,6 +20,7 @@ import {
 import "~/components/schema-tree";
 import "~/components/tag-input";
 import { schemaTabButtons } from "~/templates/schema-tabs-template";
+import { isExpandedStyle } from "~/utils/render-style";
 
 /** Whether the request fields take input: Try is on and happens inline, not in the Try dialog */
 export function tryInputsOn(ctx) {
@@ -367,7 +368,7 @@ export function inputParametersTemplate(paramType) {
                                         : "",
                                     )
                               }"
-                              style="resize:vertical; width:100%; height: ${"read focused".includes(this.renderStyle) ? "180px" : "120px"};"
+                              style="resize:vertical; width:100%; height: ${isExpandedStyle(this.renderStyle) ? "180px" : "120px"};"
                               @input=${(e) => {
                                 const requestPanelEl = this.getRequestPanel(e);
                                 this.liveCURLSyntaxUpdate(requestPanelEl);

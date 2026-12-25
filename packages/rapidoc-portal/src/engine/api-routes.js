@@ -1,8 +1,8 @@
 import fs from "node:fs";
-import yaml from "yaml";
 import { getSpecNavigation, toKebabCase } from "@rapidoc/prerender";
 import { resolveSpecInput } from "@rapidoc/prerender/internal";
 import { API_PATH } from "../config/normalizer.js";
+import { readSpecFile, specOptionsOf } from "../config/spec-file.js";
 
 /**
  * The pages of the API reference route (/apis/[...apiRoute], pages/api-reference.astro). Each version of an
@@ -14,15 +14,10 @@ import { API_PATH } from "../config/normalizer.js";
 /** A version's local spec as an object, or null when it is remote or cannot be read. */
 export function readVersionSpec(version) {
   if (version.isRemote || !version.fullPath || !fs.existsSync(version.fullPath)) return null;
-  const raw = fs.readFileSync(version.fullPath, "utf8");
   try {
-    return JSON.parse(raw);
+    return readSpecFile(version.fullPath);
   } catch {
-    try {
-      return yaml.parse(raw);
-    } catch {
-      return null;
-    }
+    return null;
   }
 }
 
@@ -36,13 +31,18 @@ const loadedSpecs = new Map();
  *
  * Throws, naming the API and the spec, when the spec cannot be read, fetched or parsed. A build stops
  * there: an API page without its sidebar is never written.
+ *
+ * @param {object} api
+ * @param {object} version
+ * @param {object} [rapidoc] - The config's `rapidoc:`, whose filter and sort attributes also apply here
  */
-export function loadVersionSpec(api, version) {
+export function loadVersionSpec(api, version, rapidoc) {
   const location = version.fullPath || version.spec;
-  let key = location;
+  const options = specOptionsOf(rapidoc);
+  let key = `${JSON.stringify(options)}:${location}`;
   if (!version.isRemote && fs.existsSync(location)) key += `:${fs.statSync(location).mtimeMs}`;
   if (!loadedSpecs.has(key)) {
-    const loading = resolveSpecInput(location).catch((err) => {
+    const loading = resolveSpecInput(location, options).catch((err) => {
       loadedSpecs.delete(key); // the next request tries again
       const which = api.versioned
         ? `API "${api.id}", version "${version.version}"`
@@ -74,12 +74,12 @@ export async function tagSlugsOf(spec) {
  * props carry `specError`, so only that page shows the error.
  *
  * @param {object[]} apis - Normalized `apis` (normalizer.js)
- * @param {{ deferSpecErrors?: boolean }} [options]
+ * @param {{ deferSpecErrors?: boolean, rapidoc?: object }} [options] - `rapidoc`: the config's `rapidoc:`
  * @returns {Promise<Array<{params: {apiRoute: string}, props: object}>>} Props: api, version, versionTags
  *   (tag slugs per version, in `api.versions` order), activeTagSlug, currentPath, or redirectTo; with
  *   `deferSpecErrors`, also specError.
  */
-export async function apiReferencePaths(apis = [], { deferSpecErrors = false } = {}) {
+export async function apiReferencePaths(apis = [], { deferSpecErrors = false, rapidoc } = {}) {
   const paths = [];
   const route = (urlPath) => urlPath.slice(`${API_PATH}/`.length);
 
@@ -88,7 +88,7 @@ export async function apiReferencePaths(apis = [], { deferSpecErrors = false } =
     const specErrors = [];
     for (const version of api.versions) {
       try {
-        versionTags.push(await tagSlugsOf(await loadVersionSpec(api, version)));
+        versionTags.push(await tagSlugsOf(await loadVersionSpec(api, version, rapidoc)));
         specErrors.push(undefined);
       } catch (err) {
         if (!deferSpecErrors) throw err;

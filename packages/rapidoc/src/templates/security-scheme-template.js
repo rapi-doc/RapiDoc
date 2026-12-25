@@ -13,6 +13,7 @@ import {
   randomUrlSafe,
 } from "../utils/oauth-utils.js";
 import { marked } from "marked";
+import { sectionGapClass } from "~/utils/render-style";
 
 function toBase64(str) {
   try {
@@ -879,7 +880,7 @@ export default function securitySchemeTemplate(allowTry = "true") {
       id="auth"
       part="section-auth"
       style="text-align:left; direction:ltr; margin-top:24px; margin-bottom:24px;"
-      class="observe-me ${"read focused".includes(this.renderStyle) ? "section-gap--read-mode" : "section-gap "}"
+      class="observe-me ${sectionGapClass(this.renderStyle)}"
     >
       <h2 class="rapidoc-heading sub-title regular-font" part="section-auth-title heading heading-2">Authentication</h2>
       ${

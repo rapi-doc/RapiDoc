@@ -1,0 +1,56 @@
+openapi: 3.1.0
+info:
+  title: Shared and hidden operations
+  version: 1.0.0
+tags:
+  - name: Orders
+    description: Orders are placed by users.
+  - name: Users
+    description: The people who order.
+  - name: Admin
+    description: Staff only.
+    x-internal: true
+  - name: Invoices
+paths:
+  /orders:
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: List orders
+      responses: { "200": { description: OK } }
+    post:
+      tags: [Orders]
+      operationId: createOrder
+      summary: Create an order
+      responses: { "200": { description: OK } }
+  /users/{id}/orders:
+    get:
+      tags: [Orders, Users]
+      operationId: ordersOfUser
+      summary: Orders of a user
+      responses: { "200": { description: OK } }
+  /users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: List users
+      responses: { "200": { description: OK } }
+    delete:
+      tags: [Users]
+      operationId: purgeUsers
+      summary: Purge users
+      x-internal: true
+      responses: { "200": { description: OK } }
+  /audit:
+    get:
+      tags: [Admin]
+      operationId: readAudit
+      summary: Read the audit log
+      responses: { "200": { description: OK } }
+  /invoices:
+    get:
+      tags: [Invoices]
+      operationId: listInvoices
+      summary: List invoices
+      x-hidden: true
+      responses: { "200": { description: OK } }

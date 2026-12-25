@@ -53,6 +53,13 @@ import {
 } from "~/utils/mcp-generator";
 import { bindNavBar } from "~/utils/bind-navbar";
 import { methodPathSlug } from "~/utils/slugger";
+import { defaultLayoutOf, RENDER_STYLES } from "~/utils/render-style";
+import {
+  firstOperation,
+  resolveLink,
+  visibleOperations,
+  visibleTags,
+} from "~/utils/spec-navigation";
 import { AutoColorSchemeController } from "~/utils/auto-color-scheme";
 
 const paramsConverter = {
@@ -192,10 +199,10 @@ const INTERACTION_EVENTS = ["pointerdown", "keydown", "wheel", "touchstart"];
  * @slot operations-top - Custom HTML displayed directly above the operations list. Use this slot to
  * provide global announcements, common headers, or usage instructions applicable across all API
  * calls. Link directly using <span class="mono yellow">#operations-top</span>.
- * @slot tag--{tag-name} - Inserts custom HTML under a tag's heading, in read and view modes. The name
+ * @slot tag--{tag-name} - Inserts custom HTML under a tag's heading, in every render mode. The name
  * is <span class="mono yellow">tag--</span> and the tag name in lowercase kebab-case (the tag
  * <span class="mono yellow">User Management</span> is <span class="mono yellow">tag--user-management</span>).
- * @slot {operation-id} - Inserts custom HTML inside one operation, in read and view modes. The name is
+ * @slot {operation-id} - Inserts custom HTML inside one operation, in every render mode. The name is
  * the operation's element ID: its operationId in kebab-case (<span class="mono yellow">getPetById</span>
  * is <span class="mono yellow">get-pet-by-id</span>), or without one its summary or method and path.
  */
@@ -224,6 +231,8 @@ export default class RapiDoc extends LitElement {
     this._lastLoadedSpec = null;
     // The address of a spec loaded as an object (loadSpec's url, an inlined spec's spec-url)
     this._lastLoadedSpecAddress = "";
+    // What the reader was looking at when filter-operations changed (resolveLink), until the spec is filtered
+    this._placeBeforeFilter = null;
     this.initIntersectionObserver();
   }
 
@@ -994,7 +1003,7 @@ export default class RapiDoc extends LitElement {
       }
     }
 
-    if (!this.renderStyle || !"read, view, focused,".includes(`${this.renderStyle},`)) {
+    if (!RENDER_STYLES.includes(this.renderStyle)) {
       this.renderStyle = "focused";
     }
 
@@ -1007,15 +1016,9 @@ export default class RapiDoc extends LitElement {
     }
 
     if (!this._userSetLayout) {
-      const defaultLayout =
-        this.renderStyle === "read" || this.renderStyle === "focused" ? "column" : "row";
-      this._isDefaultingLayout = true;
-      this.layout = defaultLayout;
-      this.setAttribute("layout", defaultLayout);
-      this._isDefaultingLayout = false;
+      this.applyDefaultLayout(this.renderStyle);
     } else if (!this.layout || !"row, column,".includes(`${this.layout},`)) {
-      this.layout =
-        this.renderStyle === "read" || this.renderStyle === "focused" ? "column" : "row";
+      this.layout = defaultLayoutOf(this.renderStyle);
       this.setAttribute("layout", this.layout);
     }
     if (!this.schemaStyle || !"tree, table,".includes(`${this.schemaStyle},`)) {
@@ -1293,16 +1296,22 @@ export default class RapiDoc extends LitElement {
     if (changedProperties.has("layout") && !this._isDefaultingLayout) {
       this._userSetLayout = Boolean(this.layout && "row, column,".includes(`${this.layout},`));
     }
-    if (changedProperties.has("renderStyle") && !this._userSetLayout) {
-      const targetLayout =
-        this.renderStyle === "read" || this.renderStyle === "focused" ? "column" : "row";
-      if (this.layout !== targetLayout) {
-        this._isDefaultingLayout = true;
-        this.layout = targetLayout;
-        this.setAttribute("layout", targetLayout);
-        this._isDefaultingLayout = false;
-      }
+    if (
+      changedProperties.has("renderStyle") &&
+      !this._userSetLayout &&
+      this.layout !== defaultLayoutOf(this.renderStyle)
+    ) {
+      this.applyDefaultLayout(this.renderStyle);
     }
+  }
+
+  /** The render style's own layout, for a page that sets none (it does not count as set by the page). */
+  applyDefaultLayout(renderStyle: string) {
+    const layout = defaultLayoutOf(renderStyle);
+    this._isDefaultingLayout = true;
+    this.layout = layout;
+    this.setAttribute("layout", layout);
+    this._isDefaultingLayout = false;
   }
 
   _clearDsdIfNeeded() {
@@ -1451,6 +1460,16 @@ export default class RapiDoc extends LitElement {
     if (name === "filter-operations") {
       if (oldVal !== newVal) {
         window.setTimeout(async () => {
+          // Where the reader is, in the spec as it was: the filter can take that section away. A second
+          // change before the first has loaded keeps the place of the first.
+          this._placeBeforeFilter ??= resolveLink(
+            this.resolvedSpec,
+            this.resolveOperationAlias(
+              (this.renderStyle === "focused" && this.focusedElementId) ||
+                this.getElementIDFromURL() ||
+                this._activeElementId,
+            ),
+          );
           await this._loadSpec(
             this._lastLoadedSpec || this.specUrl,
             this._lastLoadedSpec ? this._lastLoadedSpecAddress : "",
@@ -1468,12 +1487,7 @@ export default class RapiDoc extends LitElement {
           this.layout = newVal;
         } else if (newVal === null) {
           this._userSetLayout = false;
-          const defaultLayout =
-            this.renderStyle === "read" || this.renderStyle === "focused" ? "column" : "row";
-          this._isDefaultingLayout = true;
-          this.layout = defaultLayout;
-          this.setAttribute("layout", defaultLayout);
-          this._isDefaultingLayout = false;
+          this.applyDefaultLayout(this.renderStyle);
         }
       }
     }
@@ -1486,11 +1500,7 @@ export default class RapiDoc extends LitElement {
         this.intersectionObserver.disconnect();
       }
       if (!this._userSetLayout) {
-        const defaultLayout = newVal === "read" || newVal === "focused" ? "column" : "row";
-        this._isDefaultingLayout = true;
-        this.layout = defaultLayout;
-        this.setAttribute("layout", defaultLayout);
-        this._isDefaultingLayout = false;
+        this.applyDefaultLayout(newVal);
       }
     }
     if (name === "api-key-name" || name === "api-key-location" || name === "api-key-value") {
@@ -1823,6 +1833,21 @@ export default class RapiDoc extends LitElement {
 
     this.isIntersectionObserverActive = true;
 
+    // filter-operations changed: when it took the reader's operation or tag away, go to the operation's
+    // tag, or to the start, and take the old link out of the address
+    const place = this._placeBeforeFilter;
+    this._placeBeforeFilter = null;
+    const placeId = place?.operation?.elementId || place?.tag?.elementId;
+    if (placeId && !spec.specLoadError && !resolveLink(spec, placeId)) {
+      const tagLeft = resolveLink(spec, place.tag.elementId)?.tag;
+      if (this.updateRoute === "true") this.replaceHistoryState("");
+      const startId =
+        tagLeft?.elementId ||
+        (this.showInfo === "true" ? "overview" : firstOperation(spec)?.operation.elementId);
+      if (startId) this.scrollToPath(startId);
+      return;
+    }
+
     // On first time Spec load, try to navigate to location hash if provided
     const elementId = this.getElementIDFromURL();
 
@@ -1840,7 +1865,7 @@ export default class RapiDoc extends LitElement {
         const defaultElementId =
           this.showInfo === "true"
             ? "overview"
-            : this.resolvedSpec.tags.find((t) => t.paths.length > 0)?.paths[0]?.elementId;
+            : firstOperation(this.resolvedSpec)?.operation.elementId;
         if (defaultElementId) {
           this.scrollToPath(defaultElementId);
         }
@@ -1877,45 +1902,17 @@ export default class RapiDoc extends LitElement {
       return;
     }
     // Expand full operation and tag
-    let isExpandingNeeded = true;
-    const tmpElementId = elementId.indexOf("#") === -1 ? elementId : elementId.substring(1);
-    if (
-      tmpElementId.startsWith("overview") ||
-      tmpElementId === "servers" ||
-      tmpElementId === "auth"
-    ) {
-      isExpandingNeeded = false;
-    } else {
-      for (let i = 0; i < this.resolvedSpec.tags?.length; i++) {
-        const tag = this.resolvedSpec.tags[i];
-        if (tag.elementId === elementId) {
-          // A click on a tag in the navigation bar opens that tag
-          isExpandingNeeded = !tag.expanded;
-          tag.expanded = true;
-          break;
-        }
-        const path = tag.paths?.find((p) => p.elementId === elementId);
-        if (path) {
-          if (path.expanded && tag.expanded) {
-            isExpandingNeeded = false;
-          } else {
-            path.expanded = true;
-            tag.expanded = true;
-          }
-        }
-      }
-      if (this.resolvedSpec.tagGroups) {
-        for (let g = 0; g < this.resolvedSpec.tagGroups.length; g++) {
-          const group = this.resolvedSpec.tagGroups[g];
-          const hasPath = group.tags?.some(
-            (t) => t.elementId === elementId || t.paths?.some((p) => p.elementId === elementId),
-          );
-          if (hasPath && !group.expanded) {
-            group.expanded = true;
-            isExpandingNeeded = true;
-          }
-        }
-      }
+    const tmpElementId = elementId.replace(/^#/, "");
+    const link = resolveLink(this.resolvedSpec, tmpElementId);
+    let isExpandingNeeded = !["overview", "servers", "auth"].includes(link?.type);
+    if (link?.type === "tag" || link?.type === "operation") {
+      const { tag, operation } = link;
+      const group = this.resolvedSpec.tagGroups?.find((g) => g.tags?.includes(tag));
+      const closed = [group, tag, operation].filter((item) => item && !item.expanded);
+      isExpandingNeeded = closed.length > 0;
+      closed.forEach((item) => {
+        item.expanded = true;
+      });
     }
     if (scrollToElement) {
       // requestUpdate() and delay required, else we cant find element
@@ -1924,35 +1921,9 @@ export default class RapiDoc extends LitElement {
       }
       window.setTimeout(
         () => {
-          const firstNavEl = this.shadowRoot.querySelector(".first-nav-item");
-          const isFirst = firstNavEl && firstNavEl.dataset.contentId === tmpElementId;
           const gotoEl = this.shadowRoot.getElementById(tmpElementId);
           if (gotoEl) {
-            const mainContentEl = this.shadowRoot.querySelector(".main-content");
-            let targetTop: number;
-            if (this.growsWithContent) {
-              this.scrollAutoHeightTarget(gotoEl, tmpElementId);
-            } else if (isFirst) {
-              targetTop = 0;
-              this.lockObserverDuringScroll(gotoEl, tmpElementId, targetTop);
-              if (mainContentEl) {
-                mainContentEl.scrollTo({ top: 0, behavior: this.getContentScrollBehavior() });
-              } else {
-                gotoEl.scrollIntoView({
-                  behavior: this.getContentScrollBehavior(),
-                  block: "start",
-                });
-              }
-            } else if (mainContentEl) {
-              const containerRect = mainContentEl.getBoundingClientRect();
-              const targetRect = gotoEl.getBoundingClientRect();
-              targetTop = targetRect.top - containerRect.top + mainContentEl.scrollTop;
-              this.lockObserverDuringScroll(gotoEl, tmpElementId, targetTop);
-              mainContentEl.scrollTo({ top: targetTop, behavior: this.getContentScrollBehavior() });
-            } else {
-              this.lockObserverDuringScroll(gotoEl, tmpElementId);
-              gotoEl.scrollIntoView({ behavior: this.getContentScrollBehavior(), block: "start" });
-            }
+            this.scrollToSection(gotoEl, tmpElementId);
             this._activeElementId = tmpElementId;
             this.dispatchNavActiveChange(tmpElementId);
             if (this.updateRoute === "true") {
@@ -1966,6 +1937,36 @@ export default class RapiDoc extends LitElement {
   }
 
   /**
+   * Scrolls the content to a section, with the IntersectionObserver held until the scroll ends. The
+   * first section of the sidebar goes to the very top, so what is above it shows too.
+   */
+  scrollToSection(targetEl: HTMLElement, targetId: string, isFirstNavItem = false) {
+    if (this.growsWithContent) {
+      this.scrollAutoHeightTarget(targetEl, targetId);
+      return;
+    }
+    const firstNavEl = this.shadowRoot.querySelector(".first-nav-item");
+    const isFirst = isFirstNavItem || firstNavEl?.dataset.contentId === targetId;
+    const behavior = this.getContentScrollBehavior();
+    const mainContentEl = this.shadowRoot.querySelector(".main-content");
+    let top: number | undefined;
+    if (isFirst) {
+      top = 0;
+    } else if (mainContentEl) {
+      top =
+        targetEl.getBoundingClientRect().top -
+        mainContentEl.getBoundingClientRect().top +
+        mainContentEl.scrollTop;
+    }
+    this.lockObserverDuringScroll(targetEl, targetId, top);
+    if (mainContentEl) {
+      mainContentEl.scrollTo({ top, behavior });
+    } else {
+      targetEl.scrollIntoView({ behavior, block: "start" });
+    }
+  }
+
+  /**
    * Fires nav-active-change for the section that became current. Every source goes through here, so the
    * detail has one shape: `{ elementId, type, operationId? }` (see the event's description on the class).
    */
@@ -1974,21 +1975,11 @@ export default class RapiDoc extends LitElement {
       elementId,
       type: "section",
     };
-    for (const tag of this.resolvedSpec?.tags || []) {
-      if (tag.elementId === elementId) {
-        detail.type = "tag";
-        break;
-      }
-      const operation = tag.paths?.find((p) => p.elementId === elementId);
-      if (operation) {
-        detail.type = "operation";
-        // The spec's own operationId: `operationId` on the parsed operation falls back to a generated one
-        if (operation.rawOperation?.operationId) {
-          detail.operationId = operation.rawOperation.operationId;
-        }
-        break;
-      }
-    }
+    const link = resolveLink(this.resolvedSpec, elementId);
+    if (link?.type === "tag" || link?.type === "operation") detail.type = link.type;
+    // The spec's own operationId: `operationId` on the parsed operation falls back to a generated one
+    const operationId = link?.operation?.rawOperation?.operationId;
+    if (operationId) detail.operationId = operationId;
     this.dispatchEvent(
       new CustomEvent("nav-active-change", { detail, bubbles: true, composed: true }),
     );
@@ -2175,19 +2166,7 @@ export default class RapiDoc extends LitElement {
         const gotoEl = this.shadowRoot.getElementById(
           e.target.getAttribute("href").replace("#", ""),
         );
-        if (gotoEl) {
-          const mainContentEl = this.shadowRoot.querySelector(".main-content");
-          if (this.growsWithContent) {
-            this.scrollAutoHeightTarget(gotoEl, gotoEl.id);
-          } else if (mainContentEl) {
-            const containerRect = mainContentEl.getBoundingClientRect();
-            const targetRect = gotoEl.getBoundingClientRect();
-            const targetTop = targetRect.top - containerRect.top + mainContentEl.scrollTop;
-            mainContentEl.scrollTo({ top: targetTop, behavior: this.scrollBehavior });
-          } else {
-            gotoEl.scrollIntoView({ behavior: this.scrollBehavior, block: "start" });
-          }
-        }
+        if (gotoEl) this.scrollToSection(gotoEl, gotoEl.id);
       }
     }
   }
@@ -2390,6 +2369,8 @@ export default class RapiDoc extends LitElement {
    * Every operation can also be reached by its method + path anchor (methodPathSlug, e.g.
    * "get-routes-id-estimate"), which stays the same when its operationId or summary changes. The
    * comparison ignores case and punctuation, so older RapiDoc anchors ("get-/routes/-id-/estimate") work too.
+   * With tag groups an operation's id starts with its tag (`<tag>--<operation>`); the part after it,
+   * which links to a page per tag use, works too.
    * Returns the operation's own element id for such an anchor, otherwise elementId unchanged.
    */
   resolveOperationAlias(elementId: string): string {
@@ -2400,11 +2381,12 @@ export default class RapiDoc extends LitElement {
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "");
     const wanted = normalize(elementId);
-    for (const tag of this.resolvedSpec?.tags || []) {
-      const op = tag.paths?.find((p) => normalize(methodPathSlug(p.method, p.path)) === wanted);
-      if (op) return op.elementId;
-    }
-    return elementId;
+    if (resolveLink(this.resolvedSpec, elementId)) return elementId;
+    const operations = visibleTags(this.resolvedSpec).flatMap(visibleOperations);
+    const match =
+      operations.find((op) => normalize(methodPathSlug(op.method, op.path)) === wanted) ||
+      operations.find((op) => op.elementId.endsWith(`--${elementId}`));
+    return match?.elementId || elementId;
   }
 
   /**
@@ -2452,32 +2434,7 @@ export default class RapiDoc extends LitElement {
       const contentEl = this.getTargetElement(elementId);
       const isValidElementId = Boolean(contentEl);
       if (contentEl) {
-        const firstNavEl = this.shadowRoot.querySelector(".first-nav-item");
-        const isFirst =
-          isFirstNavItem || (firstNavEl && firstNavEl.dataset.contentId === elementId);
-        const mainContentEl = this.shadowRoot.querySelector(".main-content");
-        let targetTop: number;
-
-        if (this.growsWithContent) {
-          this.scrollAutoHeightTarget(contentEl, elementId);
-        } else if (isFirst) {
-          targetTop = 0;
-          this.lockObserverDuringScroll(contentEl, elementId, targetTop);
-          if (mainContentEl) {
-            mainContentEl.scrollTo({ top: 0, behavior: this.getContentScrollBehavior() });
-          } else {
-            contentEl.scrollIntoView({ behavior: this.getContentScrollBehavior(), block: "start" });
-          }
-        } else if (mainContentEl) {
-          const containerRect = mainContentEl.getBoundingClientRect();
-          const targetRect = contentEl.getBoundingClientRect();
-          targetTop = targetRect.top - containerRect.top + mainContentEl.scrollTop;
-          this.lockObserverDuringScroll(contentEl, elementId, targetTop);
-          mainContentEl.scrollTo({ top: targetTop, behavior: this.getContentScrollBehavior() });
-        } else {
-          this.lockObserverDuringScroll(contentEl, elementId);
-          contentEl.scrollIntoView({ behavior: this.getContentScrollBehavior(), block: "start" });
-        }
+        this.scrollToSection(contentEl, elementId, isFirstNavItem);
       }
       if (isValidElementId) {
         // In focused mode, <api-request> and <api-response> component instances are reused across endpoint switches
@@ -2707,7 +2664,7 @@ export default class RapiDoc extends LitElement {
       ].map((v) => v.id);
       this.advancedSearchMatches = advancedSearch(
         searchInputEl.value,
-        this.resolvedSpec.tags,
+        visibleTags(this.resolvedSpec).map((tag) => ({ ...tag, paths: visibleOperations(tag) })),
         searchOptions,
       );
     }, delay);

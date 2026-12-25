@@ -5,6 +5,7 @@
  */
 
 export { resolveSpecInput } from "./render.js";
-export { renderNavBarHtml } from "./navigation.js";
+export { operationLinks, renderNavBarHtml } from "./navigation.js";
+export { parseSpecTags } from "../../rapidoc/src/utils/spec-parser.js";
 export { renderTemplateToString, escapeHtml } from "./serializer.js";
 export { OperationSlugger } from "../../rapidoc/src/utils/slugger.js";

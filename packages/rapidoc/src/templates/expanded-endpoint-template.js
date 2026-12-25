@@ -1,28 +1,19 @@
 /**
  * Renders all API operations in an expanded continuous documentation layout grouped by tags.
  */
-import { fixRenderedAnchorLinks } from "~/utils/markdown-utils";
 import { html, nothing } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { safeUrl, sanitizeHTML } from "../utils/sanitize.js";
 import { marked } from "marked";
-import Slugger from "github-slugger";
 import { badgeColorVar, rapidocApiKey } from "~/utils/common-utils";
 import { tryReasonFor, tryStateFor } from "~/utils/try-filter";
 import { pathSecurityTemplate } from "~/templates/security-scheme-template";
 import codeSamplesTemplate from "~/templates/code-samples-template";
 import callbackTemplate from "~/templates/callback-template";
+import tagHeaderTemplate from "~/templates/tag-header-template";
+import { navigationSections, visibleOperations } from "~/utils/spec-navigation";
 import "~/components/api-request";
 import "~/components/api-response";
-
-function headingRenderer(tagElementId) {
-  const slugger = new Slugger();
-  const renderer = new marked.Renderer();
-  renderer.heading = ({ text, depth }) =>
-    `<h${depth} class="observe-me" id="${tagElementId}--${slugger.slug(text)}">${text}</h${depth}>`;
-  fixRenderedAnchorLinks(renderer);
-  return renderer;
-}
 
 export function expandedEndpointBodyTemplate(
   path,
@@ -214,59 +205,39 @@ export default function expandedEndpointTemplate() {
     return "";
   }
 
-  const renderTagSections = (tag) => html`
-    <section id="${tag.elementId}" part="section-tag" class="regular-font section-gap--read-mode observe-me read-mode-tag">
-      <h2 class="rapidoc-heading title tag" part="section-tag-title label-tag-title heading heading-2">${tag.displayName || tag.name}</h2>
-      <slot name="${tag.elementId}"></slot>
-      ${unsafeHTML(`
-        <div class="m-markdown regular-font">
-          ${sanitizeHTML(
-            marked(
-              tag.description || "",
-              this.infoDescriptionHeadingsInNavBar === "true"
-                ? { renderer: headingRenderer(tag.elementId) }
-                : undefined,
-            ),
-          )}
-        </div>`)}
-    </section>
-    ${
-      tag.paths.length > 0
-        ? html`<section class="regular-font section-gap--read-mode" part="section-operations-in-tag">
-            ${tag.paths.map((path, idx) => expandedEndpointBodyTemplate.call(this, path, tag.name, tag.description, idx === 0))}
-          </section>`
-        : ""
-    }
-  `;
-
-  if (this.resolvedSpec.tagGroups && this.resolvedSpec.tagGroups.length > 0) {
-    const assignedTagNames = new Set();
-    this.resolvedSpec.tagGroups.forEach((group) => {
-      (group.tags || []).forEach((tag) => assignedTagNames.add(tag.name.toLowerCase()));
-    });
-    const remainingTags = (this.resolvedSpec.tags || []).filter(
-      (tag) => !assignedTagNames.has(tag.name.toLowerCase()),
-    );
-
+  const renderTagSections = (tag) => {
+    const operations = visibleOperations(tag);
     return html`
-      ${this.resolvedSpec.tagGroups.map(
-        (group) => html`
-          <section id="${group.elementId}" part="section-tag-group" class="regular-font section-gap--read-mode observe-me read-mode-group">
-            <h2 class="rapidoc-heading title tag-group" part="section-tag-group-title heading heading-2">
-              ${group.displayName || group.name}
-            </h2>
-            ${
-              group.description
-                ? html`<div class="m-markdown tag-group-description">${unsafeHTML(sanitizeHTML(marked(group.description)))}</div>`
-                : ""
-            }
-          </section>
-          ${group.tags.map((tag) => renderTagSections(tag))}
-        `,
-      )}
-      ${remainingTags.map((tag) => renderTagSections(tag))}
+      <section id="${tag.elementId}" part="section-tag" class="regular-font section-gap--read-mode observe-me read-mode-tag">
+        ${tagHeaderTemplate.call(this, tag)}
+      </section>
+      ${
+        operations.length > 0
+          ? html`<section class="regular-font section-gap--read-mode" part="section-operations-in-tag">
+              ${operations.map((path, idx) => expandedEndpointBodyTemplate.call(this, path, tag.name, tag.description, idx === 0))}
+            </section>`
+          : ""
+      }
     `;
-  }
+  };
 
-  return html`${this.resolvedSpec.tags.map((tag) => renderTagSections(tag))}`;
+  return html`${navigationSections(this.resolvedSpec).map(
+    ({ group, tags }) => html`
+      ${
+        group
+          ? html`<section id="${group.elementId}" part="section-tag-group" class="regular-font section-gap--read-mode observe-me read-mode-group">
+              <h2 class="rapidoc-heading title tag-group" part="section-tag-group-title heading heading-2">
+                ${group.displayName || group.name}
+              </h2>
+              ${
+                group.description
+                  ? html`<div class="m-markdown tag-group-description">${unsafeHTML(sanitizeHTML(marked(group.description)))}</div>`
+                  : ""
+              }
+            </section>`
+          : ""
+      }
+      ${tags.map((tag) => renderTagSections(tag))}
+    `,
+  )}`;
 }

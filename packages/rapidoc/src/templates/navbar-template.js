@@ -12,6 +12,7 @@ import {
   navItemTitle,
   syncNavItemTitle,
 } from "~/utils/common-utils";
+import { navigationSections } from "~/utils/spec-navigation";
 
 /** A sidebar item's badge dot (show-badges-in-nav-bar="dot"): the first badge's color, every label */
 function navBadgeDotTemplate(mode, xBadges) {
@@ -438,46 +439,23 @@ export default function navbarTemplate() {
             </div>`;
           };
 
-          if (this.resolvedSpec.tagGroups && this.resolvedSpec.tagGroups.length > 0) {
-            const assignedTagNames = new Set();
-            this.resolvedSpec.tagGroups.forEach((group) => {
-              (group.tags || []).forEach((tag) => {
-                assignedTagNames.add(tag.name.toLowerCase());
-              });
-            });
-
-            const renderedGroups = this.resolvedSpec.tagGroups
-              .filter((group) => isNavTagGroupVisible(group, this.searchVal))
-              .map((group) => {
-                const groupTags = group.tags.filter((tag) => isNavTagVisible(tag, this.searchVal));
-                if (groupTags.length === 0) return "";
-                return html`
-                  <div class="nav-bar-tag-group" id="link-${group.elementId}">
-                    <div
-                      class="nav-bar-tag-group-header nav-bar-section-label"
-                      part="section-navbar-item section-navbar-tag-group section-navbar-label"
-                    >
-                      <div class="nav-bar-tag-group-title">${group.displayName || group.name}</div>
-                    </div>
-                    <div class="nav-bar-tags-under-group">${groupTags.map((tag) => renderNavTagItem(tag))}</div>
-                  </div>
-                `;
-              });
-
-            const remainingTags = (this.resolvedSpec.tags || [])
-              .filter(
-                (tag) =>
-                  !assignedTagNames.has(tag.name.toLowerCase()) &&
-                  isNavTagVisible(tag, this.searchVal),
-              )
-              .map((tag) => renderNavTagItem(tag));
-
-            return html`${renderedGroups}${remainingTags}`;
-          }
-
-          return (this.resolvedSpec.tags || [])
-            .filter((tag) => isNavTagVisible(tag, this.searchVal))
-            .map((tag) => renderNavTagItem(tag));
+          // With the filter in use, only what matches it
+          return navigationSections(this.resolvedSpec).map(({ group, tags }) => {
+            const shownTags = tags.filter((tag) => isNavTagVisible(tag, this.searchVal));
+            if (!group) return shownTags.map((tag) => renderNavTagItem(tag));
+            if (shownTags.length === 0) return "";
+            return html`
+              <div class="nav-bar-tag-group" id="link-${group.elementId}">
+                <div
+                  class="nav-bar-tag-group-header nav-bar-section-label"
+                  part="section-navbar-item section-navbar-tag-group section-navbar-label"
+                >
+                  <div class="nav-bar-tag-group-title">${group.displayName || group.name}</div>
+                </div>
+                <div class="nav-bar-tags-under-group">${shownTags.map((tag) => renderNavTagItem(tag))}</div>
+              </div>
+            `;
+          });
         })()}
 
         <!-- COMPONENTS -->

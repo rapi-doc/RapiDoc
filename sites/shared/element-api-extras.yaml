@@ -43,6 +43,19 @@ Extensions:
       description: |
         Controls initial expansion state. Can be configured on individual tags or on top-level <span class="mono yellow">x-tagGroups</span> items to start sections expanded or collapsed.
       default: "true"
+    - name: x-internal
+      allowed:
+        - "true"
+        - "false"
+      description: |
+        On an operation, a path, a tag or an <span class="mono yellow">x-tagGroups</span> group: leaves it out of the sidebar, the page and the exported MCP server. The spec file still has it, so this doesn't protect anything: remove what must stay private from the spec you publish.
+      default: "false"
+    - name: x-hidden
+      allowed:
+        - "true"
+        - "false"
+      description: Same as <span class="mono yellow">x-internal</span>.
+      default: "false"
     - name: x-fill-example
       allowed:
         - yes
