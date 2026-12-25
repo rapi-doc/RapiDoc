@@ -12,7 +12,7 @@
 // - RapiFlow's own diagram, with its animation (renderArazzoWorkflow of @rapidoc/prerender, which must be
 //   built: npm run build:prerender): path-*.svg and the still coffee-order-light.svg.
 //
-// workflow-run.svg is not on the page: the home page's RapiFlow thumbnail is cut from it (home-thumbs.mjs).
+// The home page's RapiFlow thumbnail is cut from coffee-run.svg: run home-thumbs.mjs when that changes.
 //
 // Every file is self-contained (CSS inside, no scripts), loops in an <img>, and is still with
 // prefers-reduced-motion.
@@ -26,7 +26,6 @@ import {
   C,
   METHOD,
   chips,
-  dataLine,
   edge,
   elbow,
   esc,
@@ -89,7 +88,6 @@ write("agent-scene.svg", agentScene());
 write("ci-pipeline.svg", ciPipeline());
 write("outcomes.svg", outcomes());
 write("outcomes-narrow.svg", outcomes(true));
-write("workflow-run.svg", heroRun());
 
 /** A whole run of the coffee order: a payment that is retried, the values passed on, the log. */
 function coffeeRun() {
@@ -749,143 +747,5 @@ ${[0, 1, 2].map(row).join("")}
     body,
     "",
     { crop: [9, 9, W - 18, H - 18] },
-  );
-}
-
-/** A run of adoptPet, step by step, with a retry and the values passed along */
-function heroRun() {
-  const t = timeline(11);
-  const END = 91;
-  const W = 760;
-  const H = 600;
-
-  const S1 = {
-    x: 40,
-    y: 160,
-    idx: 1,
-    id: "findAvailable",
-    method: "GET",
-    path: "/pet/findByStatus",
-  };
-  const S2 = { x: 450, y: 232, idx: 2, id: "placeOrder", method: "POST", path: "/store/order" };
-  const S3 = { x: 40, y: 334, idx: 3, id: "getOrder", method: "GET", path: "/store/order/{id}" };
-
-  const e0 = elbow([130, 128], [130, 143], [165, 143], [165, 158]);
-  const e1 = elbow([290, 186], [392, 186], [392, 258], [448, 258]);
-  const e2 = elbow([545, 310], [545, 360], [292, 360]);
-  const e3 = elbow([165, 412], [165, 452], [448, 452]);
-  const retry = elbow([700, 254], [732, 254], [732, 292], [702, 292]);
-  const d1 = elbow([290, 216], [330, 216], [330, 288], [448, 288]);
-  const d2 = elbow([625, 310], [625, 392], [292, 392]);
-
-  const body = `
-<!-- header -->
-<text x="40" y="44" font-size="19" font-weight="700" fill="${C.text}" class="mono">adoptPet</text>
-<text x="40" y="66" font-size="12.5" fill="${C.muted}">Adopt an available pet · petstore.arazzo.yaml</text>
-<g class="fb ${t.press(3)}">
-  <rect x="548" y="26" width="172" height="38" rx="${BOX_R}" fill="${C.amber}"/>
-  <g opacity=".3"><rect x="548" y="26" width="172" height="38" rx="${BOX_R}" fill="#fff" class="${t.show([[2.5, 5]], 1)} rm0"/></g>
-  <path d="M573 38 L585 45 L573 52 Z" fill="#1a1204"/>
-  <text x="595" y="50" font-size="14" font-weight="700" fill="#1a1204">Run workflow</text>
-</g>
-<rect x="40" y="80" width="680" height="2" rx="1" fill="rgba(148,163,184,0.12)"/>
-<rect x="40" y="80" width="680" height="2" rx="1" fill="${C.amber}" class="fl ${t.grow(3, 80, END, END + 3)}"/>
-
-<!-- inputs -->
-<rect x="40" y="94" width="196" height="34" rx="17" fill="${C.node}" stroke="${C.nodeStroke}"/>
-<rect x="40" y="94" width="196" height="34" rx="17" fill="none" stroke="${C.amber}" class="${t.show([[3, 7]])} rm0"/>
-<text x="58" y="115.5" font-size="10.5" font-weight="700" fill="${C.dim}" letter-spacing=".08em">INPUTS</text>
-<text x="112" y="116" font-size="12" fill="${C.text}" class="mono">quantity: <tspan fill="${C.amber}">1</tspan></text>
-
-<!-- edges -->
-${edge(t, e0, { a: 5, b: 11, lit: t.ramp(5, 11, END, END + 3) })}
-${edge(t, e1, { a: 22, b: 30, lit: t.ramp(22, 30, END, END + 3) })}
-${edge(t, e2, { a: 57, b: 64, lit: t.ramp(57, 64, END, END + 3) })}
-${edge(t, e3, { a: 73, b: 80, lit: t.ramp(73, 80, END, END + 3) })}
-
-<!-- retry loop on placeOrder -->
-<path d="${retry}" fill="none" stroke="rgba(246,168,33,0.28)" stroke-width="1.6" stroke-dasharray="3 4" marker-end="url(#ahAmber)"/>
-<path d="${retry}" pathLength="100" class="${t.comet(40, 47)} rm0" fill="none" stroke="#fff4dc" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="16 200"/>
-<text x="738" y="330" font-size="10.5" fill="${C.amber}" fill-opacity=".8" text-anchor="end" class="mono">retry · 503 · 2s</text>
-
-<!-- values passed between steps -->
-${dataLine(t, d1, [[24, END]])}
-${dataLine(t, d2, [[58, END]])}
-${valueChip(t, 330, 254, "petId = 1042", [[25, END]])}
-${valueChip(t, 470, 392, "orderId = 7", [[59, END]])}
-
-<!-- steps -->
-${step(t, { ...S1, running: [[12, 22]], done: [[22, END]] })}
-${chips(t, S1.x + 236, S1.y + 14, {
-  idle: [
-    [0, 11],
-    [END + 2, 100],
-  ],
-  running: [[12, 22]],
-  done: [[[22, END]], "200"],
-})}
-${step(t, {
-  ...S2,
-  running: [
-    [31, 39],
-    [48, 57],
-  ],
-  done: [[57, END]],
-})}
-${chips(t, S2.x + 236, S2.y + 14, {
-  idle: [
-    [0, 30],
-    [END + 2, 100],
-  ],
-  running: [
-    [31, 39],
-    [48, 57],
-  ],
-  fail: [[[[39, 47]], "503"]],
-  done: [[[57, END]], "200"],
-})}
-${step(t, { ...S3, running: [[65, 73]], done: [[73, END]] })}
-${chips(t, S3.x + 236, S3.y + 14, {
-  idle: [
-    [0, 64],
-    [END + 2, 100],
-  ],
-  running: [[65, 73]],
-  done: [[[73, END]], "200"],
-})}
-
-<!-- outputs -->
-<rect x="450" y="420" width="250" height="64" rx="${BOX_R}" fill="${C.node}" stroke="${C.nodeStroke}"/>
-<rect x="450" y="420" width="250" height="64" rx="${BOX_R}" fill="none" stroke="${C.amber}" stroke-width="1.6" class="${t.show([[80, END]])}"/>
-<text x="466" y="442" font-size="10.5" font-weight="700" fill="${C.dim}" letter-spacing=".08em">OUTPUTS</text>
-<text x="466" y="468" font-size="13" fill="${C.text}" class="mono">orderId</text>
-<text x="530" y="468" font-size="11" fill="${C.dim}" class="mono">← getOrder</text>
-<text x="684" y="468" font-size="13" fill="${C.dim}" text-anchor="end" class="mono ${t.show([
-    [0, 79],
-    [END + 2, 100],
-  ])} rm0">—</text>
-<text x="684" y="468" font-size="15" font-weight="700" fill="${C.amber}" text-anchor="end" class="mono ${t.show([[80, END]])}">7</text>
-
-<!-- run log -->
-<rect x="40" y="504" width="680" height="76" rx="${BOX_R}" fill="#070b16" stroke="rgba(255,255,255,0.06)"/>
-${[
-  [22, "GET ", "/pet/findByStatus?status=available", "200", C.green, "84 ms"],
-  [39, "POST", "/store/order", "503", C.red, "retry in 2 s"],
-  [57, "POST", "/store/order", "200", C.green, "attempt 2"],
-  [73, "GET ", "/store/order/7", "200", C.green, "61 ms"],
-]
-  .map(
-    ([at, m, p, code, col, note], i) =>
-      `<g class="${t.show([[at, END]])}"><text x="56" y="${523 + i * 15.5}" font-size="11" class="mono" fill="${C.dim}">›</text><text x="70" y="${523 + i * 15.5}" font-size="11" class="mono" fill="${METHOD[m.trim()]}">${m}</text><text x="108" y="${523 + i * 15.5}" font-size="11" class="mono" fill="${C.muted}">${esc(p)}</text><text x="600" y="${523 + i * 15.5}" font-size="11" font-weight="700" class="mono" fill="${col}" text-anchor="end">${code}</text><text x="704" y="${523 + i * 15.5}" font-size="11" class="mono" fill="${C.dim}" text-anchor="end">${note}</text></g>`,
-  )
-  .join("\n")}
-`;
-  return svg(
-    W,
-    H,
-    "A RapiFlow workflow run",
-    "The adoptPet workflow runs step by step: findAvailable returns a pet id, placeOrder fails with 503 and retries, getOrder reads the order back, and the outputs fill in.",
-    t,
-    body,
   );
 }

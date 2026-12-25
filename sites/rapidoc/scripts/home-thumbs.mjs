@@ -24,12 +24,12 @@ const H = 320;
 
 // Each thumbnail: its source, the part of it to show (x, y, width in the source's own pixels; the height
 // follows from 2:1), and for an animated SVG the moment of its loop to show (0 to 1). One part each: the
-// sidebar and the operation, the Mini card, two workflow steps, the page spread, the server answering, the
+// sidebar and the operation, the Mini card, the workflow's four steps, the page spread, the server answering, the
 // portal's window.
 const thumbs = [
   { name: "rapidoc", src: "RapidocDarkScreenShot.png", crop: [0, 0, 2300] },
   { name: "rapidoc-mini", src: "rapidoc-mini/mini-anatomy.svg", crop: [70, 300, 480] },
-  { name: "rapi-flow", src: "rapi-flow/workflow-run.svg", crop: [30, 84, 640], at: 0.88 },
+  { name: "rapi-flow", src: "rapi-flow/coffee-run.svg", crop: [14, 78, 716], at: 0.88 },
   { name: "rapipdf", src: "rapipdf/rapipdf-stack.webp", crop: [-160, -10, 2040] },
   // the frontend's POST just answered 201
   { name: "rapi-mock", src: "rapi-mock/mock-server.svg", crop: [110, 70, 470], at: 0.215 },
