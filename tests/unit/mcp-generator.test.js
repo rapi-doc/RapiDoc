@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
+import { parseSpecTags } from "../../packages/rapidoc/src/utils/spec-parser.js";
 import {
   toSnakeCase,
   deriveToolName,
@@ -272,6 +273,61 @@ describe("mcp: manifest rules", () => {
       buildMcpManifest(spec, { includeInternal: true, includeDeprecated: true }).tools.length,
       4,
     );
+  });
+
+  it("leaves out what the page hides: hidden tags and groups, and flags written as text", async () => {
+    const op = (operationId, tags, extra = {}) => ({ operationId, tags, responses: {}, ...extra });
+    const paths = () => ({
+      "/shown": { get: op("shown", ["Open"]) },
+      "/text": { get: op("text", ["Open"], { "x-internal": "true" }) },
+      "/text-path": { "x-hidden": "true", get: op("textPath", ["Open"]) },
+      "/secret": { get: op("secret", ["secret"]) },
+      "/both": { get: op("both", ["Secret", "Open"]) },
+      "/child": { get: op("child", ["Child"]) },
+      "/badge": { get: op("badge", ["Open", "Beta"]) },
+      "/untagged": { get: op("untagged") },
+    });
+    const Secret = { name: "Secret", "x-internal": true };
+    const cases = {
+      "a hidden tag": [
+        { tags: [{ name: "Open" }, Secret] },
+        ["badge", "both", "child", "shown", "untagged"],
+      ],
+      "a hidden group": [
+        {
+          tags: [{ name: "Open" }, Secret],
+          "x-tagGroups": [
+            { name: "Private", tags: ["Child", "Open"], "x-hidden": true },
+            { name: "Public", tags: ["Open"] },
+          ],
+        },
+        ["badge", "both", "shown", "untagged"],
+      ],
+      "a hidden 3.2 parent, and a hidden tag of another kind": [
+        {
+          openapi: "3.2.0",
+          tags: [
+            { name: "Open" },
+            { ...Secret },
+            { name: "Child", parent: "Secret" },
+            { name: "Beta", kind: "badge", "x-internal": true },
+          ],
+        },
+        ["badge", "both", "shown", "untagged"],
+      ],
+    };
+    const names = (spec, options) =>
+      buildMcpManifest(spec, options)
+        .tools.map((t) => t.name)
+        .sort();
+    for (const [label, [extra, expected]] of Object.entries(cases)) {
+      const raw = () => structuredClone(minimal(paths(), extra));
+      assert.deepEqual(names(raw()), expected, `${label}: raw spec`);
+      const { tags, tagGroups } = parseSpecTags(raw());
+      const processed = { specLoadError: false, tags, tagGroups };
+      assert.deepEqual(names(processed), expected, `${label}: processed spec`);
+      assert.equal(names(raw(), { includeInternal: true }).length, 8, `${label}: includeInternal`);
+    }
   });
 
   it("makes every operation a tool: a path never makes a GET a resource", () => {
