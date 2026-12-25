@@ -1,5 +1,41 @@
 # rapidoc
 
+## 15.5.0
+
+### Minor Changes
+
+- c147766: `bindNavBar` with `render-style="tag"` or `"focused"`: the element's own links (previous, next, tag lists) have the addresses of the connected sidebar, so they work in a new tab, and following one adds a history entry, so Back returns. A short `#operation` of an operation in two tags opens it in the tag of the address.
+
+  `getNavBarHtml` with `routingMode: "tag-pages"`: operations without a tag link to a page of their own, `<basePath>/general`. Before, they linked to `<basePath>`, so a site that writes a page per tag has to add that one.
+
+- d1e138b: `generate-missing-tags` skips a version or `api` at the start of a path: `/v1/customers/{id}` goes under `customers`, not `v1`. An API whose paths all start with `/v1` gets a tag for each resource. If you use the option with such paths, links to the old tag (`#tag--v1`, or `/apis/<id>/v1` in a portal) no longer lead to one.
+
+  It also takes a list of other path parts to skip: with `generate-missing-tags="rest, 3"`, `/rest/api/3/issue` goes under `issue`. Before, any value but `true` turned the option off; now only `false` or an empty value does.
+
+  The types and the JSON Schema of the attributes accept such a list, and the terms `allow-try` takes (`!deprecated`). They allowed only `true` and `false`.
+
+- b6c47bb: New `render-style="tag"`: one tag at a time, with its description and then all its operations on one page. The sidebar, links, and previous and next links at the end go to another tag, and Back returns to the one before. Only one tag is rendered, so large specs show much sooner than with `read`. Every tag with operations has a page, also in nested tags.
+
+  The overview, API servers and authentication are on one page, also in `render-style="focused"`, which showed each on a page of its own. Their sidebar links and addresses (`#overview`, `#servers`, `#auth`) work as before and scroll to the section. In both styles a list of the tags follows, with links to them and every level of nested tags. It has one line of each description, and, when one has more, an icon beside its title shows them in full; `show-tag-list="false"` hides it.
+
+  `show-tag-operations` sets what a tag's page shows below its description, in both styles: `count` (default), `list` or `false`. A small link at the top goes to the previous page, in `focused` to the previous operation or tag. New CSS parts: `section-tag-list`, `section-tag-list-title`, `tag-list-toggle`, `section-tag-operations`, `section-tag-parents`, `section-tag-pagination`, `tag-pagination-top`, `tag-pagination-previous` and `tag-pagination-next`. `renderRapiDoc` in `@rapidoc/prerender` takes `renderStyle: "tag"`, `showTagOperations` and `showTagList`.
+
+### Patch Changes
+
+- 88198a9: The MCP export leaves out the operations of a tag or tag group marked `x-internal` or `x-hidden`, and operations whose mark is written as text (`x-internal: "true"`), as the page does. Before, they were exported as tools. An operation that is also in a shown tag is still exported.
+- b6c47bb: The sidebar no longer jumps back to its top while you scroll through the first operations of a tag: the current item stays in view. This also happened in `render-style="read"`.
+
+  Changing `render-style` at runtime keeps the reader's place: the same operation or tag is shown in the new style. Before, `read` could go back to the overview, and `focused` always opened its first page.
+
+- bc11e01: Operations marked `x-internal` or `x-hidden` are now left out of the page too, in every render style and in the advanced search. Before, only the sidebar and the MCP export left them out. `<rapi-doc-mini>` still shows one that its page names.
+
+  Other fixes:
+
+  - An operation in two tags has a link of its own in each: the first keeps its ID, the others start with their tag (`users--list-orders`). Before, both had the same ID, and a click in the second tag went to the first.
+  - When a change of `filter-operations` removes the operation on screen, the page goes to that operation's tag, or to the start, and the address no longer keeps the old link.
+  - `render-style="focused"` shows the `tag--{tag-name}` slot.
+  - With a sidebar connected by `bindNavBar`, Back and Forward also follow links to a tag's page, which have no `#`.
+
 ## 15.4.0
 
 ### Minor Changes
