@@ -83,19 +83,27 @@ export function normalizeAccess(access = {}) {
 
 /**
  * Zone matcher for a normalized `access`: the zone of the first rule whose path matches, else the default.
- * `matched` records which rules matched at least one path (to report rules that match nothing).
+ * `matched` records which rules matched at least one path (to report rules that match nothing), and
+ * `hasOwnRule` says whether the rule of a page is for it, not one its API's path would match as well (`/**`).
  *
  * @param {object} access - From normalizeAccess()
  */
 export function createZoneMatcher(access) {
   const compiled = access.rules.map((rule) => ({ ...rule, regex: compilePattern(rule.path) }));
   const matched = new Set();
-  const zoneOf = (urlPath) => {
+  const ruleOf = (urlPath) => {
     const target = trimPath(urlPath.split(/[?#]/)[0]);
-    const index = compiled.findIndex((rule) => rule.regex.test(target));
+    return compiled.findIndex((rule) => rule.regex.test(target));
+  };
+  const zoneOf = (urlPath) => {
+    const index = ruleOf(urlPath);
     if (index === -1) return access.default.zone;
     matched.add(index);
     return compiled[index].zone;
   };
-  return { zoneOf, matched };
+  const hasOwnRule = (urlPath, apiPath) => {
+    const index = ruleOf(urlPath);
+    return index !== -1 && !compiled[index].regex.test(trimPath(apiPath));
+  };
+  return { zoneOf, matched, hasOwnRule };
 }

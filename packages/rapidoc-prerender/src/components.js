@@ -228,14 +228,24 @@ function hiddenRequestBodies(element) {
 const FULL_SCHEMAS_LIMIT = 10_000_000;
 
 /**
+ * The most one attempt at a page may come to before any of it is taken out again: more would run into the
+ * longest string Node has, or its memory, long before it could be a page.
+ */
+export const MAX_WORK = 50_000_000;
+
+/** Thrown by a renderer once the page is certain to be over its limit; see `renderReferencePage`. */
+export class PageTooLarge extends Error {}
+
+/**
  * The renderer of the elements in one page.
  *
  * @param {Object} [options]
  * @param {boolean} [options.isStatic] - For plain HTML, with no script on the page
  * @param {string[]} [options.leaveOut] - Tags whose elements are not written at all
+ * @param {number} [options.maxSize=Infinity] - Throws PageTooLarge once the elements come to more characters
  * @returns {(template: any) => string} renderTemplateToString for templates with those elements
  */
-export function createRenderer({ isStatic = false, leaveOut = [] } = {}) {
+export function createRenderer({ isStatic = false, leaveOut = [], maxSize = Infinity } = {}) {
   const serialize = (template, fields) =>
     renderTemplateToString(template, { components, fields, stripComments: Boolean(fields) });
 
@@ -278,6 +288,16 @@ export function createRenderer({ isStatic = false, leaveOut = [] } = {}) {
   };
 
   let schemasSize = 0;
+  let written = 0; // by the outermost elements, each with those inside it
+  let depth = 0;
+  /** An element inside another is not final: `hidden` takes most of its markup out again */
+  const checkSize = (size) => {
+    if (
+      maxSize !== Infinity &&
+      written + size > (depth > 0 ? Math.max(maxSize, MAX_WORK) : maxSize)
+    )
+      throw new PageTooLarge();
+  };
 
   /** What the serializer writes for a tag it finds in `components` */
   const renderElement = (tag, attributes, properties) => {
@@ -288,10 +308,14 @@ export function createRenderer({ isStatic = false, leaveOut = [] } = {}) {
         ? { ...attributes, "schema-expand-level": "1" }
         : attributes;
     const element = createElement(COMPONENTS[tag], input, properties);
+    depth += 1;
     const inner = (content[tag]?.(element) ?? serialize(element.render(), [])).replace(
       /^\s*<div\s[^>]*>/, // the element's outermost box
       renameClasses,
     );
+    depth -= 1;
+    checkSize(inner.length);
+    if (depth === 0) written += inner.length;
     if (isSchema) schemasSize += inner.length;
     const kept = KEPT_ATTRIBUTES.filter((name) => attributes[name]);
     return {

@@ -15,7 +15,7 @@ Every API in `apis:` gets an interactive reference page, rendered by the [RapiDo
 | `/apis` | Redirects to the [catalog](/docs/api-reference/catalog/). |
 | `/specs/<id>.yaml` | The spec itself (or `.json`, the file's own extension). |
 
-Tag slugs are the tag names in kebab-case: the tag `Shipment Management` is `/apis/shipments/shipment-management`. Operations without a tag are at `/apis/<id>/general`.
+Tag slugs are the tag names in kebab-case: the tag `Shipment Management` is `/apis/shipments/shipment-management`. Operations without a tag are at `/apis/<id>/general`. When two tags would have the same slug, the later one gets a number (`C` and `C++` are `c` and `c-2`), and a name with no Latin letters or digits keeps its own: `用户` is `/apis/<id>/用户`.
 
 An API with [versions](/docs/api-reference/versions/) has these URLs for its default version, and the same below `/apis/<id>/<version>` for each other version.
 
@@ -62,7 +62,7 @@ apis:
 ```
 
 - `auto`: as described above.
-- `true`: everything, whatever the size. For readers and tools that take larger pages, such as an internal crawler; `rapidoc build` names the pages that Googlebot will not read to the end. Only on a page with more than 10 MB of schemas, the ones after that have their first level alone.
+- `true`: everything, whatever the size. For readers and tools that take larger pages, such as an internal crawler; `rapidoc build` names the pages that Googlebot will not read to the end. Only on a page with more than 10 MB of schemas, the ones after that have their first level alone; and a page that would be more than 50 MB has less for every operation, as with `auto`.
 - `false`: nothing. Pages are as small as possible, and need JavaScript to show the API. Each page keeps its title and description.
 
 On a [protected API](/docs/access/overview/), the content is in the protected pages only, behind the same rules.

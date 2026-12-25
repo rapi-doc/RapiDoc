@@ -69,16 +69,18 @@ const isIdOrHeadingOf = (id, sectionId) => id === sectionId || id.startsWith(`${
 export function resolveLink(resolvedSpec, elementId) {
   const id = String(elementId || "").replace(/^#/, "");
   if (!id) return null;
-  if (isIdOrHeadingOf(id, "overview")) return { type: "overview" };
-  if (id === "servers" || id === "auth" || id === "operations-top") return { type: id };
-  if (id.startsWith("cmp--")) return { type: "component" };
-  for (const tag of visibleTags(resolvedSpec)) {
+  if (["overview", "servers", "auth", "operations-top"].includes(id)) return { type: id };
+  const tags = visibleTags(resolvedSpec);
+  // Before the headings: in a tag named "Overview", an operation's ID starts like those of the overview
+  for (const tag of tags) {
     if (tag.elementId === id) return { type: "tag", tag };
-    if (isIdOrHeadingOf(id, tag.elementId)) return { type: "tag-heading", tag };
     const operation = visibleOperations(tag).find((op) => op.elementId === id);
     if (operation) return { type: "operation", tag, operation };
   }
-  return null;
+  if (isIdOrHeadingOf(id, "overview")) return { type: "overview" };
+  if (id.startsWith("cmp--")) return { type: "component" };
+  const tag = tags.find(({ elementId }) => isIdOrHeadingOf(id, elementId));
+  return tag ? { type: "tag-heading", tag } : null;
 }
 
 /**

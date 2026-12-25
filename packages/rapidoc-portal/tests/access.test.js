@@ -6,7 +6,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildPortal, ConfigError, resolveConfig } from "../src/index.js";
 import { compilePattern, createZoneMatcher, normalizeAccess } from "../src/access/rules.js";
-import { AccessRuleError, splitOutput, urlOfFile } from "../src/access/split-output.js";
+import {
+  AccessRuleError,
+  ApiPageAccessError,
+  splitOutput,
+  urlOfFile,
+} from "../src/access/split-output.js";
 import { createStarlightOptions } from "../src/engine/starlight-options.js";
 
 const DEMO_PORTAL_DIR =
@@ -308,6 +313,39 @@ describe("splitting a build for rapidoc serve", () => {
     } finally {
       fs.rmSync(path.dirname(dir), { recursive: true, force: true });
     }
+  });
+
+  it("fails when a protected API has tag pages that more readers may open, unless a rule is for them", async () => {
+    const apiPage = '<html><rapi-doc spec-url="/specs/billing.yaml"></rapi-doc></html>';
+    const split = async (access) => {
+      const dir = fakeBuild({
+        "apis/billing/index.html": apiPage,
+        "apis/billing/refunds/index.html": apiPage,
+        "specs/billing.yaml": "openapi: 3.1.0",
+      });
+      try {
+        return (await splitOutput(dir, configFor(dir, access))).warnings.join("\n");
+      } finally {
+        fs.rmSync(path.dirname(dir), { recursive: true, force: true });
+      }
+    };
+    const api = { path: "/apis/billing", allow: { groups: ["finance"] } };
+    const refused = [
+      { rules: [api] },
+      { default: "signed-in", rules: [api] },
+      { rules: [api, { path: "/**", allow: "public" }] }, // the same as a default
+    ];
+    for (const access of refused) {
+      await assert.rejects(split(access), (err) => {
+        assert.ok(err instanceof ApiPageAccessError, err.message);
+        assert.match(err.message, /\/apis\/billing\/refunds.*use path: \/apis\/billing\/\*\*/);
+        return true;
+      });
+    }
+    const all = { ...api, path: "/apis/billing/**" };
+    assert.doesNotMatch(await split({ rules: [all] }), /refunds/);
+    const open = { path: "/apis/billing/refunds", allow: "public" };
+    assert.match(await split({ rules: [open, all] }), /refunds\/? is public by a rule of its own/);
   });
 });
 

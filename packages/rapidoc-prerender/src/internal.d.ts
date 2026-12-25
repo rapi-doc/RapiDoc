@@ -70,6 +70,9 @@ export function operationLinks(
 export function renderTemplateToString(result: any, options?: { stripComments?: boolean }): string;
 export function escapeHtml(str: string): string;
 
+/** The slug of a parsed tag: the end of its element ID, and of its page's address in a portal. */
+export function tagSlugOf(tag: { name: string; slug?: string }): string;
+
 /** The anchors of a spec's operations and tags, as `<rapi-doc>` computes them. */
 export class OperationSlugger {
   reset(): void;
@@ -77,6 +80,7 @@ export class OperationSlugger {
   slug(
     op: { method?: string; path?: string; operationId?: string; summary?: string },
     tagSlug?: string,
+    tagKey?: string,
   ): string;
   slugTag(name: string): string;
   slugTagGroup(name: string): string;

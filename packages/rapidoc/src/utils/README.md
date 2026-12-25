@@ -29,7 +29,7 @@ Spec pipeline:
 - `spec-loader.js`: `createBrowserFetchPlugin` (the fetch plugin for the parser's `load()`),
   `breakCircularRefs`, `isUrlLike`, `pageUrl`. No imports but `yaml` and `setOwn` of `common-utils.js`; `spec-parser.js` uses it, and
   `rapipdf` (`packages/rapipdf`) bundles it by relative path, with `schema-utils.js`.
-- `slugger.js`: `OperationSlugger` (`slug`, `slugOp`, `slugTag`, `slugTagGroup`, `reset`),
+- `slugger.js`: `OperationSlugger` (`slug`, `slugOp`, `slugTag`, `slugTagGroup`, `reset`), `uniqueTagSlugs`, `tagSlugOf`,
   `operationAnchorSource`, `methodPathSlug`, `toKebabCase`, `clampWordBoundary`, `createSlugger`.
 - `spec-navigation.js`: what of the parsed spec is shown, and where. `navigationSections` (tag groups, then
   the other tags, in sidebar order), `visibleTags`, `visibleOperations`, `firstOperation`, and `resolveLink`
@@ -143,7 +143,10 @@ UI helpers:
     `x-tag-groups` (`[spec-parser.js:ProcessSpec]`), and never for the tag `general`.
   - Collisions try `<prefix><method>-<slug>` first, then `github-slugger`'s `-1`, `-2` suffixes,
     which depend on encounter order (paths, then webhooks; methods in `supportedMethods` order).
-  - Tag and tag-group ids (`tag--<kebab>`, `tag-group--<kebab>`) are not deduplicated.
+  - Tag ids are `tag--<slug>`, with a slug no other tag of the spec has (`[slugger.js:uniqueTagSlugs]`):
+    `toKebabCase` of the name when it is free, else with the letters of its own script or a number. The model
+    has it as `tag.slug`; read it with `[slugger.js:tagSlugOf]`, never from the name.
+  - Tag-group ids (`tag-group--<kebab>`) are not deduplicated.
   - The portal links to these ids and checks them with `operationAnchorSource`/`methodPathSlug`;
     changing any rule above is a breaking change for published portals.
 - **Circular references** (`[spec-loader.js:breakCircularRefs]`): after dereferencing, the tree

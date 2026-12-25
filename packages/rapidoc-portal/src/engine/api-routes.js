@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { getSpecNavigation, toKebabCase } from "@rapidoc/prerender";
+import { getSpecNavigation } from "@rapidoc/prerender";
 import { resolveSpecInput } from "@rapidoc/prerender/internal";
 import { API_PATH } from "../config/normalizer.js";
 import { readSpecFile, specOptionsOf } from "../config/spec-file.js";
@@ -64,7 +64,7 @@ export function loadVersionSpec(api, version, rapidoc) {
  */
 export async function tagSlugsOf(spec) {
   const { tags } = await getSpecNavigation(spec);
-  return [...new Set(tags.map((t) => toKebabCase(t.name)))].filter(Boolean);
+  return [...new Set(tags.map((tag) => tag.slug))].filter(Boolean);
 }
 
 /**
@@ -98,9 +98,10 @@ export async function apiReferencePaths(apis = [], { deferSpecErrors = false, ra
     const [defaultTags] = versionTags;
 
     api.versions.forEach((version, i) => {
-      if (!version.isDefault && defaultTags.includes(version.version)) {
+      // The default version's own name too: its pinned address redirects to its overview
+      if (api.versioned && defaultTags.includes(version.version)) {
         throw new Error(
-          `API "${api.id}": version "${version.version}" has the URL of a tag page of the default version (${version.path}); give it another version in apis.`,
+          `API "${api.id}": version "${version.version}" has the URL of a tag page of the default version (${api.path}/${version.version}); give it another version in apis.`,
         );
       }
       const page = { api, version, versionTags };

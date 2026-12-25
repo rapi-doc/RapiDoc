@@ -101,6 +101,45 @@ describe("renderReferencePage", () => {
     });
   }
 
+  it("writes a page of less, and quickly, for schemas that would be gigabytes", async () => {
+    // Each level uses the next ten times: 10 million properties
+    const level = (n) => ({
+      type: "object",
+      properties: Object.fromEntries(
+        Array.from({ length: 10 }, (_, i) => [`p${i}`, { $ref: `#/components/schemas/L${n + 1}` }]),
+      ),
+    });
+    const schemas = Object.fromEntries(Array.from({ length: 7 }, (_, n) => [`L${n}`, level(n)]));
+    const heavy = await resolveSpecInput({
+      openapi: "3.1.0",
+      info: { title: "Heavy", version: "1" },
+      paths: {
+        "/a": {
+          get: {
+            tags: ["t"],
+            responses: {
+              200: {
+                description: "ok",
+                content: { "application/json": { schema: { $ref: "#/components/schemas/L0" } } },
+              },
+            },
+          },
+        },
+      },
+      components: { schemas: { ...schemas, L7: { type: "string" } } },
+    });
+    for (const maxBytes of [1_500_000, Infinity]) {
+      const start = Date.now();
+      const { detail } = renderReferencePage(heavy, {
+        "render-style": "tag",
+        tagId: "tag--t",
+        maxBytes,
+      });
+      assert.equal(detail, "parameters");
+      assert.ok(Date.now() - start < 5000);
+    }
+  });
+
   it("does not change the model", () => {
     page({ maxBytes: 20000 });
     assert.deepEqual(parts(page().html), all);

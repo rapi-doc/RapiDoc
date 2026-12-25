@@ -3,12 +3,12 @@
  * tools that run none: the overview, or a tag with its operations. <rapi-doc> takes it over in the browser,
  * where it shows everything whatever the page has.
  */
-import { toKebabCase } from "@rapidoc/prerender";
 import {
   customThemeStyle,
   getPrerenderCss,
   renderReferencePage,
   sectionLinks,
+  tagSlugOf,
 } from "@rapidoc/prerender/internal";
 import { plainSummary } from "../config/normalizer.js";
 
@@ -53,7 +53,7 @@ function report(page, message) {
   reported.add(line);
 }
 
-const tagOf = (spec, tagSlug) => spec.tags.find((tag) => toKebabCase(tag.name) === tagSlug);
+const tagOf = (spec, tagSlug) => spec.tags.find((tag) => tagSlugOf(tag) === tagSlug);
 
 /**
  * The API's servers with the addresses <rapi-doc> gives them in the browser: a relative one resolved against

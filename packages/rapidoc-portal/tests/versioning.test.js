@@ -277,6 +277,17 @@ describe("API versions: pages, specs and search", () => {
     });
   });
 
+  it("refuses a version named like a tag of the default version, the default one's name too", async () => {
+    for (const version of ["labels", "stamps"]) {
+      const api = structuredClone(LABELS);
+      api.versions[0].version = version;
+      await withProject({ "rapidoc.config.yaml": config([api]) }, async (dir) => {
+        const { config: portal } = await loadConfig(dir);
+        await assert.rejects(apiReferencePaths(portal.apis), /has the URL of a tag page/);
+      });
+    }
+  });
+
   it("builds tag pages for a remote spec, fetched once, and its sidebar from the same copy", async () => {
     const url = "https://specs.example.test/remote-labels.json";
     const realFetch = globalThis.fetch;

@@ -73,6 +73,38 @@ describe("spec-navigation", () => {
     assert.equal(firstOperation(model).operation.elementId, "list-users");
   });
 
+  it("resolveLink finds the operations of a tag named Overview", async () => {
+    const model = parseSpecTags({
+      openapi: "3.1.0",
+      info: { title: "T", version: "1" },
+      "x-tagGroups": [{ name: "G", tags: ["Overview"] }],
+      paths: { "/a": { get: op(["Overview"], "start") } },
+    });
+    assert.equal(resolveLink(model, "overview--start")?.type, "operation");
+    assert.equal(
+      resolveLink(model, "overview--intro")?.type,
+      "overview",
+      "a heading of the overview",
+    );
+  });
+
+  it("gives tags with the same plain slug their own ids and operations", () => {
+    const names = ["C", "C++", "用户"];
+    const { tags } = parseSpecTags({
+      openapi: "3.1.0",
+      info: { title: "T", version: "1" },
+      paths: Object.fromEntries(names.map((name, i) => [`/${i}`, { get: op([name], `op${i}`) }])),
+    });
+    assert.deepEqual(
+      tags.map((tag) => tag.elementId),
+      ["tag--c", "tag--c-2", "tag--用户"],
+    );
+    assert.deepEqual(
+      tags.map((tag) => tag.paths.length),
+      [1, 1, 1],
+    );
+  });
+
   it("parseSpecTags gives the tags, ids and order of ProcessSpec", async () => {
     const ids = ({ tags, tagGroups }) => [
       tags.map((t) => [t.elementId, t.paths.map((p) => p.elementId)]),

@@ -54,7 +54,7 @@ import { visibleOperations } from "../../rapidoc/src/utils/spec-navigation.js";
 import { DEFAULT_THEME, applyCustomTheme } from "../../rapidoc/src/styles/theme-tokens.js";
 import { parse as parseYaml } from "yaml";
 import { html } from "lit";
-import { createRenderer, getPrerenderCss, hidden } from "./components.js";
+import { createRenderer, getPrerenderCss, hidden, MAX_WORK, PageTooLarge } from "./components.js";
 import { escapeHtml } from "./serializer.js";
 import { SPEC_OPTIONS, isTrue, pick, readOptions, toAttributeName } from "./options.js";
 
@@ -276,9 +276,10 @@ const configOf = (settings) =>
  * @param {(elementId: string) => string} [options.sectionHref] - The address of a section, for links to it
  * @param {number} [options.operationLimit] - Render style "tag": how many of the tag's operations are written
  * @param {string[]} [options.leaveOut] - Tags whose elements are not written
+ * @param {number} [options.maxSize] - Throws PageTooLarge once the elements come to more characters
  */
 function renderBody(resolvedSpec, settings, options = {}) {
-  const { isStatic = false, focusedElementId, sectionHref, operationLimit, leaveOut } = options;
+  const { isStatic = false, focusedElementId, sectionHref, operationLimit } = options;
   const context = {
     ...settings,
     showSummaryWhenCollapsed: true,
@@ -300,7 +301,9 @@ function renderBody(resolvedSpec, settings, options = {}) {
   };
   // In plain HTML nothing opens a closed row, so every operation is open
   const template = mainBodyTemplate.call(context, false, isStatic);
-  return createRenderer({ isStatic, leaveOut })(template);
+  return createRenderer({ isStatic, leaveOut: options.leaveOut, maxSize: options.maxSize })(
+    template,
+  );
 }
 
 /** What a page has when it is not to have everything, by `detail` of `renderReferencePage`. */
@@ -332,6 +335,39 @@ function withOperations(resolvedSpec, elementId, change, only = false) {
   };
 }
 
+/**
+ * How many properties the schemas of an operation have, each counted wherever it is used: the examples and
+ * schema views write every one. Schemas share their parts, so a few can have millions; nothing is built here.
+ */
+function countProperties(operation) {
+  const counts = new Map();
+  const count = (schema) => {
+    if (!schema || typeof schema !== "object") return 0;
+    if (counts.has(schema)) return counts.get(schema);
+    counts.set(schema, 0); // a circular schema ends here
+    const { properties, items, prefixItems, additionalProperties, allOf, oneOf, anyOf } = schema;
+    const inside = [items, additionalProperties, prefixItems, allOf, oneOf, anyOf].flat();
+    const named = properties && typeof properties === "object" ? Object.values(properties) : [];
+    const total = named.length + [...named, ...inside].reduce((sum, part) => sum + count(part), 0);
+    counts.set(schema, total);
+    return total;
+  };
+  const bodies = [operation.requestBody, ...Object.values(operation.responses || {})];
+  // The largest, not all of them: a schema used twice in an operation is written once
+  return Math.max(
+    0,
+    ...bodies.flatMap((body) =>
+      Object.values(body?.content || {}).map(({ schema, itemSchema } = {}) =>
+        count(schema || itemSchema),
+      ),
+    ),
+  );
+}
+
+/** The least a property takes in a page, and about what it takes while the page is written. */
+const PROPERTY_SIZE = 20;
+const PROPERTY_WORK = 100;
+
 const reduceOperation = (operation) => ({
   ...operation,
   requestBody: undefined,
@@ -354,6 +390,8 @@ const reduceOperation = (operation) => ({
  * 3. `descriptions`: titles and descriptions
  * 4. `partial`: titles and descriptions of as many operations as fit
  *
+ * An attempt stops as soon as it is over. No page is larger than MAX_WORK, whatever `maxBytes` is.
+ *
  * @param {Object} resolvedSpec - The parsed model
  * @param {Object} options - The attributes of the `<rapi-doc>`, and:
  * @param {string} [options.tagId] - The tag's elementId; without it, the overview
@@ -363,7 +401,8 @@ const reduceOperation = (operation) => ({
  *   HTML, when not even the page's introduction fits
  */
 export function renderReferencePage(resolvedSpec, options) {
-  const { tagId, sectionHref, maxBytes = Infinity, ...attributes } = options;
+  const { tagId, sectionHref, maxBytes: wanted = Infinity, ...attributes } = options;
+  const maxBytes = Math.min(wanted, MAX_WORK);
   const given = readOptions("renderReferencePage", attributes, {
     attributes: Object.keys(ELEMENT_DEFAULTS),
     passThrough: true,
@@ -385,8 +424,9 @@ export function renderReferencePage(resolvedSpec, options) {
 
   /** The page with `detail` of the tag's first operations, up to `limit` */
   const render = (detail, limit) => {
+    const leaveOut = LEFT_OUT[detail];
     const body = (spec, ownSettings, own) =>
-      renderBody(spec, ownSettings, { sectionHref, leaveOut: LEFT_OUT[detail], ...own });
+      renderBody(spec, ownSettings, { sectionHref, leaveOut, maxSize: maxBytes, ...own });
     const reduce = detail === "full" ? (operation) => operation : reduceOperation;
     if (renderStyle === "tag") {
       const spec = withOperations(resolvedSpec, tagId, (operations) => operations.map(reduce));
@@ -396,25 +436,45 @@ export function renderReferencePage(resolvedSpec, options) {
       withOperations(resolvedSpec, tagId, (all) => all.slice(0, limit).map(reduce), true);
     if (isPaged) {
       const shown = body(resolvedSpec, settings, { focusedElementId: tagId });
-      return tagId ? shown + hidden(body(spec(), { ...tagOnly, renderStyle: "read" })) : shown;
+      if (!tagId) return shown;
+      // `hidden` takes most of the markup out again
+      return (
+        shown + hidden(body(spec(), { ...tagOnly, renderStyle: "read" }, { maxSize: MAX_WORK }))
+      );
     }
     return body(spec(), tagId ? tagOnly : { ...settings, showComponents: "false" });
   };
-  const fits = (html) => Buffer.byteLength(html) <= maxBytes;
+  /** The page, or null when it is over the limit */
+  const attempt = (detail, limit) => {
+    try {
+      const html = render(detail, limit);
+      return Buffer.byteLength(html) <= maxBytes ? html : null;
+    } catch (err) {
+      if (err instanceof PageTooLarge) return null;
+      throw err;
+    }
+  };
+
+  const operations = visibleOperations(resolvedSpec.tags.find((tag) => tag.elementId === tagId));
+  const properties = operations.map(countProperties);
+  const isTooLarge =
+    properties.reduce((sum, count) => sum + count, 0) * PROPERTY_SIZE > maxBytes ||
+    properties.some((count) => count * PROPERTY_WORK > MAX_WORK);
 
   for (const detail of Object.keys(LEFT_OUT)) {
-    const html = render(detail);
-    if (fits(html)) return { html, detail };
+    if (detail === "full" && isTooLarge) continue;
+    const html = attempt(detail);
+    if (html !== null) return { html, detail };
   }
   // The most operations that fit: `least` do, `most` do not
-  let html = render("descriptions", 0);
-  if (!fits(html)) return { html: "", detail: "none" };
+  let html = attempt("descriptions", 0);
+  if (html === null) return { html: "", detail: "none" };
   let least = 0;
   let most = resolvedSpec.tags.find((tag) => tag.elementId === tagId)?.paths.length || 0;
   while (most - least > 1) {
     const middle = Math.floor((least + most) / 2);
-    const tried = render("descriptions", middle);
-    if (fits(tried)) {
+    const tried = attempt("descriptions", middle);
+    if (tried !== null) {
       least = middle;
       html = tried;
     } else {
