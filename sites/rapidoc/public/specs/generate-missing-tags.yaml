@@ -1,0 +1,135 @@
+openapi: 3.1.0
+info:
+  title: Help Desk API
+  version: 1.0.0
+  description: |-
+    No operation in this spec has a tag. Pick a value of `generate-missing-tags` above to see how
+    RapiDoc groups them.
+
+    | Value | `/v1/customers` | `/rest/api/3/tickets` |
+    | :--- | :--- | :--- |
+    | `false` (default) | General | General |
+    | `true` | customers | rest |
+    | `rest, 3` | customers | tickets |
+
+    A version such as `v1`, and `api`, are always skipped. A list names other parts of the path to skip.
+servers:
+  - url: https://api.help-desk.example
+    description: Made up. The answers come from RapiDoc's mock server.
+paths:
+  /v1/customers:
+    get:
+      operationId: listCustomers
+      summary: List customers
+      responses:
+        "200":
+          description: The customers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Customer"
+    post:
+      operationId: addCustomer
+      summary: Add a customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Customer"
+      responses:
+        "201":
+          description: The new customer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+  /v1/customers/{customerId}:
+    get:
+      operationId: getCustomer
+      summary: Get a customer
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: integer
+            examples: [42]
+      responses:
+        "200":
+          description: The customer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+  /v1/invoices:
+    get:
+      operationId: listInvoices
+      summary: List invoices
+      responses:
+        "200":
+          description: The invoices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    number:
+                      type: string
+                      examples: [INV-1001]
+                    total:
+                      type: number
+                      examples: [49.5]
+  /rest/api/3/tickets:
+    get:
+      operationId: listTickets
+      summary: List tickets
+      responses:
+        "200":
+          description: The tickets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ticket"
+    post:
+      operationId: openTicket
+      summary: Open a ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Ticket"
+      responses:
+        "201":
+          description: The new ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+components:
+  schemas:
+    Customer:
+      type: object
+      properties:
+        id:
+          type: integer
+          examples: [42]
+        name:
+          type: string
+          examples: [Ada Park]
+    Ticket:
+      type: object
+      properties:
+        subject:
+          type: string
+          examples: [The printer is on fire]
+        status:
+          type: string
+          enum: [open, waiting, closed]

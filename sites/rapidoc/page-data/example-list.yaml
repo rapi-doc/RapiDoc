@@ -182,6 +182,18 @@ examples:
             href: /examples/nested-tags
             description: Tags nested three levels deep. Switch the render style, the list of tags and the list of operations in the Options panel.
 
+  - Tags Made From Paths:
+      href: /examples/generate-missing-tags
+      description: A spec without tags, grouped by its paths with generate-missing-tags. Versions and api are skipped, and a list skips other path parts too.
+      category: Layouts & Views
+      icon: tag
+
+  - Hidden Operations:
+      href: /examples/hidden-operations
+      description: Leave operations, paths and whole tags out of the page and the sidebar with x-internal or x-hidden in the spec.
+      category: Layouts & Views
+      icon: eye-slash
+
   - Endpoint Badges:
       img: /assets/images/badge.png
       href: /examples/badges

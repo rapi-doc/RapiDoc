@@ -256,7 +256,8 @@ export default class RapiDoc extends LitElement {
 
   /**
    * Sorts tags in alphabetical order. When set to "false", preserves the tag order defined in the
-   * OpenAPI specification.
+   * OpenAPI specification.<br/> <span class="orange bold">Removed in RapiDoc 16:</span> tags then
+   * always have the order of the spec.
    * @summary Alphabetically sort tag sections in sidebar
    * @group Spec & Content
    */
@@ -267,16 +268,20 @@ export default class RapiDoc extends LitElement {
    * Sorts component schemas alphabetically. When set to "false", preserves the order defined in the
    * spec. <span class="orange bold">Note:</span> Only has an effect if <span class="mono
    * yellow">render-style="focused"</span> and <span class="mono
-   * yellow">show-components="true"</span>.
+   * yellow">show-components="true"</span>.<br/> <span class="orange bold">Removed in RapiDoc
+   * 16:</span> schemas then always have the order of the spec.
    * @group Spec & Content
    */
   @property({ type: String, attribute: "sort-schemas" })
   sortSchemas: "true" | "false" = "false";
 
   /**
-   * Sorts endpoints within each tag group by path, HTTP method, or summary. 'none' leaves the sort
-   * order unmodified.<br/> <span class="green">ⓘ This is a static initialization attribute. It will
-   * not have any effect if modified using JavaScript after the spec is rendered.</span>
+   * Sorts endpoints within each tag group by path, HTTP method, or summary. Without it, or with
+   * 'none', they have the order of the spec.<br/> <span class="green">ⓘ This is a static
+   * initialization attribute. It will not have any effect if modified using JavaScript after the spec
+   * is rendered.</span><br/> <span class="orange bold">Removed in RapiDoc 16:</span> endpoints then
+   * always have the order of the spec, or of <span class="mono yellow">filter-operations</span>.
+   * @default none
    * @group Spec & Content
    * @example /examples/arrange-by-tags
    */
@@ -310,6 +315,7 @@ export default class RapiDoc extends LitElement {
    * @summary Make tags from paths for operations without a tag
    * @group Spec & Content
    * @allowedNote (or path parts to skip, e.g. rest, 3)
+   * @example /examples/generate-missing-tags
    */
   @property({ type: String, attribute: "generate-missing-tags" })
   generateMissingTags: "true" | "false" | (string & {}) = "false";
@@ -532,7 +538,9 @@ export default class RapiDoc extends LitElement {
    * or an OpenAPI 3.2 tag of kind: badge) with a small dot in the first badge's color; its tooltip
    * and accessible label list the badges. Badges with <span class="mono yellow">color: none</span>
    * are left out. The dot's shape and size can be styled with the <span class="mono
-   * yellow">nav-badge-dot</span> CSS part.
+   * yellow">nav-badge-dot</span> CSS part.<br/> <span class="orange bold">Removed in RapiDoc
+   * 16:</span> to hide the dots, use <span class="mono yellow">rapi-doc::part(nav-badge-dot) {
+   * display: none; }</span>.
    * @summary Dot on sidebar items with badges
    * @group Sidebar & Navigation
    * @example /examples/badges

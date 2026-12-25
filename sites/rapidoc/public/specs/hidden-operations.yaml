@@ -1,0 +1,121 @@
+openapi: 3.1.0
+info:
+  title: Library API
+  version: 1.0.0
+  description: |-
+    This spec has seven operations, and the page shows three. The others are marked `x-internal: true`
+    or `x-hidden: true`, which do the same:
+
+    | Left out | Marked on |
+    | :--- | :--- |
+    | `DELETE /books/{bookId}` | the operation |
+    | `GET /stats` and `POST /stats` | the path, for all its operations |
+    | `POST /reindex` | its tag, Maintenance |
+
+    They are not in the sidebar, the search or the exported MCP server either.
+
+    **This does not protect them.** The [spec file](/specs/hidden-operations.yaml) still has every
+    operation. Remove what must stay private from the spec you publish.
+servers:
+  - url: https://api.library.example
+    description: Made up. The answers come from RapiDoc's mock server.
+tags:
+  - name: Books
+    description: What the library has on its shelves.
+  - name: Maintenance
+    description: Jobs for the library's own team.
+    x-internal: true
+paths:
+  /books:
+    get:
+      operationId: listBooks
+      tags: [Books]
+      summary: List books
+      responses:
+        "200":
+          description: The books
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Book"
+    post:
+      operationId: addBook
+      tags: [Books]
+      summary: Add a book
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Book"
+      responses:
+        "201":
+          description: The new book
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Book"
+  /books/{bookId}:
+    parameters:
+      - name: bookId
+        in: path
+        required: true
+        schema:
+          type: integer
+          examples: [7]
+    get:
+      operationId: getBook
+      tags: [Books]
+      summary: Get a book
+      responses:
+        "200":
+          description: The book
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Book"
+    delete:
+      operationId: deleteBook
+      tags: [Books]
+      summary: Delete a book
+      x-internal: true
+      responses:
+        "204":
+          description: Deleted
+  /stats:
+    x-hidden: true
+    get:
+      operationId: getStats
+      tags: [Books]
+      summary: Get the loan statistics
+      responses:
+        "200":
+          description: The statistics
+    post:
+      operationId: resetStats
+      tags: [Books]
+      summary: Reset the loan statistics
+      responses:
+        "204":
+          description: Reset
+  /reindex:
+    post:
+      operationId: reindex
+      tags: [Maintenance]
+      summary: Rebuild the search index
+      responses:
+        "202":
+          description: Started
+components:
+  schemas:
+    Book:
+      type: object
+      properties:
+        id:
+          type: integer
+          examples: [7]
+        title:
+          type: string
+          examples: [The Left Hand of Darkness]
