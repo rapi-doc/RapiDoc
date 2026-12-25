@@ -43,7 +43,7 @@ rapidoc/
 │   ├── component/        # Component-level tests
 │   ├── e2e/              # End-to-end browser tests
 │   └── perf/             # Spec loading, parsing, and rendering benchmarks (playwright-core)
-├── brand/                # RapiDoc logo SVGs for every product (light, dark, favicon), how to use them, and the product names
+├── brand/                # RapiDoc logo SVGs for every product (light, dark, favicon), how to use them, the product names, and the mascot (`brand/mascot/`)
 ├── docker/               # Dockerfile and Nginx deployment assets
 ├── scripts/              # Monorepo build and metric utilities (e.g., capture-build-info.js, test-loader.mjs)
 ├── .github/              # GitHub Actions workflows (CI / GitHub Pages deployment)
