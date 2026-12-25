@@ -275,7 +275,10 @@ export default async function ProcessSpec(
         { url: window.location.origin, computedUrl: window.location.origin },
       ];
     } else {
-      jsonParsedSpec.servers = [{ url: "http://localhost", computedUrl: "http://localhost" }];
+      // Not in a browser: nobody knows the address yet (the portal does, engine/prerendered-page.js)
+      jsonParsedSpec.servers = [
+        { url: "http://localhost", computedUrl: "http://localhost", isPlaceholder: true },
+      ];
     }
     servers = jsonParsedSpec.servers;
     const parsedSpec = {

@@ -3,12 +3,14 @@ import PortalLayout from '../components/PortalLayout.astro';
 import PortalMobileNav from '../components/PortalMobileNav.astro';
 import PortalSidebarTabs from '../components/PortalSidebarTabs.astro';
 import Callout from '../components/Callout.astro';
-import { getNavCss, getThemeTokensCss } from '@rapidoc/prerender';
+import { getNavCss, getThemeTokensCss, toKebabCase } from '@rapidoc/prerender';
 import { renderNavBarHtml } from '@rapidoc/prerender/internal';
 import portalConfig from 'virtual:rapidoc-portal/config';
 import { OAUTH_RECEIVER_PATH } from '../engine/sync-assets.js';
 import { apiReferencePaths, loadVersionSpec } from '../engine/api-routes.js';
 import { pageSpecOf } from '../engine/page-specs.js';
+import { pageTitle } from '../engine/page-head.js';
+import { accentAttributes, pageMeta, prerenderPage, PRERENDER_CSS_PATH } from '../engine/prerendered-page.js';
 import { withBase } from '../components/base-path.js';
 import { rapidocThemeAttributes } from '../components/rapidoc-theme.js';
 
@@ -43,9 +45,10 @@ const navAttributes = {
 };
 
 // The spec is loaded once per run (engine/api-routes.js) and throws when it cannot be: no page without its sidebar.
+const spec = redirectTo ? undefined : await loadVersionSpec(api, version, portalConfig.rapidoc);
 const sidebarNavHtml = redirectTo
   ? ''
-  : renderNavBarHtml(await loadVersionSpec(api, version, portalConfig.rapidoc), {
+  : renderNavBarHtml(spec, {
       basePath: withBase(version.path),
       activeHref: withBase(currentPath),
       routingMode: 'tag-pages',
@@ -53,7 +56,7 @@ const sidebarNavHtml = redirectTo
       searchPlaceholder: 'Filter endpoints...',
       itemClassName: 'portal-sidebar-op-item',
       ...navAttributes,
-    });
+    }).replace(/\s*\n\s*/g, ' ');
 
 // Only this page's part of a large spec; "" when <rapi-doc> loads the whole one from spec-url.
 const pageSpec = redirectTo ? '' : pageSpecOf(api, version, portalConfig.rapidoc, activeTagSlug);
@@ -82,6 +85,26 @@ const rapidocAttributes = {
   'goto-path': activeTagSlug ? `tag--${activeTagSlug}` : undefined,
   'oauth-receiver': withBase(OAUTH_RECEIVER_PATH),
 };
+
+// What the page has before RapiDoc's script runs (engine/prerendered-page.js); "" for an empty <rapi-doc>.
+const shadowHtml = redirectTo ? '' : prerenderPage(spec, {
+  path: currentPath,
+  basePath: withBase(version.path),
+  tagSlug: activeTagSlug,
+  attributes: rapidocAttributes,
+  sidebarHtml: sidebarNavHtml,
+  specAddress: version.isRemote ? version.spec : Astro.site && new URL(withBase(version.specUrl), Astro.site).href,
+});
+const prerenderCssUrl = withBase(PRERENDER_CSS_PATH);
+const { title, description } = redirectTo ? { title: '' } : pageMeta(spec, api, version, activeTagSlug);
+
+// Moving to another tag does not load a page, so the page has their titles, by element ID ("" for the overview).
+// With a part of the spec in each page, only the overview is there without a page load.
+const titledTags = redirectTo ? [] : spec.tags.filter((tag) => !pageSpec || toKebabCase(tag.name) === activeTagSlug);
+const tagTitles = Object.fromEntries(redirectTo ? [] : [
+  ['', pageTitle(portalConfig, pageMeta(spec, api, version).title)],
+  ...titledTags.map((tag) => [tag.elementId, pageTitle(portalConfig, pageMeta(spec, api, version, toKebabCase(tag.name)).title)]),
+]);
 ---
 
 {redirectTo ? (
@@ -98,10 +121,11 @@ const rapidocAttributes = {
   <body><a href={redirectTo}>{api.title} {version.label}</a></body>
 </html>
 ) : (
-<PortalLayout title={`${api.title}${version.isDefault ? '' : ` ${version.label}`}`} sidebarId="portal-api-sidebar">
+<PortalLayout title={title} description={description} sidebarId="portal-api-sidebar">
   <Fragment slot="head">
     <style set:html={themeTokensCss}></style>
     <style set:html={navCss}></style>
+    {shadowHtml && <link rel="preload" as="style" href={prerenderCssUrl} />}
     <script type="module" src={withBase('/assets/rapidoc-min.js')}></script>
   </Fragment>
 
@@ -135,7 +159,46 @@ const rapidocAttributes = {
         </Callout>
       </div>
     )}
-    <rapi-doc {...rapidocAttributes} data-prefetch-tags={pageSpec && !portalConfig.auth ? '' : undefined}>{pageSpec && <script is:inline type="application/json" slot="rapidoc-spec" set:html={pageSpec}></script>}</rapi-doc>
+    {/* The spec comes last: a crawler that reads only the start of a page gets the operations. */}
+    <rapi-doc {...rapidocAttributes} {...(shadowHtml ? accentAttributes(rapidocAttributes) : {})} data-prefetch-tags={pageSpec && !portalConfig.auth ? '' : undefined}>{shadowHtml && <Fragment set:html={`<template shadowrootmode="open"><style>#the-main-body{visibility:hidden}</style><link rel="stylesheet" href="${prerenderCssUrl}">${shadowHtml}</template>`} />}{pageSpec && <script is:inline type="application/json" slot="rapidoc-spec" set:html={pageSpec}></script>}</rapi-doc>
+    {shadowHtml && (
+      <script is:inline>
+        // The pre-rendered page, until RapiDoc's script takes it over: in the page's theme, and at the
+        // operation of the address, which a browser does not look for in a shadow root
+        {
+          const el = document.querySelector('rapi-doc');
+          const page = document.documentElement;
+          const setScheme = () => { el.dataset.pageScheme = page.dataset.theme; };
+          setScheme();
+          new MutationObserver(setScheme).observe(page, { attributeFilter: ['data-theme'] });
+          const root = el.shadowRoot;
+          const id = location.hash.slice(1);
+          // Where RapiDoc goes without one: in the read and view styles to the tag, in the middle of the API
+          const start = {
+            tag: () => null,
+            focused: () => root.querySelector(el.hasAttribute('goto-path') ? '.section-gap--focused-mode' : '#overview'),
+          }[el.getAttribute('render-style')] ?? (() => root.getElementById(el.getAttribute('goto-path')));
+          const target = root && (
+            (id && (root.getElementById(id) || root.querySelector(`.observe-me[id$="--${CSS.escape(id)}"]`))) || start()
+          );
+          if (target) {
+            // As RapiDoc scrolls to a section: just below the header. Not once the reader has scrolled.
+            let shownAt = 0;
+            const show = () => {
+              if (!target.isConnected || Math.abs(scrollY - shownAt) > 1) return;
+              scrollTo(0, scrollY + target.getBoundingClientRect().top - parseFloat(getComputedStyle(page).scrollPaddingTop));
+              shownAt = scrollY;
+            };
+            const styles = root.querySelector('link');
+            if (styles.sheet) show();
+            else styles.addEventListener('load', show, { once: true });
+            // Once all of the page is there: a short one could not scroll before
+            document.addEventListener('readystatechange', show, { once: true });
+          }
+        }
+      </script>
+    )}
+    <script is:inline type="application/json" id="portal-api-titles" set:html={JSON.stringify(tagTitles).replaceAll('<', '\\u003c')}></script>
   </main>
 </PortalLayout>
 )}
@@ -351,6 +414,14 @@ const rapidocAttributes = {
       document.addEventListener('pointerover', prefetch);
       document.addEventListener('focusin', prefetch);
     }
+
+    // Another tag is another address: its title, as that page has when it is loaded
+    const titles = JSON.parse(document.getElementById('portal-api-titles').textContent);
+    rapiDocEl.addEventListener('nav-active-change', ({ detail }) => {
+      const isOverview = ['overview', 'servers', 'auth'].includes(detail.elementId);
+      const title = titles[isOverview ? '' : rapiDocEl.pageOf(detail.elementId)?.tag?.elementId];
+      if (title) document.title = title;
+    });
 
     // Sidebar links scroll <rapi-doc>, and scrolling <rapi-doc> highlights the current link.
     const bindNav = () => rapiDocEl.bindNavBar(nav);

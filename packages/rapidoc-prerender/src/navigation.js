@@ -311,6 +311,23 @@ export function getNavFilterHtml(options) {
       </div>`;
 }
 
+/**
+ * The address of every section of an API with a page per tag, as the links of `<rapi-doc>` have it once the
+ * sidebar is bound to it (`sectionHref` of the element).
+ *
+ * @param {object} resolvedSpec - The parsed model
+ * @param {string} basePath - The API's address
+ * @returns {(elementId: string) => string}
+ */
+export function sectionLinks(resolvedSpec, basePath) {
+  const links = operationLinks(resolvedSpec, { basePath, routingMode: "tag-pages" });
+  const hrefs = new Map([...links.values()].map(({ elementId, href }) => [elementId, href]));
+  for (const tag of visibleTags(resolvedSpec)) {
+    hrefs.set(tag.elementId, `${basePath}/${toKebabCase(tag.name)}`);
+  }
+  return (elementId) => hrefs.get(elementId) || `${basePath}#${elementId}`;
+}
+
 /** Options of the sidebar that are not attributes of <rapi-doc>. */
 const NAV_OWN_OPTIONS = [
   "basePath",

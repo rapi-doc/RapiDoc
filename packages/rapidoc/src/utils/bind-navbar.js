@@ -250,14 +250,18 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
   window.addEventListener("popstate", handlePopState);
   window.addEventListener("hashchange", handleHashSync);
 
-  // Initial sync on load and spec load
+  // Initial sync on load and spec load. Not in a pre-rendered page the reader has scrolled already: the
+  // element keeps their place, and the address may be of the section they are at
+  const syncAtStart = () => {
+    if (!rapiDocEl?._hasDsd && !rapiDocEl?._hasKeptPlace) handleHashSync();
+  };
   if (rapiDocEl) {
-    rapiDocEl.addEventListener("spec-loaded", () => setTimeout(handleHashSync, 80));
+    rapiDocEl.addEventListener("spec-loaded", () => setTimeout(syncAtStart, 80));
     if (typeof rapiDocEl.updateComplete?.then === "function") {
-      rapiDocEl.updateComplete.then(() => setTimeout(handleHashSync, 50));
+      rapiDocEl.updateComplete.then(() => setTimeout(syncAtStart, 50));
     }
   }
-  setTimeout(handleHashSync, 150);
+  setTimeout(syncAtStart, 150);
 
   return () => {
     sidebarEl.removeEventListener("click", handleClick);

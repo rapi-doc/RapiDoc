@@ -4,8 +4,9 @@
  * and changes with it. Don't import this from outside the RapiDoc repository.
  */
 
-export { resolveSpecInput } from "./render.js";
-export { operationLinks, renderNavBarHtml } from "./navigation.js";
+export { customThemeStyle, renderReferencePage, resolveSpecInput } from "./render.js";
+export { getPrerenderCss } from "./components.js";
+export { operationLinks, renderNavBarHtml, sectionLinks } from "./navigation.js";
 export { parseSpecTags } from "../../rapidoc/src/utils/spec-parser.js";
 export { renderTemplateToString, escapeHtml } from "./serializer.js";
 export { OperationSlugger } from "../../rapidoc/src/utils/slugger.js";

@@ -30,6 +30,30 @@ An API with [versions](/docs/api-reference/versions/) has these URLs for its def
 
 The page follows the portal: same header, footer, theme and accent color, and light or dark with the rest of the site.
 
+## Search engines and AI tools
+
+Every API page has its content in its HTML, so search engines, AI crawlers and other tools that run no JavaScript can read it:
+
+- An overview page has the API's description, servers and authentication.
+- A tag's page has the tag's description and all its operations: titles, descriptions, parameters, request bodies, responses and schemas.
+- Each page has a title and description of its own. For a tag: its name with the API's, and the first paragraph of its description in the spec. Without one, the description lists the tag's operations, so it is worth writing one.
+
+Readers see the content before RapiDoc has loaded. RapiDoc then takes over in place, and adds what needs a script, such as **Try**. This works with every `render-style`.
+
+### Page size
+
+Crawlers read only the start of a very large page (Googlebot the first 2 MB), so the operations of one page take at most 1.5 MB of its HTML. When a tag needs more, its page has the first of these that fits, for all its operations alike:
+
+1. Titles, descriptions and parameters.
+2. Titles and descriptions.
+3. The titles and descriptions of as many operations as fit.
+
+An API with several hundred operations has a large sidebar, which counts too: the operations get what is left of 1.9 MB.
+
+This is about the HTML only: in a browser, RapiDoc always shows everything. `rapidoc build` names the pages that have less. To give such a page all of its content, split its tag into smaller ones. In our test with GitHub's API (1,128 operations in 34 tags), 28 tags had everything, 5 had titles, descriptions and parameters, and the 219 operations without a tag had titles and descriptions.
+
+On a [protected API](/docs/access/overview/), the content is in the protected pages only, behind the same rules.
+
 ## Large specs
 
 A spec file over 1 MB is split when the portal is built: each tag's page has only the operations of that tag, with the schemas they use, instead of loading the whole spec. In our test with GitHub's API (an 8.6 MB file), a tag showed in about 0.2 seconds instead of 1.2.

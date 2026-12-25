@@ -17,6 +17,33 @@ export function resolveSpecInput(
   options?: SpecOptions,
 ): Promise<ResolvedSpec>;
 
+/**
+ * One page of a reference with a page per tag, in any render style, for the shadow root of a `<rapi-doc>`. It has the first of
+ * these that is within `maxBytes`: everything, titles with descriptions and parameters, titles with
+ * descriptions, those of as many operations as fit (`partial`), or nothing (`none`).
+ */
+export function renderReferencePage(
+  resolvedSpec: ResolvedSpec,
+  options: {
+    tagId?: string;
+    sectionHref?: (elementId: string) => string;
+    maxBytes?: number;
+    [attribute: string]: unknown;
+  },
+): { html: string; detail: "full" | "parameters" | "descriptions" | "partial" | "none" };
+
+/** The inline style `<rapi-doc>` gives itself for a hex accent color; "" for a preset. */
+export function customThemeStyle(color: string): string;
+
+/** The CSS of pre-rendered HTML: `<rapi-doc>`'s and that of the elements inside it. */
+export function getPrerenderCss(options?: { scope?: string }): string;
+
+/** The address of a section, by its element id, in a reference with a page per tag. */
+export function sectionLinks(
+  resolvedSpec: ResolvedSpec,
+  basePath: string,
+): (elementId: string) => string;
+
 /** The sidebar's HTML from a parsed model; `getNavBarHtml` without loading the spec. */
 export function renderNavBarHtml(resolvedSpec: ResolvedSpec, options?: NavBarOptions): string;
 

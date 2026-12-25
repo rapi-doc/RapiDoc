@@ -176,7 +176,9 @@ other member is internal; templates call internal members freely through `this`.
   and the same selector in `layout-styles.js`).
 - **DSD hydration** (`[rapidoc.ts:_clearDsdIfNeeded]`). With a pre-rendered shadow root, `render()`
   returns `noChange` until `resolvedSpec` is set, then replaces all shadow children before Lit's
-  first render.
+  first render. With auto height, a reader who has scrolled stays where they are: the section they see
+  first keeps its place on the screen, also when the pre-rendered page had only a part of the API
+  (`[rapidoc.ts:placeOfReader]`), and neither the address nor `goto-path` scrolls the page.
 - **`<oauth-receiver>`** does no validation; `templates/security-scheme-template.js` in the opener
   checks `state`, origin and source and must stay the sole validator.
 

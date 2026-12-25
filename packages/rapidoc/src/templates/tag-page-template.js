@@ -119,7 +119,7 @@ function tagTemplate(page, pages) {
     ${
       operations.length > 0
         ? html`<section class="regular-font section-gap--read-mode" part="section-operations-in-tag">
-            ${operations.map((op, idx) => expandedEndpointBodyTemplate.call(this, op, tag.name, tag.description, idx === 0))}
+            ${operations.slice(0, this.operationLimit).map((op, idx) => expandedEndpointBodyTemplate.call(this, op, tag.name, tag.description, idx === 0))}
           </section>`
         : ""
     }

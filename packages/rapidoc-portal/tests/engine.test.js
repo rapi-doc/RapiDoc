@@ -374,10 +374,11 @@ describe("RapiDoc Portal build engine", () => {
         "the overview has no active tag",
       );
       assert.deepEqual(
-        [...labels.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)<\/option>/g)].map((m) => [
-          m[1],
-          m[2],
-        ]),
+        [
+          ...labels
+            .match(/<select id="portal-api-version-select">.*?<\/select>/s)[0]
+            .matchAll(/<option value="([^"]+)"[^>]*>([^<]+)<\/option>/g),
+        ].map((m) => [m[1], m[2]]),
         [
           ["/apis/labels", "3.0.0"],
           ["/apis/labels/v2", "2.0.0"],
