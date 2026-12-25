@@ -138,8 +138,9 @@ describe("splitByTag pages", { skip: !findChromeExecutable() && "no Chrome" }, (
     await click('[part~="tag-pagination-next"]');
     await settlesOn(...ORDERS);
     assert.equal(page.loads, 2);
+    // Back to the end of the page, where "next" was clicked
     await page.goBack();
-    await settlesOn(...USERS);
+    await settlesOn("/apis/shop/users#add-user", ...USERS.slice(1));
     await click('[part~="section-tag"] a.anchor-link');
     await settlesOn("/apis/shop/orders#refund-order", ...ORDERS.slice(1));
     await page.click('.portal-api-nav a[href="/apis/shop/users#add-user"]');

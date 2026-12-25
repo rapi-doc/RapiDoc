@@ -183,6 +183,7 @@ function normalizeApi(api, index, baseDir, problems) {
     version: first.infoVersion,
     category: api.category || "General",
     splitByTag: api.splitByTag ?? "auto",
+    prerender: api.prerender ?? "auto",
     versioned,
     versions: versions.map(({ info, ...v }) => v), // oxlint-disable-line no-unused-vars
   };

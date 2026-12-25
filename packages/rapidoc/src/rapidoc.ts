@@ -1842,6 +1842,8 @@ export default class RapiDoc extends LitElement {
   }
 
   async afterSpecParsedAndValidated(spec, token = this._specLoadSeq) {
+    const readerPlace = this._hasDsd && this.growsWithContent ? this.placeOfReader() : null;
+    this._hasKeptPlace = Boolean(readerPlace?.hasScrolled); // read by bindNavBar
     this._clearDsdIfNeeded();
     this.resolvedSpec = spec;
     // Once per load and before spec-loaded, so a key the page sets there (setApiKey) is not overwritten
@@ -1877,6 +1879,10 @@ export default class RapiDoc extends LitElement {
     while (!(await this.updateComplete));
     if (token !== this._specLoadSeq) {
       return; // a newer load took over while this one was rendering; it fires its own spec-loaded
+    }
+    if (readerPlace?.hasScrolled) {
+      // After every element inside has rendered, and before the browser paints
+      requestAnimationFrame(() => this.returnToPlace(readerPlace));
     }
     const specLoadedEvent = new CustomEvent("spec-loaded", { detail: spec });
     this.dispatchEvent(specLoadedEvent);
@@ -1924,7 +1930,19 @@ export default class RapiDoc extends LitElement {
     // On first time Spec load, try to navigate to location hash if provided
     const elementId = this.getElementIDFromURL();
 
-    if (elementId) {
+    if (readerPlace?.hasScrolled && this.renderStyle !== "focused") {
+      // Shows the page and marks it as the current one, without a scroll to its start
+      const start = this.renderStyle === "tag" ? startPage(pagesOf(this))?.id : readerPlace.id;
+      const shownId = elementId || this.gotoPath || start;
+      if (this.renderStyle === "view") {
+        this.expandAndGotoOperation(shownId, false);
+        this.dispatchNavActiveChange(shownId);
+      } else {
+        this._staysInPlace = true;
+        await this.scrollToPath(shownId);
+        this._staysInPlace = false;
+      }
+    } else if (elementId) {
       if (this.renderStyle === "view") {
         this.expandAndGotoOperation(elementId, true, true);
       } else {
@@ -2026,10 +2044,43 @@ export default class RapiDoc extends LitElement {
   }
 
   /**
+   * auto-height: where the reader of a pre-rendered page is when the element takes it over, as the section
+   * they see first and its place on the screen. The page may have only a part of what the element shows.
+   */
+  placeOfReader() {
+    const offset = this.getScrollOffset();
+    // Not operations-top: an empty place in front of whichever tag is first
+    const sections = [
+      ...this.shadowRoot.querySelectorAll(
+        ".observe-me[id]:not(#operations-top), .rapidoc-heading.tag[id], .m-endpoint[id]",
+      ),
+    ];
+    const passed = sections.filter((el) => el.getBoundingClientRect().top <= offset + 1);
+    const section = passed.at(-1) || sections[0];
+    if (!section) return null;
+    const root = this._scrollRootContainer;
+    return {
+      id: section.id,
+      top: section.getBoundingClientRect().top,
+      // Not while a link they followed still scrolls: the element goes to its section
+      hasScrolled: (root ? root.scrollTop : window.scrollY) > 0 && !this._observerLockCleanup,
+    };
+  }
+
+  returnToPlace(place) {
+    const section = this.shadowRoot.getElementById(place.id);
+    if (!section) return;
+    const moved = section.getBoundingClientRect().top - place.top;
+    if (Math.abs(moved) < 1) return;
+    (this._scrollRootContainer || window).scrollBy({ top: moved, behavior: "instant" });
+  }
+
+  /**
    * Scrolls the content to a section, with the IntersectionObserver held until the scroll ends. The
    * first section of the sidebar goes to the very top, so what is above it shows too.
    */
   scrollToSection(targetEl: HTMLElement, targetId: string, isFirstNavItem = false) {
+    if (this._staysInPlace) return;
     if (this.growsWithContent) {
       this.scrollAutoHeightTarget(targetEl, targetId, isFirstNavItem);
       return;

@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSearchIndex } from "../search/indexer.js";
+import { PRERENDER_CSS_PATH, prerenderCss } from "./prerendered-page.js";
 
 /** Markers that only exist in RapiDoc bundles new enough for portal navigation sync. */
 const REQUIRED_BUNDLE_MARKERS = ["nav-active-change", "slugger"];
@@ -158,7 +159,8 @@ const OAUTH_RECEIVER_HTML = `<!doctype html>
 `;
 
 /**
- * Copies the RapiDoc bundle to public/assets/rapidoc-min.js (with its .LICENSE.txt), and writes public/oauth-receiver.html, the page
+ * Copies the RapiDoc bundle to public/assets/rapidoc-min.js (with its .LICENSE.txt), and writes the styles of the
+ * pre-rendered API pages (prerendered-page.js) and public/oauth-receiver.html, the page
  * RapiDoc's OAuth popup (Authorize button) returns to. One page at the site root, so an OAuth provider needs one
  * redirect URL for the whole portal.
  */
@@ -166,6 +168,7 @@ export function copyRapidocBundle(publicDir) {
   const assetsDir = path.join(publicDir, "assets");
   fs.mkdirSync(assetsDir, { recursive: true });
   copyBundle(resolveRapidocBundle(), path.join(assetsDir, "rapidoc-min.js"));
+  fs.writeFileSync(path.join(publicDir, PRERENDER_CSS_PATH), prerenderCss(), "utf8");
   fs.writeFileSync(path.join(publicDir, OAUTH_RECEIVER_PATH), OAUTH_RECEIVER_HTML, "utf8");
 }
 

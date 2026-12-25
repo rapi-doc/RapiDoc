@@ -7,7 +7,7 @@
 - **Package Name**: `@rapidoc/prerender`
 - **Module Type**: ESM (`"type": "module"`)
 - **Entry Point**: `src/index.js`, built into `dist/index.js`; types in `src/index.d.ts`; folder contract in `src/README.md`
-- **Internal entry**: `src/internal.js`, built into `dist/internal.js` (`@rapidoc/prerender/internal`, types in `src/internal.d.ts`): what the portal and the tests use beyond the public API (`resolveSpecInput`, `renderNavBarHtml`, `renderTemplateToString`, `escapeHtml`, `OperationSlugger`). Not covered by semver; nothing outside this repository should import it
+- **Internal entry**: `src/internal.js`, built into `dist/internal.js` (`@rapidoc/prerender/internal`, types in `src/internal.d.ts`): what the portal and the tests use beyond the public API (`resolveSpecInput`, `renderNavBarHtml`, `renderReferencePage`, `renderTemplateToString`, `escapeHtml`, `OperationSlugger`). Not covered by semver; nothing outside this repository should import it
 - **Dependencies**: `lit`, `@scalar/openapi-parser`, `marked`, `yaml` (OpenAPI specs), `js-yaml` (Arazzo documents), `github-slugger`, `microlighter`, all external at runtime.
 - **Users**: `@rapidoc/portal` (`src/pages/api-reference.astro`, `src/engine/`, `src/markdoc/`), the docs site's prerender guide, `scripts/prerender-demo.mjs`, and many unit tests.
 

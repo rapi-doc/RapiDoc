@@ -50,10 +50,11 @@ import mainBodyTemplate from "../../rapidoc/src/templates/main-body-template.js"
 import { expandedEndpointBodyTemplate } from "../../rapidoc/src/templates/expanded-endpoint-template.js";
 import { schemaToAST } from "../../rapidoc/src/utils/schema-utils.js";
 import { defaultLayoutOf } from "../../rapidoc/src/utils/render-style.js";
-import { DEFAULT_THEME } from "../../rapidoc/src/styles/theme-tokens.js";
+import { visibleOperations } from "../../rapidoc/src/utils/spec-navigation.js";
+import { DEFAULT_THEME, applyCustomTheme } from "../../rapidoc/src/styles/theme-tokens.js";
 import { parse as parseYaml } from "yaml";
 import { html } from "lit";
-import { createRenderer, getPrerenderCss } from "./components.js";
+import { createRenderer, getPrerenderCss, hidden } from "./components.js";
 import { escapeHtml } from "./serializer.js";
 import { SPEC_OPTIONS, isTrue, pick, readOptions, toAttributeName } from "./options.js";
 
@@ -264,6 +265,179 @@ const configOf = (settings) =>
     "mockServer",
   ]);
 
+/**
+ * What `<rapi-doc>` has in its shadow root, without the styles.
+ *
+ * @param {Object} resolvedSpec - The parsed model
+ * @param {Object} settings - ELEMENT_DEFAULTS with the caller's options over them
+ * @param {Object} [options]
+ * @param {boolean} [options.isStatic] - Plain HTML, with no `<rapi-doc>` to take it over
+ * @param {string} [options.focusedElementId]
+ * @param {(elementId: string) => string} [options.sectionHref] - The address of a section, for links to it
+ * @param {number} [options.operationLimit] - Render style "tag": how many of the tag's operations are written
+ * @param {string[]} [options.leaveOut] - Tags whose elements are not written
+ */
+function renderBody(resolvedSpec, settings, options = {}) {
+  const { isStatic = false, focusedElementId, sectionHref, operationLimit, leaveOut } = options;
+  const context = {
+    ...settings,
+    showSummaryWhenCollapsed: true,
+    // Buttons that need the element are left out
+    isStaticHtml: isStatic,
+    // Closed rows (render style "view") have their operation in the HTML, hidden
+    isPrerendering: true,
+    resolvedSpec,
+    config: configOf(settings),
+    selectedServer: resolvedSpec.servers?.[0],
+    focusedElementId:
+      focusedElementId ||
+      (settings.showInfo === "false"
+        ? resolvedSpec.tags?.[0]?.paths?.[0]?.elementId || ""
+        : "overview"),
+    handleHref: () => {},
+    sectionHref,
+    operationLimit,
+  };
+  // In plain HTML nothing opens a closed row, so every operation is open
+  const template = mainBodyTemplate.call(context, false, isStatic);
+  return createRenderer({ isStatic, leaveOut })(template);
+}
+
+/** What a page has when it is not to have everything, by `detail` of `renderReferencePage`. */
+const LEFT_OUT = {
+  full: [],
+  parameters: ["api-response"],
+  descriptions: ["api-request", "api-response"],
+};
+
+/** The model with a tag's operations changed by `change`; with `only`, of no other tag. */
+function withOperations(resolvedSpec, elementId, change, only = false) {
+  const tags = new Map(
+    resolvedSpec.tags
+      .filter((tag) => !only || tag.elementId === elementId)
+      .map((tag) => [
+        tag,
+        tag.elementId === elementId ? { ...tag, paths: change(visibleOperations(tag)) } : tag,
+      ]),
+  );
+  return {
+    ...resolvedSpec,
+    tags: [...tags.values()],
+    tagGroups: resolvedSpec.tagGroups
+      ?.map((group) => ({
+        ...group,
+        tags: group.tags?.filter((tag) => tags.has(tag)).map((tag) => tags.get(tag)),
+      }))
+      .filter((group) => !only || group.tags?.length > 0),
+  };
+}
+
+const reduceOperation = (operation) => ({
+  ...operation,
+  requestBody: undefined,
+  callbacks: undefined,
+  xCodeSamples: undefined,
+});
+
+/**
+ * One page of an API reference with a page for each tag, for the shadow root of a `<rapi-doc>` the caller
+ * writes: the overview, or a tag with its operations. Internal: the portal's.
+ *
+ * It starts with what `<rapi-doc>` shows at `goto-path`:
+ * - Render style "tag": the same page.
+ * - "read" and "view": the tag's part of the API, or the overview. The rest of it comes with the element.
+ * - "focused": the page of the tag, which only lists its operations. They follow, hidden.
+ *
+ * A page has the first of these that is within `maxBytes`, for all its operations alike:
+ * 1. `full`: everything
+ * 2. `parameters`: titles, descriptions and parameters
+ * 3. `descriptions`: titles and descriptions
+ * 4. `partial`: titles and descriptions of as many operations as fit
+ *
+ * @param {Object} resolvedSpec - The parsed model
+ * @param {Object} options - The attributes of the `<rapi-doc>`, and:
+ * @param {string} [options.tagId] - The tag's elementId; without it, the overview
+ * @param {(elementId: string) => string} [options.sectionHref] - The address of a section, for links to it
+ * @param {number} [options.maxBytes=Infinity] - The largest the HTML may be (UTF-8)
+ * @returns {{ html: string, detail: "full"|"parameters"|"descriptions"|"partial"|"none" }} `none`, with no
+ *   HTML, when not even the page's introduction fits
+ */
+export function renderReferencePage(resolvedSpec, options) {
+  const { tagId, sectionHref, maxBytes = Infinity, ...attributes } = options;
+  const given = readOptions("renderReferencePage", attributes, {
+    attributes: Object.keys(ELEMENT_DEFAULTS),
+    passThrough: true,
+  });
+  const settings = { ...ELEMENT_DEFAULTS };
+  for (const [name, value] of Object.entries(given)) {
+    settings[name] = typeof value === "boolean" ? String(value) : value;
+  }
+  const { renderStyle } = settings;
+  settings.layout ||= defaultLayoutOf(renderStyle);
+  const isPaged = renderStyle === "tag" || renderStyle === "focused";
+  const tagOnly = {
+    ...settings,
+    showInfo: "false",
+    allowServerSelection: "false",
+    allowAuthentication: "false",
+    showComponents: "false",
+  };
+
+  /** The page with `detail` of the tag's first operations, up to `limit` */
+  const render = (detail, limit) => {
+    const body = (spec, ownSettings, own) =>
+      renderBody(spec, ownSettings, { sectionHref, leaveOut: LEFT_OUT[detail], ...own });
+    const reduce = detail === "full" ? (operation) => operation : reduceOperation;
+    if (renderStyle === "tag") {
+      const spec = withOperations(resolvedSpec, tagId, (operations) => operations.map(reduce));
+      return body(spec, settings, { focusedElementId: tagId, operationLimit: limit });
+    }
+    const spec = () =>
+      withOperations(resolvedSpec, tagId, (all) => all.slice(0, limit).map(reduce), true);
+    if (isPaged) {
+      const shown = body(resolvedSpec, settings, { focusedElementId: tagId });
+      return tagId ? shown + hidden(body(spec(), { ...tagOnly, renderStyle: "read" })) : shown;
+    }
+    return body(spec(), tagId ? tagOnly : { ...settings, showComponents: "false" });
+  };
+  const fits = (html) => Buffer.byteLength(html) <= maxBytes;
+
+  for (const detail of Object.keys(LEFT_OUT)) {
+    const html = render(detail);
+    if (fits(html)) return { html, detail };
+  }
+  // The most operations that fit: `least` do, `most` do not
+  let html = render("descriptions", 0);
+  if (!fits(html)) return { html: "", detail: "none" };
+  let least = 0;
+  let most = resolvedSpec.tags.find((tag) => tag.elementId === tagId)?.paths.length || 0;
+  while (most - least > 1) {
+    const middle = Math.floor((least + most) / 2);
+    const tried = render("descriptions", middle);
+    if (fits(tried)) {
+      least = middle;
+      html = tried;
+    } else {
+      most = middle;
+    }
+  }
+  return { html, detail: "partial" };
+}
+
+/**
+ * The inline style `<rapi-doc>` gives itself for a custom accent (a hex `theme` or `primary-color`), so a
+ * pre-rendered page has the accent before the element's script runs; "" for a preset.
+ */
+export function customThemeStyle(color) {
+  const declarations = new Map();
+  const style = {
+    setProperty: (name, value) => declarations.set(name, value),
+    removeProperty: (name) => declarations.delete(name),
+  };
+  applyCustomTheme({ style }, color);
+  return [...declarations].map(([name, value]) => `${name}:${value}`).join(";");
+}
+
 /** Options of renderRapiDoc that are not attributes of <rapi-doc>. */
 const RENDER_OWN_OPTIONS = [
   "spec",
@@ -333,28 +507,10 @@ export async function renderRapiDoc(options) {
   const { renderStyle, layout, theme, colorScheme, schemaStyle } = settings;
 
   const resolvedSpec = await resolveSpecInput(spec, pick(o, SPEC_OPTIONS));
-
-  const context = {
-    ...settings,
-    showSummaryWhenCollapsed: true,
-    // Buttons that need the element are left out
-    isStaticHtml: isStatic,
-    // Closed rows (render style "view") have their operation in the HTML, hidden
-    isPrerendering: true,
-    resolvedSpec,
-    config: configOf(settings),
-    selectedServer: resolvedSpec.servers?.[0],
-    focusedElementId:
-      o.focusedElementId ||
-      (settings.showInfo === "false"
-        ? resolvedSpec.tags?.[0]?.paths?.[0]?.elementId || ""
-        : "overview"),
-    handleHref: () => {},
-  };
-
-  // In plain HTML nothing opens a closed row, so every operation is open
-  const templateResult = mainBodyTemplate.call(context, false, isStatic);
-  const serializedBody = createRenderer({ isStatic })(templateResult);
+  const serializedBody = renderBody(resolvedSpec, settings, {
+    isStatic,
+    focusedElementId: o.focusedElementId,
+  });
 
   if (isStatic) {
     const scopeClass = "rapidoc-prerender-container";

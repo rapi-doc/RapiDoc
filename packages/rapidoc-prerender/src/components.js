@@ -163,7 +163,7 @@ const START_TAG = /<([a-z][\w-]*)((?:"[^"]*"|'[^']*'|[^"'>])*)>/gi;
  * What is hidden is there to be read, by search engines and tools: its text, elements and links. Classes,
  * tooltips and icons would make it several times larger.
  */
-const hidden = (markup) =>
+export const hidden = (markup) =>
   `<div style="display:none">${markup
     .replace(/<svg\b[\s\S]*?<\/svg>/g, "")
     .replace(/<button\b[\s\S]*?<\/button>/g, "")
@@ -232,9 +232,10 @@ const FULL_SCHEMAS_LIMIT = 10_000_000;
  *
  * @param {Object} [options]
  * @param {boolean} [options.isStatic] - For plain HTML, with no script on the page
+ * @param {string[]} [options.leaveOut] - Tags whose elements are not written at all
  * @returns {(template: any) => string} renderTemplateToString for templates with those elements
  */
-export function createRenderer({ isStatic = false } = {}) {
+export function createRenderer({ isStatic = false, leaveOut = [] } = {}) {
   const serialize = (template, fields) =>
     renderTemplateToString(template, { components, fields, stripComments: Boolean(fields) });
 
@@ -280,6 +281,7 @@ export function createRenderer({ isStatic = false } = {}) {
 
   /** What the serializer writes for a tag it finds in `components` */
   const renderElement = (tag, attributes, properties) => {
+    if (leaveOut.includes(tag)) return { tag: PREFIX + tag, attributes: {}, inner: "" };
     const isSchema = tag === "schema-tree" || tag === "schema-table";
     const input =
       isSchema && schemasSize > FULL_SCHEMAS_LIMIT

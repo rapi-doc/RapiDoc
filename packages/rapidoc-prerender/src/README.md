@@ -48,6 +48,13 @@ Internal (`internal.js`):
   `securitySchemes` is an array) is returned as-is.
 - `renderNavBarHtml(resolvedSpec, options?)` [navigation.js]: the sidebar from a parsed model,
   synchronous. The portal parses each spec once and renders every page's sidebar from it.
+- `renderReferencePage(resolvedSpec, options)` [render.js]: one page of a reference with a page per tag,
+  in any render style, for the shadow root of a `<rapi-doc>` the portal writes. Within `maxBytes`: a page
+  over it leaves out responses, then request bodies and parameters, for all its operations alike, never a
+  part of a schema.
+- `getPrerenderCss(options?)` [components.js], `customThemeStyle(color)` [render.js] and
+  `sectionLinks(resolvedSpec, basePath)` [navigation.js]: the styles, accent and link addresses of
+  that page, the same as `<rapi-doc>`'s own.
 - `renderTemplateToString(result, options?)`, `escapeHtml(str)` [serializer.js]: DOM-free
   serializer for Lit `TemplateResult` values.
 - `OperationSlugger` (`../../rapidoc/src/utils/slugger.js`): the portal's search index computes

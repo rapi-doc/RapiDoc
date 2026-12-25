@@ -24,6 +24,7 @@ apis:
 | `description` | Default: `info.description` of the spec. Shown on the catalog card. |
 | `category` | The group on the [catalog page](/docs/api-reference/catalog/). Default `General`. |
 | `splitByTag` | `auto`, `true` or `false`: whether each tag's page has [only its part of the spec](/docs/api-reference/reference-pages/#large-specs). Default `auto`: for spec files over 1 MB. |
+| `prerender` | `auto`, `true` or `false`: whether each page has [its content in its HTML](/docs/api-reference/reference-pages/#search-engines-and-ai-tools), for search engines and AI tools. Default `auto`: up to 1.5 MB of operations per page. |
 
 ## What each API gets
 
