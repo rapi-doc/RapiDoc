@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rapidoc"
-version = "0.4.0"
+version = "0.5.0"
 description = "A modern API reference for FastAPI, Starlette and Django: a one-line, self-hosted replacement for Swagger UI"
 readme = "README.md"
 license = "MIT"

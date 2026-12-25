@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+0.5.0 ships rapidoc 16.0.0 in place of 15.2.1. The options of `setup_rapidoc` and `rapidoc_urls` are unchanged. rapidoc 16 removed some attributes, so check what you pass to `<rapi-doc>`: `sort-tags`, `sort-endpoints-by` and `sort-schemas` are gone, and tags, operations and schemas have the order of the OpenAPI document. To put some first, use `filter-operations` (`options={"filter-operations": "tag:orders /**"}`). `show-badges-in-nav-bar` is gone too: hide the dots with the CSS `rapi-doc::part(nav-badge-dot) { display: none; }`. In the document, write `x-taggroups` as `x-tagGroups`, and `x-tagExpanded` or `x-expanded` as `x-tag-expanded`. The [v15 to v16 migration guide](https://rapidocui.com/docs/rapidoc/migration/v15-to-v16/) has the details.
+
+New since 15.2.1: `render-style="tag"` (`options={"render-style": "tag"}`) shows one tag at a time with all its operations on one page, so large APIs open sooner than with `read`; `generate-missing-tags` skips a version or `api` at the start of a path; and operations marked `x-internal` or `x-hidden` are left out of the page, not only of the sidebar.
+
 ## 0.4.0
 
 - Ships rapidoc 15.2.1 in place of 15.2.0. Optional fields (`X | None`, which Pydantic writes as `anyOf` of X and `null`) show as that type marked nullable (`string┃null`) instead of an ANY OF block, and generated examples use a field's own `examples`, also for unions such as `int | str`.

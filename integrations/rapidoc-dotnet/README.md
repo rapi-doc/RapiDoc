@@ -63,6 +63,12 @@ These are the options of every RapiDoc integration, in .NET naming. An empty str
 
 .NET 8 or later. MIT.
 
+## Upgrading to 0.4.0
+
+0.4.0 ships rapidoc 16.0.0 in place of 15.2.1. The options of `MapRapiDoc` are unchanged. rapidoc 16 removed some attributes, so check what you pass to `<rapi-doc>`: `sort-tags`, `sort-endpoints-by` and `sort-schemas` are gone, and tags, operations and schemas have the order of the OpenAPI document. To put some first, use `filter-operations` (`options.Attributes["filter-operations"] = "tag:orders /**";`). `show-badges-in-nav-bar` is gone too: hide the dots with the CSS `rapi-doc::part(nav-badge-dot) { display: none; }`. In the document, write `x-taggroups` as `x-tagGroups`, and `x-tagExpanded` or `x-expanded` as `x-tag-expanded`. The [v15 to v16 migration guide](https://rapidocui.com/docs/rapidoc/migration/v15-to-v16/) has the details.
+
+New since 15.2.1: `render-style="tag"` (`options.Attributes["render-style"] = "tag";`) shows one tag at a time with all its operations on one page, so large APIs open sooner than with `read`; `generate-missing-tags` skips a version or `api` at the start of a path; and operations marked `x-internal` or `x-hidden` are left out of the page, not only of the sidebar.
+
 ## Upgrading to 0.3.1
 
 0.3.1 ships rapidoc 15.2.1 in place of 15.2.0. Nothing changes in the options. The bundle has two fixes: an optional field written as `anyOf` (or `oneOf`) of a schema and `null`, as many generators write a nullable value, shows as that type marked nullable (`string┃null`) instead of an ANY OF block, and generated examples use the `examples` a field declares next to `anyOf`/`oneOf`, for optional fields and for unions such as an integer-or-string id.
