@@ -113,6 +113,8 @@ export default {
             } else {
               const location = version.isRemote ? version.spec : version.fullPath;
               done(await checkSpecItem(id, location, { remote, portal }));
+              const note = portal.untaggedNote?.({ ...version, id }, config.rapidoc);
+              if (note) info(`   Note: ${note}`);
             }
           }
         }

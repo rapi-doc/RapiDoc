@@ -232,7 +232,6 @@ footer:
   branding: false # RapiDoc's own sites: no "Powered by RapiDoc"
 rapidoc:
   theme: amber
-  render-style: read
   schema-style: tree
 
 llms:

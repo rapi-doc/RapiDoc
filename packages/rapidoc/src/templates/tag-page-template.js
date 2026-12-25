@@ -33,6 +33,9 @@ export function pagesOf(host) {
   });
 }
 
+/** The address of a section: `#id`, or the one a sidebar outside the component has for it (bindNavBar) */
+const hrefOf = (host, id) => host.sectionHref?.(id) ?? `#${id}`;
+
 const METHOD_ORDER = ["get", "post", "put", "patch", "delete"];
 
 function operationCountTemplate(operations) {
@@ -49,11 +52,11 @@ function operationCountTemplate(operations) {
   </p>`;
 }
 
-function operationListTemplate(operations) {
+function operationListTemplate(host, operations) {
   return html`<ul class="tag-operations-list" part="section-tag-operations" role="list">
     ${operations.map(
       (op) => html`<li>
-        <a href="#${op.elementId}">
+        <a href="${hrefOf(host, op.elementId)}" data-section-id="${op.elementId}">
           <span class="method-fg bold-text ${op.method}">${op.method.toUpperCase()}</span>
           <span class="tag-operations-path mono-font">${op.path}</span>
           <span class="tag-operations-summary">${op.summary || op.shortSummary}</span>
@@ -69,15 +72,15 @@ export function tagOperationsTemplate(operations) {
   const least = this.renderStyle === "focused" ? 1 : 2;
   if (operations.length < least || this.showTagOperations === "false") return "";
   return this.showTagOperations === "list"
-    ? operationListTemplate(operations)
+    ? operationListTemplate(this, operations)
     : operationCountTemplate(operations);
 }
 
 /** At the top of a page: a small link to the one before it, for a reader who scrolls up to the start */
-export function previousTemplate(pages, page) {
+export function previousTemplate(host, pages, page) {
   const previous = pages[pages.indexOf(page) - 1];
   if (!previous) return "";
-  return html`<a class="tag-previous" part="tag-pagination-top" href="#${previous.id}" aria-label="Previous: ${previous.label}">
+  return html`<a class="tag-previous" part="tag-pagination-top" href="${hrefOf(host, previous.id)}" data-section-id="${previous.id}" aria-label="Previous: ${previous.label}">
     <span class="tag-pagination-arrow" aria-hidden="true">←</span>${" "}${previous.label}
   </a>`;
 }
@@ -89,13 +92,13 @@ function tagTemplate(page, pages) {
   return html`
     <section id="${tag.elementId}" part="section-tag" class="regular-font section-gap--read-mode observe-me">
       <div class="tag-top">
-      ${previousTemplate(pages, page)}
+      ${previousTemplate(this, pages, page)}
       ${
         parents.length > 0
           ? html`<p class="tag-parents" part="section-tag-parents">
               ${parents.map(
                 ({ label, pageId }) =>
-                  html`${pageId ? html`<a href="#${pageId}">${label}</a>` : label}${" › "}`,
+                  html`${pageId ? html`<a href="${hrefOf(this, pageId)}" data-section-id="${pageId}">${label}</a>` : label}${" › "}`,
               )}<span>${tag.displayName || tag.name}</span>
             </p>`
           : ""
@@ -143,7 +146,7 @@ function isMoreThanRow(description) {
 }
 
 /** One tag of the list with those below it. A parent without a page of its own is text, not a link. */
-function tagListItemTemplate({ label, description, tag, children }, isExpanded) {
+function tagListItemTemplate(host, { label, description, tag, children }, isExpanded) {
   // In full, a description can have links, tables and lists: it is below the row, not in its link
   const isOpen = isExpanded && Boolean(description);
   const count = visibleOperations(tag).length;
@@ -154,11 +157,11 @@ function tagListItemTemplate({ label, description, tag, children }, isExpanded) 
   return html`<li>
     ${
       tag
-        ? html`<a class="${rowClass}" href="#${tag.elementId}">${row}</a>`
+        ? html`<a class="${rowClass}" href="${hrefOf(host, tag.elementId)}" data-section-id="${tag.elementId}">${row}</a>`
         : html`<div class="${rowClass}">${row}</div>`
     }
     ${isOpen ? html`<div class="m-markdown tag-list-markdown">${unsafeHTML(sanitizeHTML(marked(description)))}</div>` : ""}
-    ${children.length > 0 ? html`<ul class="tag-list-children" role="list">${children.map((child) => tagListItemTemplate(child, isExpanded))}</ul>` : ""}
+    ${children.length > 0 ? html`<ul class="tag-list-children" role="list">${children.map((child) => tagListItemTemplate(host, child, isExpanded))}</ul>` : ""}
   </li>`;
 }
 
@@ -194,18 +197,18 @@ export function tagListTemplate(pages) {
       }
     </div>
     <ul class="tag-operations-list tag-list" role="list">
-      ${tree.map((node) => tagListItemTemplate(node, isExpanded))}
+      ${tree.map((node) => tagListItemTemplate(this, node, isExpanded))}
     </ul>
   </section>`;
 }
 
-function paginationTemplate(pages, page) {
+function paginationTemplate(host, pages, page) {
   const index = pages.indexOf(page);
   const previous = pages[index - 1];
   const next = index === -1 ? undefined : pages[index + 1];
   if (!previous && !next) return "";
   const link = (target, side, hint, arrow) =>
-    html`<a class="tag-pagination-link ${side}" part="tag-pagination-${side}" href="#${target.id}">
+    html`<a class="tag-pagination-link ${side}" part="tag-pagination-${side}" href="${hrefOf(host, target.id)}" data-section-id="${target.id}">
       <span class="tag-pagination-hint">${hint}</span>
       <span class="tag-pagination-label"><span class="tag-pagination-arrow" aria-hidden="true">${arrow}</span> ${target.label}</span>
     </a>`;
@@ -222,7 +225,7 @@ function pageTemplate(page, pages) {
     case "operations-top":
       return html`<div id="operations-top" class="observe-me"><slot name="operations-top"></slot></div>`;
     case "component":
-      return html`<div class="tag-top">${previousTemplate(pages, page)}</div>${componentsTemplate.call(this)}`;
+      return html`<div class="tag-top">${previousTemplate(this, pages, page)}</div>${componentsTemplate.call(this)}`;
     default:
       return tagTemplate.call(this, page, pages);
   }
@@ -239,6 +242,6 @@ export default function tagPageTemplate() {
   // A new page is new elements: what was typed or opened on the last one does not carry over
   return keyed(
     page.id,
-    html`${downloads}${pageTemplate.call(this, page, pages)}${paginationTemplate(pages, page)}`,
+    html`${downloads}${pageTemplate.call(this, page, pages)}${paginationTemplate(this, pages, page)}`,
   );
 }

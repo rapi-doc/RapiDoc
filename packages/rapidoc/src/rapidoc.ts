@@ -241,6 +241,8 @@ export default class RapiDoc extends LitElement {
     this._lastLoadedSpecAddress = "";
     // What the reader was looking at when filter-operations changed (resolveLink), until the spec is filtered
     this._placeBeforeFilter = null;
+    // Set by bindNavBar: the addresses of a sidebar outside the component
+    this._navBinding = null;
     this.initIntersectionObserver();
   }
 
@@ -1992,7 +1994,20 @@ export default class RapiDoc extends LitElement {
    * From the URL return the ID of the element from the location hash
    */
   getElementIDFromURL() {
-    return window.location.hash ? window.location.hash.substring(1) : "";
+    if (!window.location.hash) return "";
+    // With a page per tag, the path says which tag's operation a short #hash is
+    return this._navBinding?.sectionOfAddress() || window.location.hash.substring(1);
+  }
+
+  /** The address of a section, for links to it: `#id`, or as in the sidebar connected by `bindNavBar`. */
+  sectionHref(elementId: string): string {
+    const nav = this._navBinding;
+    const own = nav?.hrefOf(elementId);
+    if (own) return own;
+    // A section the sidebar doesn't list: on its tag's page, else on the page of the overview
+    const page = nav && this.pageOf(elementId);
+    const pageHref = nav?.hrefOf(page?.tag ? page.id : "overview") || "";
+    return `${pageHref.split("#")[0]}#${elementId}`;
   }
 
   replaceHistoryState(hashId) {
@@ -2050,7 +2065,7 @@ export default class RapiDoc extends LitElement {
    */
   scrollToSection(targetEl: HTMLElement, targetId: string, isFirstNavItem = false) {
     if (this.growsWithContent) {
-      this.scrollAutoHeightTarget(targetEl, targetId);
+      this.scrollAutoHeightTarget(targetEl, targetId, isFirstNavItem);
       return;
     }
     const firstNavEl = this.shadowRoot.querySelector(".first-nav-item");
@@ -2276,7 +2291,10 @@ export default class RapiDoc extends LitElement {
     // Focused mode leaves links to the browser (hashchange), which does nothing for the hash it is on
     const link: HTMLAnchorElement = e.target.closest?.("a");
     const isSameHash = Boolean(link?.hash) && link.hash === window.location.hash;
-    if (this.renderStyle === "tag" || (this.renderStyle === "focused" && isSameHash)) {
+    const isPaged =
+      this.renderStyle === "tag" ||
+      (this.renderStyle === "focused" && (isSameHash || Boolean(this._navBinding)));
+    if (isPaged) {
       this.followLinkInTag(e);
       return;
     }
@@ -2294,12 +2312,15 @@ export default class RapiDoc extends LitElement {
   followLinkInTag(e) {
     const link: HTMLAnchorElement = e.target.closest?.("a");
     // Links in descriptions have the page's address in front (renderAnchorLink)
+    const sectionId = link?.dataset.sectionId;
     const isInPage =
-      link?.getAttribute("href")?.startsWith("#") || link?.classList.contains("anchor-link");
-    if (!isInPage || !link.hash) return;
+      sectionId ||
+      link?.getAttribute("href")?.startsWith("#") ||
+      link?.classList.contains("anchor-link");
+    if (!isInPage || !(sectionId || link.hash)) return;
     // A link opened in a new tab or window is the browser's business
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const elementId = this.resolveOperationAlias(link.hash.slice(1));
+    const elementId = sectionId || this.resolveOperationAlias(link.hash.slice(1));
     if (!this.pageOf(elementId) && !this.getTargetElement(elementId)) return;
     e.preventDefault();
     this.scrollToPath(elementId);
@@ -2331,7 +2352,9 @@ export default class RapiDoc extends LitElement {
       ?.contains(this.shadowRoot.activeElement);
     // Another page is a new history entry, unless the address is there already (Back, or a link's own
     // navigation). Before the change, so the browser keeps the scroll position the reader leaves.
-    if (
+    if (this._shownPageId && this._navBinding) {
+      this._navBinding.openAddress(this.sectionHref(elementId));
+    } else if (
       this._shownPageId &&
       this.updateRoute === "true" &&
       this.resolveOperationAlias(this.getElementIDFromURL()) !== elementId
@@ -2382,10 +2405,16 @@ export default class RapiDoc extends LitElement {
 
   /**
    * auto-height: scrolls the page, or the `scroll-container`, so that `targetEl` starts just below
-   * the area covered by sticky headers (see getScrollOffset).
+   * the area covered by sticky headers (see getScrollOffset). render-style="tag": the start of a page
+   * that is already in view near the top stays where it is, so a page does not move when it opens.
    */
-  scrollAutoHeightTarget(targetEl: HTMLElement, targetId: string) {
-    const top = targetEl.getBoundingClientRect().top - this.getScrollOffset();
+  scrollAutoHeightTarget(targetEl: HTMLElement, targetId: string, isPageStart = false) {
+    let top = targetEl.getBoundingClientRect().top - this.getScrollOffset();
+    if (this.renderStyle === "tag" && isPageStart && top > 0 && top < window.innerHeight / 4) {
+      top = 0;
+      const container = this._scrollRootContainer;
+      if (container) top = container.getBoundingClientRect().top;
+    }
     const container = this._scrollRootContainer;
     if (container) {
       const targetTop = top - container.getBoundingClientRect().top + container.scrollTop;
@@ -2616,6 +2645,9 @@ export default class RapiDoc extends LitElement {
     if (this.renderStyle === "focused") {
       // for focused mode update this.focusedElementId to update the rendering, else it wont find the needed html elements
       // focusedElementId will get validated in the template
+      if (this.focusedElementId && this.focusedElementId !== elementId && this.pageOf(elementId)) {
+        this._navBinding?.openAddress(this.sectionHref(elementId));
+      }
       this.focusedElementId = elementId;
       await sleep(0);
       // Only the first page has sections to scroll through: the overview, servers and authentication

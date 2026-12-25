@@ -26,4 +26,5 @@ export {
   checkPortalSpecs,
   readSpecFile,
   summaryAnchoredOperations,
+  untaggedNote,
 } from "./engine/spec-checks.js";

@@ -370,7 +370,7 @@ describe("RapiDoc Portal build engine", () => {
       assert.ok(labels.includes('spec-url="/specs/labels.json"'));
       assert.match(
         labels,
-        /<select id="portal-api-version-select" data-active-tag>/,
+        /<select id="portal-api-version-select">/,
         "the overview has no active tag",
       );
       assert.deepEqual(

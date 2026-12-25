@@ -362,8 +362,8 @@ describe("building a portal with sign-in", () => {
     ]);
     assert.equal(
       result.access.protectedPages,
-      16,
-      "3 billing docs + every version of the labels API: v3 (3 pages and 3 redirects from /apis/labels/v3), v2 (4) and v1 (3)",
+      18,
+      "3 billing docs + every version of the labels API: v3 (4 pages, one for the operations without a tag, and 4 redirects from /apis/labels/v3), v2 (4) and v1 (3)",
     );
     assert.ok(fs.existsSync(path.join(outDir, "protected/docs/billing/refunds/index.html")));
     assert.ok(
@@ -376,6 +376,7 @@ describe("building a portal with sign-in", () => {
         `the spec ${spec} follows its version's pages`,
       );
     }
+    assert.ok(fs.existsSync(path.join(outDir, "protected/apis/labels/general/index.html")));
     assert.ok(fs.existsSync(path.join(outDir, "public/specs/shipments.json")));
     assert.ok(fs.existsSync(path.join(outDir, "public/_rapidoc/access-denied/index.html")));
     assert.ok(fs.existsSync(path.join(outDir, "public/_rapidoc/sign-in-error/index.html")));

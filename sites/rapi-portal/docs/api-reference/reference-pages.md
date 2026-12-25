@@ -9,13 +9,13 @@ Every API in `apis:` gets an interactive reference page, rendered by the [RapiDo
 
 | URL | Shows |
 | :--- | :--- |
-| `/apis/<id>` | The API's overview: title, description, servers, authentication. |
-| `/apis/<id>/<tag>` | The operations of one tag. One page per tag keeps big APIs fast. |
+| `/apis/<id>` | The API's overview: title, description, servers, authentication, and a list of its tags. |
+| `/apis/<id>/<tag>` | One tag: its description and all its operations. Showing one tag at a time keeps big APIs fast. |
 | `/apis/<id>/<tag>#<operation>` | One operation. The anchor is the `operationId` in kebab-case: `createOrder` is `#create-order`. |
 | `/apis` | Redirects to the [catalog](/docs/api-reference/catalog/). |
 | `/specs/<id>.yaml` | The spec itself (or `.json`, the file's own extension). |
 
-Tag slugs are the tag names in kebab-case: the tag `Shipment Management` is `/apis/shipments/shipment-management`.
+Tag slugs are the tag names in kebab-case: the tag `Shipment Management` is `/apis/shipments/shipment-management`. Operations without a tag are at `/apis/<id>/general`.
 
 An API with [versions](/docs/api-reference/versions/) has these URLs for its default version, and the same below `/apis/<id>/<version>` for each other version.
 
@@ -23,6 +23,7 @@ An API with [versions](/docs/api-reference/versions/) has these URLs for its def
 
 - **A version picker** at the top of the sidebar, when the API has [several versions](/docs/api-reference/versions/).
 - **A sidebar** on the left lists the tags and their operations, with the HTTP method of each. It is static HTML, so it shows at once, before the reference has loaded, and it stays in view while the page scrolls. Its filter box narrows the list as you type.
+- **One tag at a time**: previous and next links at the end lead through the API, and moving to another tag does not load a page. To show the whole API at once, [change `render-style`](/docs/api-reference/rapidoc-attributes/#one-tag-at-a-time).
 - **The reference** shows each operation's parameters, request body, responses and examples, with schemas as an expandable tree or a table.
 - **Try** sends a real request to the spec's server from the reader's browser and shows the response.
 - **Authentication** lets readers enter an API key, a bearer token, or sign in with OAuth 2 before they try.
@@ -39,7 +40,7 @@ Give every operation an `operationId`. The anchor is then stable:
 
 Without an `operationId`, the anchor is built from the summary and changes when the summary is edited, so `rapidoc dev` and `rapidoc build` warn about such operations. Every operation can also be linked by its method and path, which only changes with the endpoint: `#get-orders-orderid`.
 
-An operation in two tags is on both tag pages. On the second, its anchor starts with the tag: `/apis/shop/users#users--list-orders`.
+An operation in two tags is on both tag pages. On the second, its anchor starts with the tag: `/apis/shop/users#users--list-orders`. The short anchor works there too.
 
 ## OAuth 2 sign-in for Try
 

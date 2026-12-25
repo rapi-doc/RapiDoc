@@ -43,15 +43,20 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
 
   // The item whose link is the page's address: with a page per tag, the path says which tag it is
   function findLinkOfAddress() {
-    const addressOf = ({ pathname, hash }) => `${pathname.replace(/\/+$/, "")}${hash}`;
+    const pathOf = ({ pathname }) => pathname.replace(/\/+$/, "");
+    const addressOf = (location) => `${pathOf(location)}${location.hash}`;
     const address = addressOf(window.location);
+    const anchor = window.location.hash.slice(1);
     const links = [...sidebarEl.querySelectorAll("a[data-content-id]")];
     return (
       links.find((link) => addressOf(link) === address) ||
-      // The start page is linked as #overview
-      (window.location.hash
-        ? null
-        : links.find(
+      // An operation in two tags has its short anchor in one of them; the path says which tag is meant
+      (anchor
+        ? links.find(
+            (link) => link.dataset.opSlug === anchor && pathOf(link) === pathOf(window.location),
+          )
+        : // The start page is linked as #overview
+          links.find(
             (link) =>
               link.dataset.contentId === "overview" && addressOf(link) === `${address}#overview`,
           ))
@@ -60,7 +65,16 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
 
   // 2. Set active navigation link and auto-expand parent containers
   function setActiveNavId(targetId, shouldUpdateHistory = true) {
-    const link = findMatchingLink(targetId);
+    // The sidebar has no item for the servers and authentication, which are with the overview, nor for
+    // the components: the last tag must not stay highlighted there
+    const isWithOverview = targetId === "servers" || targetId === "auth";
+    const ownLink = findMatchingLink(targetId);
+    const link = ownLink || (isWithOverview ? findMatchingLink("overview") : null);
+    if (!link && targetId.startsWith("cmp--")) {
+      sidebarEl
+        .querySelectorAll("." + activeClass)
+        .forEach((el) => markNavItem(el, false, activeClass));
+    }
     if (!link || navItemRow(link).classList.contains(activeClass)) return;
 
     sidebarEl
@@ -71,7 +85,7 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
     // Reuse RapiDoc's native hierarchy expander
     expandParentNavContainers(link);
 
-    if (shouldUpdateHistory && updateHistory) {
+    if (shouldUpdateHistory && updateHistory && ownLink) {
       const href = link.getAttribute("href");
       // Keep history.state: routers (Vue Router, React Router) store their own data there
       if (href) window.history.replaceState(window.history.state, "", href);
@@ -87,6 +101,38 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
         navScroll.scrollTo({ top: targetTop, behavior: "smooth" });
       }
     }
+  }
+
+  // <rapi-doc> goes to a section whose address the browser already has (a click here, Back, a #hash)
+  let isAddressSet = false;
+  function scrollToAddressed(elementId) {
+    isAddressSet = true;
+    try {
+      rapiDocEl.scrollToPath(elementId); // asks for the address before its first await
+    } finally {
+      isAddressSet = false;
+    }
+  }
+
+  // What <rapi-doc> needs to give its own links the sidebar's addresses, and to change the address when
+  // one of them goes to another page (render-style tag and focused)
+  const navBinding = {
+    hrefOf: (elementId) =>
+      sidebarEl
+        .querySelector(
+          `#link-${CSS.escape(elementId)}, a[data-content-id="${CSS.escape(elementId)}"]`,
+        )
+        ?.getAttribute("href") || "",
+    sectionOfAddress: () => findLinkOfAddress()?.dataset.contentId || "",
+    openAddress: (href) => {
+      if (!updateHistory || isAddressSet) return;
+      if (new URL(href, window.location.href).href === window.location.href) return;
+      window.history.pushState(null, "", href);
+    },
+  };
+  if (rapiDocEl) {
+    rapiDocEl._navBinding = navBinding;
+    rapiDocEl.requestUpdate?.(); // links that are on the page already
   }
 
   // 3. Delegated Click Listener (reusing RapiDoc's accordion handlers)
@@ -125,7 +171,7 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
         if (updateHistory && href) {
           window.history.pushState(null, "", href);
         }
-        rapiDocEl.scrollToPath(elementId);
+        scrollToAddressed(elementId);
       }
     }
   };
@@ -172,7 +218,7 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
     if (!elementId) return;
     setActiveNavId(elementId, false);
     if (rapiDocEl && typeof rapiDocEl.scrollToPath === "function") {
-      rapiDocEl.scrollToPath(elementId);
+      scrollToAddressed(elementId);
     }
   };
   const handleHashSync = () => {
@@ -200,7 +246,13 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
     sidebarEl.removeEventListener("click", handleClick);
     sidebarEl.removeEventListener("pointerover", syncNavItemTitle);
     if (filterInput && handleFilter) filterInput.removeEventListener("input", handleFilter);
-    if (rapiDocEl) rapiDocEl.removeEventListener("nav-active-change", handleNavActiveChange);
+    if (rapiDocEl) {
+      rapiDocEl.removeEventListener("nav-active-change", handleNavActiveChange);
+      if (rapiDocEl._navBinding === navBinding) {
+        rapiDocEl._navBinding = null;
+        rapiDocEl.requestUpdate?.();
+      }
+    }
     window.removeEventListener("popstate", handlePopState);
     window.removeEventListener("hashchange", handleHashSync);
   };

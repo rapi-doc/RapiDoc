@@ -181,12 +181,12 @@ A spec that cannot be loaded stops the build with an error that says what was be
 
 ## A static sidebar
 
-For a site that draws its own navigation beside a headless `<rapi-doc>`, as the [RapiDoc Portal](https://portal.rapidocui.com/) does, the package also renders the sidebar: `getNavBarHtml(spec, options)` returns its HTML, `getNavCss()` and `getThemeTokensCss(theme)` its styles, and `bindNavBar(sidebar, rapiDoc)` ties it to the element in the browser, so clicks scroll the reference and the current operation is highlighted.
+For a site that draws its own navigation beside a headless `<rapi-doc>`, as the [RapiDoc Portal](https://portal.rapidocui.com/) does, the package also renders the sidebar: `getNavBarHtml(spec, options)` returns its HTML, `getNavCss()` and `getThemeTokensCss(theme)` its styles, and `bindNavBar(sidebar, rapiDoc)` ties it to the element in the browser, so clicks scroll the reference and the current operation is highlighted. With `render-style` `tag` or `focused`, the element's own links, such as previous and next, then have the sidebar's addresses too.
 
 | Option of `getNavBarHtml` | Default | |
 | :--- | :--- | :--- |
 | `basePath` | `''` | The prefix of every link, such as `/apis/orders`. A closing slash is ignored. |
-| `routingMode` | `'single-page'` | `'single-page'`: links are `<basePath>#<operation>`. `'tag-pages'`: `<basePath>/<tag>#<operation>`, for a site with a page per tag. |
+| `routingMode` | `'single-page'` | `'single-page'`: links are `<basePath>#<operation>`. `'tag-pages'`: `<basePath>/<tag>#<operation>`, for a site with a page per tag. Operations without a tag are at `<basePath>/general`. |
 | `activeHref` | | The current URL or anchor; its item is marked active. |
 | `showMethodInNavBar` | `'as-colored-text'` | `'false'`, `'as-plain-text'`, `'as-colored-text'` or `'as-colored-block'`, as on the element. |
 | `usePathInNavBar` | `false` | Show each operation's path instead of its summary. |

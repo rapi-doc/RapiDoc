@@ -126,8 +126,9 @@ API pages use the same app shell as the docs (`PortalLayout.astro`; full pattern
 1. **Separate navigation and content**: never render RapiDoc's own sidebar or header (`show-side-nav="false"`, `show-header="false"`). The sidebar is static HTML from `getNavBarHtml(spec, options)` (`@rapidoc/prerender`), in its own `.portal-sidebar.nav-bar` element inside the layout's sticky sidebar, because `getNavCss()` styles its scope element.
 2. **The page scrolls**: `<rapi-doc auto-height="true">` in the normal page flow, sticky sidebar, full-width footer below. Never lock the viewport or give the content its own scroll box. The sidebar's `.nav-scroll` scrolls on its own.
 3. **Sticky header offset and theme**: `html { scroll-padding-top }` (set by `PortalLayout`) is RapiDoc's scroll offset (or `scroll-offset="<px>"`); `color-scheme="auto"` follows the portal theme.
-4. **Sync**: `rapiDocEl.bindNavBar(navEl)`, which keeps the active link in view inside the sidebar without scrolling the page.
-5. **Bundle**: `rapidoc-min.js` is loaded by API pages only, never from the Starlight `head`.
+4. **One tag at a time**: `render-style` is `tag` unless the config sets another. Moving between tags of an API changes the address and the content without a page load; the element's links (previous, next, tag list) take their addresses from the bound sidebar, so nothing in the portal builds them again. Operations without a tag have the page `/apis/<id>/general`.
+5. **Sync**: `rapiDocEl.bindNavBar(navEl)`, which keeps the active link in view inside the sidebar without scrolling the page.
+6. **Bundle**: `rapidoc-min.js` is loaded by API pages only, never from the Starlight `head`.
 
 ---
 

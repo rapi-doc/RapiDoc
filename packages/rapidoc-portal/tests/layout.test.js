@@ -812,8 +812,7 @@ describe(
       });
     });
 
-    // A tag page (/apis/<id>/<tag>) renders the whole API and scrolls <rapi-doc> to the tag, or to the
-    // operation in the hash. A tab that renders no frames (opened in the background) must land there too:
+    // A tag page (/apis/<id>/<tag>) shows the tag, or scrolls to the operation in the hash. A tab that renders no frames (opened in the background) must land there too:
     // a smooth scroll would not run, and scroll-spy would then rewrite the URL to the overview.
     describe("API tag pages", () => {
       const TAG_PATH = "/apis/shipments/tracking-notifications";
@@ -859,8 +858,11 @@ describe(
         const page = await openTagPage(url);
         try {
           const [first] = await page.evaluate(() => window.__navEvents);
+          // The start of a tag's page is in view without scrolling
+          const isInPlace = (distance) =>
+            Math.abs(distance) < 2 || (!url.includes("#") && distance > 0 && distance < 60);
           assert.ok(
-            first.distance !== null && Math.abs(first.distance) < 2,
+            first.distance !== null && isInPlace(first.distance),
             `scrolled to ${first.id} before frames run: ${JSON.stringify(first)}`,
           );
           await reobserve(page);
@@ -874,7 +876,7 @@ describe(
             );
           }, first.id);
           assert.ok(
-            Math.abs(target) < 2,
+            isInPlace(target),
             `${first.id} is at the top of the reading area (${target}px)`,
           );
         } finally {

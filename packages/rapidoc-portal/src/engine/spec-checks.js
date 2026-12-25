@@ -9,11 +9,14 @@
 
 import fs from "node:fs";
 import { methodPathSlug, operationAnchorSource } from "@rapidoc/prerender";
+import { parseSpecTags } from "@rapidoc/prerender/internal";
 import { compileWorkflows, indexOperations, parseArazzo, validateArazzo } from "@rapidoc/mcp";
-import { readSpecFile } from "../config/spec-file.js";
+import { readSpecFile, specOptionsOf } from "../config/spec-file.js";
 
 const HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
 const LISTED_OPERATIONS = 3;
+/** From here on, operations without a tag make their one page long and slow */
+const MANY_UNTAGGED_OPERATIONS = 50;
 
 export { readSpecFile };
 
@@ -66,6 +69,39 @@ export function checkApiSpec(api) {
     `${api.id}: ${count} no operationId, so links to them change when their summary changes (${listed.join(", ")}${more}). ` +
       "Add an operationId to keep these links stable.",
   ];
+}
+
+/**
+ * A note for an API with many operations without a tag: they share the "General" page, which is as long
+ * and as slow as a page with the whole API. Advice, not a warning: nothing is wrong with the spec.
+ *
+ * @param {{id: string, fullPath?: string, isRemote?: boolean}} api
+ * @param {object} [rapidoc] - The config's `rapidoc:`
+ * @returns {string} "" when there is nothing to say
+ */
+export function untaggedNote(api, rapidoc = {}) {
+  if ((rapidoc["render-style"] || "tag") !== "tag") return "";
+  if (api.isRemote || !api.fullPath || !fs.existsSync(api.fullPath)) return "";
+  const untaggedOf = (options) => {
+    const { tags } = parseSpecTags(readSpecFile(api.fullPath), specOptionsOf(options));
+    // A spec can have a tag named General of its own
+    const general = tags.find((tag) => tag.name === "General")?.paths || [];
+    return { tags, untagged: general.filter((op) => !op.rawOperation?.tags?.length) };
+  };
+  try {
+    const { untagged } = untaggedOf(rapidoc);
+    if (untagged.length < MANY_UNTAGGED_OPERATIONS) return "";
+    // Tags made from the paths help only when they split the operations (not with /v1 before every path)
+    const generated = untaggedOf({ ...rapidoc, "generate-missing-tags": "true" }).tags;
+    const largest = Math.max(...generated.map((tag) => tag.paths.length));
+    const generate =
+      largest <= untagged.length / 2
+        ? ", or set `generate-missing-tags: true` under `rapidoc:` to group them by path"
+        : "";
+    return `${api.id}: ${untagged.length} operations have no tag, so they share one long page. Add tags to them${generate}.`;
+  } catch {
+    return ""; // `rapidoc validate` reports specs that do not parse
+  }
 }
 
 /**
@@ -122,17 +158,25 @@ export function checkWorkflow(workflow, apis = []) {
  */
 export function checkPortalSpecs(config) {
   return [
-    ...(config.apis || []).flatMap((api) =>
-      api.versions.flatMap((version) =>
-        checkApiSpec({ ...version, id: api.versioned ? `${api.id} ${version.version}` : api.id }),
-      ),
-    ),
+    ...apiVersions(config).flatMap((version) => checkApiSpec(version)),
     ...(config.workflows || []).flatMap((workflow) => checkWorkflow(workflow, config.apis)),
   ];
 }
 
-/** Prints checkPortalSpecs() warnings (used by `rapidoc dev` and `rapidoc build`). */
+const apiVersions = (config) =>
+  (config.apis || []).flatMap((api) =>
+    api.versions.map((version) => ({
+      ...version,
+      id: api.versioned ? `${api.id} ${version.version}` : api.id,
+    })),
+  );
+
+/** Prints checkPortalSpecs() warnings and the notes (used by `rapidoc dev` and `rapidoc build`). */
 export function reportSpecWarnings(config) {
   for (const warning of checkPortalSpecs(config))
     console.warn(`[rapidoc-portal] Warning: ${warning}`);
+  for (const version of apiVersions(config)) {
+    const note = untaggedNote(version, config.rapidoc);
+    if (note) console.log(`[rapidoc-portal] Note: ${note}`);
+  }
 }

@@ -140,7 +140,7 @@ Content under subsection.`;
           assert.ok(hrefs.has(record.url), `${name}: ${record.url} is a sidebar link`);
         }
         assert.equal(records[0].url, `/apis/${name}/order-items#list-items`);
-        assert.equal(records[4].url, `/apis/${name}#ping-the-api`, "untagged: the API's own page");
+        assert.equal(records[4].url, `/apis/${name}/general#ping-the-api`, "untagged: a page too");
       }
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

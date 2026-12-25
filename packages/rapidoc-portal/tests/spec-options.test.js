@@ -64,14 +64,19 @@ async function portalOf(rapidoc, fn) {
 describe("rapidoc: attributes that choose operations", () => {
   it("without any: operations of two tags have a link of their own in each, and one search result", async () => {
     await portalOf({}, ({ pages, links, search }) => {
-      assert.deepEqual(pages, ["/apis/shop", "/apis/shop/users", "/apis/shop/orders"]);
+      assert.deepEqual(pages, [
+        "/apis/shop",
+        "/apis/shop/users",
+        "/apis/shop/orders",
+        "/apis/shop/general",
+      ]);
       assert.ok(links.includes("/apis/shop/orders#list-orders"));
       assert.ok(links.includes("/apis/shop/users#users--list-orders"));
       assert.deepEqual(search, [
         "/apis/shop/users#list-users",
         "/apis/shop/orders#list-orders",
         "/apis/shop/orders#purge-orders",
-        "/apis/shop#ping",
+        "/apis/shop/general#ping",
       ]);
       for (const url of search) assert.ok(links.includes(url), `${url} is a sidebar link`);
     });

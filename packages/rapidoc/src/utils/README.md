@@ -83,6 +83,8 @@ UI helpers:
 - `sanitize.js`: `sanitizeHTML`.
 - `bind-navbar.js`: `bindNavBar` ties a static `getNavBarHtml` sidebar to `<rapi-doc>`. The active
   item follows `nav-active-change`'s `detail.elementId`, so a tag's section highlights the tag.
+  It sets `_navBinding` on the element, through which `sectionHref` (rapidoc.ts) gives the element's own
+  links the sidebar's addresses, and which writes the history when such a link goes to another page.
 - `auto-color-scheme.js`: `AutoColorSchemeController`, `resolvePageColorScheme`.
 - `oauth-utils.js`: PKCE (`randomUrlSafe`, `pkceChallenge`), `readOAuthReply`,
   `isExpectedOAuthReply`.

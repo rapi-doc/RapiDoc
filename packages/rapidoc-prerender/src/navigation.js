@@ -123,7 +123,7 @@ export function operationLinks(resolvedSpec, { basePath = "", routingMode = "sin
             ? elementId.slice(prefix.length)
             : slugger.slugOp(operation);
         }
-        return { operation, tag, tagSlug: prefix && tagSlug, elementId, slug };
+        return { operation, tag, tagSlug, elementId, slug };
       });
     }),
   );
@@ -209,7 +209,7 @@ function renderTag(tag, ctx) {
     .map((op) => renderOperation(op, ctx))
     .join("");
   const tagHref =
-    ctx.routingMode === "tag-pages" && tagSlug && tagSlug !== "general"
+    ctx.routingMode === "tag-pages" && tagSlug
       ? `${ctx.cleanBase}/${tagSlug}`
       : `${ctx.cleanBase}#${elementId}`;
 
