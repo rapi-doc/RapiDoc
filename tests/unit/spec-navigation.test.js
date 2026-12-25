@@ -104,6 +104,43 @@ describe("spec-navigation", () => {
     }
   });
 
+  it("generateMissingTags names a tag after the path, without its version or api", () => {
+    const tagOf = (path, generateMissingTags = true) => {
+      const paths = { [path]: { get: { responses: {} } } };
+      const document = { openapi: "3.1.0", info: { title: "T", version: "1" }, paths };
+      return parseSpecTags(document, { generateMissingTags }).tags[0].name;
+    };
+    for (const [path, name] of [
+      ["/users/{id}", "users"],
+      ["/v1/users/{id}", "users"],
+      ["/api/v2.1/users", "users"],
+      ["/v1beta1/users", "users"],
+      ["/users/v1/list", "users"],
+      ["/api-keys", "api-keys"],
+      ["/v8engines/{id}", "v8engines"],
+      ["/v1", "v1"],
+      ["/v1/{account}/users", "v1"],
+    ]) {
+      assert.equal(tagOf(path), name, path);
+      assert.equal(tagOf(path, "true"), name, path);
+    }
+    // A list of parts to skip as well, at the start of the path only
+    for (const [list, path, name] of [
+      ["rest, 3", "/rest/api/3/issue/{id}", "issue"],
+      ["rest/api/3", "/rest/api/3/issue", "issue"],
+      ["Rest 3", "/rest/3/issue", "issue"],
+      ["rest", "/v1/users", "users"],
+      ["rest", "/users/rest", "users"],
+      ["rest", "/restaurants", "restaurants"],
+      ["rest", "/rest/{id}", "rest"],
+    ]) {
+      assert.equal(tagOf(path, list), name, `${list}: ${path}`);
+    }
+    for (const off of [false, "false", "", null]) {
+      assert.equal(tagOf("/users", off), "General", String(off));
+    }
+  });
+
   it("gives the tags as a tree with every level, with and without operations of their own", async () => {
     // A name in parentheses has no page of its own
     const tree = (nodes) =>

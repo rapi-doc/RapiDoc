@@ -171,7 +171,7 @@ export async function resolveSpecInput(specInput, options) {
 
   const resolved = await ProcessSpec(
     rawSpec,
-    isTrue(o.generateMissingTags),
+    o.generateMissingTags,
     isTrue(o.sortTags),
     isTrue(o.sortSchemas),
     o.sortEndpointsBy ?? "none",

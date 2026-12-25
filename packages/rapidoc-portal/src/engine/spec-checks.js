@@ -91,7 +91,7 @@ export function untaggedNote(api, rapidoc = {}) {
   try {
     const { untagged } = untaggedOf(rapidoc);
     if (untagged.length < MANY_UNTAGGED_OPERATIONS) return "";
-    // Tags made from the paths help only when they split the operations (not with /v1 before every path)
+    // Tags made from the paths help only when they split the operations (not when every path starts the same)
     const generated = untaggedOf({ ...rapidoc, "generate-missing-tags": "true" }).tags;
     const largest = Math.max(...generated.map((tag) => tag.paths.length));
     const generate =

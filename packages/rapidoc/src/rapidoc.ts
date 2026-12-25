@@ -302,12 +302,17 @@ export default class RapiDoc extends LitElement {
   /**
    * Groups operations that have no tag under a tag made from the first segment of their path (<span
    * class="mono fg-color">/users/{id}</span> goes under <span class="mono fg-color">users</span>).
+   * A version or <span class="mono fg-color">api</span> at the start is skipped: <span class="mono
+   * fg-color">/api/v1/users</span> goes there too. A list of path parts, separated by commas or
+   * spaces, skips those as well: with <span class="mono fg-color">rest, 3</span>, <span class="mono
+   * fg-color">/rest/api/3/issue</span> goes under <span class="mono fg-color">issue</span>.
    * When "false", they are all under one tag, <span class="mono fg-color">General</span>.
    * @summary Make tags from paths for operations without a tag
    * @group Spec & Content
+   * @allowedNote (or path parts to skip, e.g. rest, 3)
    */
   @property({ type: String, attribute: "generate-missing-tags" })
-  generateMissingTags: "true" | "false" = "false";
+  generateMissingTags: "true" | "false" | (string & {}) = "false";
 
   /**
    * Which operations to show: a space- or comma-separated list of terms. An operation is shown when
@@ -1160,7 +1165,7 @@ export default class RapiDoc extends LitElement {
     if (!this.sortSchemas || !"true, false,".includes(`${this.sortSchemas},`)) {
       this.sortSchemas = "false";
     }
-    if (!this.generateMissingTags || !"true, false,".includes(`${this.generateMissingTags},`)) {
+    if (!this.generateMissingTags) {
       this.generateMissingTags = "false";
     }
     if (!this.showUnusedTags || !"true, false,".includes(`${this.showUnusedTags},`)) {
@@ -1847,7 +1852,7 @@ export default class RapiDoc extends LitElement {
       const spec = await ProcessSpec.call(
         this,
         specUrl,
-        this.generateMissingTags === "true",
+        this.generateMissingTags,
         this.sortTags === "true",
         this.sortSchemas === "true",
         this.getAttribute("sort-endpoints-by"),

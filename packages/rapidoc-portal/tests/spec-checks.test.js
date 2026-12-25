@@ -111,13 +111,11 @@ describe("spec checks (operation link stability)", () => {
     const grouped = (i) => `/${["users", "orders", "carts"][i % 3]}/${i}`;
     try {
       assert.match(noteOf(60, grouped), /^a: 60 operations have no tag.*generate-missing-tags/);
-      const versioned = noteOf(60, (i) => `/v1/thing${i}`);
-      assert.match(versioned, /60 operations have no tag/);
-      assert.doesNotMatch(
-        versioned,
-        /generate-missing-tags/,
-        "all of them would be in one tag, v1",
-      );
+      const versioned = noteOf(60, (i) => `/v1${grouped(i)}`);
+      assert.match(versioned, /generate-missing-tags/, "the version is not the tag");
+      const same = noteOf(60, (i) => `/v1/things/${i}`);
+      assert.match(same, /60 operations have no tag/);
+      assert.doesNotMatch(same, /generate-missing-tags/, "all of them would be in one tag");
       assert.equal(noteOf(49, grouped), "");
       assert.equal(noteOf(60, grouped, { "generate-missing-tags": true }), "");
       assert.equal(noteOf(60, grouped, { "render-style": "read" }), "");
