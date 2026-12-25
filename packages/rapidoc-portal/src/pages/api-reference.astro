@@ -93,6 +93,7 @@ const shadowHtml = redirectTo ? '' : prerenderPage(spec, {
   tagSlug: activeTagSlug,
   attributes: rapidocAttributes,
   sidebarHtml: sidebarNavHtml,
+  prerender: api.prerender,
   specAddress: version.isRemote ? version.spec : Astro.site && new URL(withBase(version.specUrl), Astro.site).href,
 });
 const prerenderCssUrl = withBase(PRERENDER_CSS_PATH);

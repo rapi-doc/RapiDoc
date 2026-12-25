@@ -47,8 +47,8 @@ const DETAIL = {
 };
 
 const reported = new Set();
-function report(page, detail) {
-  const line = `[rapidoc-portal] ${page}: too large for all of it, its HTML has ${DETAIL[detail]} (readers see everything)`;
+function report(page, message) {
+  const line = `[rapidoc-portal] ${page}: ${message}`;
   if (!reported.has(line)) console.log(line);
   reported.add(line);
 }
@@ -81,20 +81,32 @@ function serversAt(servers, specAddress) {
  * @param {string} [page.tagSlug] - "" for the overview
  * @param {Record<string, unknown>} page.attributes - Those of the page's <rapi-doc>
  * @param {string} page.sidebarHtml
+ * @param {"auto" | boolean} [page.prerender] - `apis[].prerender`: within the limits, all of it, or nothing
  * @param {string} [page.specAddress] - The spec's full address, when it is known
  */
 export function prerenderPage(
   spec,
-  { path, basePath, tagSlug = "", attributes, sidebarHtml, specAddress },
+  { path, basePath, tagSlug = "", attributes, sidebarHtml, prerender = "auto", specAddress },
 ) {
+  if (prerender === false) return "";
+  const sidebarBytes = Buffer.byteLength(sidebarHtml);
   const shown = { ...spec, servers: serversAt(spec.servers, specAddress) };
   const { html, detail } = renderReferencePage(shown, {
     ...attributes,
     tagId: tagSlug ? tagOf(spec, tagSlug)?.elementId : undefined,
     sectionHref: sectionLinks(spec, basePath),
-    maxBytes: Math.min(MAX_CONTENT_BYTES, MAX_PAGE_BYTES - Buffer.byteLength(sidebarHtml)),
+    maxBytes:
+      prerender === true ? Infinity : Math.min(MAX_CONTENT_BYTES, MAX_PAGE_BYTES - sidebarBytes),
   });
-  if (detail !== "full") report(path, detail);
+  if (detail !== "full") {
+    report(
+      path,
+      `too large for all of it, its HTML has ${DETAIL[detail]} (readers see everything)`,
+    );
+  } else if (prerender === true && Buffer.byteLength(html) + sidebarBytes > MAX_PAGE_BYTES) {
+    const megabytes = ((Buffer.byteLength(html) + sidebarBytes) / 1e6).toFixed(1);
+    report(path, `${megabytes} MB of HTML with prerender: true; Googlebot reads the first 2 MB`);
+  }
   return html;
 }
 

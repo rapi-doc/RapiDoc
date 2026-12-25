@@ -426,6 +426,12 @@ export const ApiSchema = z
       .describe(
         "Write into each tag's page only its part of the spec, so the page loads faster. Default auto: for spec files over 1 MB. Needs render-style tag; a spec that is a URL is never split.",
       ),
+    prerender: z
+      .union([z.literal("auto"), z.boolean()])
+      .optional()
+      .describe(
+        "Write the content of each API page into its HTML, for search engines and tools that run no JavaScript. Default auto: up to 1.5 MB of operations per page, with less detail over it. true: everything, whatever the size. false: nothing.",
+      ),
   })
   .superRefine(exactlyOne(["spec", "versions"], "An API"));
 

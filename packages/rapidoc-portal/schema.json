@@ -913,6 +913,18 @@
                 "type": "boolean"
               }
             ]
+          },
+          "prerender": {
+            "description": "Write the content of each API page into its HTML, for search engines and tools that run no JavaScript. Default auto: up to 1.5 MB of operations per page, with less detail over it. true: everything, whatever the size. false: nothing.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "auto"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
           }
         },
         "required": [

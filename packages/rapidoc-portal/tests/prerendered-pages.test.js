@@ -80,6 +80,7 @@ describe("pre-rendered API pages", () => {
       await buildPortal(project, { outDir: path.join(project, "out") });
     };
     for (const style of STYLES) await build(style, { rapidoc: { "render-style": style } });
+    await build("off", { apis: [{ id: "shop", spec: "./shop.json", prerender: false }] });
     await build("locked", {
       auth: AUTH,
       access: { default: "public", rules: [{ path: "/apis/shop/**", allow: "signed-in" }] },
@@ -142,6 +143,29 @@ describe("pre-rendered API pages", () => {
     assert.ok(full.includes("listUsersField"));
     const less = render("x".repeat(1_900_000 - Buffer.byteLength(full) + 1));
     assert.ok(less.includes("listUsersParam") && !less.includes("listUsersField"));
+  });
+
+  it("`prerender` lifts the limit or turns it off", async () => {
+    const version = { fullPath: path.join(dir, "tag", "shop.json") };
+    const spec = await loadVersionSpec({ id: "shop" }, version);
+    const render = (prerender) =>
+      prerenderPage(spec, {
+        path: "/apis/shop/users",
+        basePath: "/apis/shop",
+        tagSlug: "users",
+        attributes: { "render-style": "tag", "show-side-nav": "false" },
+        sidebarHtml: "x".repeat(1_900_000),
+        prerender,
+      });
+    assert.equal(render("auto"), "", "no room left");
+    assert.equal(render(undefined), render("auto"));
+    assert.ok(render(true).includes("listUsersField"));
+    assert.equal(render(false), "");
+    // A page without it: an empty <rapi-doc>, which nothing hides or styles, with its own title
+    const html = pageOf("off", "apis/shop/users");
+    assert.ok(html.includes("<rapi-doc") && !html.includes("shadowrootmode"));
+    assert.ok(!html.includes("rapidoc-prerender.css"));
+    assert.equal(metaOf(html)[0], "Users - Shop | S");
   });
 
   it("shows a relative or missing server as the browser will", async () => {

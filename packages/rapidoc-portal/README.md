@@ -116,6 +116,7 @@ apis:
     spec: ./specs/shipments.json # file or URL
     category: Core # catalog group (default General)
     splitByTag: auto # each tag's page has only its part of the spec: auto (specs over 1 MB), true or false
+    prerender: auto # each page's content in its HTML: auto (up to 1.5 MB of operations), true (all) or false (none)
     # title, description               # default: info.title / info.description of the spec
 
 workflows:

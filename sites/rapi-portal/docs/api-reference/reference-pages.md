@@ -52,6 +52,19 @@ An API with several hundred operations has a large sidebar, which counts too: th
 
 This is about the HTML only: in a browser, RapiDoc always shows everything. `rapidoc build` names the pages that have less. To give such a page all of its content, split its tag into smaller ones. In our test with GitHub's API (1,128 operations in 34 tags), 28 tags had everything, 5 had titles, descriptions and parameters, and the 219 operations without a tag had titles and descriptions.
 
+To change this for one API, set `prerender`:
+
+```yaml title="rapidoc.config.yaml"
+apis:
+  - id: orders
+    spec: ./specs/orders.yaml
+    prerender: false   # auto (default), true or false
+```
+
+- `auto`: as described above.
+- `true`: everything, whatever the size. For readers and tools that take larger pages, such as an internal crawler; `rapidoc build` names the pages that Googlebot will not read to the end. Only on a page with more than 10 MB of schemas, the ones after that have their first level alone.
+- `false`: nothing. Pages are as small as possible, and need JavaScript to show the API. Each page keeps its title and description.
+
 On a [protected API](/docs/access/overview/), the content is in the protected pages only, behind the same rules.
 
 ## Large specs
