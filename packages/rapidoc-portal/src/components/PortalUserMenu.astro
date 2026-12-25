@@ -287,19 +287,47 @@ const tryIt = portalConfig.auth?.tryIt === true;
     // operation lists: the first oauth2 / openIdConnect scheme (as "Bearer <token>", since setApiKey() sends
     // those values as given), else the first http bearer scheme (setApiKey() adds "Bearer " itself). The note tells
     // the reader the key is their sign-in's; RapiDoc shows it in place of that scheme's form.
+    const fetchToken = async () => {
+      const res = await fetch(endpoint('/_rapidoc/auth/token'), { headers: { accept: 'application/json' } });
+      return res.ok ? (await res.json()).access_token || null : null;
+    };
+    const typeOf = (s) => String(s?.type || '').toLowerCase();
+    const isOAuth = (s) => typeOf(s) === 'oauth2' || typeOf(s) === 'openidconnect';
+    const isBearer = (s) => typeOf(s) === 'http' && String(s.scheme || '').toLowerCase() === 'bearer';
+
+    // Workflows: a run asks for each step's credentials (hooks.authenticate), so the token is fetched when the
+    // reader runs one, not kept, and asked for again after a 401. Other schemes keep their field in the panel.
+    const applySignInTokenToWorkflows = (token, who) => {
+      for (const el of document.querySelectorAll('rapi-flow')) {
+        let first = token; // fetched already, to know there is one: the first run uses it
+        el.hooks = {
+          ...el.hooks,
+          authenticate: async ({ scheme, reason }) => {
+            if (!isOAuth(scheme) && !isBearer(scheme)) return undefined;
+            const current = reason === 'start' && first ? first : await fetchToken();
+            first = null;
+            return current ? { token: current } : undefined;
+          },
+        };
+        const note = document.createElement('p');
+        note.className = 'portal-workflow-sign-in';
+        note.textContent = `Using your sign-in${who}. Run workflow sends your access token; you don't need to fill in Credentials.`;
+        el.after(note);
+      }
+    };
+
     const applySignInToken = async (user) => {
       const elements = [...document.querySelectorAll('rapi-doc, rapi-doc-mini')];
-      if (!elements.length) return;
-      const res = await fetch(endpoint('/_rapidoc/auth/token'), { headers: { accept: 'application/json' } });
-      if (!res.ok) return;
-      const { access_token: token } = await res.json();
+      if (!elements.length && !document.querySelector('rapi-flow')) return;
+      const token = await fetchToken();
       if (!token) return;
-      const note = `Using your sign-in${user.email ? ` (${user.email})` : ''}. Try sends your access token.`;
+      const who = user.email ? ` (${user.email})` : '';
+      applySignInTokenToWorkflows(token, who);
+      const note = `Using your sign-in${who}. Try sends your access token.`;
       const apply = (el) => {
         const schemes = el.resolvedSpec?.securitySchemes || [];
-        const typeOf = (s) => String(s.type || '').toLowerCase();
-        const oauth = schemes.find((s) => typeOf(s) === 'oauth2' || typeOf(s) === 'openidconnect');
-        const bearer = schemes.find((s) => typeOf(s) === 'http' && String(s.scheme || '').toLowerCase() === 'bearer');
+        const oauth = schemes.find(isOAuth);
+        const bearer = schemes.find(isBearer);
         if (oauth) el.setApiKey(oauth.securitySchemeId, `Bearer ${token}`, { note });
         else if (bearer) el.setApiKey(bearer.securitySchemeId, token, { note });
       };

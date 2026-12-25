@@ -108,6 +108,13 @@ const firstApi = entry && apis.find((a: any) => a.id === entry.apiIds[0]);
     border-bottom: 1px solid var(--sl-color-hairline);
     font-weight: 600;
   }
+  /* Added by PortalUserMenu with auth.tryIt, for a signed-in reader */
+  .portal-workflow :global(.portal-workflow-sign-in) {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--sl-color-hairline);
+    font-size: var(--sl-text-sm);
+  }
   .portal-workflow-diagram {
     padding: 1rem;
     overflow-x: auto;
