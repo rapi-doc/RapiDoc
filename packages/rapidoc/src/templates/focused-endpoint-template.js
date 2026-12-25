@@ -40,6 +40,7 @@ function focusedPages() {
 function topTemplate(pageId) {
   const pages = focusedPages.call(this);
   const previous = previousTemplate(
+    this,
     pages,
     pages.find((page) => page.id === pageId),
   );

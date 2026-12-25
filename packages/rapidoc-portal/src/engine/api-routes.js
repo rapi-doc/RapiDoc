@@ -57,15 +57,14 @@ export function loadVersionSpec(api, version, rapidoc) {
 
 /**
  * Slugs of a spec's tag pages: the tags the sidebar links to (getNavBarHtml), including tags that operations
- * use without declaring them in the spec's top-level `tags`.
+ * use without declaring them in the spec's top-level `tags`, and "general", RapiDoc's tag for operations
+ * without one.
  *
  * @param {object} spec - A spec object, or the parsed model of `loadVersionSpec`
  */
 export async function tagSlugsOf(spec) {
   const { tags } = await getSpecNavigation(spec);
-  return [...new Set(tags.map((t) => toKebabCase(t.name)))].filter(
-    (slug) => slug && slug !== "general",
-  );
+  return [...new Set(tags.map((t) => toKebabCase(t.name)))].filter(Boolean);
 }
 
 /**

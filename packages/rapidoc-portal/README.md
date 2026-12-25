@@ -144,7 +144,7 @@ footer: # or false
   branding: true # "Powered by RapiDoc"
 
 rapidoc: # <rapi-doc> attributes for the API reference pages
-  render-style: read
+  render-style: tag
   schema-style: tree
   show-method-in-nav-bar: as-colored-block # also in the API sidebar: as-colored-text (default) | as-colored-block | as-plain-text | false
   use-path-in-nav-bar: true # the API sidebar shows paths instead of summaries

@@ -60,7 +60,7 @@ const themeTokensCss = getThemeTokensCss(themePreset);
 // <rapi-doc> attributes: portal defaults, then the `rapidoc:` config, then what this layout requires
 // (navigation lives in the portal sidebar, the page scrolls, colors follow the portal theme).
 const rapidocAttributes = {
-  'render-style': 'read',
+  'render-style': 'tag',
   'schema-style': 'table',
   scale: 'default',
   'allow-try': 'true',
@@ -109,7 +109,7 @@ const rapidocAttributes = {
     {versionChoices.length > 1 && (
       <div class="portal-api-version">
         <label for="portal-api-version-select">Version</label>
-        <select id="portal-api-version-select" data-active-tag={activeTagSlug}>
+        <select id="portal-api-version-select">
           {versionChoices.map((v) => (
             <option value={withBase(v.path)} selected={v.version === version.version} data-tags={v.tags.join(' ')}>{v.label}</option>
           ))}
@@ -127,7 +127,7 @@ const rapidocAttributes = {
       <div class="portal-api-version-note">
         <Callout type="note">
           You're viewing {version.label}. The current version is{' '}
-          <a href={withBase(versionChoices[0].tags.includes(activeTagSlug) ? `${defaultVersion.path}/${activeTagSlug}` : defaultVersion.path)}>{defaultVersion.label}</a>.
+          <a id="portal-api-current-version" data-base={withBase(defaultVersion.path)} data-tags={versionChoices[0].tags.join(' ')} href={withBase(versionChoices[0].tags.includes(activeTagSlug) ? `${defaultVersion.path}/${activeTagSlug}` : defaultVersion.path)}>{defaultVersion.label}</a>.
         </Callout>
       </div>
     )}
@@ -305,12 +305,22 @@ const rapidocAttributes = {
     if (!sidebar || !nav || !rapiDocEl) return;
 
     // Another version: the same tag page (and operation) when that version has the tag, else its overview.
+    // The tag is in the address: moving to another tag does not load a page.
     const versionSelect = document.getElementById('portal-api-version-select');
+    const versionPath = versionSelect?.querySelector('option[selected]')?.value ?? '';
+    const inVersion = (base, tags) => {
+      const tag = location.pathname.slice(versionPath.length).replace(/^\/|\/$/g, '');
+      if (!tag) return base + location.hash;
+      return tags.split(' ').includes(tag) ? `${base}/${tag}${location.hash}` : base;
+    };
     versionSelect?.addEventListener('change', () => {
       const option = versionSelect.selectedOptions[0];
-      const tag = versionSelect.dataset.activeTag;
-      const hasTag = tag && option.dataset.tags.split(' ').includes(tag);
-      location.href = hasTag ? `${option.value}/${tag}${location.hash}` : tag ? option.value : option.value + location.hash;
+      location.href = inVersion(option.value, option.dataset.tags);
+    });
+    const currentVersionLink = document.getElementById('portal-api-current-version');
+    const { base, tags } = currentVersionLink?.dataset ?? {};
+    currentVersionLink?.addEventListener('click', () => {
+      currentVersionLink.href = inVersion(base, tags);
     });
 
     // On narrow screens the sidebar is a popover menu: close it once a link is chosen.

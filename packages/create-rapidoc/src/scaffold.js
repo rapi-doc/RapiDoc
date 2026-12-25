@@ -323,7 +323,7 @@ ${apis.map((api) => `  - id: ${api.id}\n    spec: "${api.spec}"\n`).join("")}# S
 rapidoc:
   # A RapiDoc theme for the API reference, with its own surfaces as well as its accent:
   # theme: amber   # ember | carbon | cobalt | jade | indigo | amber
-  render-style: "focused"
+  render-style: "tag" # one tag at a time; or focused, read, view
   schema-style: "tree"
 
 # Each docs page is also published as Markdown, with /llms.txt for AI tools and "Copy page" buttons.

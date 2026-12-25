@@ -7,7 +7,7 @@ The reference pages are the `<rapi-doc>` web component. The `rapidoc:` key sets 
 
 ```yaml title="rapidoc.config.yaml"
 rapidoc:
-  render-style: read        # read | view | focused
+  render-style: tag         # tag | read | focused | view
   schema-style: tree        # tree | table
   default-schema-tab: example
   schema-expand-level: 2
@@ -23,7 +23,7 @@ Without a `rapidoc:` key, the portal uses:
 
 | Attribute | Default |
 | :--- | :--- |
-| `render-style` | `read` |
+| `render-style` | `tag` |
 | `schema-style` | `table` |
 | `scale` | `default` |
 | `allow-try` | `true` |
@@ -33,6 +33,31 @@ Without a `rapidoc:` key, the portal uses:
 | `use-path-in-nav-bar` | `false` |
 
 Your `rapidoc:` values replace these.
+
+## One tag at a time
+
+`render-style` sets how much of an API is on the page at once:
+
+| `render-style` | Shows |
+| :--- | :--- |
+| `tag` | One tag: its description, then all its operations. Previous and next links lead to the other tags. |
+| `read` | The whole API as one long page. A tag's page scrolls to that tag. |
+| `focused` | One operation, or one tag's description. |
+| `view` | The whole API, with the operations closed until the reader opens them. |
+
+`tag` is the default because only one tag is rendered, so a big API shows much sooner than with `read`. `read` was the default before. To have the whole API on one page again, set:
+
+```yaml title="rapidoc.config.yaml"
+rapidoc:
+  render-style: read
+```
+
+Two attributes change what the pages of `tag` and `focused` list:
+
+| Attribute | Effect |
+| :--- | :--- |
+| `show-tag-operations` | Below a tag's description: `count` (default) for the number of operations, `list` for a link to each, or `false`. |
+| `show-tag-list` | `false` leaves the list of tags out of the API's first page. |
 
 ## The API sidebar
 
@@ -60,7 +85,7 @@ These attributes apply to the reference pages, the sidebar, the pages per tag an
 | Attribute | Effect |
 | :--- | :--- |
 | `filter-operations` | Shows only [some operations](https://rapidocui.com/examples/filter-operations), such as `"!tag:Admin"`. |
-| `generate-missing-tags` | Groups operations without a tag by the first part of their path. |
+| `generate-missing-tags` | Groups operations without a tag by the first part of their path. Otherwise they share one page, `/apis/<id>/general`. |
 | `sort-tags` | Sorts tags by name. |
 | `sort-endpoints-by` | Sorts each tag's operations by `path`, `method` or `summary`. |
 | `show-unused-tags` | Keeps tags that have a description but no operations. |

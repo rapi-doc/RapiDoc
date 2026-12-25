@@ -15,7 +15,7 @@ A portal folder needs `@rapidoc/portal` installed, to read the `apis:` list; one
 
 ## Validate
 
-`rapidoc validate` checks every local OpenAPI spec in `apis:` strictly against the OpenAPI Specification (required fields and types, path parameters, `$ref`s), with file, line and column for each error. It also warns about operations without an `operationId` (their page URLs change when their summary is edited), and checks that the steps of each Arazzo spec resolve against your APIs. [Every option](https://rapidocui.com/docs/cli/validate/).
+`rapidoc validate` checks every local OpenAPI spec in `apis:` strictly against the OpenAPI Specification (required fields and types, path parameters, `$ref`s), with file, line and column for each error. It also warns about operations without an `operationId` (their page URLs change when their summary is edited), and checks that the steps of each Arazzo spec resolve against your APIs. When 50 or more operations of an API have no tag, a note suggests adding tags, because those operations share one long page; `--strict` doesn't fail on it. [Every option](https://rapidocui.com/docs/cli/validate/).
 
 ## Lint
 

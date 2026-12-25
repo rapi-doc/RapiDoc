@@ -602,6 +602,13 @@ describe('E2E: render-style="tag"', () => {
     assertNoPageErrors(page);
   });
 
+  it("auto-height: the page does not move when it opens on a tag that is in view", async () => {
+    await load({ "auto-height": "true", "goto-path": "tag--orders", style: "margin-top: 60px" });
+    await waitForPage("tag--orders");
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => window.scrollY), 0);
+  });
+
   it("starts a new tag at the top when the page scrolls instead of the element (auto-height)", async () => {
     await page.setViewportSize({ width: 1280, height: 500 });
     await load({ "auto-height": "true", "goto-path": "tag--orders" });
@@ -643,6 +650,43 @@ describe('E2E: render-style="tag"', () => {
     await page.goBack();
     await waitForPage("tag--orders");
     assert.equal(await hash(), "#get-order");
+  });
+
+  it("bindNavBar: in focused, a link in the page has the sidebar's address and adds a history entry", async () => {
+    await load({
+      "render-style": "focused",
+      "show-side-nav": "false",
+      "update-route": "false",
+      "show-tag-operations": "list",
+      "goto-path": "tag--orders",
+    });
+    const nav = await getNavBarHtml(
+      fileURLToPath(new URL("../fixtures/specs/12-nested-tags.yaml", import.meta.url)),
+      { basePath: "/apis/shop", routingMode: "tag-pages" },
+    );
+    await page.evaluate((html) => {
+      const sidebar = document.createElement("div");
+      sidebar.innerHTML = html;
+      document.body.prepend(sidebar);
+      document.getElementById("thedoc").bindNavBar(sidebar);
+      window.notReloaded = true;
+    }, nav);
+    const link = page.locator('rapi-doc [part="section-tag-operations"] a').first();
+    const href = "/apis/shop/orders#list-orders";
+    assert.equal(await link.getAttribute("href"), href);
+    const address = () => page.evaluate(() => location.pathname + location.hash);
+    const operationOnPage = () => page.locator("rapi-doc #list-orders").count();
+    const entries = await page.evaluate(() => history.length);
+    await link.click();
+    await page.waitForTimeout(300);
+    assert.deepEqual([await address(), await operationOnPage()], [href, 1]);
+    assert.equal(await page.evaluate(() => history.length), entries + 1);
+    assert.ok(await page.evaluate(() => window.notReloaded));
+    await page.click('a[href="/apis/shop/refunds"]');
+    await page.waitForTimeout(300);
+    await page.evaluate(() => history.back());
+    await page.waitForTimeout(500);
+    assert.deepEqual([await address(), await operationOnPage()], [href, 1]);
   });
 
   it("forgets typed values when the tag changes", async () => {

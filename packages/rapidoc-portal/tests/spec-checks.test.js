@@ -4,7 +4,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import YAML from "yaml";
-import { checkApiSpec, checkWorkflow, summaryAnchoredOperations } from "../src/index.js";
+import {
+  checkApiSpec,
+  checkWorkflow,
+  summaryAnchoredOperations,
+  untaggedNote,
+} from "../src/index.js";
 
 const SPEC = `openapi: 3.1.0
 info: { title: Orders, version: 1.0.0 }
@@ -86,6 +91,37 @@ describe("spec checks (operation link stability)", () => {
         [],
       );
       assert.deepEqual(checkApiSpec({ id: "gone", fullPath: path.join(dir, "missing.yaml") }), []);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("untaggedNote suggests tags when many operations have none, and paths only when they group them", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-untagged-"));
+    const noteOf = (count, pathOf, rapidoc, tags) => {
+      const fullPath = path.join(dir, "api.json");
+      const operation = { responses: {}, ...(tags && { tags }) };
+      const paths = Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [pathOf(i), { get: operation }]),
+      );
+      const info = { title: "A", version: "1" };
+      fs.writeFileSync(fullPath, JSON.stringify({ openapi: "3.1.0", info, paths }));
+      return untaggedNote({ id: "a", fullPath }, rapidoc);
+    };
+    const grouped = (i) => `/${["users", "orders", "carts"][i % 3]}/${i}`;
+    try {
+      assert.match(noteOf(60, grouped), /^a: 60 operations have no tag.*generate-missing-tags/);
+      const versioned = noteOf(60, (i) => `/v1/thing${i}`);
+      assert.match(versioned, /60 operations have no tag/);
+      assert.doesNotMatch(
+        versioned,
+        /generate-missing-tags/,
+        "all of them would be in one tag, v1",
+      );
+      assert.equal(noteOf(49, grouped), "");
+      assert.equal(noteOf(60, grouped, { "generate-missing-tags": true }), "");
+      assert.equal(noteOf(60, grouped, { "render-style": "read" }), "");
+      assert.equal(noteOf(60, grouped, {}, ["General"]), "", "a tag of the spec's own");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
