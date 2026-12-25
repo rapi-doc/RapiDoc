@@ -1,6 +1,6 @@
 /**
  * Builds the MCP manifest: a plain JSON description of an API's tools that a runtime executes.
- * Pure, no dependencies; takes a raw OpenAPI 3.x / Swagger 2.0 object or the result of
+ * Pure; takes a raw OpenAPI 3.x / Swagger 2.0 object or the result of
  * `ProcessSpec` (`tags[].paths[]`).
  */
 import {
@@ -15,6 +15,8 @@ import { MANIFEST_VERSION, baseUrlEnvNames, credentialEnvNames } from "./runtime
 import { resolvePointer, toJsonSchema } from "./schema.js";
 import { compileWorkflows } from "./workflows.js";
 import { indexOperations, indexResolvedSpec } from "../arazzo/operations.js";
+import { isInternalOrHidden } from "../common-utils.js";
+import { visibleTags } from "../spec-navigation.js";
 
 export { toJsonSchema, MANIFEST_VERSION };
 
@@ -58,10 +60,56 @@ function follow(node, spec) {
   return node;
 }
 
+/**
+ * For a raw spec: whether every tag an operation is listed under is hidden, itself or with its group
+ * (`x-tagGroups`, else OpenAPI 3.2 `parent`), so the page does not show the operation. The rules are
+ * those of `groupByTags` and `navigationSections`, which a processed spec has been through.
+ */
+function hiddenByTags(spec) {
+  const lower = (name) => String(name).toLowerCase();
+  const byName = new Map();
+  for (const tag of Array.isArray(spec.tags) ? spec.tags : []) {
+    if (typeof tag?.name === "string" && !byName.has(lower(tag.name))) {
+      byName.set(lower(tag.name), tag);
+    }
+  }
+  const groups = spec["x-tagGroups"] || spec["x-tag-groups"] || spec["x-taggroups"];
+  const hasGroups = Array.isArray(groups) && groups.length > 0;
+
+  const isGroupHidden = (name) => {
+    if (hasGroups) {
+      const own = groups.filter(
+        (g) => g?.name && Array.isArray(g.tags) && g.tags.some((t) => lower(t) === name),
+      );
+      return own.length > 0 && own.every(isInternalOrHidden);
+    }
+    // The root of the tag's `parent` chain; a cycle stops where it closes
+    let root = byName.get(name);
+    const seen = new Set([root]);
+    while (typeof root?.parent === "string") {
+      const parent = byName.get(lower(root.parent));
+      if (!parent || seen.has(parent)) break;
+      seen.add(parent);
+      root = parent;
+    }
+    return isInternalOrHidden(root);
+  };
+  const isTagHidden = (name) => isInternalOrHidden(byName.get(name)) || isGroupHidden(name);
+
+  return (operation) => {
+    const names = (Array.isArray(operation.tags) ? operation.tags : []).map(lower);
+    // Tags of another kind (badge, audience) place an operation only when it has no navigation tag
+    const navigation = names.filter((name) => (byName.get(name)?.kind || "nav") === "nav");
+    const placement = navigation.length > 0 ? navigation : names;
+    return (placement.length > 0 ? placement : ["general"]).every(isTagHidden);
+  };
+}
+
 /** Every operation with the fields the manifest needs, from either spec shape. */
 function collectOperations(spec, processed) {
   const operations = [];
   if (processed) {
+    const shownTags = new Set(visibleTags(spec));
     for (const tag of spec.tags || []) {
       for (const p of tag.paths || []) {
         operations.push({
@@ -72,7 +120,7 @@ function collectOperations(spec, processed) {
           description: p.description || "",
           deprecated: p.deprecated === true,
           isWebhook: p.isWebhook === true,
-          internal: p.xInternal === true || p.xHidden === true,
+          internal: isInternalOrHidden(p) || !shownTags.has(tag),
           resource: p.rawOperation?.["x-mcp-resource"],
           parameters: Array.isArray(p.parameters) ? p.parameters : [],
           requestBody: p.requestBody || null,
@@ -83,6 +131,7 @@ function collectOperations(spec, processed) {
     }
     return operations;
   }
+  const isHiddenByTags = hiddenByTags(spec);
   const params = (list) => (Array.isArray(list) ? list.map((p) => follow(p, spec)) : []);
   for (const [path, rawItem] of Object.entries(spec.paths || {})) {
     const item = follow(rawItem, spec);
@@ -104,11 +153,7 @@ function collectOperations(spec, processed) {
         description: op.description || "",
         deprecated: op.deprecated === true,
         isWebhook: false,
-        internal:
-          op["x-internal"] === true ||
-          op["x-hidden"] === true ||
-          item["x-internal"] === true ||
-          item["x-hidden"] === true,
+        internal: isInternalOrHidden(op) || isInternalOrHidden(item) || isHiddenByTags(op),
         resource: op["x-mcp-resource"],
         parameters,
         requestBody: follow(op.requestBody, spec) || null,
@@ -306,7 +351,8 @@ function bodyContent(requestBody) {
  *   OpenAPI documents go in `options.sources`, under the names `sourceNames` gives them
  * @param {string} [options.toolNamePrefix] put in front of every tool name (a portal's
  *   `<api id>_`), before names are cut to 64 characters and made unique
- * @param {boolean} [options.includeInternal] keep `x-internal` / `x-hidden` operations
+ * @param {boolean} [options.includeInternal] keep `x-internal` / `x-hidden` operations, and those
+ *   of hidden tags
  * @param {boolean} [options.includeDeprecated] keep deprecated operations
  * @param {boolean} [options.includeOperations] `false` leaves the operations out: a manifest of the
  *   Arazzo document's workflow tools alone (the sources stay, the runtime needs them)

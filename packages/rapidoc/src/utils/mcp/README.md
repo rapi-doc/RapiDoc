@@ -100,7 +100,8 @@ methods, and the network calls themselves (the runtime only builds and sends req
   `manifestVersion` is not `MANIFEST_VERSION`, naming both. A change to the manifest's shape that
   an older runtime would misread raises the version.
 - **Exclusion** (`[manifest.js:buildMcpManifest]`): an operation is skipped when `x-internal` or
-  `x-hidden` is `true` on it or its path item (unless `includeInternal`), when `deprecated` (unless
+  `x-hidden` is `true` (or the text `"true"`) on it, its path item, or every tag it is listed under
+  (or the tag's group), as on the page (unless `includeInternal`), when `deprecated` (unless
   `includeDeprecated`), or when it is a webhook.
 - **Arguments.** Path, query, header and cookie parameters become properties by name (a clash
   across locations gets `_<in>`); path parameters are required. The request body is one `body`

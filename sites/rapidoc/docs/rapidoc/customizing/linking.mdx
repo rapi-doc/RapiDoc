@@ -70,11 +70,11 @@ x-tagGroups:
   - name: Shipments
     tags: [Shipments, Tracking, Rates]
   - name: Billing
-    x-tag-expanded: false   # starts collapsed
+    x-tag-expanded: false   # starts collapsed in view style
     tags: [Invoices, Payments]
 ```
 
-Clicking a tag or group in the sidebar opens or closes it. A group starts expanded unless it has `x-tag-expanded: false` (`x-tagExpanded`, `x-expanded` and `expanded` work too).
+A tag with `x-tag-expanded: false` starts closed, in the sidebar and in `render-style="view"`; the arrow beside its name opens it. On a group, `x-tag-expanded: false` has an effect only in `view` style: in the sidebar a group is a label above its tags, which does not open or close.
 
 ### OpenAPI 3.2 parent tags
 

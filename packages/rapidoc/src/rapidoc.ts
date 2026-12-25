@@ -298,9 +298,11 @@ export default class RapiDoc extends LitElement {
   showUnusedTags: "true" | "false" = "false";
 
   /**
-   * Groups operations that have no tag under a tag made from the first segment of their path.
+   * Groups operations that have no tag under a tag made from the first segment of their path (<span
+   * class="mono fg-color">/users/{id}</span> goes under <span class="mono fg-color">users</span>).
+   * When "false", they are all under one tag, <span class="mono fg-color">General</span>.
+   * @summary Make tags from paths for operations without a tag
    * @group Spec & Content
-   * @hidden
    */
   @property({ type: String, attribute: "generate-missing-tags" })
   generateMissingTags: "true" | "false" = "false";

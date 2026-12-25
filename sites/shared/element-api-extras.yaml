@@ -41,7 +41,7 @@ Extensions:
         - "true"
         - "false"
       description: |
-        Controls initial expansion state. Can be configured on individual tags or on top-level <span class="mono yellow">x-tagGroups</span> items to start sections expanded or collapsed.
+        <span class="mono yellow">false</span> on a tag starts it closed, in the sidebar and in <span class="mono yellow">render-style="view"</span>. On an <span class="mono yellow">x-tagGroups</span> group it has an effect only in <span class="mono yellow">view</span> style: groups in the sidebar do not close.
       default: "true"
     - name: x-internal
       allowed:
