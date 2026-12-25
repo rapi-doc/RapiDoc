@@ -7,9 +7,9 @@
   canvas { display: block; width: 100vw; height: auto; }
 </style>
 <canvas id="c" width="1920" height="1080"></canvas>
-<script src="mascots.js"></script>
+<script src="sprout.js"></script>
 <script>
-  // From rapiflow-video/: SCENE=mascots/scene.html node render.mjs <folder> 60
+  // From rapiflow-video/: SCENE=brand/mascot/video-scene.html node render.mjs <folder> 60
   const g = document.getElementById("c").getContext("2d"), query = new URLSearchParams(location.search);
   window.LENGTH = MASCOT_STORY.length;
   window.frame = async (t) => { MASCOT_STORY.draw(g, t, !query.has("light"), query.has("spec") ? 1 : 0); return g.canvas.toDataURL("image/jpeg", 0.95); };

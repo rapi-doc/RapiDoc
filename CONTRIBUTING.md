@@ -21,7 +21,7 @@ integrations/    RapiDoc for Python (FastAPI, Starlette) and ASP.NET Core, each 
 sites/           rapidocui.com (sites/rapidoc) and the RapiFlow, RapiMock and RapiDoc Portal sites,
                  each built with RapiDoc Portal from this repository
 tests/           unit, component, end-to-end and performance tests of the core
-brand/           logos and product names
+brand/           logos, product names and the mascot
 ```
 
 ## Work on it

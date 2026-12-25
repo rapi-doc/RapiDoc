@@ -14,6 +14,10 @@ The RapiDoc logo for every RapiDoc product: the component, the portal, the CLI, 
 
 Each file is self-contained: no fonts, scripts or external references. The letters are outlines, so nothing has to load.
 
+## Mascot
+
+**Sprout** is RapiDoc's mascot, for every product, on websites and in videos: a seedling that wears the logo's three leaves in a headband. [`mascot/`](mascot/README.md) has it as transparent images and as an animation. Reuse those; don't redraw it. It goes beside the logo, never in its place.
+
 ## Names
 
 How the products are named in documentation, pages, sites, menus and READMEs.
