@@ -162,7 +162,6 @@ test("controller-registry", async (t) => {
       "Header & Sections",
       "Fonts",
       "Slots",
-      "Spec & Content",
     ]);
     // every group of the element has a place, also one added later
     for (const group of new Set(Object.values(attributes).map((a) => a.group))) {

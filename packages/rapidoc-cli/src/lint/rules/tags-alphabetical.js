@@ -1,8 +1,7 @@
 /** @type {import("../types.js").Rule} */
 export default {
   name: "tags-alphabetical",
-  description:
-    "Tags are listed in alphabetical order: the sidebar shows them as written (unless sort-tags is on).",
+  description: "Tags are listed in alphabetical order: the sidebar shows them as written.",
   default: "off",
   on: ["document"],
   check: (doc) => {

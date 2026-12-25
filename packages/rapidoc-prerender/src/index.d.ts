@@ -14,10 +14,6 @@ export type BooleanLike = boolean | "true" | "false";
 export interface SpecOptions {
   /** Give operations without a tag one named after their path's first segment, after any `api` or version (default `false`: they go under "General"). A string such as `"rest, 3"` lists more parts to skip. */
   generateMissingTags?: BooleanLike | (string & {});
-  sortTags?: BooleanLike;
-  sortSchemas?: BooleanLike;
-  /** Default `"none"`: the spec's order. (`<rapi-doc>` itself defaults to `"path"`.) */
-  sortEndpointsBy?: "path" | "method" | "summary" | "none";
   apiKeyName?: string;
   apiKeyLocation?: "header" | "query";
   apiKeyValue?: string;
@@ -166,8 +162,6 @@ export interface NavBarOptions {
   routingMode?: "tag-pages" | "single-page";
   /** How each operation shows its HTTP method, as `show-method-in-nav-bar` of `<rapi-doc>` (default `as-colored-text`). */
   showMethodInNavBar?: "false" | "as-plain-text" | "as-colored-text" | "as-colored-block";
-  /** A dot on items whose operation shows a badge, as `show-badges-in-nav-bar` of `<rapi-doc>` (default `dot`). */
-  showBadgesInNavBar?: "dot" | "false";
   /** Show each operation's path instead of its summary, as `use-path-in-nav-bar` of `<rapi-doc>`. */
   usePathInNavBar?: BooleanLike;
 }

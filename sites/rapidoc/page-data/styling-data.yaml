@@ -216,7 +216,7 @@ parts:
         description: "Endpoint URI route path."
       - name: "nav-badge-dot"
         target: "<span>"
-        description: 'The dot on a sidebar item whose operation shows a badge (show-badges-in-nav-bar="dot", the default), in the first badge''s color. Restyle its shape or size here, e.g. border-radius: 2px for a square.'
+        description: 'The dot on a sidebar item whose operation shows a badge, in the first badge''s color. Restyle its shape or size here, e.g. border-radius: 2px for a square.'
       - name: "endpoint-badge"
         target: "<span>"
         description: "An operation's badge, from x-badges or an OpenAPI 3.2 tag of kind: badge: the .badge style in the badge's colour (border and a 15% tint follow it)."

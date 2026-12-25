@@ -75,18 +75,6 @@ export default class RapiDocMini extends LitElement {
   @property({ type: String, attribute: "spec-url" })
   specUrl = "";
   /**
-   * Sorts endpoints within each tag group by path, HTTP method, or summary. Without it, or with
-   * 'none', they have the order of the spec.<br/> <span class="green">ⓘ This is a static
-   * initialization attribute. It will not have any effect if modified using JavaScript after the spec
-   * is rendered.</span><br/> <span class="orange bold">Removed in RapiDoc 16:</span> endpoints then
-   * always have the order of the spec, or of <span class="mono yellow">filter-operations</span>.
-   * @default none
-   * @group Spec & Content
-   */
-  @property({ type: String, attribute: "sort-endpoints-by" })
-  sortEndpointsBy: "path" | "method" | "summary" | "none" = "path";
-
-  /**
    * Request and response side by side (<span class="mono yellow">row</span>), or one above the
    * other (<span class="mono yellow">column</span>).
    * @group Layout & Scrolling
@@ -358,7 +346,7 @@ export default class RapiDocMini extends LitElement {
    * <span class="mono yellow">deprecated</span>; <span class="mono yellow">!</span> before a term
    * leaves out what it matches (<span class="mono yellow">!badge:Internal</span>). Shown operations
    * keep the order of the first term they match, so a list of operationIds shows them in that
-   * order (unless sort-endpoints-by is set).
+   * order.
    * @summary Show only some operations
    * @group Spec & Content
    */
@@ -389,9 +377,7 @@ export default class RapiDocMini extends LitElement {
   resolvedSpec: any;
   selectedServer: any;
   loadFailed: boolean;
-  sortTags: any;
   generateMissingTags: any;
-  sortSchemas: any;
   allowSchemaDescriptionExpandToggle: any;
 
   constructor() {
@@ -540,12 +526,6 @@ export default class RapiDocMini extends LitElement {
 
     if (!this.oauthReceiver) {
       this.oauthReceiver = "oauth-receiver.html";
-    }
-    if (!this.sortTags || !"true, false,".includes(`${this.sortTags},`)) {
-      this.sortTags = "false";
-    }
-    if (!this.sortEndpointsBy || !"method, path, summary,".includes(`${this.sortEndpointsBy},`)) {
-      this.sortEndpointsBy = "path";
     }
 
     if (
@@ -751,9 +731,6 @@ export default class RapiDocMini extends LitElement {
         this,
         specUrl,
         this.generateMissingTags === "true",
-        this.sortTags === "true",
-        this.sortSchemas === "true",
-        this.getAttribute("sort-endpoints-by"),
         this.getAttribute("api-key-name"),
         this.getAttribute("api-key-location"),
         this.getAttribute("api-key-value"),

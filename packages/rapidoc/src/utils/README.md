@@ -214,7 +214,7 @@ UI helpers:
   `deprecated`, `!` to exclude; null when it filters nothing), `operationFacts(method, path, op)`
   what the terms look at, `operationRank(filter, facts)` the first include term matched (-1: left
   out). `ProcessSpec` drops left-out operations, and orders each tag's operations, and the tags,
-  by that rank unless `sort-endpoints-by` / `sort-tags` is set. Covered by
+  by that rank. Covered by
   `tests/unit/filter-operations.test.js`.
 - **Try by operation** (`[try-filter.js:tryStateFor]`): `allow-try` takes the same terms; an
   operation they leave out gets `allow-try="disabled"` on its `<api-request>` (documented, a

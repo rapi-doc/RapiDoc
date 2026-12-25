@@ -44,7 +44,7 @@ export function navigationSections(resolvedSpec) {
   ].filter((section) => section.tags.length > 0);
 }
 
-/** The shown tags in the spec's own order (after `sort-tags`), whatever group they are in. */
+/** The shown tags in the spec's own order, whatever group they are in. */
 export function visibleTags(resolvedSpec) {
   const shown = new Set(navigationSections(resolvedSpec).flatMap((section) => section.tags));
   return (resolvedSpec?.tags || []).filter((tag) => shown.has(tag));

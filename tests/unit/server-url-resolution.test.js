@@ -51,7 +51,7 @@ after(() => {
 });
 
 const parse = (input, specAddress = "") =>
-  ProcessSpec(input, false, false, false, "none", "", "", "", "", "", false, specAddress);
+  ProcessSpec(input, false, "", "", "", "", "", false, specAddress);
 const op = (parsed, method) => parsed.tags[0].paths.find((p) => p.method === method);
 
 describe("relative server URLs of an embedded spec", () => {

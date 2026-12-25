@@ -582,7 +582,7 @@ export default css`
     padding: 16px 12px;
   }
 
-  /* show-badges-in-nav-bar="dot": the operation shows a badge (part nav-badge-dot to restyle it) */
+  /* The operation shows a badge (part nav-badge-dot to restyle it) */
   .nav-badge-dot {
     flex: none;
     width: 6px;

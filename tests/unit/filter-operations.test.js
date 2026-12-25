@@ -30,20 +30,35 @@ const spec = {
 };
 // The operationIds a filter shows, in the order they are listed (tags, then their operations)
 const listed = async (text) => {
-  const parsed = await ProcessSpec(
-    structuredClone(spec),
-    false,
-    false,
-    false,
-    null,
-    "",
-    "",
-    "",
-    "",
-    text,
-  );
+  const parsed = await ProcessSpec(structuredClone(spec), false, "", "", "", "", text);
   return parsed.tags.flatMap((t) => t.paths.map((p) => p.operationId));
 };
+
+describe("filter-operations: the orders sorting used to give", () => {
+  it("some tags first, then the rest", async () => {
+    const all = await listed("");
+    const first = await listed("tag:store /**");
+    assert.deepEqual(new Set(first), new Set(all));
+    assert.deepEqual(first.slice(0, 2).sort(), ["listPetitions", "placeOrder"]);
+  });
+  it("operations by method", async () => {
+    const parsed = await ProcessSpec(
+      structuredClone(spec),
+      false,
+      "",
+      "",
+      "",
+      "",
+      "DELETE /** GET /** /**",
+    );
+    for (const { paths } of parsed.tags) {
+      const ranks = paths
+        .map((p) => ["delete", "get"].indexOf(p.method))
+        .map((i) => (i < 0 ? 2 : i));
+      assert.deepEqual(ranks, [...ranks].sort());
+    }
+  });
+});
 
 describe("filter-operations: terms", () => {
   it("matches operationIds exactly", () => {

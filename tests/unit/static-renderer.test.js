@@ -523,7 +523,7 @@ describe("Static Document Pre-Rendering (renderRapiDoc)", () => {
     const htmlOutput = await renderRapiDoc({
       spec: sampleSpec,
       specUrl: remoteUrl,
-      sortEndpointsBy: "method",
+      generateMissingTags: "rest, 3",
       serverUrl: "https://staging.cosmocargo.dev",
       filterOperations: "/v1/shipments/**",
     });
@@ -533,7 +533,10 @@ describe("Static Document Pre-Rendering (renderRapiDoc)", () => {
     const attrs = openingTagMatch[1];
 
     assert.ok(attrs.includes(`spec-url="${remoteUrl}"`), "Must serialize spec-url");
-    assert.ok(attrs.includes('sort-endpoints-by="method"'), "Must serialize sort-endpoints-by");
+    assert.ok(
+      attrs.includes('generate-missing-tags="rest, 3"'),
+      "Must serialize generate-missing-tags",
+    );
     assert.ok(
       attrs.includes('server-url="https://staging.cosmocargo.dev"'),
       "Must serialize server-url",
@@ -1067,12 +1070,15 @@ describe("Light DOM scoping of :host selectors (getBundledCss, getNavCss)", () =
       includeStyles: false,
     });
     assert.ok(!schema.includes("Field"), "tree, not the table with its column headers");
-    const sorted = await getSpecNavigation(sampleSpec, { "sort-tags": "true" });
-    assert.deepEqual(
-      sorted.tags.map((t) => t.name),
-      sorted.tags.map((t) => t.name).sort(),
-    );
-    const nav = await getNavBarHtml(sampleSpec, { "use-path-in-nav-bar": true, sortTags: true });
+    const filtered = await getSpecNavigation(sampleSpec, { "filter-operations": "GET /**" });
+    assert.ok(filtered.tags.flatMap((t) => t.paths).every((p) => p.method === "get"));
+    for (const removed of ["sort-tags", "sortTags", "sortEndpointsBy", "sortSchemas"]) {
+      await assert.rejects(getSpecNavigation(sampleSpec, { [removed]: "true" }), /unknown option/);
+    }
+    const nav = await getNavBarHtml(sampleSpec, {
+      "use-path-in-nav-bar": true,
+      showUnusedTags: true,
+    });
     assert.ok(nav.includes('class="mono-font"'));
     // renderRapiDoc passes any other attribute of <rapi-doc> on to the element
     const doc = await renderRapiDoc({

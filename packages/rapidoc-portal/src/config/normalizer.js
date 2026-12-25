@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
-import { ConfigError, MANAGED_RAPIDOC_ATTRIBUTES } from "./errors.js";
+import { ConfigError, MANAGED_RAPIDOC_ATTRIBUTES, REMOVED_RAPIDOC_ATTRIBUTES } from "./errors.js";
 import { findHomeDoc } from "../engine/sync-docs.js";
 import { docSlug as cleanSlug, docUrl, isDocFile } from "./doc-paths.js";
 import { normalizeAccess, RESERVED_PREFIXES } from "../access/rules.js";
@@ -369,6 +369,8 @@ export function checkReferences(raw) {
     if (key in MANAGED_RAPIDOC_ATTRIBUTES) {
       const instead = MANAGED_RAPIDOC_ATTRIBUTES[key];
       problems.push(`rapidoc.${key}: set by the portal${instead ? `; use ${instead}` : ""}`);
+    } else if (key in REMOVED_RAPIDOC_ATTRIBUTES) {
+      problems.push(`rapidoc.${key}: removed in RapiDoc 16; ${REMOVED_RAPIDOC_ATTRIBUTES[key]}`);
     }
   }
 

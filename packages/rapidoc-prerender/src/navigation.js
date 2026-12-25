@@ -58,7 +58,7 @@ function toNavigationOperation(op) {
  * The navigation of a spec as data: tag groups, tags and their operations, without the hidden ones.
  *
  * @param {string|Object} specInput - File path, URL, JSON or YAML text, or object
- * @param {Object} [options] - The spec options (`sortTags`, `sortEndpointsBy`, `filterOperations`,
+ * @param {Object} [options] - The spec options (`filterOperations`,
  *   `showUnusedTags`, `generateMissingTags`, ...), as on <rapi-doc>
  * @returns {Promise<{ title: string, version: string, description: string, tagGroups: Array, tags: Array, remainingTags: Array }>}
  */
@@ -184,13 +184,12 @@ function renderOperation(op, ctx) {
       data-title="${escapeHtml(navItemTitle(ctx.usePathInNavBar ? path : op.summary || op.shortSummary || `${method.toUpperCase()} ${path}`, op.xBadges))}"
     >
 ${methodHtml}
-      <span class="nav-bar-path-label">${label}</span>${badgeDotHtml(ctx.showBadgesInNavBar, op.xBadges)}
+      <span class="nav-bar-path-label">${label}</span>${badgeDotHtml(op.xBadges)}
     </a>`;
 }
 
-/** An item's badge dot, as <rapi-doc>'s show-badges-in-nav-bar="dot" draws it */
-function badgeDotHtml(mode, xBadges) {
-  if (mode === "false") return "";
+/** An item's badge dot, as <rapi-doc>'s sidebar draws it */
+function badgeDotHtml(xBadges) {
   const dot = navBadgeDot(xBadges);
   if (!dot) return "";
   const labels = escapeHtml(dot.labels.join(", "));
@@ -326,11 +325,11 @@ const NAV_OWN_OPTIONS = [
   "routingMode",
 ];
 /** Options of the sidebar that are attributes of <rapi-doc>. */
-const NAV_ATTRIBUTE_OPTIONS = ["showMethodInNavBar", "showBadgesInNavBar", "usePathInNavBar"];
+const NAV_ATTRIBUTE_OPTIONS = ["showMethodInNavBar", "usePathInNavBar"];
 
 /**
  * The sidebar's HTML for a spec: the options of `renderNavBarHtml` below, plus the spec options
- * (`sortTags`, `sortEndpointsBy`, `filterOperations`, `showUnusedTags`, ...), as on <rapi-doc>.
+ * (`filterOperations`, `showUnusedTags`, ...), as on <rapi-doc>.
  *
  * @param {string|Object} specInput - File path, URL, JSON or YAML text, or object
  * @param {Object} [options]
@@ -364,8 +363,6 @@ export async function getNavBarHtml(specInput, options) {
  *   How each operation shows its HTTP method, as `show-method-in-nav-bar` of <rapi-doc>
  * @param {boolean|string} [options.usePathInNavBar=false] - Each operation's path instead of its summary, as
  *   `use-path-in-nav-bar` of <rapi-doc>
- * @param {'dot'|'false'} [options.showBadgesInNavBar='dot'] - A dot on items whose operation shows a badge, as
- *   `show-badges-in-nav-bar` of <rapi-doc>
  * @param {'single-page'|'tag-pages'} [options.routingMode='single-page'] - `tag-pages`: links go to a page per tag
  *   (`<basePath>/<tag slug>#<operation>`)
  * @returns {string} Standard RapiDoc navigation HTML
@@ -391,7 +388,6 @@ export function renderNavBarHtml(resolvedSpec = {}, options) {
   const showMethodInNavBar = METHOD_STYLES.includes(String(o.showMethodInNavBar))
     ? String(o.showMethodInNavBar)
     : "as-colored-text";
-  const showBadgesInNavBar = String(o.showBadgesInNavBar) === "false" ? "false" : "dot";
   const usePathInNavBar = isTrue(o.usePathInNavBar);
 
   const slugger = new OperationSlugger();
@@ -406,7 +402,6 @@ export function renderNavBarHtml(resolvedSpec = {}, options) {
     includeOverview,
     methodBadgeFormat,
     showMethodInNavBar,
-    showBadgesInNavBar,
     usePathInNavBar,
     links: operationLinks(resolvedSpec, { basePath: cleanBase, routingMode }),
     slugger,

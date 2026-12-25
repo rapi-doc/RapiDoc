@@ -309,6 +309,23 @@ describe("rapidoc.config.yaml (v2)", () => {
     ]);
   });
 
+  it("says what to use instead of an attribute that RapiDoc 16 removed", () => {
+    const rapidoc = {
+      "sort-tags": true,
+      "sort-endpoints-by": "path",
+      "sort-schemas": true,
+      "show-badges-in-nav-bar": false,
+    };
+    const problems = problemsOf({ site: { title: "Acme" }, rapidoc });
+    assert.equal(problems.length, 4);
+    for (const name of Object.keys(rapidoc)) {
+      assert.ok(
+        problems.some((p) => p.startsWith(`rapidoc.${name}: removed in RapiDoc 16; `)),
+        name,
+      );
+    }
+  });
+
   it("points Redocly and Zudoku projects to rapidoc migrate", async () => {
     await withTempDir({ "redocly.yaml": "apis: {}\n" }, (dir) =>
       assert.rejects(loadConfig(dir), /Found redocly\.yaml.*rapidoc migrate --from redocly/s),

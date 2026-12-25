@@ -255,40 +255,6 @@ export default class RapiDoc extends LitElement {
   specUrl = "";
 
   /**
-   * Sorts tags in alphabetical order. When set to "false", preserves the tag order defined in the
-   * OpenAPI specification.<br/> <span class="orange bold">Removed in RapiDoc 16:</span> tags then
-   * always have the order of the spec.
-   * @summary Alphabetically sort tag sections in sidebar
-   * @group Spec & Content
-   */
-  @property({ type: String, attribute: "sort-tags" })
-  sortTags: "true" | "false" = "false";
-
-  /**
-   * Sorts component schemas alphabetically. When set to "false", preserves the order defined in the
-   * spec. <span class="orange bold">Note:</span> Only has an effect if <span class="mono
-   * yellow">render-style="focused"</span> and <span class="mono
-   * yellow">show-components="true"</span>.<br/> <span class="orange bold">Removed in RapiDoc
-   * 16:</span> schemas then always have the order of the spec.
-   * @group Spec & Content
-   */
-  @property({ type: String, attribute: "sort-schemas" })
-  sortSchemas: "true" | "false" = "false";
-
-  /**
-   * Sorts endpoints within each tag group by path, HTTP method, or summary. Without it, or with
-   * 'none', they have the order of the spec.<br/> <span class="green">ⓘ This is a static
-   * initialization attribute. It will not have any effect if modified using JavaScript after the spec
-   * is rendered.</span><br/> <span class="orange bold">Removed in RapiDoc 16:</span> endpoints then
-   * always have the order of the spec, or of <span class="mono yellow">filter-operations</span>.
-   * @default none
-   * @group Spec & Content
-   * @example /examples/arrange-by-tags
-   */
-  @property({ type: String, attribute: "sort-endpoints-by" })
-  sortEndpointsBy: "path" | "method" | "summary" | "none" = "path";
-
-  /**
    * Shows tags that no operation uses, as long as they have a <span class="mono
    * fg-color">description</span>, so a tag can hold a guide or concepts section (written in
    * markdown) next to the operations. Each such tag gets a section and a sidebar link. When
@@ -331,7 +297,7 @@ export default class RapiDoc extends LitElement {
    * <span class="mono yellow">deprecated</span>; <span class="mono yellow">!</span> before a term
    * leaves out what it matches (<span class="mono yellow">!badge:Internal</span>). Shown operations
    * keep the order of the first term they match, so a list of operationIds shows them in that
-   * order (unless sort-endpoints-by is set).
+   * order.
    * @summary Show only some operations
    * @group Spec & Content
    * @example /examples/filter-operations
@@ -532,21 +498,6 @@ export default class RapiDoc extends LitElement {
   @property({ type: String, attribute: "show-method-in-nav-bar" })
   showMethodInNavBar: "false" | "as-plain-text" | "as-colored-text" | "as-colored-block" =
     "as-colored-text";
-
-  /**
-   * Marks sidebar items whose operation shows a badge (<span class="mono yellow">x-badges</span>,
-   * or an OpenAPI 3.2 tag of kind: badge) with a small dot in the first badge's color; its tooltip
-   * and accessible label list the badges. Badges with <span class="mono yellow">color: none</span>
-   * are left out. The dot's shape and size can be styled with the <span class="mono
-   * yellow">nav-badge-dot</span> CSS part.<br/> <span class="orange bold">Removed in RapiDoc
-   * 16:</span> to hide the dots, use <span class="mono yellow">rapi-doc::part(nav-badge-dot) {
-   * display: none; }</span>.
-   * @summary Dot on sidebar items with badges
-   * @group Sidebar & Navigation
-   * @example /examples/badges
-   */
-  @property({ type: String, attribute: "show-badges-in-nav-bar" })
-  showBadgesInNavBar: "dot" | "false" = "dot";
 
   /**
    * Displays raw API URL paths in the navigation bar instead of operation summaries. <div
@@ -1167,23 +1118,11 @@ export default class RapiDoc extends LitElement {
     if (!this.updateRoute || !"true, false,".includes(`${this.updateRoute},`)) {
       this.updateRoute = "true";
     }
-    if (!this.sortTags || !"true, false,".includes(`${this.sortTags},`)) {
-      this.sortTags = "false";
-    }
-    if (!this.sortSchemas || !"true, false,".includes(`${this.sortSchemas},`)) {
-      this.sortSchemas = "false";
-    }
     if (!this.generateMissingTags) {
       this.generateMissingTags = "false";
     }
     if (!this.showUnusedTags || !"true, false,".includes(`${this.showUnusedTags},`)) {
       this.showUnusedTags = "false";
-    }
-    if (
-      !this.sortEndpointsBy ||
-      !"method, path, summary, none,".includes(`${this.sortEndpointsBy},`)
-    ) {
-      this.sortEndpointsBy = "path";
     }
 
     if (
@@ -1861,9 +1800,6 @@ export default class RapiDoc extends LitElement {
         this,
         specUrl,
         this.generateMissingTags,
-        this.sortTags === "true",
-        this.sortSchemas === "true",
-        this.getAttribute("sort-endpoints-by"),
         this.getAttribute("api-key-name"),
         this.getAttribute("api-key-location"),
         this.getAttribute("api-key-value"),

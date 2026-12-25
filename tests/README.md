@@ -23,7 +23,7 @@ tests/
 ├── unit/                              # Unit tests for core parsers, AST, and utilities (*.test.js)
 ├── component/                         # Lit component tests (<api-request>, markdown links)
 ├── e2e/                               # Tier 1 Functional Shadow DOM E2E test suites
-│   ├── sections-routing.test.js       # Layouts, nav visibility, sort-tags & route hash updates
+│   ├── sections-routing.test.js       # Layouts, nav visibility, tag order & route hash updates
 │   ├── dynamic-attributes.test.js     # Runtime attribute reactivity (theme, render-style, layout)
 │   ├── datatypes-constraints.test.js  # Constraints chips, deprecations & table parsing
 │   ├── schemas.test.js                # Tree vs Table views, property descriptions & deprecations

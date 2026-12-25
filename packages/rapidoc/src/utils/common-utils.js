@@ -262,8 +262,7 @@ export function navIconSvg(name) {
 
 /**
  * The badges an operation shows (x-badges and OpenAPI 3.2 kind: badge tags, merged by the spec
- * parser into `xBadges`): those with a label and a color other than `none`. For the nav dot
- * (show-badges-in-nav-bar), shared by <rapi-doc>'s sidebar and @rapidoc/prerender's.
+ * parser into `xBadges`): those with a label and a color other than `none`. For the nav dot, shared by <rapi-doc>'s sidebar and @rapidoc/prerender's.
  * @returns {{ color: string, labels: string[] } | null} the first badge's color and every label
  */
 export function navBadgeDot(xBadges) {

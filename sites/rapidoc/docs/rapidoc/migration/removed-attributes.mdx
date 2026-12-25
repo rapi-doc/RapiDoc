@@ -1,6 +1,6 @@
 ---
 title: Removed attributes
-description: Every attribute, attribute value, method and event field removed from rapi-doc and rapi-doc-mini, the version that removed it, and what to use instead.
+description: Every attribute, attribute value, method, event field and spec extension removed from rapi-doc and rapi-doc-mini, the version that removed it, and what to use instead.
 tableOfContents: false
 ---
 
@@ -35,8 +35,12 @@ The **Guide** column links to the upgrade guide of that version, which has the d
 | `mock-server-status-strategy` | v15 | A prefix on `mock-server-status-code`: `random:200, 500`, `first:500, 200` | [v14 to v15](/docs/rapidoc/migration/v14-to-v15/) |
 | `loading`, `focusedelementid`, `searchval`, `advancedsearchmatches` | v15 | Nothing: internal state. `scrollToPath()` shows an operation; `spec-loaded` says the spec is ready | [v14 to v15](/docs/rapidoc/migration/v14-to-v15/) |
 | `response-area-height` | v15 (15.3.1); no effect since 12.1.1 | CSS variable `--resp-area-height` (default `400px`): `rapi-doc { --resp-area-height: 240px; }` | [CSS variables](/docs/rapidoc/reference/css/) |
+| `sort-tags` | v16 | Nothing: the order of `tags` in the spec. `filter-operations="tag:orders /**"` puts tags first | [v15 to v16](/docs/rapidoc/migration/v15-to-v16/#1-sorting-is-removed) |
+| `sort-endpoints-by` | v16 | Nothing: the order of `paths` in the spec, or of the terms of `filter-operations` | [v15 to v16](/docs/rapidoc/migration/v15-to-v16/#1-sorting-is-removed) |
+| `sort-schemas` | v16 | Nothing: the order of `components.schemas` in the spec | [v15 to v16](/docs/rapidoc/migration/v15-to-v16/#1-sorting-is-removed) |
+| `show-badges-in-nav-bar` | v16 | CSS: `rapi-doc::part(nav-badge-dot) { display: none; }` | [v15 to v16](/docs/rapidoc/migration/v15-to-v16/#2-show-badges-in-nav-bar-is-removed) |
 
-`<rapi-doc-mini>` lost `match-paths`, `match-type` and `remove-endpoints-with-badge-label-as` in v13, and `mock-server-status-strategy`, `loading` and `response-area-height` in v15.
+`<rapi-doc-mini>` lost `match-paths`, `match-type` and `remove-endpoints-with-badge-label-as` in v13, and `mock-server-status-strategy`, `loading` and `response-area-height` in v15, and `sort-endpoints-by` in v16.
 
 ## Attribute values
 
@@ -47,6 +51,15 @@ The **Guide** column links to the upgrade guide of that version, which has the d
 | `theme="rose"`, `"slate"`, `"modern"`, `"default"` | v12 | A hex code of your own: `theme="#e11d48"` | [v11 to v12](/docs/rapidoc/migration/v11-to-v12/) |
 | `default-schema-tab="model"` | v15 | `default-schema-tab="schema"` | [v14 to v15](/docs/rapidoc/migration/v14-to-v15/) |
 | `mcp="none"` | v15 | `mcp="false"` | [v14 to v15](/docs/rapidoc/migration/v14-to-v15/) |
+
+## Spec extensions
+
+| In the spec | Removed in | Use instead | Guide |
+| :-- | :-- | :-- | :-- |
+| `x-taggroups` | v16 | `x-tagGroups` or `x-tag-groups` | [v15 to v16](/docs/rapidoc/migration/v15-to-v16/#3-spec-extensions-have-one-spelling) |
+| `x-tagExpanded`, `x-expanded`, `expanded` (on a tag or a tag group) | v16 | `x-tag-expanded` | [v15 to v16](/docs/rapidoc/migration/v15-to-v16/#3-spec-extensions-have-one-spelling) |
+| `displayName` (on a tag group) | v16 | `x-displayName`, or the group's `name` | [v15 to v16](/docs/rapidoc/migration/v15-to-v16/#3-spec-extensions-have-one-spelling) |
+| `x-additionalPropertiesName` | v16 | An `example` on the schema | [v15 to v16](/docs/rapidoc/migration/v15-to-v16/#3-spec-extensions-have-one-spelling) |
 
 ## Methods
 

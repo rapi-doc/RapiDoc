@@ -28,8 +28,6 @@ export function parseSpecTags(
   spec: object,
   options?: {
     generateMissingTags?: boolean | string;
-    sortTags?: boolean;
-    sortEndpointsBy?: SpecOptions["sortEndpointsBy"];
     filterOperations?: string;
     showUnusedTags?: boolean;
   },
