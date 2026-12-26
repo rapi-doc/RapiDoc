@@ -13,13 +13,11 @@ import { calloutDirectives } from "./callout-directives.js";
 import { baseLinks } from "./base-links.js";
 import { DEV_LINKS_ENV, devLinksPlugin, parseDevLinks } from "./dev-links.js";
 import { withBase } from "../components/base-path.js";
-import { createStarlightOptions, THEME_CSS_MODULE } from "./starlight-options.js";
+import { createStarlightOptions, THEME_CSS_MODULE, USER_CSS_MODULE } from "./starlight-options.js";
 import { resolveDependencyRoot } from "./temp-workspace.js";
 
 export const CONFIG_MODULE = "virtual:rapidoc-portal/config";
 export const ICONS_MODULE = "virtual:rapidoc-portal/icons";
-/** Imports the `theme.css` files, for the portal's own pages (Starlight's pages get them as customCss). */
-export const USER_CSS_MODULE = "virtual:rapidoc-portal/user-css";
 /**
  * `projectDir`: the folder of rapidoc.config.yaml, for a project's pages and components that read its
  * files at build time (the build runs from the temp workspace, so paths from process.cwd() miss).
@@ -68,6 +66,17 @@ function portalRoutes(portalConfig, projectPages = []) {
   ];
 }
 
+/** The components and stylesheets of the areas a portal's CSS can restyle (docs/configuration/styling-areas.md) */
+const AREA_STYLES = [
+  "../components/PortalHeader.astro",
+  "../components/PortalFooter.astro",
+  "../components/PortalPageFrame.astro",
+  "../components/PortalTwoColumnContent.astro",
+  "../components/PortalSidebarTabs.astro",
+  "../styles/portal-layout.css",
+  "../styles/api-reference.css",
+].map((file) => fileURLToPath(new URL(file, import.meta.url)));
+
 // The theme CSS is a file in the workspace, not virtual: in dev, Astro writes a virtual CSS module's
 // <style> under its URL id (/@id/__x00__…) and Vite's client adds a second copy under its raw id
 // (\0…), after the theme.css files. A file has one id on both sides.
@@ -82,9 +91,9 @@ function virtualModulesPlugin(portalConfig, themeCssPath, projectDir, pages = []
     [PROJECT_MODULE]: `export const projectDir = ${JSON.stringify(projectDir)};`,
     [CONFIG_MODULE]: `export default ${JSON.stringify(portalConfig)};`,
     [ICONS_MODULE]: `export const iconsDir = ${JSON.stringify(iconsDir)};`,
-    [USER_CSS_MODULE]:
-      portalConfig.theme.css.map((file) => `import ${JSON.stringify(file)};`).join("\n") ||
-      "export {};",
+    [USER_CSS_MODULE]: [...AREA_STYLES, ...portalConfig.theme.css]
+      .map((file) => `import ${JSON.stringify(file)};`)
+      .join("\n"),
   };
   return {
     name: "rapidoc-portal:virtual-modules",

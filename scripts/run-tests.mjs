@@ -58,6 +58,7 @@ const BUILD_LANE = [
   "packages/rapidoc-portal/tests/split-pages.test.js",
   "packages/rapidoc-portal/tests/prerendered-pages.test.js",
   "packages/rapidoc-portal/tests/access.test.js",
+  "packages/rapidoc-portal/tests/area-styles.test.js",
   "packages/rapidoc-portal/tests/base-path.test.js",
   "packages/rapidoc-portal/tests/header-options.test.js",
   "packages/rapidoc-portal/tests/project-pages.test.js",

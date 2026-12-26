@@ -33,15 +33,6 @@
       width: var(--portal-toc-width, var(--sl-sidebar-width));
     }
 
-    .right-sidebar {
-      position: sticky;
-      top: var(--sl-nav-height);
-      height: calc(100dvh - var(--sl-nav-height));
-      overflow-y: auto;
-      scrollbar-width: none;
-      border-inline-start: 1px solid var(--sl-color-hairline);
-    }
-
     .main-pane {
       width: 100%;
     }
@@ -49,6 +40,20 @@
     :global([data-has-sidebar][data-has-toc]) .main-pane {
       order: 1;
       width: calc(100% - var(--portal-toc-width, var(--sl-sidebar-width)));
+    }
+  }
+</style>
+
+<!-- Not scoped, so a plain selector in theme.css (`[data-portal-region="toc"]`) wins. -->
+<style is:global>
+  @media (min-width: 72rem) {
+    :where(.right-sidebar-container) .right-sidebar {
+      position: sticky;
+      top: var(--sl-nav-height);
+      height: calc(100dvh - var(--sl-nav-height));
+      overflow-y: auto;
+      scrollbar-width: none;
+      border-inline-start: 1px solid var(--sl-color-hairline);
     }
   }
 </style>

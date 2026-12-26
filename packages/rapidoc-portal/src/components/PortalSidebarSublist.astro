@@ -127,7 +127,7 @@ const showIcon = (entry: any) => Boolean(entry.icon) && depth <= 1;
       font-weight: 400;
       line-height: 1.4;
       text-decoration: none;
-      color: var(--portal-muted);
+      color: var(--portal-sidebar-fg, var(--portal-muted));
       border-radius: var(--portal-radius);
       transition:
         color 0.15s ease,
@@ -149,7 +149,7 @@ const showIcon = (entry: any) => Boolean(entry.icon) && depth <= 1;
     /* Level 2 icons: faint, in the text color on hover, the accent on the current page and its group */
     .portal-sidebar-icon {
       flex-shrink: 0;
-      color: color-mix(in srgb, var(--portal-muted) 75%, transparent);
+      color: color-mix(in srgb, var(--portal-sidebar-fg, var(--portal-muted)) 75%, transparent);
       transition: color 0.15s ease;
     }
     .portal-sidebar-row:hover > .portal-sidebar-icon {

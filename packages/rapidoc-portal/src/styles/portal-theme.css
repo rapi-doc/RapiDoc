@@ -9,6 +9,11 @@
  * --portal-primary for fills, borders and icons; --portal-primary-text for text; --portal-on-primary for
  * text on a primary fill; --portal-primary-tint behind accent text.
  *
+ * One area's colors, which a portal's theme.css may set and which are not declared here: where one is used,
+ * its fallback is the general color the area takes without it (documented in the portal docs, "Style each area"):
+ *   --portal-header-fg, --portal-sidebar-bg, --portal-sidebar-fg, --portal-sidebar-border,
+ *   --portal-footer-bg, --portal-footer-fg, --portal-footer-border, --portal-search-bg, --portal-code-bg
+ *
  * This file is unlayered, so it takes precedence over Starlight's `@layer starlight.*` styles
  * without `!important`.
  */
@@ -445,7 +450,7 @@ a.portal-doc-card:hover .portal-doc-card-arrow {
 
 /* Documentation sidebar links */
 .sidebar-pane a {
-  color: var(--portal-muted);
+  color: var(--portal-sidebar-fg, var(--portal-muted));
   border-radius: var(--portal-radius);
   transition:
     color 0.15s ease,

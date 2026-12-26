@@ -185,8 +185,8 @@ const logo = currentTab?.logo
   .portal-header-root {
     --ph-bg: var(--portal-header-bg, var(--portal-bg, oklch(0.2613 0.0134 272.84)));
     --ph-surface: var(--portal-surface, oklch(0.2613 0.0134 272.84));
-    --ph-fg: var(--portal-fg, #cccccc);
-    --ph-muted: var(--portal-muted, #8b949e);
+    --ph-fg: var(--portal-header-fg, var(--portal-fg, #cccccc));
+    --ph-muted: var(--portal-header-fg, var(--portal-muted, #8b949e));
     --ph-primary: var(--portal-primary, #f6a821);
     --ph-border: var(--portal-border, #363636);
     --ph-border-subtle: var(--portal-border-subtle, rgba(255, 255, 255, 0.06));
@@ -198,6 +198,12 @@ const logo = currentTab?.logo
     flex-shrink: 0;
     font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
     line-height: 1.4;
+  }
+
+  /* The menus open on the general surface color, so they keep the general text colors */
+  .portal-header-root :is(.portal-megamenu-panel, .portal-mobile-drawer) {
+    --ph-fg: var(--portal-fg, #cccccc);
+    --ph-muted: var(--portal-muted, #8b949e);
   }
 
   /* Frosted glass for all three header rows: a translucent tint of --portal-header-bg over a blur,

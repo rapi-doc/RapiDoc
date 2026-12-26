@@ -20,7 +20,7 @@ From the one accent color, the portal derives its text and button variants so th
 
 ## Your own CSS
 
-`theme.css` loads your stylesheets on every page, after the portal's own, so plain selectors win. The portal's CSS variables are the stable way in: corners, colors and spacing. See [Your own CSS](/docs/configuration/theme/#your-own-css).
+`theme.css` loads your stylesheets on every page, after the portal's own, so plain selectors win. The portal's CSS variables color the header, sidebar, footer, cards, search and code blocks one by one, and each area has a fixed name for bigger changes. See [Style each area](/docs/configuration/styling-areas/).
 
 ## Components in guides
 

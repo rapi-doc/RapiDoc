@@ -18,6 +18,9 @@
 }
 :root .portal-sidebar-tabs {
   gap: 4px;
+}
+/* The list in the sidebar itself, not the panel that opens over it (`header.tabs: sidebar-select`) */
+:root .portal-sidebar-tabs:not(.portal-sidebar-tabs-panel) {
   margin-bottom: 1.25rem;
   padding-bottom: 0;
   border-bottom: 0;

@@ -9,7 +9,7 @@ const { portalConfig = {} } = Astro.props;
 ---
 
 <!-- Full-Text Search Modal (⌘K / Ctrl+K) -->
-<div id="portal-search-modal" data-base={import.meta.env.BASE_URL} class="portal-search-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Search Documentation">
+<div id="portal-search-modal" data-portal-region="search" data-base={import.meta.env.BASE_URL} class="portal-search-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Search Documentation">
   <div class="portal-search-modal-dialog">
     <div class="portal-search-modal-header">
       <span class="portal-search-modal-icon">
@@ -379,9 +379,12 @@ const { portalConfig = {} } = Astro.props;
   }
 
   .portal-search-modal-dialog {
+    /* The bars above and below the results, a step darker than the window */
+    --ps-bar: light-dark(rgba(35, 35, 55, 0.05), rgba(0, 0, 0, 0.15));
+
     width: 100%;
     max-width: 640px;
-    background: var(--portal-surface, oklch(0.2613 0.0134 272.84));
+    background: var(--portal-search-bg, light-dark(#ffffff, var(--portal-surface)));
     border: 1px solid var(--portal-border, #363636);
     border-radius: var(--portal-radius);
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
@@ -439,7 +442,7 @@ const { portalConfig = {} } = Astro.props;
     gap: 0.5rem;
     padding: 0.625rem 1.25rem;
     border-bottom: 1px solid var(--portal-border, #363636);
-    background: rgba(0, 0, 0, 0.15);
+    background: var(--ps-bar);
   }
 
   .portal-search-filter-btn {
@@ -563,7 +566,7 @@ const { portalConfig = {} } = Astro.props;
     gap: 1.25rem;
     padding: 0.625rem 1.25rem;
     border-top: 1px solid var(--portal-border, #363636);
-    background: rgba(0, 0, 0, 0.15);
+    background: var(--ps-bar);
     font-size: 0.75rem;
     color: var(--portal-muted, #8b949e);
   }
@@ -580,34 +583,10 @@ const { portalConfig = {} } = Astro.props;
     font-size: 0.6875rem;
     line-height: 1;
     border-radius: 4px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid #363636;
+    background: light-dark(var(--portal-search-bg, #ffffff), rgba(255, 255, 255, 0.08));
+    border: 1px solid var(--portal-border);
     color: var(--portal-fg, #cccccc);
     font-family: inherit;
-  }
-
-  [data-theme='light'] .portal-search-modal-dialog {
-    background: #ffffff;
-    border-color: #e4e4e7;
-  }
-  [data-theme='light'] .portal-search-modal-header {
-    border-color: #e4e4e7;
-  }
-  [data-theme='light'] .portal-search-modal-filters {
-    background: #f4f4f5;
-    border-color: #e4e4e7;
-  }
-  [data-theme='light'] .portal-search-filter-btn {
-    border-color: #e4e4e7;
-  }
-  [data-theme='light'] .portal-search-modal-footer {
-    background: #f4f4f5;
-    border-color: #e4e4e7;
-  }
-  [data-theme='light'] .portal-kbd {
-    background: #ffffff;
-    border-color: #e4e4e7;
-    color: #555555;
   }
 
   @keyframes fadeIn {

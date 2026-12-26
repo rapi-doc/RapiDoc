@@ -66,24 +66,6 @@ const { hasSidebar } = Astro.locals.starlightRoute;
     flex: 1 0 auto;
   }
 
-  /* Mobile: the sidebar is a full-screen popover below the header. */
-  .sidebar-pane {
-    /* User agents give popovers opinionated styles. */
-    border: unset;
-    padding: unset;
-    height: unset;
-    color: unset;
-
-    position: fixed;
-    z-index: var(--sl-z-index-menu);
-    inset-block: var(--sl-nav-height) 0;
-    inset-inline-start: 0;
-    width: 100%;
-    background-color: var(--sl-color-black);
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-  }
-
   .sidebar-content {
     height: 100%;
     min-height: max-content;
@@ -104,8 +86,36 @@ const { hasSidebar } = Astro.locals.starlightRoute;
       grid-template-columns: var(--sl-sidebar-width) minmax(0, 1fr);
     }
 
+    .sidebar-content {
+      height: auto;
+      padding-bottom: 1rem;
+    }
+  }
+</style>
+
+<!-- Not scoped, so a plain selector in theme.css (`[data-portal-region="sidebar"]`) wins. -->
+<style is:global>
+  /* Mobile: the sidebar is a full-screen popover below the header. */
+  :where(.portal-shell) .sidebar-pane {
+    /* User agents give popovers opinionated styles. */
+    border: unset;
+    padding: unset;
+    height: unset;
+    color: unset;
+
+    position: fixed;
+    z-index: var(--sl-z-index-menu);
+    inset-block: var(--sl-nav-height) 0;
+    inset-inline-start: 0;
+    width: 100%;
+    background-color: var(--portal-sidebar-bg, var(--sl-color-black));
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+
+  @media (min-width: 50rem) {
     /* Desktop: sticks below the header and fills the screen; the footer pushes it up at the end. */
-    .sidebar-pane {
+    :where(.portal-shell) .sidebar-pane {
       display: block;
       position: sticky;
       inset: auto;
@@ -113,13 +123,8 @@ const { hasSidebar } = Astro.locals.starlightRoute;
       z-index: auto;
       width: auto;
       height: calc(100dvh - var(--sl-nav-height));
-      background-color: var(--sl-color-bg-sidebar);
-      border-inline-end: 1px solid var(--sl-color-hairline-shade);
-    }
-
-    .sidebar-content {
-      height: auto;
-      padding-bottom: 1rem;
+      background-color: var(--portal-sidebar-bg, var(--sl-color-bg-sidebar));
+      border-inline-end: 1px solid var(--portal-sidebar-border, var(--sl-color-hairline-shade));
     }
   }
 </style>
