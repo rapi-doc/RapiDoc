@@ -18,10 +18,16 @@ interface Props {
   document: string;
   id?: string;
   view?: 'expanded' | 'compact' | 'minimal';
+  /** Whether the workflow's own title and description show above the diagram. Default: true. */
+  showInfo?: boolean;
+  /** Whether the reader can switch the view above the diagram. Default: false. */
+  viewPicker?: boolean;
+  /** What the diagram plays: `happy`, `tour` or a scenario (`pay:503,200`). Default: no animation. */
+  animate?: string;
   title?: string;
 }
 
-const { document: documentId, id, view, title } = Astro.props;
+const { document: documentId, id, view, showInfo = true, viewPicker = false, animate, title } = Astro.props;
 const workflows = portalConfig.workflows || [];
 const entry = workflows.find((w: any) => w.id === documentId);
 const apis = portalConfig.apis || [];
@@ -68,6 +74,9 @@ const firstApi = entry && apis.find((a: any) => a.id === entry.apiIds[0]);
         openapi-url={firstApi ? withBase(firstApi.specUrl) : undefined}
         workflow-id={workflowId || undefined}
         view={view}
+        show-info={showInfo ? undefined : 'false'}
+        show-view-picker={viewPicker ? 'true' : undefined}
+        animate={animate}
         theme={themePreset}
         color-scheme="auto"
       >
