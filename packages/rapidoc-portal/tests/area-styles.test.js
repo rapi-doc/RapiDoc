@@ -110,6 +110,7 @@ const THEME_CSS = `:root {
 :root[data-theme="dark"], :root[data-theme="light"] {
   --portal-card-bg: rgb(10, 10, 10);
   --portal-border: rgb(11, 11, 11);
+  --portal-heading: rgb(13, 13, 13);
 }
 /* Plain selectors: each changes something the portal's own rule for the area sets */
 [data-portal-region="header"] { z-index: 11; }
@@ -255,6 +256,7 @@ describe("theme.css on a built portal", { skip: !findChromeExecutable() && "no C
         {
           ...SHARED,
           tocRule: ['[data-portal-region="toc"]', "overflow-y"],
+          title: ["main h1", "color"],
           link: ['.sidebar-pane a:not([aria-current="page"])', "color"],
           code: [".expressive-code pre", "background-color"],
         },
@@ -263,6 +265,7 @@ describe("theme.css on a built portal", { skip: !findChromeExecutable() && "no C
       assert.deepEqual(guide, {
         ...EXPECTED,
         tocRule: "hidden",
+        title: "rgb(13, 13, 13)",
         link: "rgb(3, 3, 3)",
         code: "rgb(9, 9, 9)",
       });
@@ -274,6 +277,7 @@ describe("theme.css on a built portal", { skip: !findChromeExecutable() && "no C
           ...SHARED,
           nav: [".portal-api-nav", "background-color"],
           card: ["rapi-doc", "--card"],
+          title: ["rapi-doc", "--heading-color"],
           border: ["rapi-doc", "--border"],
           code: ["rapi-doc", "--code-bg"],
         },
@@ -284,6 +288,7 @@ describe("theme.css on a built portal", { skip: !findChromeExecutable() && "no C
         nav: "rgb(2, 2, 2)",
         // Variables, so as the build writes them
         card: "#0a0a0a",
+        title: "#0d0d0d",
         border: "#0b0b0b",
         code: "#090909",
       });

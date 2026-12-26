@@ -16,9 +16,7 @@ for (const api of apis) {
 
 <PortalLayout title={portalConfig.catalog.label}>
   <div class="catalog-container">
-    <div class="catalog-hero">
-      <h1>{portalConfig.catalog.label}</h1>
-    </div>
+    <h1 class="catalog-title">{portalConfig.catalog.label}</h1>
 
     {Array.from(categorized.entries()).map(([category, items]) => (
       <section class="catalog-section">
@@ -56,21 +54,21 @@ for (const api of apis) {
     margin: 0 auto;
     padding: 3rem 1.5rem 5rem;
   }
-  .catalog-hero {
-    text-align: center;
-    margin-bottom: 3.5rem;
-  }
-  .catalog-hero h1 {
-    font-size: 2.25rem;
-    font-weight: 800;
-    margin: 0;
+  /* Like the title of a docs page */
+  .catalog-title {
+    margin: 0 0 2rem;
+    font-size: var(--sl-text-h1);
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--sl-color-white);
   }
   .catalog-section {
     margin-bottom: 3rem;
   }
   .category-title {
     font-size: 1.25rem;
-    font-weight: 700;
+    font-weight: 600;
+    color: var(--sl-color-white);
     margin-bottom: 1.25rem;
     border-bottom: 1px solid var(--portal-border, #363636);
     padding-bottom: 0.5rem;

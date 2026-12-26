@@ -28,10 +28,11 @@
   --h5-font-size: 1rem;
   --h6-font-size: 0.9375rem;
 }
-/* The portal's background and text colors, unless `rapidoc.theme` names a preset with its own */
+/* The portal's background, text and heading colors, unless `rapidoc.theme` names a preset with its own */
 :where(.portal-api-main) rapi-doc:not([data-portal-preset]) {
   --background: var(--portal-bg);
   --foreground: var(--portal-fg);
+  --heading-color: var(--portal-heading);
 }
 /* The portal's accent in the light theme, which can differ from theme.primary (amber's light accent when
    it is not set). `!important` because RapiDoc writes its `primary-color` as an inline style. */
