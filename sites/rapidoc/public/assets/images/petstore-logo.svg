@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Petstore"><g fill="#22a06b"><ellipse cx="7" cy="14" rx="3" ry="4"/><ellipse cx="13" cy="8" rx="3" ry="4.5"/><ellipse cx="19" cy="8" rx="3" ry="4.5"/><ellipse cx="25" cy="14" rx="3" ry="4"/><path d="M16 15c4 0 8 5 8 9 0 5-5 3-8 3s-8 2-8-3c0-4 4-9 8-9z"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Petstore">
+<rect width="64" height="64" rx="14" fill="#fff"/>
+<g transform="translate(1.100 2) scale(.3)"><g stroke-linejoin="round" stroke-linecap="round">
+<path d="M163 173C178 173 188 162 186 145" fill="none" stroke="#1a1a1a" stroke-width="12.8"/>
+<path d="M54 47C62 42 71 41 77 35C84 24 94 18 107 18C124 18 135 31 135 49C135 63 138 73 145 85C158 106 171 127 171 152C171 166 166 176 157 181H95C97 160 92 146 88 131C85 117 86 104 88 93C89 88 87 85 82 84C78 83 74 81 71 79C62 78 55 74 53 66C51 59 49 51 54 47Z" fill="#d3ccc4" stroke="#1a1a1a" stroke-width="8"/>
+<path d="M106 37C119 34 131 46 133 62C135 77 130 91 121 91C111 91 108 79 109 67C110 56 110 46 106 37Z" fill="#1a1a1a"/>
+<path d="M51 50C51 44 58 42 62 44C64 49 60 55 54 56C51 56 50 53 51 50Z" fill="#1a1a1a"/>
+<path d="M81 50C84 45 89 45 92 50" fill="none" stroke="#1a1a1a" stroke-width="6.8"/><path d="M71 79C76 78 80 75 82 71" fill="none" stroke="#1a1a1a" stroke-width="6.8"/>
+<path d="M128 181C116 170 117 148 133 142C143 139 152 144 155 152" fill="none" stroke="#1a1a1a" stroke-width="7.2"/>
+<g transform="translate(1 21.7) scale(.88)"><path d="M31 111C33 103 39 98 46 96C47 89 50 83 54 78C58 83 61 88 63 94C67 92 72 91 77 91C77 98 76 104 73 109C74 116 71 122 68 126C82 136 92 149 92 165C92 172 90 178 86 181H40C44 168 45 157 43 146C42 139 43 134 45 129C38 129 32 125 31 119C30 116 30 114 31 111Z" fill="#fff" stroke="#fff" stroke-width="27.2"/><path d="M31 111C33 103 39 98 46 96C47 89 50 83 54 78C58 83 61 88 63 94C67 92 72 91 77 91C77 98 76 104 73 109C74 116 71 122 68 126C82 136 92 149 92 165C92 172 90 178 86 181H40C44 168 45 157 43 146C42 139 43 134 45 129C38 129 32 125 31 119C30 116 30 114 31 111Z" fill="#d3ccc4" stroke="#1a1a1a" stroke-width="8.8"/>
+<path d="M44 110C47 106 52 106 55 110" fill="none" stroke="#1a1a1a" stroke-width="7.2"/>
+<path d="M62 181C56 171 60 158 70 156C76 155 80 158 82 162" fill="none" stroke="#1a1a1a" stroke-width="7.2"/></g>
+<path d="M12 187C62 178 142 178 194 187C142 183 62 183 12 187Z" fill="#1a1a1a" stroke="#1a1a1a" stroke-width="1"/>
+</g></g>
+</svg>
