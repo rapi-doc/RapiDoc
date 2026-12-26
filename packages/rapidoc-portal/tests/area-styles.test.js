@@ -213,6 +213,41 @@ describe("theme.css on a built portal", { skip: !findChromeExecutable() && "no C
     searchBg: "rgb(8, 8, 8)",
   };
 
+  it("shows one message at a time in the search window", async () => {
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${server.address().port}/docs/intro/`);
+    const hint = page.locator(".portal-search-modal-hint");
+    const empty = page.locator(".portal-search-modal-empty");
+    const results = page.locator(".portal-search-result-item");
+    const input = page.locator(".portal-search-modal-input");
+    const shown = async () => [
+      await hint.isVisible(),
+      await empty.isVisible(),
+      (await results.count()) > 0,
+    ];
+
+    await page.keyboard.press("Control+k");
+    await input.waitFor();
+    assert.deepEqual(await shown(), [true, false, false], "before typing: the hint");
+
+    // Typed again until the search index has loaded
+    for (let i = 0; i < 50 && !(await results.count()); i++) {
+      await input.fill("");
+      await input.fill("page");
+      await page.waitForTimeout(100);
+    }
+    assert.deepEqual(await shown(), [false, false, true], "a match: the results");
+
+    await input.fill("zzqqxx");
+    await empty.waitFor();
+    assert.deepEqual(await shown(), [false, true, false], "no match: the message");
+
+    await input.fill("");
+    await hint.waitFor();
+    assert.deepEqual(await shown(), [true, false, false], "cleared: the hint again");
+    await page.close();
+  });
+
   for (const theme of ["dark", "light"]) {
     it(`colors each area and lets plain selectors win, on guides and the API reference (${theme})`, async () => {
       const { menuText, ...guide } = await stylesOn(

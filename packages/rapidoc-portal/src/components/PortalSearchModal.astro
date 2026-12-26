@@ -378,6 +378,11 @@ const { portalConfig = {} } = Astro.props;
     display: none !important;
   }
 
+  /* The messages, and the filters when all results are of one kind */
+  .portal-search-modal-dialog :is(.hidden, [hidden]) {
+    display: none;
+  }
+
   .portal-search-modal-dialog {
     /* The bars above and below the results, a step darker than the window */
     --ps-bar: light-dark(rgba(35, 35, 55, 0.05), rgba(0, 0, 0, 0.15));
