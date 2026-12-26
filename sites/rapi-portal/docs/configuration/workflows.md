@@ -21,6 +21,7 @@ workflows:
 ## What an Arazzo spec gets
 
 - Its workflows can be drawn in any docs page with [`{% workflow %}`](/docs/writing/markdoc/#workflow): a diagram of the steps, the values passed between them and the success and failure actions, generated at build time.
+- With `animate` on that tag, the diagram [plays the workflow](/docs/writing/markdoc/#workflow), its branches included, without sending a request.
 - **Run workflow** on that diagram runs the steps from the reader's browser against the servers in the OpenAPI specs, with the credentials the reader types in.
 - The portal's MCP export turns each workflow into one tool, with the workflow's inputs as the tool's arguments.
 

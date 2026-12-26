@@ -495,6 +495,11 @@ describe("RapiDoc Portal build engine", () => {
         "the runner, for that workflow",
       );
       assert.match(orderAPet, /<rapi-flow[^>]* color-scheme="auto"/, "follows the portal theme");
+      assert.match(
+        orderAPet,
+        /<rapi-flow[^>]* view="minimal"[^>]* show-info="false"[^>]* show-view-picker="true"[^>]* animate="tour"/,
+        "the tag's view, showInfo, viewPicker and animate are passed on",
+      );
       assert.ok(orderAPet.includes('data-step-id="findPet"'), "the fallback is inline SVG");
       assert.ok(
         orderAPet.indexOf('data-step-id="findPet"') > orderAPet.indexOf("<rapi-flow"),

@@ -49,4 +49,4 @@ You need it to follow the order. {% badge text="Required" variant="warning" /%}
 
 ## Both calls as a workflow
 
-{% workflow document="order-a-pet" id="orderPet" title="Order a pet" /%}
+{% workflow document="order-a-pet" id="orderPet" view="minimal" showInfo=false viewPicker=true animate="tour" title="Order a pet" /%}

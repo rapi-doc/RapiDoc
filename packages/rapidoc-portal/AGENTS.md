@@ -98,7 +98,7 @@ Invariants:
   about it, as about workflows the runtime cannot run (`rapidoc validate`, `dev` and `build` print
   those). Files are published at `url` and, with `auth`, follow their APIs' zones (public when every
   API is public, else the first non-public API's zone: `access/split-output.js`). The
-  `{% workflow document= id= %}` tag (`markdoc/components/Workflow.astro`) renders a `<rapi-flow>`
+  `{% workflow document= id= view= showInfo= viewPicker= animate= %}` tag (`markdoc/components/Workflow.astro`) renders a `<rapi-flow>`
   (diagram and run panel) and loads `/assets/rapidoc-flow-min.js` on that page only. Inside the
   element, the same diagram drawn at build time (`renderArazzoWorkflow` from `@rapidoc/prerender`) is
   fallback content, shown until the bundle loads and without JavaScript; `<rapi-flow>` has no slot,
