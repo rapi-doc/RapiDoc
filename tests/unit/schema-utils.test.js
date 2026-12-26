@@ -717,6 +717,25 @@ describe("json2xml", () => {
     assert.ok(result[0].exampleValue.includes("</detail>"));
     assert.ok(result[0].exampleValue.includes("</Order>"));
   });
+
+  it("should render xml.attribute properties as XML attributes (issue #1125)", () => {
+    const schema = {
+      type: "object",
+      xml: { name: "book" },
+      properties: {
+        id: { type: "integer", xml: { attribute: true } },
+        title: { type: "string" },
+        author: { type: "string" },
+      },
+    };
+
+    const result = generateExample(schema, "application/xml", null, null, true, true, "text");
+    const xml = result[0].exampleValue;
+    assert.ok(xml.includes('<book id="0">'));
+    assert.ok(xml.includes("<title>string</title>"));
+    assert.ok(xml.includes("<author>string</author>"));
+    assert.ok(!xml.includes("<id>"));
+  });
 });
 
 // A union's own `examples` (beside anyOf/oneOf, as Pydantic writes `int | str` with examples) are values of the union
