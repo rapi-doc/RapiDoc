@@ -22,7 +22,7 @@ apis:
 | :--- | :--- |
 | Title | `title` in `apis:`, else `info.title` of the spec |
 | Version | `info.version` of the spec. For an API with [versions](/docs/api-reference/versions/): the default version's label and how many versions there are. |
-| Description | `description` in `apis:`, else `info.description` of the spec |
+| Description | `description` in `apis:`, else `info.description` of the spec. Without either, the card shows none. |
 | Group | `category` in `apis:`, default `General` |
 
 ## A tab for the catalog

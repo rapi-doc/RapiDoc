@@ -18,7 +18,6 @@ for (const api of apis) {
   <div class="catalog-container">
     <div class="catalog-hero">
       <h1>{portalConfig.catalog.label}</h1>
-      <p>Discover, explore, and integrate with our comprehensive developer APIs.</p>
     </div>
 
     {Array.from(categorized.entries()).map(([category, items]) => (
@@ -42,7 +41,7 @@ for (const api of apis) {
                 <span>{api.title || api.id}</span>
                 <Icon name="caret-right" size={16} class="portal-doc-card-arrow" />
               </h3>
-              <p class="portal-doc-card-body api-card-desc">{api.summary || 'Interactive OpenAPI documentation and live request testing.'}</p>
+              {api.summary && <p class="portal-doc-card-body api-card-desc">{api.summary}</p>}
             </a>
           ))}
         </div>
@@ -64,11 +63,7 @@ for (const api of apis) {
   .catalog-hero h1 {
     font-size: 2.25rem;
     font-weight: 800;
-    margin-bottom: 0.75rem;
-  }
-  .catalog-hero p {
-    font-size: 1.0625rem;
-    color: var(--portal-muted, #8b949e);
+    margin: 0;
   }
   .catalog-section {
     margin-bottom: 3rem;
