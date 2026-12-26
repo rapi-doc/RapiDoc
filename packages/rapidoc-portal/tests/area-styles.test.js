@@ -110,6 +110,7 @@ const THEME_CSS = `:root {
 :root[data-theme="dark"], :root[data-theme="light"] {
   --portal-card-bg: rgb(10, 10, 10);
   --portal-border: rgb(11, 11, 11);
+  --portal-heading: rgb(13, 13, 13);
 }
 /* Plain selectors: each changes something the portal's own rule for the area sets */
 [data-portal-region="header"] { z-index: 11; }
@@ -213,6 +214,41 @@ describe("theme.css on a built portal", { skip: !findChromeExecutable() && "no C
     searchBg: "rgb(8, 8, 8)",
   };
 
+  it("shows one message at a time in the search window", async () => {
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${server.address().port}/docs/intro/`);
+    const hint = page.locator(".portal-search-modal-hint");
+    const empty = page.locator(".portal-search-modal-empty");
+    const results = page.locator(".portal-search-result-item");
+    const input = page.locator(".portal-search-modal-input");
+    const shown = async () => [
+      await hint.isVisible(),
+      await empty.isVisible(),
+      (await results.count()) > 0,
+    ];
+
+    await page.keyboard.press("Control+k");
+    await input.waitFor();
+    assert.deepEqual(await shown(), [true, false, false], "before typing: the hint");
+
+    // Typed again until the search index has loaded
+    for (let i = 0; i < 50 && !(await results.count()); i++) {
+      await input.fill("");
+      await input.fill("page");
+      await page.waitForTimeout(100);
+    }
+    assert.deepEqual(await shown(), [false, false, true], "a match: the results");
+
+    await input.fill("zzqqxx");
+    await empty.waitFor();
+    assert.deepEqual(await shown(), [false, true, false], "no match: the message");
+
+    await input.fill("");
+    await hint.waitFor();
+    assert.deepEqual(await shown(), [true, false, false], "cleared: the hint again");
+    await page.close();
+  });
+
   for (const theme of ["dark", "light"]) {
     it(`colors each area and lets plain selectors win, on guides and the API reference (${theme})`, async () => {
       const { menuText, ...guide } = await stylesOn(
@@ -220,6 +256,7 @@ describe("theme.css on a built portal", { skip: !findChromeExecutable() && "no C
         {
           ...SHARED,
           tocRule: ['[data-portal-region="toc"]', "overflow-y"],
+          title: ["main h1", "color"],
           link: ['.sidebar-pane a:not([aria-current="page"])', "color"],
           code: [".expressive-code pre", "background-color"],
         },
@@ -228,6 +265,7 @@ describe("theme.css on a built portal", { skip: !findChromeExecutable() && "no C
       assert.deepEqual(guide, {
         ...EXPECTED,
         tocRule: "hidden",
+        title: "rgb(13, 13, 13)",
         link: "rgb(3, 3, 3)",
         code: "rgb(9, 9, 9)",
       });
@@ -239,6 +277,7 @@ describe("theme.css on a built portal", { skip: !findChromeExecutable() && "no C
           ...SHARED,
           nav: [".portal-api-nav", "background-color"],
           card: ["rapi-doc", "--card"],
+          title: ["rapi-doc", "--heading-color"],
           border: ["rapi-doc", "--border"],
           code: ["rapi-doc", "--code-bg"],
         },
@@ -249,6 +288,7 @@ describe("theme.css on a built portal", { skip: !findChromeExecutable() && "no C
         nav: "rgb(2, 2, 2)",
         // Variables, so as the build writes them
         card: "#0a0a0a",
+        title: "#0d0d0d",
         border: "#0b0b0b",
         code: "#090909",
       });

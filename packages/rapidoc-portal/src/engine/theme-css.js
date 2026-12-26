@@ -61,6 +61,7 @@ function referenceColorsCss(portalConfig) {
       `--background: var(--portal-bg); --sidebar: ${pageOrSidebar};`,
     ],
     ["--portal-fg", RAPIDOC_ELEMENTS, "--foreground: var(--portal-fg);"],
+    ["--portal-heading", RAPIDOC_ELEMENTS, "--heading-color: var(--portal-heading);"],
     ["--portal-card-bg", RAPIDOC_ELEMENTS, "--card: var(--portal-card-bg);"],
     ["--portal-border", RAPIDOC_ELEMENTS, "--border: var(--portal-border);"],
     ["--portal-code-bg", RAPIDOC_ELEMENTS, "--code-bg: var(--portal-code-bg);"],
