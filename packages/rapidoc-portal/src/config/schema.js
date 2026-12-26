@@ -586,6 +586,12 @@ export const AuthSchema = z.strictObject({
     .describe(
       "Give Try the signed-in reader's access token, for every oauth2, openIdConnect and http bearer scheme (default false).",
     ),
+  picture: z
+    .boolean()
+    .optional()
+    .describe(
+      "Show the picture the provider sends (the `picture` claim) as the signed-in reader's icon (default true); false shows their initials in the portal's colors.",
+    ),
 });
 
 export const AllowSchema = z
