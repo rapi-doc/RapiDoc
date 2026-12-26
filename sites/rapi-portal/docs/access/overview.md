@@ -75,6 +75,7 @@ The pages stay static. When a page loads, the header's sign-in button and the lo
 | `label` | Text of the sign-in button. Default `Sign in`. |
 | `audience` | The API the access token is for, sent as `audience` at sign-in (Auth0). `RAPIDOC_AUTH_AUDIENCE` overrides it. |
 | `tryIt` | `true` gives **Try** the reader's access token. Default `false`. See [Try with the reader's token](/docs/access/try-it/). |
+| `picture` | `false` shows the reader's initials in the user menu, not the provider's picture. Default `true`. See [Picture in the user menu](/docs/access/providers/#picture-in-the-user-menu). |
 
 :::caution[Secrets are never config keys]
 The session secret and the client secret are environment variables of `rapidoc serve`, because the config is committed to your repository and secrets must not be:

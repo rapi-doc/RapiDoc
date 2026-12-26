@@ -49,6 +49,24 @@ exports.onExecutePostLogin = async (event, api) => {
 
 After a sign-in that carries no groups, `rapidoc serve` logs `no "<claim>" claim for <user>: group rules can't match`. Group changes apply at the reader's next sign-in.
 
+## Picture in the user menu
+
+A signed-in reader's icon is the picture the provider sends: the standard `picture` claim, from the ID token or the provider's user info, with an `https://` address. When there is none, or it doesn't load, the portal shows the reader's initials in its own colors (`theme.primary`, with black or white letters).
+
+| Provider | What readers see |
+| :--- | :--- |
+| Auth0 | Their photo, or Auth0's own image of their initials, in colors the portal can't change |
+| Google | Their Google picture, when Google sends it |
+| Okta, AWS Cognito, Keycloak | Initials, until you fill in the users' `picture` attribute |
+| Microsoft Entra ID | Initials: its picture address opens only with a Microsoft Graph token |
+
+For initials in the portal's colors with every provider, turn the pictures off:
+
+```yaml title="rapidoc.config.yaml"
+auth:
+  picture: false
+```
+
 ## Audience for Try
 
 With [`tryIt`](/docs/access/try-it/), **Try** sends the reader's access token to your API, so the token has to be for your API:

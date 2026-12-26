@@ -427,6 +427,7 @@ function normalizeAuth(auth) {
     label: auth.label || "Sign in",
     audience: auth.audience || null,
     tryIt: auth.tryIt === true,
+    picture: auth.picture !== false,
   };
 }
 

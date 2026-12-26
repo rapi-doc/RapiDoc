@@ -16,9 +16,10 @@ import { withBase } from './base-path.js';
 
 const label = portalConfig.auth?.label || 'Sign in';
 const tryIt = portalConfig.auth?.tryIt === true;
+const picture = portalConfig.auth?.picture !== false;
 ---
 
-<div class="portal-user" data-base={import.meta.env.BASE_URL} data-state="pending" data-try-it={tryIt ? '' : undefined}>
+<div class="portal-user" data-base={import.meta.env.BASE_URL} data-state="pending" data-try-it={tryIt ? '' : undefined} data-picture={picture ? '' : undefined}>
   <a class="portal-user-signin portal-nav-link portal-nav-button" href={withBase('/_rapidoc/auth/login')}>{label}</a>
   <button type="button" class="portal-user-trigger" aria-expanded="false" aria-controls="portal-user-panel">
     <span class="portal-user-avatar" aria-hidden="true"></span>
@@ -71,13 +72,21 @@ const tryIt = portalConfig.auth?.tryIt === true;
     padding: 0;
     border: 1px solid var(--sl-color-gray-5, #3f3f46);
     border-radius: 50%;
-    background: var(--portal-primary-tint, transparent);
-    color: var(--portal-primary-text, inherit);
-    font: 600 0.875rem/1 var(--sl-font, inherit);
+    /* the accent with the text color that contrasts best with it, in every theme (accent-colors.js) */
+    background: var(--portal-primary);
+    color: var(--portal-on-primary);
+    font: 600 0.8125rem/1 var(--sl-font, inherit);
     cursor: pointer;
     overflow: hidden;
   }
+  .portal-user-avatar {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+  }
   .portal-user-avatar img {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -241,19 +250,28 @@ const tryIt = portalConfig.auth?.tryIt === true;
       }
     });
 
+    // The reader's initials: first and last name, or one letter of an email address
+    const initialsOf = (name) => {
+      const words = name.includes('@') ? [name] : name.split(/\s+/).filter(Boolean);
+      return [words[0], words.length > 1 ? words.at(-1) : '']
+        .map((word) => [...(word || '')][0] || '')
+        .join('')
+        .toUpperCase();
+    };
+
     const showUser = (user) => {
       const name = user.name || user.email || 'Signed in';
       root.querySelector('.portal-user-name').textContent = name;
       root.querySelector('.portal-user-email').textContent = user.email && user.email !== name ? user.email : '';
       const avatar = root.querySelector('.portal-user-avatar');
-      if (user.picture && user.picture.startsWith('https://')) {
+      avatar.textContent = initialsOf(user.name || user.email || '') || '?';
+      if (root.hasAttribute('data-picture') && user.picture?.startsWith('https://')) {
         const img = document.createElement('img');
-        img.src = user.picture;
         img.alt = '';
         img.referrerPolicy = 'no-referrer';
-        avatar.replaceChildren(img);
-      } else {
-        avatar.textContent = name.trim().charAt(0).toUpperCase();
+        // Takes the initials' place once loaded: they stay when the address is broken or needs a sign-in
+        img.addEventListener('load', () => avatar.replaceChildren(img), { once: true });
+        img.src = user.picture;
       }
       trigger.querySelector('.portal-user-sr').textContent = `Account: ${name}`;
     };

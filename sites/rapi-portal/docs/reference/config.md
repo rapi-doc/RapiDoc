@@ -132,6 +132,7 @@ See [Workflows](/docs/configuration/workflows/).
 | `auth.label` | string | `Sign in` |
 | `auth.audience` | string | `$RAPIDOC_AUTH_AUDIENCE` |
 | `auth.tryIt` | boolean | `false` |
+| `auth.picture` | boolean | `true` |
 
 ## `access`
 

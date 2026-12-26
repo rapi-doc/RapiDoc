@@ -13,6 +13,7 @@ import {
   splitOutput,
   urlOfFile,
 } from "../src/access/split-output.js";
+import { contrast } from "../src/engine/accent-colors.js";
 import { createStarlightOptions } from "../src/engine/starlight-options.js";
 import { findChromeExecutable, launchTestBrowser } from "../../../tests/helpers/test-harness.js";
 
@@ -120,6 +121,7 @@ describe("auth and access in rapidoc.config.yaml", () => {
         label: "Sign in",
         audience: null,
         tryIt: false,
+        picture: true,
       });
       assert.equal(config.apis[0].specUrl, "/specs/orders.yaml");
       assert.equal(config.apis[1].specUrl, "https://example.com/openapi.json");
@@ -504,8 +506,8 @@ describe("building a portal with sign-in", () => {
     );
   });
 
-  it("gives Run workflow the reader's token, fetched for the run and again after a 401", async (t) => {
-    if (!findChromeExecutable()) return t.skip("no Chrome");
+  /** Serves the build's public files, as `rapidoc serve` does for a signed-out reader. */
+  async function servePublic() {
     const server = http.createServer((req, res) => {
       const { pathname } = new URL(req.url, "http://localhost");
       const file = path.join(
@@ -519,6 +521,12 @@ describe("building a portal with sign-in", () => {
       fs.createReadStream(file).pipe(res);
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    return server;
+  }
+
+  it("gives Run workflow the reader's token, fetched for the run and again after a 401", async (t) => {
+    if (!findChromeExecutable()) return t.skip("no Chrome");
+    const server = await servePublic();
     const browser = await launchTestBrowser();
     try {
       const page = await browser.newPage();
@@ -571,6 +579,85 @@ describe("building a portal with sign-in", () => {
     }
   });
 
+  it("shows the provider's picture, and readable initials without one or with auth.picture: false", async (t) => {
+    if (!findChromeExecutable()) return t.skip("no Chrome");
+    const server = await servePublic();
+    const browser = await launchTestBrowser();
+    const PIXEL = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    try {
+      const avatarOf = async (user, { colorScheme = "dark", pictures = true } = {}) => {
+        const page = await browser.newPage({ colorScheme });
+        const asked = [];
+        await page.route(/^https:\/\//, (route) => {
+          const url = route.request().url();
+          asked.push(url);
+          return url.endsWith("/photo.png")
+            ? route.fulfill({ contentType: "image/png", body: PIXEL })
+            : route.fulfill({ status: 404, body: "" });
+        });
+        const json = (body) => ({ contentType: "application/json", body: JSON.stringify(body) });
+        await page.route("**/_rapidoc/auth/me", (route) => route.fulfill(json({ user })));
+        await page.route("**/_rapidoc/access/check", (route) =>
+          route.fulfill(json({ locked: [] })),
+        );
+        const home = `http://127.0.0.1:${server.address().port}/`;
+        // What a build with auth.picture: false has: the menu without data-picture
+        if (!pictures) {
+          await page.route(home, async (route) => {
+            const response = await route.fetch();
+            const html = await response.text();
+            assert.match(html, / data-picture(?=[ >=])/);
+            await route.fulfill({
+              response,
+              body: html.replace(/ data-picture(="")?(?=[ >])/, ""),
+            });
+          });
+        }
+        await page.goto(home, { waitUntil: "networkidle" });
+        const shown = await page.evaluate(() => {
+          const trigger = document.querySelector(".portal-user-trigger");
+          const { color, backgroundColor } = getComputedStyle(trigger);
+          return {
+            text: trigger.querySelector(".portal-user-avatar").textContent,
+            photo: trigger.querySelector("img")?.src || "",
+            colors: [color, backgroundColor],
+          };
+        });
+        await page.close();
+        return { ...shown, asked };
+      };
+      const picture = "https://img.example.com/photo.png";
+      const [name, email, photo, broken, off, light] = await Promise.all([
+        avatarOf({ name: "Jane van Doe", email: "jane@example.com" }),
+        avatarOf({ name: "owner@example.com", email: "owner@example.com" }),
+        avatarOf({ name: "Jane Doe", picture }),
+        avatarOf({ name: "Jane Doe", picture: "https://img.example.com/gone.png" }),
+        avatarOf({ name: "Jane Doe", picture }, { pictures: false }),
+        avatarOf({ name: "Jane Doe" }, { colorScheme: "light" }),
+      ]);
+      assert.equal(name.text, "JD");
+      assert.equal(email.text, "O");
+      assert.equal(photo.photo, picture);
+      assert.deepEqual(
+        [broken.text, broken.photo],
+        ["JD", ""],
+        "a broken picture keeps the initials",
+      );
+      assert.deepEqual([off.text, off.photo], ["JD", ""], "auth.picture: false");
+      assert.ok(!off.asked.includes(picture), "the picture is not even requested");
+      for (const { colors } of [name, light]) {
+        const [fg, bg] = colors.map((c) => c.match(/\d+/g).slice(0, 3).map(Number));
+        assert.ok(contrast(fg, bg) >= 4.5, colors.join(" on "));
+      }
+    } finally {
+      await browser.close();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
   it("adds the sign-in slot to the header", () => {
     const home = fs.readFileSync(path.join(outDir, "public/index.html"), "utf8");
     assert.ok(home.includes('class="portal-user"'));
@@ -586,6 +673,12 @@ describe("Try-it with the sign-in token (auth.tryIt)", () => {
     );
     assert.equal(config.auth.audience, "https://api.example.com");
     assert.equal(config.auth.tryIt, true);
+    assert.equal(config.auth.picture, true, "on by default");
+    assert.equal(
+      resolveConfig({ site: { title: "A" }, auth: { ...AUTH, picture: false } }, "/tmp").auth
+        .picture,
+      false,
+    );
     assert.deepEqual(problemsOf({ site: { title: "A" }, auth: { ...AUTH, tryIt: "yes" } }), [
       "auth.tryIt: Invalid input: expected boolean, received string",
     ]);
