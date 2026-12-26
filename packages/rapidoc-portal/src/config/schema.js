@@ -509,8 +509,16 @@ export const FooterSchema = z.strictObject({
     .optional()
     .describe("Email sign-up form under the footer logo."),
   columns: z
-    .array(z.strictObject({ title: z.string(), links: z.array(footerLinkSchema) }))
-    .optional(),
+    .array(
+      z.strictObject({
+        title: z.string().optional().describe("Heading above the links."),
+        links: z.array(footerLinkSchema),
+      }),
+    )
+    .optional()
+    .describe(
+      "Groups of links, one column each. A single group without a title is a row of links.",
+    ),
   social: z
     .array(
       z.strictObject({ icon: z.enum(["github", "x", "discord", "linkedin", "youtube"]), href }),

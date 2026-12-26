@@ -102,7 +102,7 @@ See [Workflows](/docs/configuration/workflows/).
 | :--- | :--- | :--- |
 | `footer.cta` | `{ title, description?, links? }`, up to 3 links | |
 | `footer.newsletter` | `{ action, field?, title?, description?, button? }` | field `email`, button `Subscribe` |
-| `footer.columns[]` | `{ title, links: [{ label, href }] }` | |
+| `footer.columns[]` | `{ title?, links: [{ label, href }] }`; one group without a title is a row of links | |
 | `footer.social[]` | `{ icon: github \| x \| discord \| linkedin \| youtube, href }` | |
 | `footer.copyright` | string | `{year}` becomes the year of the build |
 | `footer.branding` | boolean | `true` |

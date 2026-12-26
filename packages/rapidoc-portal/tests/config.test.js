@@ -212,6 +212,20 @@ describe("rapidoc.config.yaml (v2)", () => {
     );
   });
 
+  it("accepts footer links with and without a title", () => {
+    const links = [{ label: "About", href: "/about" }];
+    const columns = [{ title: "Company", links }, { links }];
+    assert.deepEqual(
+      resolveConfig({ site: { title: "Acme" }, footer: { columns } }, "/tmp").footer.columns,
+      columns,
+    );
+    const problems = problemsOf({ site: { title: "Acme" }, footer: { columns: [{ title: "X" }] } });
+    assert.ok(
+      problems.some((p) => p.startsWith("footer.columns[0].links")),
+      problems.join("\n"),
+    );
+  });
+
   it("rejects unknown keys with their path and the v2 name", () => {
     const problems = problemsOf({
       site: { title: "Acme", tagline: "Hi" },

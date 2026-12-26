@@ -22,6 +22,10 @@ if (footer === false) {
 const logo = site.logo;
 // Without configured columns: one column with the header tabs.
 const columns = footer.columns || [{ title: site.title, links: tabs.map((tab: any) => ({ label: tab.label, href: tab.href })) }];
+// One group without a title is a row of links. Next to titled columns, an untitled one leaves the title's
+// line empty, so that its links start level with theirs.
+const isRow = columns.length === 1 && !columns[0].title;
+const hasTitles = columns.some((col: any) => col.title);
 // {year} is the year of the build, so a notice needs no edit each January
 const year = String(new Date().getFullYear());
 const copyright = (footer.copyright || `© {year} ${site.title}. All rights reserved.`).replaceAll('{year}', year);
@@ -87,11 +91,11 @@ const newsletter = footer.newsletter;
         }
       </div>
 
-      <div class="portal-footer-columns">
+      <div class:list={['portal-footer-columns', { 'portal-footer-row': isRow }]}>
         {
           columns.map((col: any) => (
             <div class="portal-footer-col">
-              <h2 class="portal-footer-col-title">{col.title}</h2>
+              {col.title ? <h2 class="portal-footer-col-title">{col.title}</h2> : hasTitles && <div class="portal-footer-col-title portal-footer-col-untitled" aria-hidden="true">&nbsp;</div>}
               <ul class="portal-footer-links">
                 {col.links.map((link: any) => (
                   <li>
@@ -352,9 +356,25 @@ const newsletter = footer.newsletter;
     min-width: 7.5rem;
   }
 
+  .portal-footer-row .portal-footer-links {
+    flex-flow: row wrap;
+    gap: 0.625rem 1.75rem;
+  }
+
+  @media (max-width: 767px) {
+    .portal-footer-col-untitled {
+      display: none;
+    }
+  }
+
   @media (min-width: 768px) {
     .portal-footer-columns {
       column-gap: 2.5rem;
+    }
+    .portal-footer-row {
+      grid-column: 2 / -1;
+      align-self: center;
+      justify-content: flex-end;
     }
   }
 

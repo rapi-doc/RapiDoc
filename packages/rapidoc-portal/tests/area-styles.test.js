@@ -65,6 +65,11 @@ site:
   title: Areas
 theme:
   css: ./theme.css
+footer:
+  columns:
+    - links:
+        - { label: About, href: /docs/intro }
+        - { label: Careers, href: /docs/second }
 header:
   links:
     - label: More
@@ -249,6 +254,24 @@ describe("theme.css on a built portal", { skip: !findChromeExecutable() && "no C
       });
     });
   }
+
+  it("puts a single group of footer links without a title on one line, at the right", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`http://127.0.0.1:${server.address().port}/docs/intro/`);
+    const [first, last, inner] = await page.evaluate(() => {
+      const box = (element) => {
+        const { top, right } = element.getBoundingClientRect();
+        return { top, right };
+      };
+      const links = [...document.querySelectorAll(".portal-footer-link")];
+      return [...links, document.querySelector(".portal-footer-columns").parentElement].map(box);
+    });
+    const headings = await page.locator(".portal-footer-columns h2").count();
+    await page.close();
+    assert.equal(first.top, last.top);
+    assert.ok(first.right < last.right && last.right > inner.right - 40, "ends at the right edge");
+    assert.equal(headings, 0);
+  });
 
   it("keeps the header's spacing and colors on a page with a reset of its own", async () => {
     const header = {

@@ -13,6 +13,11 @@ const CONFIG = `site:
   logo:
     text: Header Test
     badge: v2.4
+footer:
+  columns:
+    - title: Company
+      links: [{ label: About us, href: /docs/intro }]
+    - links: [{ label: Careers, href: /docs/more }]
 header:
   tabs: sidebar
   links:
@@ -159,6 +164,17 @@ describe("Header options in a built portal", () => {
     assert.ok(startMenu < search && search < endMenu, "search sits between the two groups");
     assert.match(between("portal-nav-menu-start", 'id="portal-search-btn"'), /Changelog/);
     assert.match(html.slice(endMenu), /GitHub/);
+  });
+
+  it("draws footer columns with and without a title", () => {
+    const columns = between('class="portal-footer-columns"', 'class="portal-footer-bottom');
+    assert.match(columns, /About us[\s\S]*Careers/);
+    assert.deepEqual(
+      [...columns.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((match) => match[1]),
+      ["Company"],
+      "no empty heading for the column without a title",
+    );
+    assert.equal(columns.split("portal-footer-col-untitled").length - 1, 1, "its line stays empty");
   });
 
   it("draws a menu's groups as columns with headings, and its footer link", () => {
