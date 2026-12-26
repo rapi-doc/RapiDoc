@@ -1,6 +1,6 @@
 {
   "name": "@rapidoc/portal",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "RapiDoc Portal: a docs-as-code developer portal from OpenAPI specs and Markdown or Markdoc guides, with search, Arazzo workflows, llms.txt, MCP and optional single sign-on",
   "keywords": [
     "api-catalog",
@@ -64,8 +64,8 @@
     "@astrojs/starlight-markdoc": "^0.7.0",
     "@markdoc/markdoc": "^0.7.0",
     "@phosphor-icons/core": "^2.1.1",
-    "@rapidoc/mcp": "^2.2.0",
-    "@rapidoc/prerender": "^2.2.0",
+    "@rapidoc/mcp": "^2.3.0",
+    "@rapidoc/prerender": "^2.3.0",
     "astro": "^7.5.3",
     "github-slugger": "^2.0.0",
     "pagefind": "^1.6.0",

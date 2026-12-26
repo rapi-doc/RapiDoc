@@ -1,5 +1,23 @@
 # @rapidoc/portal
 
+## 2.3.0
+
+### Minor Changes
+
+- 9537fdc: `title` is optional in `footer.columns`. One group without a title is a row of links on one line; next to other groups, a group without a title continues the column before it.
+- e4caa41: Style each area of a portal from `theme.css`: new CSS variables for the header's text, the sidebar, the footer, the search window and code blocks (`--portal-header-fg`, `--portal-sidebar-bg`, `--portal-sidebar-fg`, `--portal-sidebar-border`, `--portal-footer-bg`, `--portal-footer-fg`, `--portal-footer-border`, `--portal-search-bg`, `--portal-code-bg`), and fixed names for the areas (`[data-portal-region="footer"]`). The API reference and embedded operations and workflows now take the background, text, border, card and code colors a portal sets. `theme.css` loads after all of the portal's styles, so rules that lost to them before now apply.
+- 2876f17: New setting `auth.picture`: with `false`, the signed-in reader's icon in the header is their initials in the portal's colors, not the picture the sign-in provider sends. The default, `true`, shows the picture as before. The initials are easier to read (the portal's accent color, with black or white letters) and also stay when a picture doesn't load, where the header had a broken image.
+- 1460e5d: The `workflow` tag takes `animate`: `happy`, `tour` or a scenario such as `pay:503,200` plays the workflow through its diagram, without sending a request. Without it, the diagram stands still as before. With `viewPicker=true`, the reader can switch the diagram between minimal, compact and expanded; `showInfo=false` hides the workflow's own title and description.
+
+### Patch Changes
+
+- 9322807: The API catalog no longer shows a fixed line of text under its title, and the card of an API without a description no longer shows a made-up one.
+- 4e0fd69: The API catalog's title looks like the title of a docs page: at the left, in the same size, with less space around it.
+- 4e0fd69: Headings on the API reference and the API catalog have the same color as in guides, `--portal-heading`. A portal that sets this color in `theme.css` now also gets it in embedded operations and workflows.
+- a268df1: The search window no longer says "No results found" before you type, or above the results. The filters are hidden when all results are of one kind, as intended.
+- @rapidoc/mcp@2.3.0
+  - @rapidoc/prerender@2.3.0
+
 ## 2.2.0
 
 ### Minor Changes
