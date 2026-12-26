@@ -1092,11 +1092,13 @@
               "additionalProperties": false
             },
             "columns": {
+              "description": "Groups of links, one column each. A single group without a title is a row of links.",
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
                   "title": {
+                    "description": "Heading above the links.",
                     "type": "string"
                   },
                   "links": {
@@ -1124,7 +1126,6 @@
                   }
                 },
                 "required": [
-                  "title",
                   "links"
                 ],
                 "additionalProperties": false

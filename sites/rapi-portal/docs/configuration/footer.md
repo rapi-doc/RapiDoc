@@ -46,7 +46,22 @@ Set `footer: false` to have no footer.
 
 ## Columns, social links, copyright
 
-- `columns`: groups of links, each with a `title`.
+- `columns`: groups of links, one column each. `title` is the heading above the links and is optional.
 - `social`: icons for `github`, `x`, `discord`, `linkedin` and `youtube`.
 - `copyright`: one line of text. `{year}` in it becomes the year of the build, so the notice needs no edit each January.
 - `branding`: shows "Powered by RapiDoc". Default `true`.
+
+### Links on one line
+
+One group without a `title` is a row of links instead of a column:
+
+```yaml title="rapidoc.config.yaml"
+footer:
+  columns:
+    - links:
+        - { label: About, href: /about }
+        - { label: Status, href: https://status.acme.com }
+        - { label: Contact, href: /contact }
+```
+
+To split a long group over two columns, continue it in a second group without a `title`; its links start level with those next to it.
