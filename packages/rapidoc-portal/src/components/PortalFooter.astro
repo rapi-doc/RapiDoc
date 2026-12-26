@@ -135,11 +135,16 @@ const newsletter = footer.newsletter;
 </footer>
 
 <style is:global>
-  /* The header rows' color, solid (no frosted glass). */
+  /* The header rows' color, solid (no frosted glass), unless --portal-footer-bg sets its own. */
   .portal-footer-root {
-    background-color: var(--portal-header-bg, var(--portal-bg));
-    border-top: 1px solid var(--portal-border);
-    color: var(--portal-muted);
+    --pf-fg: var(--portal-footer-fg, var(--portal-fg));
+    --pf-muted: var(--portal-footer-fg, var(--portal-muted));
+    --pf-link: var(--portal-footer-fg, var(--portal-primary-text));
+    --pf-border: var(--portal-footer-border, var(--portal-border));
+
+    background-color: var(--portal-footer-bg, var(--portal-header-bg, var(--portal-bg)));
+    border-top: 1px solid var(--pf-border);
+    color: var(--pf-muted);
     font-family: var(--font-sans);
     /* No bottom padding: the bottom bar's own padding ends the footer. */
     padding-top: 3.5rem;
@@ -156,7 +161,7 @@ const newsletter = footer.newsletter;
   /* A full-width band with a rule below it */
   .portal-footer-band {
     padding-bottom: 2.5rem;
-    border-bottom: 1px solid var(--portal-border);
+    border-bottom: 1px solid var(--pf-border);
   }
 
   .portal-footer-cta-band {
@@ -176,7 +181,7 @@ const newsletter = footer.newsletter;
   }
 
   .portal-footer-root :is(a, button, input):focus-visible {
-    outline: 2px solid var(--portal-primary);
+    outline: 2px solid var(--portal-footer-fg, var(--portal-primary));
     outline-offset: 2px;
   }
 
@@ -195,7 +200,7 @@ const newsletter = footer.newsletter;
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.2;
-    color: var(--portal-fg);
+    color: var(--pf-fg);
   }
 
   .portal-footer-cta-desc {
@@ -219,11 +224,11 @@ const newsletter = footer.newsletter;
     height: 2.75rem;
     padding: 0 1.25rem;
     border-radius: var(--portal-radius);
-    border: 1px solid var(--portal-border);
+    border: 1px solid var(--pf-border);
     font: inherit;
     font-size: 0.9375rem;
     font-weight: 600;
-    color: var(--portal-fg);
+    color: var(--pf-fg);
     text-decoration: none;
     white-space: nowrap;
     background: transparent;
@@ -273,7 +278,7 @@ const newsletter = footer.newsletter;
     height: 2.75rem;
     padding: 0 0.75rem;
     border-radius: var(--portal-radius);
-    border: 1px solid var(--portal-border);
+    border: 1px solid var(--pf-border);
     background-color: var(--portal-surface);
     color: var(--portal-fg);
     font: inherit;
@@ -318,7 +323,7 @@ const newsletter = footer.newsletter;
     display: flex;
     align-items: center;
     gap: 0.625rem;
-    color: var(--portal-fg);
+    color: var(--pf-fg);
     text-decoration: none;
     font-size: 1.125rem;
     font-weight: 700;
@@ -364,7 +369,7 @@ const newsletter = footer.newsletter;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--portal-fg);
+    color: var(--pf-fg);
     margin: 0 0 1rem;
   }
 
@@ -378,14 +383,14 @@ const newsletter = footer.newsletter;
   }
 
   .portal-footer-link {
-    color: var(--portal-muted);
+    color: var(--pf-muted);
     text-decoration: none;
     font-size: 0.875rem;
     transition: color 0.15s ease;
   }
 
   .portal-footer-link:hover {
-    color: var(--portal-fg);
+    color: var(--pf-fg);
   }
 
   .portal-footer-bottom {
@@ -405,7 +410,7 @@ const newsletter = footer.newsletter;
   }
 
   .portal-footer-branding a {
-    color: var(--portal-primary-text);
+    color: var(--pf-link);
     text-decoration: underline;
   }
 
@@ -420,7 +425,7 @@ const newsletter = footer.newsletter;
   }
 
   .portal-footer-social-link {
-    color: var(--portal-muted);
+    color: var(--pf-muted);
     transition:
       color 0.15s ease,
       transform 0.15s ease;
@@ -429,7 +434,7 @@ const newsletter = footer.newsletter;
   }
 
   .portal-footer-social-link:hover {
-    color: var(--portal-fg);
+    color: var(--pf-fg);
     transform: translateY(-1px);
   }
 </style>

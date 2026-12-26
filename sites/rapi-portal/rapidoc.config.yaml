@@ -127,6 +127,7 @@ navigation:
           - { slug: configuration/customizing }
           - { slug: configuration/site }
           - { slug: configuration/theme }
+          - { slug: configuration/styling-areas }
           - { slug: configuration/header }
           - { slug: configuration/navigation }
           - { slug: configuration/apis }

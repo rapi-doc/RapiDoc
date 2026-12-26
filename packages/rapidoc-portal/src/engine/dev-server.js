@@ -3,6 +3,7 @@
  *
  *   docs/ change              -> re-sync the docs copy and search index (Astro hot-reloads)
  *   config or spec change     -> rebuild the workspace and restart the Astro server
+ *   stylesheet change         -> rewrite the portal's theme CSS, which passes on the variables they set
  *   page added or removed     -> the same (pages/*.astro are routes; edits to one hot-reload)
  *
  * The temp workspace is deleted on stop(), Ctrl+C (SIGINT), SIGTERM and any other process exit.
@@ -12,7 +13,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { dev as astroDev } from "astro";
 import { createAstroConfig } from "./astro-integration.js";
-import { createPortalWorkspace, refreshDocs, removePortalWorkspace } from "./temp-workspace.js";
+import {
+  createPortalWorkspace,
+  refreshDocs,
+  removePortalWorkspace,
+  writeThemeCss,
+} from "./temp-workspace.js";
 import { reportSpecWarnings } from "./spec-checks.js";
 import { PAGES_DIRNAME } from "./project-pages.js";
 import { DEV_PAGES_ROUTE } from "./astro-integration.js";
@@ -149,6 +155,17 @@ export async function startDevServer(projectDir = process.cwd(), options = {}) {
     return fs.existsSync(changedPath) !== workspace.pages.some((page) => page.file === changedPath);
   }
 
+  // Astro hot-reloads the stylesheet itself.
+  function isPortalStylesheet(changedPath) {
+    if (!changedPath.endsWith(".css") || workspace.config.theme.css.length === 0) return false;
+    return ![workspace.projectDocsDir, path.dirname(workspace.root)].some((dir) =>
+      isInside(changedPath, dir),
+    );
+  }
+  function refreshThemeCss() {
+    if (fs.existsSync(workspace.root)) writeThemeCss(workspace);
+  }
+
   await startAstro();
 
   // Watch the whole project folder once; filter to docs/, the config file, local specs, workflow files
@@ -157,6 +174,7 @@ export async function startDevServer(projectDir = process.cwd(), options = {}) {
   watcher = fs.watch(projectRoot, { recursive: true }, (_event, fileName) => {
     if (!fileName) return;
     const changedPath = path.join(projectRoot, fileName.toString());
+    if (isPortalStylesheet(changedPath)) return refreshThemeCss();
     if (
       isInside(changedPath, workspace.projectDocsDir) ||
       watchedFiles().has(changedPath) ||

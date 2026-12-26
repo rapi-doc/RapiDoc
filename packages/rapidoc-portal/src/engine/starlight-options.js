@@ -9,9 +9,24 @@ import { portalHeadEntries } from "./page-head.js";
 const componentPath = (name) => fileURLToPath(new URL(`../components/${name}`, import.meta.url));
 
 export const THEME_CSS_MODULE = "virtual:rapidoc-portal/theme.css";
+/**
+ * Imports the `theme.css` files after the portal's own styles, on every page (Starlight's pages get it as customCss).
+ * A stylesheet's place in a build is that of its first import, so this module first imports every component whose
+ * styles a portal's CSS may want to change: with equal selectors, the later rule wins.
+ */
+export const USER_CSS_MODULE = "virtual:rapidoc-portal/user-css";
 export const ROUTE_MIDDLEWARE_PATH = fileURLToPath(
   new URL("./route-middleware.js", import.meta.url),
 );
+
+/**
+ * A code block's background in the dark and the light theme: the portal's --portal-code-bg, else the color of
+ * the code theme (`themes` below). Values, not functions: a page that uses <Code> gets these options as JSON.
+ */
+const codeBackground = (dark, light) => [
+  `var(--portal-code-bg, ${dark})`,
+  `var(--portal-code-bg, ${light})`,
+];
 
 /**
  * Starlight's sidebar: one group per documentation tab, in tab order. route-middleware.js shows only
@@ -73,8 +88,8 @@ export function createStarlightOptions(portalConfig) {
       Pagination: componentPath("PortalPagination.astro"),
       TableOfContents: componentPath("PortalTableOfContents.astro"),
     },
-    // theme.css files come after the portal theme, so their plain selectors win.
-    customCss: [THEME_CSS_MODULE, ...portalConfig.theme.css],
+    // The theme.css files come after all of the portal's styles, so their plain selectors win.
+    customCss: [THEME_CSS_MODULE, USER_CSS_MODULE],
     expressiveCode: {
       themes: ["github-dark", "github-light"],
       // Same corners and border as the callouts. Shell code too gets the code frame, so a header (lightly
@@ -86,8 +101,10 @@ export function createStarlightOptions(portalConfig) {
       styleOverrides: {
         borderRadius: "var(--portal-radius)",
         borderColor: "var(--portal-border)",
+        codeBackground: codeBackground("#24292e", "#ffffff"),
         frames: {
           frameBoxShadowCssValue: "none",
+          terminalBackground: codeBackground("#1f2428", "#f6f8fa"),
           editorTabBarBackground: "color-mix(in oklab, var(--portal-fg) 5%, var(--portal-bg))",
           editorTabBarBorderBottomColor: "var(--portal-border)",
           editorActiveTabBackground: "transparent",

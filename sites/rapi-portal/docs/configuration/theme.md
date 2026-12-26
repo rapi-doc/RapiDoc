@@ -57,7 +57,7 @@ The supported way in is the portal's CSS variables, for example:
 }
 :root[data-theme="dark"] {
   --portal-bg: #30333c;          /* pages and sidebars */
-  --portal-header-bg: #2c2d35;   /* header rows (frosted) and footer */
+  --portal-header-bg: #2c2d35;   /* header rows (frosted), and the footer until it has its own */
 }
 ```
 
@@ -65,7 +65,7 @@ Text colors are `--portal-fg` (body text), `--portal-muted` (sidebar links and s
 
 This site uses that to put its pages in the colors of the `amber` theme of its API reference ([below](#api-reference-colors)).
 
-Other selectors work too, but the portal's markup can change between releases.
+To color one area, such as the footer or the sidebar, or to restyle it completely, see [Style each area](/docs/configuration/styling-areas/).
 
 ## API reference colors
 

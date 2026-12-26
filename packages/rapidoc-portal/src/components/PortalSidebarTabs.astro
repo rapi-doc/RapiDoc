@@ -129,7 +129,7 @@ const currentTab = activeTab(tabs, withoutBase(Astro.url?.pathname || '/'));
     /* Its own line height: the docs pages' (Starlight's) and the API reference's differ */
     line-height: 1.4;
     font-weight: 500;
-    color: var(--portal-muted);
+    color: var(--portal-sidebar-fg, var(--portal-muted));
     text-decoration: none;
   }
   .portal-sidebar-tab:hover {
@@ -185,6 +185,8 @@ const currentTab = activeTab(tabs, withoutBase(Astro.url?.pathname || '/'));
     color: var(--portal-muted);
   }
   .portal-sidebar-tabs-select .portal-sidebar-tabs-panel {
+    /* A card over the sidebar, so its links keep the general text color */
+    --portal-sidebar-fg: var(--portal-muted);
     position: absolute;
     inset-inline: 0;
     top: calc(100% + 0.25rem);

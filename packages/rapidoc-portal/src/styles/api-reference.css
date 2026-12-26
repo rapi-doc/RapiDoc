@@ -1,0 +1,165 @@
+/*
+ * The API reference pages (pages/api-reference.astro). On every page, with the other styles a portal's CSS can
+ * change (engine/astro-integration.js), so the rules for <rapi-doc> stay inside the reference page.
+ */
+:where(.portal-api-main) rapi-doc {
+  display: block;
+  width: 100%;
+  padding: 24px 32px;
+  box-sizing: border-box;
+  /* Keeps the footer below the fold while the spec loads, so it does not jump down after. */
+  min-height: calc(100dvh - var(--sl-nav-height));
+
+  /* Portal fonts. A rule on the element overrides RapiDoc's own :host defaults; `inherit` takes the
+     page's :root value (writing var(--font-sans) here would reference itself). */
+  --font-sans: inherit;
+  --font-mono: inherit;
+  /* Same type scale as the guide pages (--sl-text-h* and the heading letter-spacing in
+     styles/portal-theme.css), and their body size (--sl-text-body) instead of scale="default"'s 14px. */
+  --font-size-regular: 0.9375rem;
+  --heading-weight: 600;
+  --heading-letter-spacing: -0.02em;
+  --heading-line-height: 1.2;
+  --line-height: 1.7;
+  --h1-font-size: 2rem;
+  --h2-font-size: 1.5rem;
+  --h3-font-size: 1.25rem;
+  --h4-font-size: 1.125rem;
+  --h5-font-size: 1rem;
+  --h6-font-size: 0.9375rem;
+}
+/* The portal's background and text colors, unless `rapidoc.theme` names a preset with its own */
+:where(.portal-api-main) rapi-doc:not([data-portal-preset]) {
+  --background: var(--portal-bg);
+  --foreground: var(--portal-fg);
+}
+/* The portal's accent in the light theme, which can differ from theme.primary (amber's light accent when
+   it is not set). `!important` because RapiDoc writes its `primary-color` as an inline style. */
+:root[data-theme="light"] rapi-doc[data-portal-accent] {
+  --primary: var(--portal-primary) !important;
+  --primary-foreground: var(--portal-on-primary) !important;
+  --primary-text-light: var(--portal-primary-text) !important;
+}
+@media (min-width: 50em) {
+  :where(.portal-api-main) rapi-doc {
+    --h1-font-size: 2.25rem;
+    --h2-font-size: 1.75rem;
+    --h3-font-size: 1.375rem;
+    --h4-font-size: 1.25rem;
+  }
+}
+@media (width < 50rem) {
+  :where(.portal-api-main) rapi-doc {
+    padding: 16px;
+  }
+}
+/* The guides' sidebar colors: links muted and brighter on hover (`.sidebar-pane a` in
+   styles/portal-theme.css), tags in a group in Starlight's group-label color. Section labels (and
+   the tags, without tag groups) are a step fainter, in --portal-sidebar-label, as in the guides. Accent text keeps WCAG AA
+   contrast. Method colors are RapiDoc's own. */
+.portal-api-nav {
+  --sidebar: var(--portal-sidebar-bg, var(--portal-bg));
+  --sidebar-primary: var(--portal-primary-text);
+  /* the portal's tint for accent text: the pair keeps 4.5:1, as in the guides' sidebar */
+  --sidebar-active-background: var(--portal-primary-tint);
+  --sidebar-foreground: var(--portal-sidebar-fg, var(--portal-muted));
+  --sidebar-label-foreground: var(--portal-sidebar-label);
+  --sidebar-accent-foreground: var(--portal-fg);
+}
+.portal-api-nav.portal-sidebar .nav-scroll:not(.tags-as-labels) .nav-bar-tag:not(.active) {
+  color: var(--sl-color-white);
+}
+
+/* A preset under `rapidoc.theme` also colors the page around <rapi-doc>: its background (the sidebar's
+   too), border, its sidebar color for the header rows, and its accent (as text) in the sidebar, with links
+   muted and headings in its heading color, as in the portal's own sidebar. The tokens are on :root
+   (getThemeTokensCss in the page). */
+:root:has(#portal-api-sidebar.portal-api-preset) {
+  --portal-bg: var(--background);
+  --portal-border: var(--border);
+  --portal-header-bg: var(--sidebar);
+}
+.portal-api-preset .portal-api-nav {
+  --sidebar-primary: var(--primary-text, var(--primary));
+  --sidebar-foreground: color-mix(in srgb, var(--foreground) 86%, var(--sidebar));
+  /* A step fainter than the links, as RapiDoc draws its labels without the portal */
+  --sidebar-label-foreground: color-mix(in srgb, var(--foreground) 70%, var(--sidebar));
+  --sidebar-accent-foreground: var(--foreground);
+}
+.portal-api-preset
+  .portal-api-nav.portal-sidebar
+  .nav-scroll:not(.tags-as-labels)
+  .nav-bar-tag:not(.active) {
+  color: var(--heading-color, var(--foreground));
+}
+
+/* Fill the sidebar below the (mobile) header links; the nav CSS sizes its root for RapiDoc's own layout. */
+.portal-api-nav.portal-sidebar.nav-bar {
+  display: flex;
+  flex: 1 1 0%;
+  min-height: 0;
+  width: auto;
+  height: auto;
+  border-right: 0;
+}
+
+.portal-sidebar .nav-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 8px 10px 24px;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+
+/* The tabs above the API's pages (PortalSidebarTabs) sit inside the sidebar as in the guides' sidebar,
+   whose content has Starlight's padding; this sidebar has none (the RapiDoc navigation brings its own). */
+#portal-api-sidebar > :is(.portal-sidebar-tabs, .portal-sidebar-tabs-select) {
+  margin: var(--sl-sidebar-pad-x, 1rem) var(--sl-sidebar-pad-x, 1rem) 1rem;
+}
+/* Version picker, above the endpoint filter. */
+.portal-api-version {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem var(--portal-shell-pad-x) 0;
+  font-size: 0.875rem;
+}
+.portal-api-version label {
+  color: var(--portal-muted, inherit);
+}
+.portal-api-version select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 2rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--portal-border);
+  border-radius: var(--portal-radius);
+  background: var(--portal-bg);
+  color: var(--portal-fg);
+  font: inherit;
+}
+.portal-api-version-note {
+  padding: 24px 32px 0;
+}
+.portal-api-version-note .portal-callout {
+  margin: 0;
+}
+@media (width < 50rem) {
+  .portal-api-version-note {
+    padding: 16px 16px 0;
+  }
+}
+
+.portal-api-header-links {
+  padding: 1rem var(--portal-shell-pad-x);
+  border-bottom: 1px solid var(--portal-border);
+}
+@media (min-width: 50rem) {
+  .portal-api-header-links {
+    display: none;
+  }
+}

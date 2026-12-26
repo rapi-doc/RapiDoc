@@ -184,7 +184,7 @@ export async function createPortalWorkspace(projectDir = process.cwd(), { kind =
     // One entry, for Starlight's default locale, so the i18n collection exists; `{}` changes no UI string.
     fs.mkdirSync(path.join(root, "src", "content", "i18n"), { recursive: true });
     fs.writeFileSync(path.join(root, "src", "content", "i18n", "en.json"), "{}\n", "utf8");
-    fs.writeFileSync(workspace.themeCssPath, renderThemeCss(config), "utf8");
+    writeThemeCss(workspace);
     fs.writeFileSync(
       path.join(root, "markdoc.config.mjs"),
       markdocConfigMjs(config.site.basePath),
@@ -204,6 +204,17 @@ export async function createPortalWorkspace(projectDir = process.cwd(), { kind =
   }
 
   return workspace;
+}
+
+/**
+ * Writes the portal's theme stylesheet. It depends on the config and on which variables the `theme.css`
+ * files set (theme-css.js), so `rapidoc dev` calls it again when one of them changes.
+ */
+export function writeThemeCss(workspace) {
+  const css = renderThemeCss(workspace.config);
+  const file = workspace.themeCssPath;
+  if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== css)
+    fs.writeFileSync(file, css, "utf8");
 }
 
 /**
