@@ -1,6 +1,6 @@
 {
   "name": "@rapidoc/cli",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "RapiDoc CLI: the rapidoc command to build developer portals and to preview, validate, lint, bundle, mock and export OpenAPI specs as PDFs and MCP servers",
   "keywords": [
     "arazzo",
@@ -45,19 +45,19 @@
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
-    "@rapidoc/mcp": "^2.2.0",
+    "@rapidoc/mcp": "^2.3.0",
     "@scalar/openapi-validator": "^0.1.35",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "create-rapidoc": "^2.2.0",
+    "create-rapidoc": "^2.3.0",
     "rapidoc": "^16.0.2",
     "yaml": "^2.9.1"
   },
   "peerDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@rapidoc/mock": "^2.2.0",
-    "@rapidoc/portal": "^2.2.0",
-    "@rapidoc/server": "^2.2.0",
+    "@rapidoc/mock": "^2.3.0",
+    "@rapidoc/portal": "^2.3.0",
+    "@rapidoc/server": "^2.3.0",
     "rapipdf": "^4.0.1"
   },
   "peerDependenciesMeta": {
