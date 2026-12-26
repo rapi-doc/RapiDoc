@@ -11,8 +11,8 @@ import ComparisonTable from '../components/ComparisonTable.astro';
 import { portalComparison } from '../page-data/portal-comparison';
 
 const PORTAL_DOCS = 'https://portal.rapidocui.com';
-// Rapid Parcels, the RapiDoc Portal demo with sign-in (the rapi-portal-demo repository)
-const DEMO = 'https://parcels.rapidocui.com/';
+// Petstore, the RapiDoc Portal demo with sign-in (the rapi-portal-demo repository)
+const DEMO = 'https://petstore.rapidocui.com/';
 
 const startCode = `npm create rapidoc@latest my-portal
 cd my-portal
@@ -147,25 +147,25 @@ const features = [
     <section class="rd-section">
       <div class="rd-section-header rd-section-header--center">
         <div class="rd-section-badge">Live Demo</div>
-        <h2 class="rd-section-title">A Real Portal: Rapid Parcels</h2>
+        <h2 class="rd-section-title">A Real Portal: Petstore</h2>
       </div>
       <div class="rd-showcase rd-showcase--wide">
-        <a class="rd-showcase-image rd-showcase-image--shot" href={DEMO} target="_blank" rel="noopener" aria-label="Open the Rapid Parcels demo portal (opens in a new tab)">
+        <a class="rd-showcase-image rd-showcase-image--shot" href={DEMO} target="_blank" rel="noopener" aria-label="Open the Petstore demo portal (opens in a new tab)">
           <img
             src="/assets/images/rapi-portal/portal-demo.webp"
-            alt="The Rapid Parcels demo portal: its own logo and home page, search, a Sign in button, and a lock on the Shipments tab"
+            alt="The Petstore demo portal: its own logo and home page, search, a Sign in button, and locks on the APIs that need one"
             width="1360"
             height="820"
             loading="lazy"
           />
         </a>
         <div class="rd-showcase-notes">
-          <h3>A parcel company's developer portal, built with RapiDoc Portal</h3>
+          <h3>A pet store's developer portal, built with RapiDoc Portal</h3>
           <ul>
             <li><strong>Its own brand.</strong> Logo, colors and home page, from the config and a stylesheet.</li>
-            <li><strong>Six APIs, one catalog.</strong> Rates is public; Shipments, Tracking, Carriers, Billing and Admin open by group, with a lock until then.</li>
-            <li><strong>Sign-in with Auth0.</strong> The groups in the reader's token decide what they read, and Try sends that token.</li>
-            <li><strong>A live mock.</strong> Try calls RapiMock, which checks the token's scopes the way the real API would.</li>
+            <li><strong>Five APIs, one catalog.</strong> Petstore is public; Appointments, Clinic, Shelters and Billing open by role, with a lock until then.</li>
+            <li><strong>Sign-in with Auth0.</strong> The reader's roles decide what they read, and Try sends that token.</li>
+            <li><strong>A live API.</strong> Add a vaccination as a vet and it is saved; as a pet owner, the API answers <code>403</code>.</li>
           </ul>
           <div class="rd-showcase-actions">
             <a href={DEMO} class="rd-btn rd-btn-primary rd-btn-sm" target="_blank" rel="noopener">
@@ -177,7 +177,7 @@ const features = [
               <span>See an API Reference</span>
             </a>
           </div>
-          <p class="rd-showcase-caveat">Rapid Parcels is a fictional company. Sign in with a test user to see the protected APIs.</p>
+          <p class="rd-showcase-caveat">Petstore is a fictional company. Its Sign in as page has the test accounts for the protected APIs.</p>
         </div>
       </div>
     </section>
