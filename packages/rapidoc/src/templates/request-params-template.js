@@ -264,7 +264,7 @@ export function inputParametersTemplate(paramType) {
                   </svg>`
                 : ""
             }
-            ${param.required ? html`<span class="param-required" title="Required">*</span>` : ""} ${param.name}
+            ${param.name}${param.required ? html`<span class="param-required" title="Required">*</span>` : ""}
           </div>
           <div class="param-type" part="param-type">
             ${
