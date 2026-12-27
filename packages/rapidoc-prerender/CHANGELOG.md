@@ -1,5 +1,16 @@
 # @rapidoc/prerender
 
+## 2.5.0
+
+### Minor Changes
+
+- 741d0de: `schema-style="table"` and the parameter lists have a new look, to sit on the page like the schema tree: no box or background. The table has a small header, types in the code font, and lines that show the levels; the line of a field's children stands out when you point at the field. The options of a `oneOf` or `anyOf` line up with their field. Form fields, response headers and server variables look like the parameters. The star of a required field is always right after its name. In the tree, a nullable array on one line reads `[string]┃null`, in the order of `string┃null`.
+- 310e4d0: The list of tags on the first page (`show-tag-list="list"`) has one line for each tag: its name, its description after it, and its number of operations. What does not fit ends with "…", the description before the name, and the icon beside the title shows it in full, as before. A tag without operations looks like the others, and pointing at a tag makes the line of the tags below it stand out. With `show-tag-list="chips"` too, a tag without operations has the shape of the others, in place of a heading, and pointing at it makes the line of its tags stand out.
+
+### Patch Changes
+
+- 025465c: The star of a required parameter is after its name (`status*`), like in form fields and schemas.
+
 ## 2.4.0
 
 ### Minor Changes

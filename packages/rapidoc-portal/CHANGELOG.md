@@ -1,5 +1,16 @@
 # @rapidoc/portal
 
+## 2.5.0
+
+### Patch Changes
+
+- Updated dependencies [741d0de]
+- Updated dependencies [025465c]
+- Updated dependencies [310e4d0]
+  - rapidoc@16.2.0
+  - @rapidoc/prerender@2.5.0
+  - @rapidoc/mcp@2.5.0
+
 ## 2.4.0
 
 ### Minor Changes
