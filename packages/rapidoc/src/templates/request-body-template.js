@@ -538,16 +538,6 @@ export default function requestBodyTemplate() {
                           </div>`
                         : ""
                     }
-                    <!-- This pre(hidden) is to store the original example value, this will remain unchanged when users switches from one example to another, its is used to populate the editable textarea -->
-                    <pre
-                      class="textarea is-hidden request-body-param ${reqBody.mimeType.substring(reqBody.mimeType.indexOf("/") + 1)}"
-                      spellcheck="false"
-                      data-ptype="${reqBody.mimeType}"
-                      style="width:100%; resize:vertical; display:none"
-                    >
-${v.exampleFormat === "text" ? v.exampleValue : JSON.stringify(v.exampleValue, null, 2)}</pre>
-
-                    <!-- this textarea is for user to edit the example -->
                     <textarea
                       class="textarea request-body-param-user-input"
                       part="textarea textarea-param"

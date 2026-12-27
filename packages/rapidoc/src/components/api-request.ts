@@ -542,53 +542,30 @@ export default class ApiRequest extends LitElement {
   }
 
   // Request-Body Event Handlers
-  onSelectExample(e) {
+  async onSelectExample(e) {
+    const requestPanelEl = this.getRequestPanel(e);
     this.selectedRequestBodyExample = e.target.value;
-    const exampleDropdownEl = e.target;
-    window.setTimeout(
-      (selectEl) => {
-        const readOnlyExampleEl = selectEl
-          .closest(".example-panel")
-          .querySelector(".request-body-param");
-        const userInputExampleTextareaEl = selectEl
-          .closest(".example-panel")
-          .querySelector(".request-body-param-user-input");
-        userInputExampleTextareaEl.value = readOnlyExampleEl.innerText;
-
-        const requestPanelEl = this.getRequestPanel({ target: selectEl });
-        this.liveCURLSyntaxUpdate(requestPanelEl);
-      },
-      0,
-      exampleDropdownEl,
-    );
+    await this.showSelectedExample();
+    this.liveCURLSyntaxUpdate(requestPanelEl);
   }
 
-  onMimeTypeChange(e) {
+  async onMimeTypeChange(e) {
     this.selectedRequestBodyType = e.target.value;
-    const mimeDropdownEl = e.target;
     this.selectedRequestBodyExample = "";
-    window.setTimeout(
-      (selectEl) => {
-        const readOnlyExampleEl = selectEl
-          .closest(".request-body-container")
-          .querySelector(".request-body-param");
-        if (readOnlyExampleEl) {
-          const userInputExampleTextareaEl = selectEl
-            .closest(".request-body-container")
-            .querySelector(".request-body-param-user-input");
-          userInputExampleTextareaEl.value = readOnlyExampleEl.innerText;
-        }
-      },
-      0,
-      mimeDropdownEl,
-    );
+    await this.showSelectedExample();
+  }
+
+  // Puts the selected example in the body's editor. Done directly: Lit skips a value it has already
+  // written, so it would leave the text a person has typed since.
+  async showSelectedExample() {
+    await this.updateComplete;
+    const editorEl = this.shadowRoot.querySelector(".request-body-param-user-input");
+    if (editorEl) editorEl.value = editorEl.dataset.example;
   }
 
   async onFillRequestData(e) {
     const requestPanelEl = e.target.closest(".request-panel");
-    const requestPanelInputEls = [
-      ...requestPanelEl.querySelectorAll("input, tag-input, textarea:not(.is-hidden)"),
-    ];
+    const requestPanelInputEls = [...requestPanelEl.querySelectorAll("input, tag-input, textarea")];
     requestPanelInputEls.forEach((el) => {
       if (el.dataset.example) {
         if (el.tagName.toUpperCase() === "TAG-INPUT") {
@@ -603,9 +580,7 @@ export default class ApiRequest extends LitElement {
 
   async onClearRequestData(e) {
     const requestPanelEl = e.target.closest(".request-panel");
-    const requestPanelInputEls = [
-      ...requestPanelEl.querySelectorAll("input, tag-input, textarea:not(.is-hidden)"),
-    ];
+    const requestPanelInputEls = [...requestPanelEl.querySelectorAll("input, tag-input, textarea")];
     requestPanelInputEls.forEach((el) => {
       el.value = "";
     });
@@ -617,7 +592,7 @@ export default class ApiRequest extends LitElement {
   syncTryBarState() {
     const requestPanelEl = this.shadowRoot?.querySelector(".request-panel");
     const inputEls: any[] = requestPanelEl
-      ? [...requestPanelEl.querySelectorAll("input, tag-input, textarea:not(.is-hidden)")]
+      ? [...requestPanelEl.querySelectorAll("input, tag-input, textarea")]
       : [];
     this.hasExampleToFill = inputEls.some((el) => !!el.dataset.example);
     this.hasValueToClear = inputEls.some((el) =>

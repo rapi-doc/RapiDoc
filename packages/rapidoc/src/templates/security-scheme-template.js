@@ -111,7 +111,18 @@ export function applyApiKey(
   return false;
 }
 
+/**
+ * Empties the key inputs in an element. Done directly: Lit skips a value it has already written, so
+ * it leaves the text a person has typed since.
+ */
+function emptyKeyInputs(rootEl) {
+  rootEl
+    ?.querySelectorAll(".api-key-input, .api-key-user, .api-key-password")
+    .forEach((inputEl) => (inputEl.value = ""));
+}
+
 export function onClearAllApiKeys() {
+  emptyKeyInputs(this.shadowRoot);
   this.resolvedSpec.securitySchemes?.forEach((v) => {
     v.user = "";
     v.password = "";
@@ -942,7 +953,8 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                   <button
                     class="btn btn-outline btn-sm"
                     part="btn btn-outline"
-                    @click=${() => {
+                    @click=${(e) => {
+                      emptyKeyInputs(e.target.closest(".auth-scheme"));
                       removeApiKey.call(this, v.securitySchemeId);
                     }}
                   >
@@ -977,7 +989,7 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                       ? html`<div class="auth-controls">
                           <input
                             type="text"
-                            value="${v.value}"
+                            .value="${v.value}"
                             class="${v.type} ${v.securitySchemeId} api-key-input"
                             placeholder="api-token"
                             spellcheck="false"
@@ -1013,7 +1025,7 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                     ? html`<div class="auth-controls">
                         <input
                           type="text"
-                          value="${v.user}"
+                          .value="${v.user}"
                           placeholder="username"
                           spellcheck="false"
                           class="${v.type} ${v.securitySchemeId} api-key-user"
@@ -1021,7 +1033,7 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                         />
                         <input
                           type="password"
-                          value="${v.password}"
+                          .value="${v.password}"
                           placeholder="password"
                           spellcheck="false"
                           class="${v.type} ${v.securitySchemeId} api-key-password"
@@ -1056,7 +1068,7 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                     ? html`<div class="auth-controls">
                         <input
                           type="text"
-                          value="${v.value}"
+                          .value="${v.value}"
                           class="${v.type} ${v.securitySchemeId} api-key-input"
                           placeholder="api-token"
                           spellcheck="false"
