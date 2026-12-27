@@ -14,6 +14,8 @@ import {
 } from "../utils/oauth-utils.js";
 import { marked } from "marked";
 import { sectionGapClass } from "~/utils/render-style";
+import { rapidocApiKey } from "~/utils/common-utils";
+import { fill, fillHtml, schemeTitle } from "~/utils/language";
 
 function toBase64(str) {
   try {
@@ -377,19 +379,19 @@ async function fetchAccessToken(
           tokenResp.token_type,
           tokenResp.expires_in,
         );
-        showOAuthStatus(respDisplayEl, "Access Token Received", "--green");
+        showOAuthStatus(respDisplayEl, this.texts.tokenReceived, "--green");
         return true;
       }
     } else {
       showOAuthStatus(
         respDisplayEl,
-        tokenResp.error_description || tokenResp.error || "Unable to get access token",
+        tokenResp.error_description || tokenResp.error || this.texts.tokenUnavailable,
         "--destructive",
       );
       return false;
     }
   } catch {
-    showOAuthStatus(respDisplayEl, "Failed to get access token", "--destructive");
+    showOAuthStatus(respDisplayEl, this.texts.tokenFailed, "--destructive");
     return false;
   }
 }
@@ -600,7 +602,7 @@ async function onInvokeOAuthFlow(
       console.error(`RapiDoc: Unable to open ${authUrlObj.toString()} in a new window`);
       showOAuthStatus(
         authFlowDivEl.querySelector(".oauth-resp-display"),
-        "The sign-in window was blocked",
+        this.texts.signInBlocked,
         "--destructive",
       );
       return;
@@ -693,42 +695,30 @@ function oAuthFlowTemplate(
   refreshUrl = absoluteUrl(refreshUrl);
   tokenUrl = absoluteUrl(tokenUrl);
   authorizationUrl = absoluteUrl(authorizationUrl);
-  let flowNameDisplay;
-  if (flowName === "authorizationCode") {
-    flowNameDisplay = "Authorization Code Flow";
-  } else if (flowName === "clientCredentials") {
-    flowNameDisplay = "Client Credentials Flow";
-  } else if (flowName === "implicit") {
-    flowNameDisplay = "Implicit Flow";
-  } else if (flowName === "password") {
-    flowNameDisplay = "Password Flow";
-  } else {
-    flowNameDisplay = flowName;
-  }
   const showCredentials =
     flowName === "authorizationCode" || flowName === "clientCredentials" || flowName === "password";
   const isKnownFlow = showCredentials || flowName === "implicit";
   return html`
     <div class="oauth-flow ${flowName}">
-      <h3 class="rapidoc-heading label-heading tiny-title upper" part="heading heading-3">${flowNameDisplay}</h3>
+      <h3 class="rapidoc-heading label-heading tiny-title upper" part="heading heading-3">${this.texts[`${flowName}Flow`] || flowName}</h3>
       ${
         authorizationUrl || tokenUrl || refreshUrl
           ? html`<dl class="oauth-urls">
               ${
                 authorizationUrl
-                  ? html`<dt>Auth URL</dt>
+                  ? html`<dt>${this.texts.authUrl}</dt>
                       <dd class="mono-font">${authorizationUrl}</dd>`
                   : ""
               }
               ${
                 tokenUrl
-                  ? html`<dt>Token URL</dt>
+                  ? html`<dt>${this.texts.tokenUrl}</dt>
                       <dd class="mono-font">${tokenUrl}</dd>`
                   : ""
               }
               ${
                 refreshUrl
-                  ? html`<dt>Refresh URL</dt>
+                  ? html`<dt>${this.texts.refreshUrl}</dt>
                       <dd class="mono-font">${refreshUrl}</dd>`
                   : ""
               }
@@ -737,7 +727,7 @@ function oAuthFlowTemplate(
       }
       ${
         isKnownFlow && authFlow.scopes
-          ? html`<div class="oauth-scopes-label">Scopes</div>
+          ? html`<div class="oauth-scopes-label">${this.texts.scopes}</div>
               <div class="oauth-scopes" part="section-auth-scopes">
                 ${Object.entries(authFlow.scopes).map(
                   ([scope, scopeDescr], index) =>
@@ -750,7 +740,7 @@ function oAuthFlowTemplate(
                         ?checked="${defaultScopes.includes(scope)}"
                         value="${scope}"
                       />
-                      <span
+                      <span class="spec-text"
                         ><span class="oauth-scope-name mono-font">${scope}</span>${
                           scope !== scopeDescr && scopeDescr
                             ? html`&nbsp;<span class="oauth-scope-descr">${scopeDescr}</span>`
@@ -774,7 +764,7 @@ function oAuthFlowTemplate(
                         checked
                         ?disabled=${pkceOnly}
                       />
-                      <span>Send Proof Key for Code Exchange (PKCE)</span>
+                      <span>${this.texts.sendPkce}</span>
                     </label>`
                 : ""
             }
@@ -784,7 +774,7 @@ function oAuthFlowTemplate(
                       <input
                         type="text"
                         value=""
-                        placeholder="username"
+                        placeholder="${this.texts.username}"
                         spellcheck="false"
                         class="oauth2 ${flowName} ${securitySchemeId} api-key-user"
                         part="textbox textbox-username"
@@ -793,7 +783,7 @@ function oAuthFlowTemplate(
                       <input
                         type="password"
                         value=""
-                        placeholder="password"
+                        placeholder="${this.texts.password}"
                         spellcheck="false"
                         class="oauth2 ${flowName} ${securitySchemeId} api-key-password"
                         part="textbox textbox-password"
@@ -807,7 +797,7 @@ function oAuthFlowTemplate(
                   type="text"
                   part="textbox textbox-auth-client-id"
                   value="${clientId || ""}"
-                  placeholder="client-id"
+                  placeholder="${this.texts.clientId}"
                   spellcheck="false"
                   class="oauth2 ${flowName} ${securitySchemeId} oauth-client-id"
                 />
@@ -818,24 +808,24 @@ function oAuthFlowTemplate(
                           type="password"
                           part="textbox textbox-auth-client-secret"
                           value="${clientSecret || ""}"
-                          placeholder="client-secret"
+                          placeholder="${this.texts.clientSecret}"
                           spellcheck="false"
                           class="oauth2 ${flowName} ${securitySchemeId} oauth-client-secret"
                           ?hidden=${pkceOnly}
                         />
                         <select
                           class="${flowName} ${securitySchemeId} oauth-send-client-secret-in"
-                          aria-label="Send client secret in"
+                          aria-label="${this.texts.sendClientSecretIn}"
                           ?hidden=${pkceOnly}
                         >
                           ${
                             !receiveTokenInOptions || receiveTokenInOptions.includes("request-body")
-                              ? html`<option value="request-body" .selected=${receiveTokenIn === "request-body"}>Request Body</option>`
+                              ? html`<option value="request-body" .selected=${receiveTokenIn === "request-body"}>${this.texts.inRequestBody}</option>`
                               : ""
                           }
                           ${
                             !receiveTokenInOptions || receiveTokenInOptions.includes("header")
-                              ? html`<option value="header" .selected=${receiveTokenIn === "header"}>Authorization Header</option>`
+                              ? html`<option value="header" .selected=${receiveTokenIn === "header"}>${this.texts.inAuthorizationHeader}</option>`
                               : ""
                           }
                         </select>`
@@ -857,7 +847,7 @@ function oAuthFlowTemplate(
                     );
                   }}"
                 >
-                  GET TOKEN
+                  ${this.texts.getToken}
                 </button>
               </div>
               <div class="oauth-resp-display red-text small-font-size"></div>`
@@ -897,16 +887,16 @@ export default function securitySchemeTemplate(allowTry = "true") {
     <section
       id="auth"
       part="section-auth"
-      style="text-align:left; direction:ltr; margin-top:24px; margin-bottom:24px;"
+      style="margin-top:24px; margin-bottom:24px;"
       class="observe-me ${sectionGapClass(this.renderStyle)}"
     >
-      <h2 class="rapidoc-heading sub-title regular-font" part="section-auth-title heading heading-2">Authentication</h2>
+      <h2 class="rapidoc-heading sub-title regular-font" part="section-auth-title heading heading-2">${this.texts.authentication}</h2>
       ${
         allowTry === "true"
           ? html`<div class="auth-status small-font-size">
               ${
                 providedApiKeys.length > 0
-                  ? html`<div class="blue-text">${providedApiKeys.length} API key applied</div>
+                  ? html`<div class="blue-text">${fill(this.texts.keysApplied, { count: providedApiKeys.length })}</div>
                       <button
                         class="btn btn-outline"
                         part="btn btn-outline"
@@ -914,9 +904,9 @@ export default function securitySchemeTemplate(allowTry = "true") {
                           onClearAllApiKeys.call(this);
                         }}
                       >
-                        CLEAR ALL API KEYS
+                        ${this.texts.clearAllKeys}
                       </button>`
-                  : html`<div class="red-text">No API key applied</div>`
+                  : html`<div class="red-text">${this.texts.noKeyApplied}</div>`
               }
             </div>`
           : ""
@@ -946,17 +936,19 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
   // scheme's form, which stays one click away
   const hostNote = allowTry === "true" && v.finalKeyValue ? v.hostNote : "";
   const folded = hostNote && !v.hostFormOpen;
+  const description =
+    v.securitySchemeId === rapidocApiKey ? this.texts.keyFromAttributes : v.description;
   return html`
     <li
       id="${ifDefined(inModal ? undefined : `security-scheme-${v.securitySchemeId}`)}"
       class="auth-scheme ${v.type.toLowerCase()}" part="auth-scheme">
       <div class="auth-scheme-body">
         <div class="auth-scheme-header">
-          <span class="auth-scheme-title">${v.typeDisplay}</span>
-          ${v.deprecated ? html`<span class="badge badge-destructive" title="This authentication method is deprecated">Deprecated</span>` : ""}
+          <span class="auth-scheme-title">${schemeTitle(v, this.texts)}</span>
+          ${v.deprecated ? html`<span class="badge badge-destructive" title="${this.texts.schemeDeprecated}">${this.texts.deprecated}</span>` : ""}
           ${
             v.finalKeyValue
-              ? html`<span class="blue-text">Key Applied</span>
+              ? html`<span class="blue-text">${this.texts.keyApplied}</span>
                   <button
                     class="btn btn-outline btn-sm"
                     part="btn btn-outline"
@@ -965,12 +957,12 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                       removeApiKey.call(this, v.securitySchemeId);
                     }}
                   >
-                    REMOVE
+                    ${this.texts.removeKey}
                   </button>`
               : ""
           }
         </div>
-        ${v.description ? html`<div class="m-markdown">${unsafeHTML(sanitizeHTML(marked(v.description || "")))}</div>` : ""}
+        ${description ? html`<div class="m-markdown">${unsafeHTML(sanitizeHTML(marked(description)))}</div>` : ""}
         ${
           hostNote
             ? html`<div class="auth-host-note" part="auth-host-note">${hostNote}</div>
@@ -983,13 +975,13 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                     this.requestUpdate();
                   }}
                 >
-                  ${folded ? "Use a different token" : "Hide token form"}
+                  ${folded ? this.texts.useDifferentToken : this.texts.hideTokenForm}
                 </button>`
             : ""
         }
         ${
           !folded && v.type.toLowerCase() === "apikey"
-            ? html`<div class="auth-hint">Send <code>${v.name}</code> in <code>${v.in}</code></div>
+            ? html`<div class="auth-hint">${fillHtml(this.texts.sendKeyIn, { name: html`<code>${v.name}</code>`, place: html`<code>${v.in}</code>` })}</div>
                 ${
                   allowTry === "true"
                     ? v.in !== "cookie"
@@ -998,7 +990,7 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                             type="text"
                             .value="${v.value}"
                             class="${v.type} ${v.securitySchemeId} api-key-input"
-                            placeholder="api-token"
+                            placeholder="${this.texts.apiToken}"
                             spellcheck="false"
                             id="${v.type}-${v.securitySchemeId}-api-key-input${idSuffix}"
                           />
@@ -1013,10 +1005,10 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                               );
                             }}"
                           >
-                            ${v.finalKeyValue ? "UPDATE" : "SET"}
+                            ${v.finalKeyValue ? this.texts.updateKey : this.texts.setKey}
                           </button>
                         </div>`
-                      : html`<div class="auth-hint gray-text">Cookies cannot be set from here</div>`
+                      : html`<div class="auth-hint gray-text">${this.texts.cookiesNotSet}</div>`
                     : ""
                 }`
             : ""
@@ -1024,8 +1016,12 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
         ${
           !folded && v.type.toLowerCase() === "http" && v.scheme?.toLowerCase() === "basic"
             ? html`<div class="auth-hint">
-                  Send <code>Authorization</code> in <code>header</code> containing the word <code>Basic</code> followed by
-                  a space and a base64 encoded string of <code>username:password</code>.
+                  ${fillHtml(this.texts.sendBasic, {
+                    header: html`<code>Authorization</code>`,
+                    place: html`<code>header</code>`,
+                    word: html`<code>Basic</code>`,
+                    credentials: html`<code>username:password</code>`,
+                  })}
                 </div>
                 ${
                   allowTry === "true"
@@ -1033,7 +1029,7 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                         <input
                           type="text"
                           .value="${v.user}"
-                          placeholder="username"
+                          placeholder="${this.texts.username}"
                           spellcheck="false"
                           class="${v.type} ${v.securitySchemeId} api-key-user"
                           id="input-${v.type}-${v.securitySchemeId}-api-key-user${idSuffix}"
@@ -1041,7 +1037,7 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                         <input
                           type="password"
                           .value="${v.password}"
-                          placeholder="password"
+                          placeholder="${this.texts.password}"
                           spellcheck="false"
                           class="${v.type} ${v.securitySchemeId} api-key-password"
                           id="input-${v.type}-${v.securitySchemeId}-api-key-password${idSuffix}"
@@ -1057,7 +1053,7 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                           }}"
                           part="btn btn-outline"
                         >
-                          ${v.finalKeyValue ? "UPDATE" : "SET"}
+                          ${v.finalKeyValue ? this.texts.updateKey : this.texts.setKey}
                         </button>
                       </div>`
                     : ""
@@ -1067,8 +1063,11 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
         ${
           !folded && v.type.toLowerCase() === "http" && v.scheme?.toLowerCase() === "bearer"
             ? html`<div class="auth-hint">
-                  Send <code>Authorization</code> in <code>header</code> containing the word <code>Bearer</code> followed by
-                  a space and token value
+                  ${fillHtml(this.texts.sendBearer, {
+                    header: html`<code>Authorization</code>`,
+                    place: html`<code>header</code>`,
+                    word: html`<code>Bearer</code>`,
+                  })}
                 </div>
                 ${
                   allowTry === "true"
@@ -1077,7 +1076,7 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                           type="text"
                           .value="${v.value}"
                           class="${v.type} ${v.securitySchemeId} api-key-input"
-                          placeholder="api-token"
+                          placeholder="${this.texts.apiToken}"
                           spellcheck="false"
                           id="${v.type}-${v.securitySchemeId}-api-key-input${idSuffix}"
                         />
@@ -1092,7 +1091,7 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
                             );
                           }}"
                         >
-                          ${v.finalKeyValue ? "UPDATE" : "SET"}
+                          ${v.finalKeyValue ? this.texts.updateKey : this.texts.setKey}
                         </button>
                       </div>`
                     : ""
@@ -1126,40 +1125,47 @@ export function securitySchemeItemTemplate(v, allowTry = "true", { inModal = fal
   `;
 }
 
-function renderSecuritySchemeDetail(andSecurityItem, isMultiple, j) {
+function renderSecuritySchemeDetail(andSecurityItem, isMultiple, j, texts) {
   // OpenAPI 3.2: a security scheme can be deprecated
   const deprecatedHtml = andSecurityItem.deprecated
-    ? html`&nbsp;<span class="badge badge-destructive">Deprecated</span>`
+    ? html`&nbsp;<span class="badge badge-destructive">${texts.deprecated}</span>`
     : "";
   const scopeHtml = andSecurityItem.scopes
     ? html` <div>
-        <b>Required scopes:</b><br />
-        <div style="margin-left:8px">
+        <b>${texts.requiredScopes}</b><br />
+        <div style="margin-inline-start:8px">
           ${andSecurityItem.scopes.split(",").map((scope, cnt) => html`${cnt === 0 ? "" : "┃"}<span>${scope.trim()}</span>`)}
         </div>
       </div>`
     : "";
 
+  const header = html`<b>${texts.authorizationHeader}</b>`;
+  let token;
   if (andSecurityItem.type === "oauth2") {
-    return html` <div>
-      ${isMultiple ? html`<b>${j + 1}.</b> &nbsp;` : "Needs "}OAuth Token
-      <span style="font-family:var(--font-mono); color:var(--primary);">${andSecurityItem.securitySchemeId}</span>${deprecatedHtml}
-      in <b>Authorization header</b>
-      ${scopeHtml}
-    </div>`;
-  }
-
-  if (andSecurityItem.type === "http") {
-    return html` <div>
-      ${isMultiple ? html`<b>${j + 1}.</b> &nbsp;` : "Requires "}
-      ${andSecurityItem.scheme === "basic" ? "Base 64 encoded username:password" : html`Bearer Token <b>${andSecurityItem.nameId}</b>`}${deprecatedHtml} in
-      <b>Authorization header</b>
-      ${scopeHtml}
-    </div>`;
+    token = fillHtml(texts.oauthTokenIn, {
+      scheme: html`<span style="font-family:var(--font-mono); color:var(--primary);">${andSecurityItem.securitySchemeId}</span>${deprecatedHtml}`,
+      place: header,
+    });
+  } else if (andSecurityItem.type === "http") {
+    token =
+      andSecurityItem.scheme === "basic"
+        ? fillHtml(texts.basicTokenIn, { place: html`${header}${deprecatedHtml}` })
+        : fillHtml(texts.bearerTokenIn, {
+            scheme: html`<b>${andSecurityItem.nameId}</b>${deprecatedHtml}`,
+            place: header,
+          });
+  } else {
+    token = fillHtml(texts.tokenIn, {
+      place: html`<b>${andSecurityItem.name} ${andSecurityItem.in}</b>${deprecatedHtml}`,
+    });
   }
 
   return html` <div>
-    ${isMultiple ? html`<b>${j + 1}.</b> &nbsp;` : "Requires "} Token in <b>${andSecurityItem.name} ${andSecurityItem.in}</b>${deprecatedHtml}
+    ${
+      isMultiple
+        ? html`<b>${j + 1}.</b> &nbsp;${token}`
+        : fillHtml(andSecurityItem.type === "oauth2" ? texts.needs : texts.requires, { token })
+    }
     ${scopeHtml}
   </div>`;
 }
@@ -1275,17 +1281,19 @@ export function pathSecurityTemplate(pathSecurity, elementId = "") {
         pathScopes = pSecurity[pathSecurityKey].join(", ");
       }
       if (s) {
-        andKeyTypes.push(s.typeDisplay);
+        andKeyTypes.push(schemeTitle(s, this.texts));
         andSecurityKeys.push({ ...s, scopes: pathScopes });
       }
     });
 
     const displayType =
       andKeyTypes.length > 1
-        ? `${andKeyTypes[0]} + ${andKeyTypes.length - 1} more`
+        ? fill(this.texts.moreSchemes, { scheme: andKeyTypes[0], count: andKeyTypes.length - 1 })
         : andKeyTypes[0];
     orSecurityKeys.push({
-      securityTypes: isOptional ? `${displayType} (Optional)` : displayType,
+      securityTypes: isOptional
+        ? fill(this.texts.optionalScheme, { scheme: displayType })
+        : displayType,
       securityDefs: andSecurityKeys,
     });
   });
@@ -1296,15 +1304,15 @@ export function pathSecurityTemplate(pathSecurity, elementId = "") {
 
   return html`
     <div class="operation-security" part="section-operation-security" role="group" aria-labelledby="${idPrefix}-label">
-      <span id="${idPrefix}-label" class="security-label visually-hidden" part="label-operation-security">Authorization</span>
+      <span id="${idPrefix}-label" class="security-label visually-hidden" part="label-operation-security">${this.texts.authorization}</span>
       ${
         isLink
           ? html`<a
               class="security-lock-btn"
               part="anchor anchor-operation-security"
               href="#auth"
-              title="Go to Authentication"
-              aria-label="Authorization: go to Authentication section"
+              title="${this.texts.goToAuthentication}"
+              aria-label="${this.texts.goToAuthenticationSection}"
               >${lockIcon}</a
             >`
           : html`<span class="security-lock-btn">${lockIcon}</span>`
@@ -1326,7 +1334,7 @@ export function pathSecurityTemplate(pathSecurity, elementId = "") {
             : html`<span class="security-chip-label">${orItem.securityTypes}</span>`;
 
           return html`
-            <li>
+            <li data-or="${this.texts.or}">
               <span
                 class="security-chip ${hasDetails ? "has-details" : ""}"
                 part="operation-security-chip"
@@ -1348,9 +1356,9 @@ export function pathSecurityTemplate(pathSecurity, elementId = "") {
                           role="tooltip"
                           style="position-anchor:${anchorName}"
                         >
-                          ${isMultiple ? html`<div>Requires <b>all</b> of the following:</div>` : ""}
-                          <div style="padding-left:${isMultiple ? "8px" : "0"};">
-                            ${orItem.securityDefs.map((secDef, j) => renderSecuritySchemeDetail(secDef, isMultiple, j))}
+                          ${isMultiple ? html`<div>${fillHtml(this.texts.requiresAll, { all: html`<b>${this.texts.all}</b>` })}</div>` : ""}
+                          <div style="padding-inline-start:${isMultiple ? "8px" : "0"};">
+                            ${orItem.securityDefs.map((secDef, j) => renderSecuritySchemeDetail(secDef, isMultiple, j, this.texts))}
                           </div>
                         </div>
                       `

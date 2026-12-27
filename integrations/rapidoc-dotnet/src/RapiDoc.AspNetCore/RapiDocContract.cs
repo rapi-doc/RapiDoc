@@ -49,6 +49,7 @@ public static class RapiDocContract
 
     private static readonly Regex UpperCase = new("[A-Z]", RegexOptions.CultureInvariant);
     private static readonly Regex AttributeNamePattern = new(@"\A[a-z][a-z0-9-]*\z", RegexOptions.CultureInvariant);
+    private static readonly Regex LanguageCode = new(@"\A[a-z]{2,3}\z", RegexOptions.CultureInvariant);
     private static readonly Regex StyleEnd = new("</(style)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Escapes text for HTML content and double-quoted attribute values.</summary>
@@ -244,8 +245,23 @@ public static class RapiDocContract
         {
             routes.Add(new(urls.Script, "file", "text/javascript; charset=utf-8", ScriptFile));
             routes.Add(new($"{path}/{LicenseFile}", "file", "text/plain; charset=utf-8", LicenseFile));
+            if (LanguageFile(options) is { } language)
+            {
+                routes.Add(new($"{path}/{language}", "file", "text/javascript; charset=utf-8", language));
+            }
         }
         return routes;
+    }
+
+    /// <summary>
+    /// The language pack the page loads for its <c>language</c> attribute: <c>lang/pt.js</c> for <c>pt-BR</c>.
+    /// Null for English, which is in the bundle, and for what is not a language.
+    /// </summary>
+    public static string? LanguageFile(JsonObject? options)
+    {
+        var language = Text((options?["options"] as JsonObject)?["language"]) ?? "";
+        var code = language.Trim().ToLowerInvariant().Split('-', '_')[0];
+        return LanguageCode.IsMatch(code) && code != "en" ? $"lang/{code}.js" : null;
     }
 
     /// <summary>A JSON escape for a UTF-16 code unit, built so that this file holds no such escape itself.</summary>

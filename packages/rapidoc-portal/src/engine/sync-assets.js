@@ -159,7 +159,7 @@ const OAUTH_RECEIVER_HTML = `<!doctype html>
 `;
 
 /**
- * Copies the RapiDoc bundle to public/assets/rapidoc-min.js (with its .LICENSE.txt), and writes the styles of the
+ * Copies the RapiDoc bundle to public/assets/rapidoc-min.js (with its .LICENSE.txt and language packs), and writes the styles of the
  * pre-rendered API pages (prerendered-page.js) and public/oauth-receiver.html, the page
  * RapiDoc's OAuth popup (Authorize button) returns to. One page at the site root, so an OAuth provider needs one
  * redirect URL for the whole portal.
@@ -167,7 +167,13 @@ const OAUTH_RECEIVER_HTML = `<!doctype html>
 export function copyRapidocBundle(publicDir) {
   const assetsDir = path.join(publicDir, "assets");
   fs.mkdirSync(assetsDir, { recursive: true });
-  copyBundle(resolveRapidocBundle(), path.join(assetsDir, "rapidoc-min.js"));
+  const bundlePath = resolveRapidocBundle();
+  copyBundle(bundlePath, path.join(assetsDir, "rapidoc-min.js"));
+  // The language packs, which <rapi-doc language="de"> loads from the bundle's folder
+  const languages = path.join(path.dirname(bundlePath), "lang");
+  if (fs.existsSync(languages)) {
+    fs.cpSync(languages, path.join(assetsDir, "lang"), { recursive: true });
+  }
   fs.writeFileSync(path.join(publicDir, PRERENDER_CSS_PATH), prerenderCss(), "utf8");
   fs.writeFileSync(path.join(publicDir, OAUTH_RECEIVER_PATH), OAUTH_RECEIVER_HTML, "utf8");
 }

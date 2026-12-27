@@ -32,6 +32,8 @@ import {
 import { setApiServer } from "~/templates/server-template";
 import "~/utils/markdown-utils";
 import { AutoColorSchemeController } from "~/utils/auto-color-scheme";
+import { textsOf } from "~/utils/language";
+import { LanguageController } from "~/utils/language-packs";
 
 const paramsConverter = {
   fromAttribute: (attr: string | null) => {
@@ -363,6 +365,38 @@ export default class RapiDocMini extends LitElement {
    */
   @property({ type: String, attribute: "show-tags" })
   showTags: "true" | "false" = "false";
+
+  /**
+   * The language of RapiDoc's own texts: headings, buttons, labels and messages. What the spec says
+   * stays as written, and so do names such as HTTP methods and schema types. For a language other than
+   * English, RapiDoc loads its texts from <code>lang/</code> next to <code>rapidoc-min.js</code>, so
+   * host that folder too when you serve the file yourself. A region is ignored (<span class="mono
+   * yellow">pt-BR</span> is <span class="mono yellow">pt</span>). An unknown language, or one that
+   * can't be loaded, gives English. RapiDoc does not guess: without this attribute it is English,
+   * whatever the page or the browser uses.
+   * @summary Language of headings, buttons and messages
+   * @group Language
+   * @allowedNote (a region is ignored: pt-BR is pt)
+   */
+  @property({ type: String })
+  language: "en" | "ar" | "de" | "es" | "fr" | "ja" | "pt" | "ru" | "zh" | (string & {}) = "en";
+
+  /**
+   * Your own words for some of RapiDoc's texts, as a JSON object: <code>labels='{"overview":
+   * "Start"}'</code>, or a JavaScript object in the <code>labels</code> property. They go over the texts
+   * of <code>language</code>; the rest stays as it is. The names of the texts are in <a
+   * href="https://rapidocui.com/assets/lang/en.json" target="_blank" rel="noopener">en.json</a>. With all of them, RapiDoc is in a language it doesn't
+   * come with.
+   * @summary Replace single texts
+   * @group Language
+   * @default (empty)
+   */
+  @property({ type: Object, converter: paramsConverter })
+  labels: any;
+
+  // Every text, in `language` and with `labels` (see utils/language-packs.js)
+  @state() texts = textsOf();
+  _language = new LanguageController(this);
 
   @state() loading = false;
 
@@ -740,12 +774,14 @@ export default class RapiDocMini extends LitElement {
         false,
         this._lastLoadedSpecAddress,
       );
+      await this._language.loaded();
       if (token !== this._specLoadSeq) {
         return; // a newer load started while this one was parsing
       }
       this.loading = false;
       this.afterSpecParsedAndValidated(spec, token);
     } catch (err: any) {
+      await this._language.loaded();
       if (token !== this._specLoadSeq) {
         return;
       }

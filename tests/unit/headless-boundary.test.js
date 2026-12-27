@@ -31,6 +31,7 @@ const ROOTS = [
   "utils/slugger.js",
   "utils/spec-navigation.js",
   "utils/render-style.js",
+  "utils/language.js",
   "utils/arazzo/index.js",
   "utils/flow-animation/index.js",
 ];

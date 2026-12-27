@@ -165,7 +165,13 @@ describe("E2E: Schema Trees, Tables & Deep Nesting", () => {
               name: "payment",
               operator: "oneOf",
               options: [
-                { kind: "object", name: "Card", optionIndex: 1, properties: [field] },
+                {
+                  kind: "object",
+                  name: "Card",
+                  optionIndex: 1,
+                  optionTitle: "Card",
+                  properties: [field],
+                },
                 { kind: "primitive", type: "string", optionIndex: 2, optionTitle: "Voucher" },
               ],
             },

@@ -5,6 +5,7 @@ import { sanitizeHTML } from "../utils/sanitize.js";
 import { marked } from "marked";
 import { prepareResponseDefinitions } from "../utils/response-utils.js";
 import { exampleLabel } from "~/utils/schema-utils";
+import { textsOf } from "~/utils/language";
 import { schemaTabButtons } from "~/templates/schema-tabs-template";
 import FontStyles from "~/styles/font-styles";
 import FlexStyles from "~/styles/flex-styles";
@@ -20,6 +21,8 @@ import "~/components/schema-table";
 @customElement("api-response")
 export default class ApiResponse extends LitElement {
   @property({ type: Object }) config: any;
+  /** Every text, in the page's language (utils/language.js) */
+  @property({ attribute: false }) texts: any = textsOf();
   @property({ type: String }) callback = "";
   @property({ type: String }) webhook = "";
   @property({ type: Object }) responses: any;
@@ -95,7 +98,6 @@ export default class ApiResponse extends LitElement {
         .resp-descr {
           font-size: var(--font-size-description);
           color: var(--muted-foreground);
-          text-align: left;
         }
         .top-gap {
           margin-top: 16px;
@@ -111,14 +113,15 @@ export default class ApiResponse extends LitElement {
           margin-top: 8px;
         }
         .status-btn {
-          margin: 0 0 0 -1px;
+          margin-block: 0;
+          margin-inline: -1px 0;
           border-color: var(--input);
           border-radius: 0;
           background: color-mix(in srgb, var(--foreground) 5%, transparent);
           color: var(--muted-foreground);
 
           &:first-child {
-            margin-left: 0;
+            margin-inline-start: 0;
             border-start-start-radius: var(--radius);
             border-end-start-radius: var(--radius);
           }
@@ -213,9 +216,9 @@ export default class ApiResponse extends LitElement {
       ${
         this.callback === "true"
           ? html`<h6 class="rapidoc-heading label-heading tiny-title" part="section-response-title heading heading-6">
-              Callback response
+              ${this.texts.callbackResponse}
             </h6>`
-          : html`<h4 class="rapidoc-heading label-heading req-res-title" part="section-response-title heading heading-4">Response</h4>`
+          : html`<h4 class="rapidoc-heading label-heading req-res-title" part="section-response-title heading heading-4">${this.texts.response}</h4>`
       }
       <div>${this.responseTemplate()}</div>
     </div> `;
@@ -263,7 +266,7 @@ export default class ApiResponse extends LitElement {
     return html`
       ${
         Object.keys(this.responses).length > 1
-          ? html`<div class="status-group" role="group" aria-label="Response status">
+          ? html`<div class="status-group" role="group" aria-label="${this.texts.responseStatus}">
               ${Object.keys(this.responses).map(
                 (respStatus) =>
                   html` ${
@@ -334,7 +337,7 @@ export default class ApiResponse extends LitElement {
                         }
                       }}"
                     >
-                      ${schemaTabButtons(this.config?.defaultSchemaTab, this.activeSchemaTab)}
+                      ${schemaTabButtons(this.config?.defaultSchemaTab, this.activeSchemaTab, this.texts)}
                       ${
                         Object.keys(this.mimeResponsesForEachStatus[status]).length === 1
                           ? html`<span class="tab-bar-end">${Object.keys(this.mimeResponsesForEachStatus[status])[0]}</span>`
@@ -358,7 +361,7 @@ export default class ApiResponse extends LitElement {
   }
 
   responseHeaderListTemplate(respHeaders) {
-    return html`<h5 class="rapidoc-heading label-heading resp-headers" part="heading heading-5">Response headers</h5>
+    return html`<h5 class="rapidoc-heading label-heading resp-headers" part="heading heading-5">${this.texts.responseHeaders}</h5>
       <div class="param-list-container resp-headers-list">
         <ul class="param-list" part="param-list" role="list">
           ${respHeaders.map(
@@ -371,7 +374,7 @@ export default class ApiResponse extends LitElement {
                 ${
                   v.schema?.example
                     ? html`<dl class="param-constraint" part="param-constraint">
-                        <dt class="param-constraint-label" part="param-constraint-label">Example:</dt>
+                        <dt class="param-constraint-label" part="param-constraint-label">${this.texts.exampleValue}</dt>
                         <dd>${v.schema.example}</dd>
                       </dl>`
                     : ""
@@ -387,7 +390,7 @@ export default class ApiResponse extends LitElement {
 
   mimeTypeDropdownTemplate(mimeTypes) {
     return html`<select
-      aria-label="mime types"
+      aria-label="${this.texts.responseMediaTypes}"
       class="select-sm tab-bar-end"
       @change="${(e) => {
         this.selectedMimeType = e.target.value;
@@ -411,12 +414,12 @@ export default class ApiResponse extends LitElement {
 
   mimeExampleTemplate(mimeRespDetails) {
     if (!mimeRespDetails || !mimeRespDetails.examples || mimeRespDetails.examples.length === 0) {
-      return html` <pre style="color:var(--destructive)" class="example-panel"> No example provided </pre> `;
+      return html` <pre style="color:var(--destructive)" class="example-panel"> ${this.texts.noExample} </pre> `;
     }
     return html`
       ${
-        mimeRespDetails.streamItemLabel
-          ? html`<div class="stream-label">Stream · items arrive one after another</div>`
+        mimeRespDetails.streamItemText
+          ? html`<div class="stream-label">${this.texts.streamHint}</div>`
           : ""
       }
       ${
@@ -437,6 +440,7 @@ export default class ApiResponse extends LitElement {
                         : ""
                     }
                     <json-tree
+                      .texts="${this.texts}"
                       render-style="${this.renderStyle}"
                       .data="${mimeRespDetails.examples[0].exampleValue}"
                       class="example-panel"
@@ -462,15 +466,20 @@ export default class ApiResponse extends LitElement {
           : html`
               <div class="example-panel">
                 <select
-                  aria-label="response examples"
+                  aria-label="${this.texts.responseExamples}"
                   class="select-sm example-select"
-                  title="${exampleLabel(mimeRespDetails.examples.find((v) => v.exampleId === mimeRespDetails.selectedExample))}"
+                  title="${exampleLabel(
+                    mimeRespDetails.examples.find(
+                      (v) => v.exampleId === mimeRespDetails.selectedExample,
+                    ),
+                    this.texts,
+                  )}"
                   @change="${(e) => this.onSelectExample(e)}"
                 >
                   ${mimeRespDetails.examples.map(
                     (v) =>
-                      html`<option value="${v.exampleId}" title="${exampleLabel(v)}" ?selected=${v.exampleId === mimeRespDetails.selectedExample}>
-                        ${exampleLabel(v)}
+                      html`<option value="${v.exampleId}" title="${exampleLabel(v, this.texts)}" ?selected=${v.exampleId === mimeRespDetails.selectedExample}>
+                        ${exampleLabel(v, this.texts)}
                       </option>`,
                   )}
                 </select>
@@ -491,6 +500,7 @@ export default class ApiResponse extends LitElement {
                       ${
                         v.exampleFormat === "json"
                           ? html`<json-tree
+                      .texts="${this.texts}"
                               render-style="${this.renderStyle}"
                               .data="${v.exampleValue}"
                               exportparts="btn:btn, btn-outline:btn-outline, btn-copy:btn-copy"
@@ -508,16 +518,17 @@ export default class ApiResponse extends LitElement {
 
   mimeSchemaTemplate(mimeRespDetails) {
     if (!mimeRespDetails) {
-      return html` <pre style="color:var(--destructive)" class="example-panel"> Schema not found</pre> `;
+      return html` <pre style="color:var(--destructive)" class="example-panel"> ${this.texts.schemaNotFound}</pre> `;
     }
     return html`${
-      mimeRespDetails.streamItemLabel
-        ? html`<div class="stream-label">Stream · ${mimeRespDetails.streamItemLabel.toLowerCase()} is:</div>`
+      mimeRespDetails.streamItemText
+        ? html`<div class="stream-label">${this.texts[mimeRespDetails.streamItemText]}</div>`
         : ""
     }${
       this.schemaStyle === "table"
         ? html`
             <schema-table
+              .texts="${this.texts}"
               .data="${mimeRespDetails.schemaTree}"
               schema-expand-level="${this.schemaExpandLevel}"
               schema-description-expanded="${this.schemaDescriptionExpanded}"
@@ -529,6 +540,7 @@ export default class ApiResponse extends LitElement {
             </schema-table>
           `
         : html`<schema-tree
+            .texts="${this.texts}"
             .data="${mimeRespDetails.schemaTree}"
             schema-expand-level="${this.schemaExpandLevel}"
             schema-description-expanded="${this.schemaDescriptionExpanded}"

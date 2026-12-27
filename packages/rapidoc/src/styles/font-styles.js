@@ -1,4 +1,5 @@
 import { css } from "lit";
+import DirectionStyles from "./direction-styles.js";
 
 export default css`
   .hover-bg:hover {
@@ -439,9 +440,12 @@ export default css`
     margin-inline-start: 0;
     margin-inline-end: 0;
     border-inline-start: 3px solid var(--border);
-    padding: 6px 0 6px 6px;
+    padding-block: 6px;
+    padding-inline: 6px 0;
   }
   .m-markdown hr {
     border: 1px solid var(--border);
   }
+
+  ${DirectionStyles}
 `;

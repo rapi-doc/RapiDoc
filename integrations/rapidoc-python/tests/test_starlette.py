@@ -52,6 +52,25 @@ def test_serves_the_oauth_return_page_the_bundle_and_its_license():
     assert license_file.text.startswith("Third-party software bundled in rapidoc-min.js")
 
 
+def test_serves_the_language_pack_of_the_page():
+    pack = rapidoc_manifest()["files"].get("lang/de.js")
+    if not pack:
+        pytest.skip("this rapidoc release has no language packs")
+    client = TestClient(make_app(options={"language": "de"}))
+    response = client.get("/docs/lang/de.js")
+    assert response.headers["content-type"] == "text/javascript; charset=utf-8"
+    assert len(response.content) == pack["bytes"]
+    assert pack["integrity"] in response.headers["etag"]
+    # Only the page's own language
+    assert client.get("/docs/lang/fr.js").status_code == 404
+
+
+def test_shows_the_page_in_a_language_without_a_pack():
+    client = TestClient(make_app(options={"language": "xx"}))
+    assert client.get("/docs").status_code == 200
+    assert client.get("/docs/lang/xx.js").status_code == 404
+
+
 def test_answers_304_when_the_browser_already_has_the_bundle():
     client = TestClient(make_app())
     etag = client.get("/docs/rapidoc-min.js").headers["etag"]

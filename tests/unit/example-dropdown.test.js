@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { renderTemplateToString } from "../../packages/rapidoc-prerender/src/internal.js";
 import requestBodyTemplate from "~/templates/request-body-template";
 import { exampleLabel } from "~/utils/schema-utils";
+import { textsOf } from "~/utils/language";
 
 // Example dropdowns name each example by its summary, however long, instead of its key (#934)
 const LONG =
@@ -10,6 +11,7 @@ const LONG =
 
 function renderRequestBody(examples) {
   const doc = {
+    texts: textsOf(),
     request_body: { content: { "application/json": { schema: { type: "object" }, examples } } },
     selectedRequestBodyType: "application/json",
     selectedRequestBodyExample: "",

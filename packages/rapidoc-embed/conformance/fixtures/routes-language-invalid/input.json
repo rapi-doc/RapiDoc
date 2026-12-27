@@ -1,0 +1,9 @@
+{
+  "description": "Routes when the language is not one: nothing of it gets into a file name.",
+  "page": "routes",
+  "options": {
+    "options": {
+      "language": "../de"
+    }
+  }
+}

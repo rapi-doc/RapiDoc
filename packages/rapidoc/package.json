@@ -60,6 +60,7 @@
       "browser": "./dist/rapidoc-flow-min.js",
       "default": "./dist/rapidoc-flow-min.js"
     },
+    "./lang/*": "./dist/lang/*",
     "./react": {
       "types": "./dist/react.d.ts"
     },

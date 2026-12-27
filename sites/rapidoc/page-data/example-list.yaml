@@ -32,6 +32,12 @@ examples:
         - Brand Fonts:
             href: /examples/brand-fonts
 
+  - Languages:
+      href: /examples/language
+      description: RapiDoc in Arabic, German, French, Spanish, Portuguese, Russian, Chinese or Japanese. Pick one in the panel, or replace single texts with labels.
+      category: Theming & Branding
+      icon: translate
+
   - Rendering Modes:
       description: Choose between 4 distinct presentation styles to best fit your audience.
       category: Layouts & Views

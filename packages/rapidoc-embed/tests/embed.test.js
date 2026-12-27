@@ -154,6 +154,21 @@ describe("createResponder", () => {
     assert.equal((await respond({ path: "/docs", method: "HEAD" })).status, 200);
   });
 
+  it("serves the language pack of the page, and no other", async () => {
+    const german = embed.createResponder({ options: { language: "de-AT" } }, { readAsset });
+    const pack = await german({ path: "/docs/lang/de.js" });
+    assert.equal(pack.headers["content-type"], "text/javascript; charset=utf-8");
+    assert.equal(pack.body.length, embed.rapidocManifest.files["lang/de.js"].bytes);
+    assert.equal(pack.headers.etag, `"${embed.rapidocManifest.files["lang/de.js"].integrity}"`);
+    assert.equal(await german({ path: "/docs/lang/fr.js" }), null);
+    assert.equal(await respond({ path: "/docs/lang/de.js" }), null, "an English page has none");
+
+    // RapiDoc has no such pack: the page is in English, and there is nothing to serve
+    const unknown = embed.createResponder({ options: { language: "xx" } }, { readAsset });
+    assert.equal((await unknown({ path: "/docs" })).status, 200);
+    assert.equal(await unknown({ path: "/docs/lang/xx.js" }), null);
+  });
+
   it("has the browser revalidate the bundle, and answers 304 when it has the same build", async () => {
     const { headers } = await respond({ path: "/docs/rapidoc-min.js" });
     assert.equal(headers["cache-control"], "no-cache");

@@ -142,6 +142,7 @@ apis:
     category: Shop
     rapidoc:
       schema-style: table # over the portal's, below
+      language: de
 footer:
   cta:
     title: Ready to bring a pet home?

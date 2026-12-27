@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import ProcessSpec from "../../packages/rapidoc/src/utils/spec-parser.js";
 import {
   streamKind,
-  streamItemLabel,
+  streamItemText,
   serializeStreamItems,
   isStreamingResponse,
   readStreamText,
@@ -33,8 +33,8 @@ describe("stream-utils", () => {
     assert.equal(streamKind("application/json-seq"), "json-seq");
     assert.equal(streamKind("multipart/mixed"), "multipart");
     assert.equal(streamKind("application/json"), "");
-    assert.equal(streamItemLabel("text/event-stream"), "Each event");
-    assert.equal(streamItemLabel("application/jsonl"), "Each line");
+    assert.equal(streamItemText("text/event-stream"), "streamEvent");
+    assert.equal(streamItemText("application/jsonl"), "streamLine");
     assert.equal(isStreamingResponse("text/event-stream"), true);
     assert.equal(isStreamingResponse("multipart/mixed"), false);
     assert.equal(isStreamingResponse(null), false);
@@ -79,7 +79,7 @@ describe("OpenAPI 3.2 itemSchema in responses and request bodies", async () => {
   it("describes one item and shows the spec's example as the stream", () => {
     const defs = prepareResponseDefinitions(byId("createChatCompletion").responses);
     const sse = defs.mimeResponsesForEachStatus["200"]["text/event-stream"];
-    assert.equal(sse.streamItemLabel, "Each event");
+    assert.equal(sse.streamItemText, "streamEvent");
     assert.ok(sse.schemaTree, "the item schema is shown");
     assert.equal(sse.examples[0].exampleFormat, "text");
     assert.match(sse.examples[0].exampleValue, /^event: delta\nid: 1\ndata: \{"index":0/);
@@ -89,14 +89,14 @@ describe("OpenAPI 3.2 itemSchema in responses and request bodies", async () => {
   it("generates an item from the item schema when there is no example", () => {
     const defs = prepareResponseDefinitions(byId("exportEvents").responses);
     const jsonl = defs.mimeResponsesForEachStatus["200"]["application/jsonl"];
-    assert.equal(jsonl.streamItemLabel, "Each line");
+    assert.equal(jsonl.streamItemText, "streamLine");
     const line = JSON.parse(jsonl.examples[0].exampleValue);
     assert.deepEqual(line, { id: "evt_1", type: "signup", at: "2026-11-17T09:00:00Z" });
   });
 
   it("leaves media types with a schema as they were", () => {
     const defs = prepareResponseDefinitions(byId("getDailyReport").responses);
-    assert.equal(defs.mimeResponsesForEachStatus["200"]["application/xml"].streamItemLabel, "");
+    assert.equal(defs.mimeResponsesForEachStatus["200"]["application/xml"].streamItemText, "");
   });
 
   it("the mock answers a stream with its text and Content-Type", async () => {

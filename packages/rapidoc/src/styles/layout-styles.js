@@ -117,7 +117,7 @@ export default css`
 
   .section-tag-header:hover::after {
     position: absolute;
-    margin-left: -24px;
+    margin-inline-start: -24px;
     font-size: 20px;
     top: calc(50% - 14px);
     color: var(--primary);
@@ -126,7 +126,7 @@ export default css`
 
   .collapsed .section-tag-header::after {
     position: absolute;
-    margin-left: -24px;
+    margin-inline-start: -24px;
     font-size: 20px;
     top: calc(50% - 14px);
     color: var(--border);
@@ -206,7 +206,7 @@ export default css`
     height: 36px;
     width: auto;
     object-fit: contain;
-    margin-left: 5px;
+    margin-inline-start: 5px;
   }
   .only-large-screen-flex,
   .only-large-screen {
@@ -233,7 +233,7 @@ export default css`
     color: var(--foreground);
     border: 1px solid var(--border);
     flex: 1;
-    padding-right: 24px;
+    padding-inline-end: 24px;
     border-radius: var(--radius);
   }
   input.header-input::placeholder {
@@ -296,7 +296,9 @@ export default css`
     min-width: 190px;
   }
   .header-action-icon {
-    margin: 6px 5px 0 -24px;
+    margin-top: 6px;
+    margin-bottom: 0;
+    margin-inline: -24px 5px;
     font-size: var(--font-size-regular);
     cursor: pointer;
     user-select: none;
@@ -383,7 +385,7 @@ export default css`
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    margin-left: 4px;
+    margin-inline-start: 4px;
   }
   .mock-label {
     font-size: var(--font-size-small);
@@ -470,7 +472,8 @@ export default css`
       display: flex;
     }
     .section-gap {
-      padding: 0 0 0 24px;
+      padding-block: 0;
+      padding-inline: 24px 0;
     }
     .section-gap--focused-mode {
       padding: 24px 8px;

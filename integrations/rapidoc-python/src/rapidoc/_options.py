@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
+from . import ASSETS, contract
+
 #: Sent with every response, the pages and the bundle's files
 NOSNIFF = {"x-content-type-options": "nosniff"}
 
@@ -32,6 +34,15 @@ def assets_option(assets: Any) -> Any:
             "integrity": assets.get("integrity"),
         }
     return assets
+
+
+def released_routes(options: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The contract's routes, without a language pack that the rapidoc release in this package does not have."""
+    return [
+        route
+        for route in contract.embed_routes(options)
+        if not route.get("file", "").startswith("lang/") or (ASSETS / route["file"]).exists()
+    ]
 
 
 def file_etag(manifest: Mapping[str, Any], name: str) -> str:

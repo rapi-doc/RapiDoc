@@ -1,0 +1,14 @@
+---
+import ExampleLayout from '../../layouts/ExampleLayout.astro';
+---
+
+<ExampleLayout
+  autoRenderRapiDoc={true}
+  controls={['language', 'render-style', 'schema-style', 'color-scheme']}
+  rapidocProps={{
+    'spec-url': '/specs/petstore.yaml',
+    'show-header': 'false',
+    'render-style': 'read',
+    language: 'de',
+  }}
+/>

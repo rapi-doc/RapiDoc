@@ -12,7 +12,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, Response
 
 from . import ASSETS, contract, rapidoc_manifest
-from ._options import NOSNIFF, assets_option, attributes, etag_matches, file_etag
+from ._options import NOSNIFF, assets_option, attributes, etag_matches, file_etag, released_routes
 
 __all__ = ["setup_rapidoc"]
 
@@ -66,7 +66,7 @@ def setup_rapidoc(
         "css": css,
         "lang": lang,
     }
-    routes = contract.embed_routes(base)
+    routes = released_routes(base)
 
     taken = {getattr(route, "path", None) for route in getattr(app, "routes", [])}
     clash = next((route["path"] for route in routes if route["path"] in taken), None)

@@ -57,6 +57,7 @@ packages/rapidoc/src/
 ├── components/          # Reusable Lit UI components (nav, headers, inputs, buttons)
 ├── templates/           # Sub-templates (endpoint details, request/response bodies, security)
 ├── styles/              # Scoped CSS stylesheets and theming tokens
+├── lang/                # Every text the elements show: en.js (bundled) and the language packs
 ├── utils/
 │   ├── spec-parser.js       # Core OpenAPI spec parser & dereferencing pipeline
 │   ├── schema-utils.js      # Type resolver, constraints, schema tree building, and sample generation
@@ -94,19 +95,21 @@ packages/rapidoc/src/
    - Outline (read and focused mode): API title `h1`; servers, authentication, tag groups, tags `h2`; operation summary `h3`; Request/Response/Code samples/Callbacks `h4`; parameter, request-body and response-header labels `h5`; callback request/response `h6`. Don't skip levels; use a `.visually-hidden` heading when a level has no visible title.
    - Heading sizes come from the custom properties in `styles/font-styles.js` (`--h1-font-size`…, `--heading-*`); small upper-case labels use `.label-heading` and are written in normal case in the template (CSS does the upper-casing).
    - Parts on elements inside `<api-request>`/`<api-response>` must also be added to the `exportparts` lists in the templates that render them. `tests/unit/semantic-markup.test.js` checks the outline and that no part disappears.
-6. **CSS Variables (Theming API)**:
+6. **Texts**:
+   - Never write a text for readers in a template or component: add it to `src/lang/en.js` and every pack, and read it from `this.texts` (`src/lang/README.md`). A value goes in with `fill`, or `fillHtml` when it is a template.
+7. **CSS Variables (Theming API)**:
    - Use shadcn/ui names for anything shadcn/ui has a token for (`--background`, `--foreground`, `--card`, `--muted`, `--primary`, `--border`, `--input` = form-field border, `--ring`, `--radius`, `--destructive`, `--font-sans`, `--font-mono`); navigation uses `--sidebar-*` for colors and sizes.
    - Every variable RapiDoc reads is defined with a default in `styles/theme-tokens.js` and read without a fallback (`var(--x)`). No fallback-only override hooks, no aliases, and nothing portal-specific in the core. `tests/unit/css-variables.test.js` enforces this.
    - When adding, renaming, or removing a variable, update `sites/rapidoc/page-data/styling-data.yaml` (the documented list must match the defined list) and the current migration guide.
-7. **No Direct `console.log` in Production**:
+8. **No Direct `console.log` in Production**:
    - Strip debug logging before finalizing changes; `vite.config.mjs` removes `console` in production bundles, but keeping the source clean avoids unintended warning noise.
-8. **Declarative Shadow DOM (DSD) Hydration Hygiene**:
+9. **Declarative Shadow DOM (DSD) Hydration Hygiene**:
    - When pre-rendering with DSD (`outputMode: 'dsd'`), `_clearDsdIfNeeded()` must replace all children (`this.shadowRoot.replaceChildren()`) and reset render options before Lit mounts its dynamic template result.
    - Whenever changes are made to `src/rapidoc.ts` or static rendering logic, execute `npm run build:rapidoc` and `npm run build:prerender` (root) to keep `dist/rapidoc-min.js` and `@rapidoc/prerender`'s `dist/index.js` in sync.
-9. **`dist/` Is Never Committed**:
-   - `dist/` is ignored by git: build it with `npm run build:rapidoc` before anything that uses it (the component and e2e tests, the portal, the sites).
-   - Unreleased builds reach users through the `dist` branch, which `.github/workflows/dist-branch.yml` replaces on every push to `master` that changes this package (`https://cdn.jsdelivr.net/gh/rapi-doc/RapiDoc@dist/rapidoc-min.js`); releases through npm.
-10. **Folder Contracts (`src/**/README.md`)**:
+10. **`dist/` Is Never Committed**:
+    - `dist/` is ignored by git: build it with `npm run build:rapidoc` before anything that uses it (the component and e2e tests, the portal, the sites).
+    - Unreleased builds reach users through the `dist` branch, which `.github/workflows/dist-branch.yml` replaces on every push to `master` that changes this package (`https://cdn.jsdelivr.net/gh/rapi-doc/RapiDoc@dist/rapidoc-min.js`); releases through npm.
+11. **Folder Contracts (`src/**/README.md`)**:
     - Each code folder under `src/` has a `README.md` contract: what the folder owns, its public interface, invariants callers rely on, side effects, and the tests that cover it.
     - A change that alters a documented interface, invariant or side effect updates that folder's `README.md` in the same commit.
     - Cite code by file and symbol (`[slugger.js:OperationSlugger.slug]`), never by line number. Keep inventories (every method, CSS part, option default) out; the code and `packages/rapidoc-prerender/src/index.d.ts` hold them.

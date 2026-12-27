@@ -702,6 +702,13 @@ export default css`
     background: var(--method-default);
   }
 
+  /* Names from the spec, in the direction of their own words (see direction-styles.js): a long English
+     name in a right-to-left sidebar is cut at its end, and "/pet" is not "pet/" */
+  :is(.nav-bar-tag-title, .nav-bar-path-label, .nav-bar-info-title):dir(rtl) {
+    text-align: right;
+    unicode-bidi: plaintext;
+  }
+
   /* nav-item-overflow: ellipsis (default) vs wrap; section labels always cut off */
   .nav-bar-section-label,
   :host([nav-item-overflow='ellipsis']) :is(.nav-bar-tag-group-title, .nav-bar-tag-title, .nav-bar-path-label, .nav-bar-info-title),

@@ -21,7 +21,7 @@ from django.utils.functional import Promise
 from django.views.decorators.http import require_safe
 
 from . import ASSETS, contract, rapidoc_manifest
-from ._options import NOSNIFF, assets_option, attributes, etag_matches, file_etag
+from ._options import NOSNIFF, assets_option, attributes, etag_matches, file_etag, released_routes
 
 __all__ = ["rapidoc_urls"]
 
@@ -101,7 +101,7 @@ def rapidoc_urls(
         "lang": lang,
         "title": title,
     }
-    routes = contract.embed_routes(base)
+    routes = released_routes(base)
     files: dict[str, bytes] = {}
 
     def page_options(request: HttpRequest, prefix: str) -> dict[str, Any]:

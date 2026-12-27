@@ -8,6 +8,7 @@ import {
   renderLongFormatExamples,
 } from "~/templates/request-params-template";
 import { apiCallTemplate } from "~/templates/api-response-template";
+import { textsOf } from "~/utils/language";
 
 const spec = {
   openapi: "3.1.0",
@@ -222,6 +223,7 @@ describe("Semantic heading markup", () => {
   it("exports btn-fill-example wherever btn-clear is exported", () => {
     const tryBar = renderTemplateToString(
       apiCallTemplate.call({
+        texts: textsOf(),
         parameters: [{ name: "q" }],
         security: [],
         api_keys: [],
@@ -249,7 +251,9 @@ describe("Semantic heading markup", () => {
       { name: "status", in: "query", required: true, schema: { type: "string" } },
       { name: "limit", in: "query", schema: { type: "integer" } },
     ];
-    const html = renderTemplateToString(inputParametersTemplate.call({ parameters }, "query"));
+    const html = renderTemplateToString(
+      inputParametersTemplate.call({ texts: textsOf(), parameters }, "query"),
+    );
     const names = [...html.matchAll(/part="param-name">([\s\S]*?)<\/div>/g)].map((m) =>
       m[1].replace(/<[^>]*>/g, "").trim(),
     );

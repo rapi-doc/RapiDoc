@@ -3,6 +3,8 @@ import { property } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { marked } from "marked";
 import { sanitizeHTML } from "../utils/sanitize.js";
+import { fill, limitsText, textsOf } from "../utils/language.js";
+import { translateItemLimits } from "../utils/schema-utils.js";
 import { blockSummary, firstLineHtml } from "../utils/markdown-utils.js";
 
 // Markdown or HTML syntax, a bare URL or e-mail (GFM autolinks), or a list, quote, heading or rule marker at the start
@@ -74,6 +76,8 @@ export default class SchemaBaseElement extends LitElement {
     "false";
   @property({ type: String, attribute: "allow-schema-description-expand-toggle" })
   allowSchemaDescriptionExpandToggle = "false";
+  /** Every text, in the page's language (utils/language.js) */
+  @property({ attribute: false }) texts: any = textsOf();
   @property({ type: String, attribute: "schema-hide-read-only" }) schemaHideReadOnly = "true";
   @property({ type: String, attribute: "schema-hide-write-only" }) schemaHideWriteOnly = "true";
 
@@ -189,9 +193,18 @@ export default class SchemaBaseElement extends LitElement {
     );
   }
 
+  /** A field's name. An option of a oneOf or anyOf without a title is "Option 2" */
+  nameOf(node) {
+    return node.name && node.optionIndex && !node.optionTitle
+      ? fill(this.texts.option, { number: node.optionIndex })
+      : node.name;
+  }
+
   /** What stands in for a schema that is inside itself (a `truncated` node), which is not expanded again */
   recursiveLabel(node) {
-    const text = node.title ? `recursive: ${node.title}` : "recursive";
+    const text = node.title
+      ? fill(this.texts.recursiveNamed, { name: node.title })
+      : this.texts.recursive;
     return node.kind === "array" ? `[${text}]` : `{${text}}`;
   }
 
@@ -235,7 +248,7 @@ export default class SchemaBaseElement extends LitElement {
   // &nbsp;, not a space: the build's HTML minifier removes whitespace at the edges of a template.
   renderDeprecatedIcon(node) {
     return node?.deprecated
-      ? html`<svg viewBox="0 0 10 10" width="10" height="10" style="stroke:var(--destructive); margin-right:-6px">
+      ? html`<svg viewBox="0 0 10 10" width="10" height="10" style="stroke:var(--destructive); margin-inline-end:-6px">
           <path d="M2 2L8 8M2 8L8 2" />
         </svg>&nbsp;`
       : "";
@@ -247,7 +260,7 @@ export default class SchemaBaseElement extends LitElement {
   }
 
   getReadWriteTip(node) {
-    return node?.readOnly ? "Read-Only" : node?.writeOnly ? "Write-Only" : "";
+    return node?.readOnly ? this.texts.readOnly : node?.writeOnly ? this.texts.writeOnly : "";
   }
 
   getDataTypeCss(type) {
@@ -276,13 +289,13 @@ export default class SchemaBaseElement extends LitElement {
       return "";
     }
     return html`
-      ${node.constraints ? html`<div class="descr-chip"><span class="descr-label">Constraints:</span> <span class="descr-value">${node.constraints}</span></div>` : ""}
-      ${node.defaultValue ? html`<div class="descr-chip"><span class="descr-label">Default:</span> <span class="descr-value">${node.defaultValue}</span></div>` : ""}
-      ${node.allowedValues ? html`<div class="descr-chip"><span class="descr-label">${node.type === "const" ? "Value" : "Allowed"}:</span> <span class="descr-value">${node.allowedValues}</span></div>` : ""}
-      ${node.pattern ? html`<div class="descr-chip"><span class="descr-label">Pattern:</span> <span class="descr-value">${node.pattern}</span></div>` : ""}
-      ${node.formatNote ? html`<div class="descr-chip"><span class="descr-label">Format:</span> <span class="descr-value">${node.formatNote}</span></div>` : ""}
-      ${node.contentMediaType ? html`<div class="descr-chip"><span class="descr-label">Media-Type:</span> <span class="descr-value">${node.contentMediaType}</span></div>` : ""}
-      ${node.contentEncoding ? html`<div class="descr-chip"><span class="descr-label">Encoding:</span> <span class="descr-value">${node.contentEncoding}</span></div>` : ""}
+      ${node.constraints ? html`<div class="descr-chip"><span class="descr-label">${this.texts.constraints}</span> <span class="descr-value">${limitsText(node.limits, this.texts)}</span></div>` : ""}
+      ${node.defaultValue ? html`<div class="descr-chip"><span class="descr-label">${this.texts.defaultValue}</span> <span class="descr-value">${node.defaultValue}</span></div>` : ""}
+      ${node.allowedValues ? html`<div class="descr-chip"><span class="descr-label">${node.type === "const" ? this.texts.constValue : this.texts.allowed}</span> <span class="descr-value">${node.allowedValues}</span></div>` : ""}
+      ${node.pattern ? html`<div class="descr-chip"><span class="descr-label">${this.texts.pattern}</span> <span class="descr-value">${node.pattern}</span></div>` : ""}
+      ${node.formatNote ? html`<div class="descr-chip"><span class="descr-label">${this.texts.format}</span> <span class="descr-value">${node.formatNote}</span></div>` : ""}
+      ${node.contentMediaType ? html`<div class="descr-chip"><span class="descr-label">${this.texts.mediaType}</span> <span class="descr-value">${node.contentMediaType}</span></div>` : ""}
+      ${node.contentEncoding ? html`<div class="descr-chip"><span class="descr-label">${this.texts.encoding}</span> <span class="descr-value">${node.contentEncoding}</span></div>` : ""}
     `;
   }
 
@@ -290,7 +303,12 @@ export default class SchemaBaseElement extends LitElement {
     if (!desc && !title) {
       return "";
     }
-    const text = title ? (desc ? `<b>${title}:</b> ${desc}` : `<b>${title}</b>`) : desc;
+    const description = translateItemLimits(desc, this.texts);
+    const text = title
+      ? description
+        ? `<b>${title}:</b> ${description}`
+        : `<b>${title}</b>`
+      : description;
     return html`${unsafeHTML(sanitizeHTML(marked(text)))}`;
   }
 
@@ -310,7 +328,7 @@ export default class SchemaBaseElement extends LitElement {
    * @param {string} [title] - Schema title, shown in bold before the description
    */
   renderDescrCell(desc, chipsNode = null, title = "") {
-    const text = typeof desc === "string" ? desc.trim() : "";
+    const text = typeof desc === "string" ? translateItemLimits(desc.trim(), this.texts) : "";
     const hasChips = this.hasDetailChips(chipsNode);
     if (!text && !title && !hasChips) {
       return html`<div class="td key-descr"></div>`;
@@ -339,7 +357,7 @@ export default class SchemaBaseElement extends LitElement {
             class="descr-expand-toggle"
             role="button"
             tabindex="0"
-            aria-label="Toggle description"
+            aria-label="${this.texts.toggleDescription}"
             aria-expanded="${isExpanded ? "true" : "false"}"
             >➔</span
           >${body}${hasChips ? html`<div class="item-details">${this.renderDetailChips(chipsNode)}</div>` : ""}
@@ -357,7 +375,7 @@ export default class SchemaBaseElement extends LitElement {
             ? html`
                 <div style="flex:1"></div>
                 <div part="schema-toolbar-item schema-multiline-toggle" class="toolbar-item schema-multiline-toggle">
-                  ${this.schemaDescriptionExpanded === "true" ? "Single line description" : "Multiline description"}
+                  ${this.schemaDescriptionExpanded === "true" ? this.texts.singleLineDescription : this.texts.multilineDescription}
                 </div>
               `
             : ""

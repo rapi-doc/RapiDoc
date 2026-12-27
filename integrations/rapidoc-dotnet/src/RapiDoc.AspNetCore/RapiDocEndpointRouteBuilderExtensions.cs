@@ -78,7 +78,9 @@ public static class RapiDocEndpointRouteBuilderExtensions
         {
             if (route.Kind == "file")
             {
-                var file = RapiDocBundle.File(route.File!);
+                // A language RapiDoc has no pack for: the page shows English and does not ask for it
+                if (route.File!.StartsWith("lang/", StringComparison.Ordinal) && !RapiDocBundle.Has(route.File)) continue;
+                var file = RapiDocBundle.File(route.File);
                 group.MapMethods(route.Path, Methods, context => WriteFile(context, file, route.ContentType));
                 continue;
             }
@@ -235,6 +237,10 @@ internal static class RapiDocBundle
                 var integrity = (Manifest["files"]?[file] as JsonObject)?["integrity"]?.GetValue<string>() ?? file;
                 return new BundleFile(Read(file), new EntityTagHeaderValue($"\"{integrity}\"").ToString());
             });
+
+    /// <summary>Whether the release has a file.</summary>
+    internal static bool Has(string name) =>
+        typeof(RapiDocBundle).Assembly.GetManifestResourceInfo($"rapidoc/{name}") is not null;
 
     private static byte[] Read(string name)
     {

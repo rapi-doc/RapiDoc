@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { renderTemplateToString } from "../../packages/rapidoc-prerender/src/internal.js";
 import { serializeQueryParam, buildQueryString } from "~/utils/url-utils";
 import { inputParametersTemplate } from "~/templates/request-params-template";
+import { textsOf } from "~/utils/language";
 
 // A query array described by content: application/json is sent as one JSON array (#924)
 describe("query arrays described by content: application/json", () => {
@@ -67,6 +68,7 @@ describe("query arrays described by content: application/json", () => {
 
   it("the array input carries the json style and the item type", () => {
     const doc = {
+      texts: textsOf(),
       allowTry: "true",
       fillRequestFieldsWithExample: "false",
       activeParameterSchemaTabs: {},

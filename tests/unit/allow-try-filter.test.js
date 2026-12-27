@@ -15,6 +15,7 @@ import {
   apiCallTemplate,
   reasonLines,
 } from "../../packages/rapidoc/src/templates/api-response-template.js";
+import { textsOf } from "~/utils/language";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const petstore = fs.readFileSync(
@@ -114,6 +115,7 @@ describe("allow-try with filter-operations terms", async () => {
 
 describe("the try bar of an operation Try is off for", () => {
   const base = {
+    texts: textsOf(),
     parameters: [{ name: "petId" }],
     request_body: null,
     security: [],

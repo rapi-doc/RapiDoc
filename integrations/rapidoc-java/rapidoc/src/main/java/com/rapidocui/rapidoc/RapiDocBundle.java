@@ -4,11 +4,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The rapidoc release inside this jar: {@code rapidoc-min.js}, its license file and {@code integration.json},
- * all from one release, under {@code META-INF/rapidoc/}. That path is outside {@code META-INF/resources}, so
+ * The rapidoc release inside this jar: {@code rapidoc-min.js}, its license file, its language packs and
+ * {@code integration.json}, all from one release, under {@code META-INF/rapidoc/}. That path is outside {@code META-INF/resources}, so
  * a servlet container or Spring does not also serve the files as plain static resources, without the
  * contract's caching headers.
  */
@@ -42,8 +43,18 @@ public final class RapiDocBundle {
 		if (!(manifest instanceof Map<?, ?>)) {
 			throw new IllegalStateException("RapiDoc: integration.json is not a JSON object");
 		}
-		return new RapiDocBundle(Map.of(RapiDocContract.SCRIPT_FILE, script, RapiDocContract.LICENSE_FILE, license),
-				(Map<String, Object>) manifest);
+		Map<String, byte[]> files = new HashMap<>();
+		files.put(RapiDocContract.SCRIPT_FILE, script);
+		files.put(RapiDocContract.LICENSE_FILE, license);
+		// The language packs, by name: a jar has no folder listing
+		if (((Map<?, ?>) manifest).get("files") instanceof Map<?, ?> released) {
+			for (Object name : released.keySet()) {
+				if (String.valueOf(name).startsWith("lang/")) {
+					files.put(String.valueOf(name), read(String.valueOf(name)));
+				}
+			}
+		}
+		return new RapiDocBundle(files, (Map<String, Object>) manifest);
 	}
 
 	private static byte[] read(String file) {
@@ -61,7 +72,12 @@ public final class RapiDocBundle {
 		}
 	}
 
-	/** A file of the release: {@code rapidoc-min.js} or {@code rapidoc-min.js.LICENSE.txt}. */
+	/** Whether the release has a file. */
+	public boolean has(String name) {
+		return this.files.containsKey(name);
+	}
+
+	/** A file of the release: {@code rapidoc-min.js}, its license file or a language pack ({@code lang/de.js}). */
 	public byte[] file(String name) {
 		byte[] content = this.files.get(name);
 		if (content == null) {

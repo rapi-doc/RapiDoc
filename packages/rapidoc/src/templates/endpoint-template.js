@@ -13,6 +13,7 @@ import { pathSecurityTemplate } from "~/templates/security-scheme-template";
 import { badgeColorVar, getMatchedPaths, rapidocApiKey } from "~/utils/common-utils";
 import { navigationSections, visibleOperations } from "~/utils/spec-navigation";
 import { tryReasonFor, tryStateFor } from "~/utils/try-filter";
+import { tagTitle } from "~/utils/language";
 
 function toggleExpand(path) {
   if (path.expanded) {
@@ -63,8 +64,8 @@ function endpointHeadTemplate(path, pathsExpanded = false) {
         ${path.path}
         ${
           path.isWebhook
-            ? html`<span style="font-family: var(--font-sans); font-size: var(--font-size-small); color:var(--primary); margin-left: 16px">
-                Webhook</span
+            ? html`<span style="font-family: var(--font-sans); font-size: var(--font-size-small); color:var(--primary); margin-inline-start: 16px">
+                ${this.texts.webhookOperation}</span
               >`
             : ""
         }
@@ -74,7 +75,7 @@ function endpointHeadTemplate(path, pathsExpanded = false) {
           ? html`<span
               style="font-size:var(--font-size-small); text-transform:uppercase; font-weight:bold; color:var(--destructive); margin:2px 0 0 5px;"
             >
-              deprecated
+              ${this.texts.deprecated}
             </span>`
           : ""
       }
@@ -109,7 +110,9 @@ function endpointBodyTemplate(path) {
     nonEmptyApiKeys.push(rapiDocApiKey);
   }
 
-  const codeSampleTabPanel = path.xCodeSamples ? codeSamplesTemplate(path.xCodeSamples) : "";
+  const codeSampleTabPanel = path.xCodeSamples
+    ? codeSamplesTemplate(path.xCodeSamples, this.texts)
+    : "";
   return html` <div
     part="section-endpoint-body-${path.expanded ? "expanded" : "collapsed"}"
     class="endpoint-body ${path.method} ${path.deprecated ? "deprecated" : ""}"
@@ -166,6 +169,7 @@ function endpointBodyTemplate(path) {
     <div class="req-resp-container ${this.layout}-layout" part="section-req-resp-container">
       <div class="request-panel view-mode-request ${this.layout}-layout" part="section-request-panel">
         <api-request
+          .texts="${this.texts}"
           .config="${this.config}"
           class="${this.renderStyle}-mode ${this.layout}-layout"
           style="width:100%;"
@@ -181,7 +185,7 @@ function endpointBodyTemplate(path) {
           active-schema-tab="${this.defaultSchemaTab}"
           fill-request-fields-with-example="${this.fillRequestFieldsWithExample}"
           allow-try="${tryStateFor(this.allowTry, path)}"
-          try-disabled-reason="${tryReasonFor(this.allowTry, path)}"
+          try-disabled-reason="${tryReasonFor(this.allowTry, path, this.texts)}"
           show-curl-before-try="${this.showCurlBeforeTry}"
           accept="${accept}"
           render-style="${this.renderStyle}"
@@ -204,6 +208,7 @@ function endpointBodyTemplate(path) {
       </div>
 
       <api-response
+        .texts="${this.texts}"
         .config="${this.config}"
         class="response-panel ${this.renderStyle}-mode ${this.layout}-layout"
         part="section-response-panel"
@@ -243,7 +248,7 @@ export default function endpointTemplate(isMini = false, pathsExpanded = false) 
                 // show-tags: the tag's name and description above its operations
                 this.showTags === "true"
                   ? html`<h2 class="rapidoc-heading mini-tag-title" part="section-tag-title heading heading-2">
-                        ${tag.displayName || tag.name}
+                        ${tagTitle(tag, this.texts)}
                       </h2>
                       ${
                         tag.description
@@ -284,7 +289,7 @@ export default function endpointTemplate(isMini = false, pathsExpanded = false) 
                 }}"
               >
                 <h2 id="${tag.elementId}" class="rapidoc-heading sub-title tag" part="heading heading-2" style="color:var(--primary)">
-                  ${tag.displayName || tag.name}
+                  ${tagTitle(tag, this.texts)}
                 </h2>
               </div>
               <div class="section-tag-body">
@@ -336,12 +341,12 @@ export default function endpointTemplate(isMini = false, pathsExpanded = false) 
     isMini
       ? ""
       : html`<div class="section-expand-collapse-container">
-          <span @click="${() => expandCollapseAll.call(this, "expand-all")}" style="color:var(--primary); cursor:pointer;"> Expand all </span>
+          <span @click="${() => expandCollapseAll.call(this, "expand-all")}" style="color:var(--primary); cursor:pointer;"> ${this.texts.expandAll} </span>
           &nbsp;|&nbsp;
           <span @click="${() => expandCollapseAll.call(this, "collapse-all")}" style="color:var(--primary); cursor:pointer;">
-            Collapse all
+            ${this.texts.collapseAll}
           </span>
-          &nbsp; sections
+          &nbsp; ${this.texts.sections}
         </div>`
   }
   ${sections.map(({ group, tags }) =>

@@ -3,6 +3,7 @@ package com.rapidocui.rapidoc;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -43,6 +44,8 @@ public final class RapiDocContract {
 	private static final String HTML_TYPE = "text/html; charset=utf-8";
 
 	private static final Pattern ATTRIBUTE_NAME = Pattern.compile("[a-z][a-z0-9-]*");
+
+	private static final Pattern LANGUAGE_CODE = Pattern.compile("[a-z]{2,3}");
 
 	private static final Pattern STYLE_CLOSE = Pattern.compile("</(style)", Pattern.CASE_INSENSITIVE);
 
@@ -338,8 +341,23 @@ public final class RapiDocContract {
 		if (assets == null || "bundled".equals(assets)) {
 			routes.add(new Route(urls.script(), "file", SCRIPT_FILE, "text/javascript; charset=utf-8"));
 			routes.add(new Route(path + "/" + LICENSE_FILE, "file", LICENSE_FILE, "text/plain; charset=utf-8"));
+			String language = languageFile(options);
+			if (language != null) {
+				routes.add(new Route(path + "/" + language, "file", language, "text/javascript; charset=utf-8"));
+			}
 		}
 		return routes;
+	}
+
+	/**
+	 * The language pack the page loads for its {@code language} attribute: {@code lang/pt.js} for
+	 * {@code pt-BR}. Null for English, which is in the bundle, and for what is not a language.
+	 */
+	public static String languageFile(Map<String, ?> options) {
+		Object language = option(options, "options") instanceof Map<?, ?> attributes ? attributes.get("language") : null;
+		String code = language == null ? ""
+				: String.valueOf(language).strip().toLowerCase(Locale.ROOT).split("[-_]", 2)[0];
+		return LANGUAGE_CODE.matcher(code).matches() && !code.equals("en") ? "lang/" + code + ".js" : null;
 	}
 
 }

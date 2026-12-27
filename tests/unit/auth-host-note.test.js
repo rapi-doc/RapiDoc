@@ -5,10 +5,12 @@ import securitySchemeTemplate, {
   applyApiKey,
   onClearAllApiKeys,
 } from "~/templates/security-scheme-template";
+import { textsOf } from "~/utils/language";
 
 // The Authentication section for a key the host page applied with setApiKey(id, value, { note }).
 function fakeDoc() {
   return {
+    texts: textsOf(),
     renderStyle: "read",
     persistAuth: "false",
     selectedServer: { computedUrl: "https://api.example" },

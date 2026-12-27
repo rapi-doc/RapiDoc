@@ -36,15 +36,15 @@ export function streamKind(mimeType) {
   return "";
 }
 
-/** The heading above an item's schema or example: what one item of the stream is */
-export function streamItemLabel(mimeType) {
+/** The name of the text above an item's schema or example, which says what one item of the stream is */
+export function streamItemText(mimeType) {
   return (
     {
-      sse: "Each event",
-      jsonl: "Each line",
-      "json-seq": "Each record",
-      multipart: "Each part",
-    }[streamKind(mimeType)] || "Each item"
+      sse: "streamEvent",
+      jsonl: "streamLine",
+      "json-seq": "streamRecord",
+      multipart: "streamPart",
+    }[streamKind(mimeType)] || "streamItem"
   );
 }
 

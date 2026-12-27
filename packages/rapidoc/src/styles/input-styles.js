@@ -231,7 +231,7 @@ export default css`
 
   select {
     font-family: var(--font-sans);
-    padding-right: 2.25em;
+    padding-inline-end: 2.25em;
     background-image: url('data:image/svg+xml;charset=utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%3E%3Cpath%20d%3D%22M10.3%203.3L6%207.6%201.7%203.3A1%201%200%2000.3%204.7l5%205a1%201%200%20001.4%200l5-5a1%201%200%2010-1.4-1.4z%22%20fill%3D%22%23777777%22%2F%3E%3C%2Fsvg%3E');
     background-position: calc(100% - 5px) center;
     background-repeat: no-repeat;
@@ -240,6 +240,10 @@ export default css`
     -moz-appearance: none;
     appearance: none;
     cursor: pointer;
+  }
+
+  select:dir(rtl) {
+    background-position: 5px center;
   }
 
   select:hover {
@@ -254,7 +258,7 @@ export default css`
 
     select {
       background-image: none;
-      padding-right: 0.75em;
+      padding-inline-end: 0.75em;
       display: inline-flex;
       align-items: center;
       justify-content: space-between;
@@ -319,7 +323,7 @@ export default css`
       justify-content: center;
       width: 12px;
       height: 12px;
-      margin-left: 8px;
+      margin-inline-start: 8px;
       background-color: var(--muted-foreground);
       -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")
         no-repeat center / contain;
@@ -346,7 +350,7 @@ export default css`
       justify-content: center;
       width: 14px;
       height: 14px;
-      margin-right: 8px;
+      margin-inline-end: 8px;
       line-height: 1;
       font-size: var(--font-size-xs);
       color: var(--primary);
@@ -456,7 +460,7 @@ export default css`
       content: '';
       position: absolute;
       top: 1px;
-      left: 1px;
+      inset-inline-start: 1px;
       width: calc(1.5em - 4px);
       height: calc(1.5em - 4px);
       border-radius: 50%;
@@ -472,6 +476,9 @@ export default css`
 
     &:checked::after {
       transform: translateX(1.5em);
+    }
+    &:checked:dir(rtl)::after {
+      transform: translateX(-1.5em);
     }
 
     &:focus-visible {

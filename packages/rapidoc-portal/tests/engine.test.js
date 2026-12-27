@@ -155,6 +155,7 @@ describe("RapiDoc Portal build engine", () => {
         "src/content/i18n/en.json",
         "public/assets/rapidoc-min.js",
         "public/assets/rapidoc-min.js.LICENSE.txt",
+        "public/assets/lang/de.js",
         "public/search-index.json",
         "public/specs/petstore.yaml",
         "public/workflows/order-a-pet.arazzo.yaml",
@@ -457,6 +458,11 @@ describe("RapiDoc Portal build engine", () => {
       assert.match(read("apis/petstore"), /<rapi-doc[^>]* schema-style="tree"/);
       assert.match(read("apis/billing"), /<rapi-doc[^>]* schema-style="table"/);
       assert.match(read("apis/billing"), /<rapi-doc[^>]* scale="lg"/);
+      // rapidoc.language: the page, its sidebar and its pre-rendered content; other APIs stay in English
+      assert.match(read("apis/billing"), /<rapi-doc[^>]* language="de"/);
+      assert.ok(read("apis/billing").includes("Überblick"), "the sidebar is in German");
+      assert.ok(read("apis/billing").includes("Antwort"), "and the content");
+      assert.ok(!read("apis/petstore").includes("Überblick"));
       assert.ok(orderAPet.includes('filter-operations="POST /store/order"'));
       assert.equal(
         orderAPet.match(/paths-expanded="false"/g)?.length,

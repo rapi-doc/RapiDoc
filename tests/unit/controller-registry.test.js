@@ -155,6 +155,7 @@ test("controller-registry", async (t) => {
       "Theme",
       "Layout & Scrolling",
       "Schemas",
+      "Language",
       "Authentication",
       "Try & Servers",
       "Mock Server",

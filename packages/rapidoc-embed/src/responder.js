@@ -43,7 +43,14 @@ export function createResponder(options = {}, runtime = {}) {
       '@rapidoc/embed: cannot serve the bundle without a file system: use assets "cdn" or { scriptUrl }',
     );
   }
-  const routes = new Map(embedRoutes(embedOptions).map((route) => [route.path, route]));
+  // A language RapiDoc has no pack for: nothing to serve, and <rapi-doc> does not ask for it
+  const released = embedOptions.manifest?.files;
+  const isMissing = ({ file }) => file?.startsWith("lang/") && released && !released[file];
+  const routes = new Map(
+    embedRoutes(embedOptions)
+      .filter((route) => !isMissing(route))
+      .map((route) => [route.path, route]),
+  );
   const files = new Map();
 
   return async function respond(request) {

@@ -35,6 +35,14 @@ describe("@rapidoc/fastify", () => {
     assert.equal((await app.inject({ url: "/docs/rapidoc-min.js.LICENSE.txt" })).statusCode, 200);
   });
 
+  it("serves the language pack of the page, and leaves one RapiDoc does not have to the app", async () => {
+    const german = await appWith({ ...options, options: { language: "de" } });
+    assert.equal((await german.inject({ url: "/docs/lang/de.js" })).statusCode, 200);
+    const unknown = await appWith({ ...options, options: { language: "xx" } });
+    assert.equal((await unknown.inject({ url: "/docs" })).statusCode, 200);
+    assert.equal((await unknown.inject({ url: "/docs/lang/xx.js" })).statusCode, 404);
+  });
+
   it("answers 304 for a bundle the browser already has, and HEAD", async () => {
     const app = await appWith(options);
     const first = await app.inject({ url: "/docs/rapidoc-min.js" });

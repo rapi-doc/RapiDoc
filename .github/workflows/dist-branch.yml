@@ -60,8 +60,11 @@ jobs:
           cp packages/rapidoc/dist/*.js packages/rapidoc/dist/*.LICENSE.txt \
              packages/rapidoc/dist/*.d.ts packages/rapidoc/dist/*.json \
              packages/rapidoc/dist/oauth-receiver.html "$OUT/"
+          # The language packs, which rapidoc-min.js loads from its own folder
+          cp -R packages/rapidoc/dist/lang "$OUT/"
           test -s "$OUT/rapidoc-min.js"
           test -s "$OUT/rapidoc-flow-min.js"
+          test -s "$OUT/lang/de.js"
 
           version=$(node -p "require('./packages/rapidoc/package.json').version")
           built=$(date -u +"%Y-%m-%d %H:%M UTC")
@@ -95,6 +98,6 @@ jobs:
         # jsDelivr keeps a branch's files for up to 12 hours; a failed purge only delays the update
         continue-on-error: true
         run: |
-          for f in rapidoc-min.js rapidoc-flow-min.js README.md; do
+          for f in rapidoc-min.js rapidoc-flow-min.js README.md lang/{ar,de,es,fr,ja,pt,ru,zh}.js; do
             curl -fsS "https://purge.jsdelivr.net/gh/rapi-doc/RapiDoc@dist/$f" > /dev/null
           done

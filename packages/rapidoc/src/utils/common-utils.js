@@ -54,8 +54,16 @@ export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function copyToClipboard(data, e) {
-  const btnEl = e.target;
+/**
+ * Copies text, and says so on the button that was clicked for five seconds.
+ * @param {string} data
+ * @param {Event} e - The click
+ * @param {{ copy: string, copied: string }} texts - The texts of the page's language
+ * @param {string} [label] - What the button says otherwise
+ */
+export function copyToClipboard(data, e, texts, label = texts.copy) {
+  // Only the text is changed, not the button's content: Lit keeps its place there, to update it later
+  const textEl = [...e.target.childNodes].find((node) => node.data?.trim() === label);
   const textArea = document.createElement("textarea");
   textArea.value = data;
   textArea.style.position = "fixed"; // avoid scrolling to bottom
@@ -64,10 +72,13 @@ export function copyToClipboard(data, e) {
   textArea.select();
   try {
     document.execCommand("copy");
-    btnEl.innerText = "Copied";
-    setTimeout(() => {
-      btnEl.innerText = "Copy";
-    }, 5000);
+    if (textEl) {
+      textEl.data = texts.copied;
+      setTimeout(() => {
+        // Unless the language was changed since
+        if (textEl.data === texts.copied) textEl.data = label;
+      }, 5000);
+    }
   } catch (err) {
     console.error("Unable to copy", err);
   }

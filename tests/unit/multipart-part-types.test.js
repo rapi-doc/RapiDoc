@@ -7,6 +7,7 @@ import {
 } from "../../packages/rapidoc/src/utils/request-utils.js";
 import { generateCurlCommand } from "../../packages/rapidoc/src/utils/curl-utils.js";
 import { formDataTemplate } from "~/templates/request-body-template";
+import { textsOf } from "~/utils/language";
 
 // multipart/form-data parts carry a Content-Type: application/json for objects, or the spec's encoding (#1060)
 describe("multipart part content types", () => {
@@ -106,7 +107,12 @@ describe("multipart part content types", () => {
   });
 
   it("form fields carry their part's content type", () => {
-    const doc = { allowTry: "true", fileInputKeys: {}, fillRequestFieldsWithExample: "true" };
+    const doc = {
+      texts: textsOf(),
+      allowTry: "true",
+      fileInputKeys: {},
+      fillRequestFieldsWithExample: "true",
+    };
     const schema = {
       type: "object",
       properties: {
@@ -143,7 +149,12 @@ describe("multipart part content types", () => {
   });
 
   it("url-encoded fields carry their encoding style and explode (#747, #881)", () => {
-    const doc = { allowTry: "true", fileInputKeys: {}, fillRequestFieldsWithExample: "true" };
+    const doc = {
+      texts: textsOf(),
+      allowTry: "true",
+      fileInputKeys: {},
+      fillRequestFieldsWithExample: "true",
+    };
     const schema = {
       type: "object",
       properties: {

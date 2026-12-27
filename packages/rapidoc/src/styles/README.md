@@ -96,6 +96,9 @@ rule 6).
   sidebar's border, paddings, icons and menu button, and `:dir(rtl)` rules for what has no logical
   form (the collapsed arrow, the slide-over's shadow and slide). It styles `page-direction="rtl"`
   and a static sidebar on a right-to-left page alike.
+- The other styles use start/end properties too, never left/right, except in what is always left to right:
+  JSON, code and schemas. `direction-styles.js` (part of `font-styles.js`, so in every element) has the
+  rest of a right-to-left page: texts of the spec run in the direction of their own words, code left to right.
 
 ## Side Effects
 

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Copies one rapidoc release into the project: the bundle, its license file and integration.json.
+# Copies one rapidoc release into the project: the bundle, its license file, language packs and
+# integration.json.
 #
 #   scripts/sync-assets.sh                 from the monorepo's packages/rapidoc/dist
 #   scripts/sync-assets.sh --from DIR      from another dist folder
 #   scripts/sync-assets.sh --npm           from the npm registry, the version in RAPIDOC_VERSION
 #   scripts/sync-assets.sh --npm 12.2.1    from the npm registry, another version
 #
-# The three files must come from the same release: integration.json carries the SRI hash of the bundle.
+# They must all come from the same release: integration.json carries the SRI hashes.
 set -euo pipefail
 
 project="$(cd "$(dirname "$0")/.." && pwd)"
@@ -47,6 +48,12 @@ for file in "${files[@]}"; do
   fi
   cp "$source_dir/$file" "$assets/$file"
 done
+
+# The language packs; releases before them have no such folder
+rm -rf "$assets/lang"
+if [ -d "$source_dir/lang" ]; then
+  cp -R "$source_dir/lang" "$assets/lang"
+fi
 
 version="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$assets/integration.json" | head -1)"
 echo "rapidoc $version in src/RapiDoc.AspNetCore/assets: ${files[*]}"

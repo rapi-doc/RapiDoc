@@ -22,15 +22,20 @@ import introTemplate from "~/templates/intro-template";
 import downloadsTemplate from "~/templates/downloads-template";
 import componentsTemplate from "~/templates/components-template";
 import { sectionGapClass } from "~/utils/render-style";
+import { countText, fill, tagTitle } from "~/utils/language";
 
 /** The pages of a <rapi-doc>, in the order of its sidebar */
 export function pagesOf(host) {
-  return specPages(host.resolvedSpec, {
-    info: host.showInfo === "true",
-    servers: host.allowServerSelection === "true",
-    auth: host.allowAuthentication === "true",
-    components: host.showComponents === "true",
-  });
+  return specPages(
+    host.resolvedSpec,
+    {
+      info: host.showInfo === "true",
+      servers: host.allowServerSelection === "true",
+      auth: host.allowAuthentication === "true",
+      components: host.showComponents === "true",
+    },
+    host.texts,
+  );
 }
 
 /** The address of a section: `#id`, or the one a sidebar outside the component has for it (bindNavBar) */
@@ -38,12 +43,12 @@ const hrefOf = (host, id) => host.sectionHref?.(id) ?? `#${id}`;
 
 const METHOD_ORDER = ["get", "post", "put", "patch", "delete"];
 
-function operationCountTemplate(operations) {
+function operationCountTemplate(operations, texts) {
   const counts = new Map(METHOD_ORDER.map((method) => [method, 0]));
   for (const { method } of operations) counts.set(method, (counts.get(method) || 0) + 1);
   // The build removes white space between elements: the spaces are values
   return html`<p class="tag-operations-count" part="section-tag-operations">
-    ${operations.length} ${operations.length === 1 ? "operation" : "operations"}${[...counts]
+    ${countText(texts, "operation", operations.length)}${[...counts]
       .filter(([, count]) => count > 0)
       .map(
         ([method, count]) =>
@@ -58,7 +63,7 @@ function operationListTemplate(host, operations) {
       (op) => html`<li>
         <a href="${hrefOf(host, op.elementId)}" data-section-id="${op.elementId}">
           <span class="method-fg bold-text ${op.method}">${op.method.toUpperCase()}</span>
-          <span class="tag-operations-path mono-font">${op.path}</span>
+          <span class="tag-operations-path spec-text mono-font">${op.path}</span>
           <span class="tag-operations-summary">${op.summary || op.shortSummary}</span>
         </a>
       </li>`,
@@ -91,14 +96,14 @@ export function tagOperationsTemplate(operations) {
   if (operations.length < least || this.showTagOperations === "false") return "";
   if (this.showTagOperations === "list") return operationListTemplate(this, operations);
   if (this.showTagOperations === "chips") return operationChipsTemplate(this, operations);
-  return operationCountTemplate(operations);
+  return operationCountTemplate(operations, this.texts);
 }
 
 /** At the top of a page: a small link to the one before it, for a reader who scrolls up to the start */
 export function previousTemplate(host, pages, page) {
   const previous = pages[pages.indexOf(page) - 1];
   if (!previous) return "";
-  return html`<a class="tag-previous" part="tag-pagination-top" href="${hrefOf(host, previous.id)}" data-section-id="${previous.id}" aria-label="Previous: ${previous.label}">
+  return html`<a class="tag-previous" part="tag-pagination-top" href="${hrefOf(host, previous.id)}" data-section-id="${previous.id}" aria-label="${fill(host.texts.previousPage, { page: previous.label })}">
     <span class="tag-pagination-arrow" aria-hidden="true">←</span>${" "}${previous.label}
   </a>`;
 }
@@ -117,7 +122,7 @@ function tagTemplate(page, pages) {
               ${parents.map(
                 ({ label, pageId }) =>
                   html`${pageId ? html`<a href="${hrefOf(this, pageId)}" data-section-id="${pageId}">${label}</a>` : label}${" › "}`,
-              )}<span>${tag.displayName || tag.name}</span>
+              )}<span>${tagTitle(tag, this.texts)}</span>
             </p>`
           : ""
       }
@@ -170,7 +175,7 @@ function tagListItemTemplate(host, { label, description, tag, children }, isExpa
   const count = visibleOperations(tag).length;
   const row = html`<span class="tag-list-name" title="${isExpanded ? nothing : label}">${label}</span>
     ${isOpen ? "" : html`<span class="tag-list-description">${unsafeHTML(firstParagraph(description))}</span>`}
-    ${count > 0 ? html`<span class="tag-list-count">${count} ${count === 1 ? "operation" : "operations"}</span>` : ""}`;
+    ${count > 0 ? html`<span class="tag-list-count">${countText(host.texts, "operation", count)}</span>` : ""}`;
   const rowClass = `tag-list-row ${isOpen ? "open" : ""}`;
   return html`<li>
     ${
@@ -198,7 +203,7 @@ function tagCountTemplate(host, tags) {
   ];
   const text = counts
     .filter(([count]) => count > 0)
-    .map(([count, name]) => `${count} ${name}${count === 1 ? "" : "s"}`)
+    .map(([count, name]) => countText(host.texts, name, count))
     .join(" · ");
   return html`<section class="regular-font ${sectionGapClass(host.renderStyle)}" part="section-tag-list">
     <p class="tag-operations-count">${text}</p>
@@ -211,11 +216,10 @@ function tagCountTemplate(host, tags) {
  */
 function tagChipTemplate(host, { label, tag, children }) {
   const count = visibleOperations(tag).length;
-  const countText = `${count} ${count === 1 ? "operation" : "operations"}`;
   return html`<li class="${children.length > 0 ? "tag-chips-group" : ""}">
     ${
       tag
-        ? html`<a class="tag-chip tag-shape" part="tag-chip" href="${hrefOf(host, tag.elementId)}" data-section-id="${tag.elementId}" title="${label}" aria-label="${count > 0 ? `${label} ${countText}` : label}">
+        ? html`<a class="tag-chip tag-shape" part="tag-chip" href="${hrefOf(host, tag.elementId)}" data-section-id="${tag.elementId}" title="${label}" aria-label="${count > 0 ? `${label} ${countText(host.texts, "operation", count)}` : label}">
             <span class="tag-chip-name">${label}</span>
             ${count > 0 ? html`<span class="tag-chip-count">${count}</span>` : ""}
           </a>`
@@ -231,10 +235,10 @@ export function tagListTemplate(pages) {
   const tags = pages.filter((page) => page.tag).map((page) => page.tag);
   if (tags.length < 2) return "";
   if (this.showTagList === "count") return tagCountTemplate(this, tags);
-  const tree = tagTree(this.resolvedSpec);
+  const tree = tagTree(this.resolvedSpec, this.texts);
   if (this.showTagList === "chips") {
     return html`<section class="regular-font ${sectionGapClass(this.renderStyle)}" part="section-tag-list">
-      <h2 class="rapidoc-heading sub-title" part="section-tag-list-title heading heading-2">Tags</h2>
+      <h2 class="rapidoc-heading sub-title" part="section-tag-list-title heading heading-2">${this.texts.tags}</h2>
       <ul class="tag-chips" role="list">${tree.map((node) => tagChipTemplate(this, node))}</ul>
     </section>`;
   }
@@ -244,10 +248,10 @@ export function tagListTemplate(pages) {
     nodes.some(({ description, children }) => isMoreThanRow(description) || hasMore(children));
   const canExpand = !this.isStaticHtml && (this.isTagListCut || hasMore(tree));
   const isExpanded = canExpand && this.tagListExpanded;
-  const toggleLabel = isExpanded ? "Show one line of each description" : "Show full descriptions";
+  const toggleLabel = isExpanded ? this.texts.showOneLine : this.texts.showFullDescriptions;
   return html`<section class="regular-font ${sectionGapClass(this.renderStyle)}" part="section-tag-list">
     <div class="tag-list-header">
-      <h2 class="rapidoc-heading sub-title" part="section-tag-list-title heading heading-2">Tags</h2>
+      <h2 class="rapidoc-heading sub-title" part="section-tag-list-title heading heading-2">${this.texts.tags}</h2>
       ${
         canExpand
           ? html`<button
@@ -280,9 +284,9 @@ function paginationTemplate(host, pages, page) {
       <span class="tag-pagination-hint">${hint}</span>
       <span class="tag-pagination-label"><span class="tag-pagination-arrow" aria-hidden="true">${arrow}</span> ${target.label}</span>
     </a>`;
-  return html`<nav class="tag-pagination section-gap--read-mode" part="section-tag-pagination" aria-label="Previous and next">
-    ${previous ? link(previous, "previous", "Previous", "←") : ""}
-    ${next ? link(next, "next", "Next", "→") : ""}
+  return html`<nav class="tag-pagination section-gap--read-mode" part="section-tag-pagination" aria-label="${host.texts.previousAndNext}">
+    ${previous ? link(previous, "previous", host.texts.previous, "←") : ""}
+    ${next ? link(next, "next", host.texts.next, "→") : ""}
   </nav>`;
 }
 

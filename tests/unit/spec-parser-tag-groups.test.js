@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import ProcessSpec, { groupByTagGroups } from "../../packages/rapidoc/src/utils/spec-parser.js";
 import { renderTemplateToString } from "../../packages/rapidoc-prerender/src/internal.js";
+import { textsOf } from "~/utils/language";
 
 describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
   const mockTags = [
@@ -140,6 +141,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     const parsed = await ProcessSpec(specObj, false);
     const context = {
       resolvedSpec: parsed,
+      texts: textsOf(),
       renderStyle: "read",
       showSideNav: "true",
       showInfo: "true",
@@ -184,6 +186,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     const parsed = await ProcessSpec(specObj, false);
     const context = {
       resolvedSpec: parsed,
+      texts: textsOf(),
       renderStyle: "read",
       layout: "row",
       config: { renderStyle: "read", schemaStyle: "table" },
@@ -222,6 +225,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     const parsed = await ProcessSpec(specObj, false);
     const context = {
       resolvedSpec: parsed,
+      texts: textsOf(),
       renderStyle: "view",
       layout: "row",
       config: { renderStyle: "view", schemaStyle: "table" },
@@ -269,6 +273,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     // First operation focused
     const contextFirst = {
       resolvedSpec: parsed,
+      texts: textsOf(),
       renderStyle: "focused",
       focusedElementId: firstOpId,
       layout: "column",
@@ -289,6 +294,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     // Second operation focused
     const contextSecond = {
       resolvedSpec: parsed,
+      texts: textsOf(),
       renderStyle: "focused",
       focusedElementId: secondOpId,
       layout: "column",
@@ -336,6 +342,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
       );
       const context = (focusedElementId) => ({
         resolvedSpec: parsed,
+        texts: textsOf(),
         renderStyle: "focused",
         focusedElementId,
         layout: "column",
@@ -374,6 +381,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     // Default: ellipsis
     const contextDefault = {
       resolvedSpec: parsed,
+      texts: textsOf(),
       renderStyle: "read",
       showSideNav: "true",
       showInfo: "true",
@@ -604,6 +612,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     const parsed = await ProcessSpec(specObj, false);
     const context = {
       resolvedSpec: parsed,
+      texts: textsOf(),
       renderStyle: "read",
       showSideNav: "true",
       showInfo: "false",
@@ -651,6 +660,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
 
     const context = {
       resolvedSpec: parsed,
+      texts: textsOf(),
       renderStyle: "focused",
       showSideNav: "true",
       showInfo: "false",
@@ -738,6 +748,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     const parsed = await ProcessSpec(specObj, false);
     const context = {
       resolvedSpec: parsed,
+      texts: textsOf(),
       renderStyle: "focused",
       showSideNav: "true",
       showInfo: "false",
@@ -793,6 +804,7 @@ describe("OpenAPI 3-Tier Navigation (x-tagGroups / x-tag-groups)", () => {
     // Remaining tags check
     const context = {
       resolvedSpec: parsed,
+      texts: textsOf(),
       renderStyle: "focused",
       showSideNav: "true",
       showInfo: "false",

@@ -160,7 +160,8 @@ The defaults are those of `<rapi-doc>`.
 | `focusedElementId` | `'overview'` | What is shown: an operation in focused mode, a tag (`tag--orders`) or an operation in it in tag mode. |
 | `showTagOperations` | `'count'` | In tag and focused mode, what is below a tag's description: `'count'`, `'list'`, `'chips'` or `false`. |
 | `showTagList` | `'list'` | In tag and focused mode, what the first page shows about the tags: `'list'`, `'count'`, `'chips'` or `false`. |
-| `pageDirection` | `'ltr'` | `'ltr'` or `'rtl'`. |
+| `language`, `labels` | `'en'` | The language of RapiDoc's own texts, and your own words for some of them ([below](#another-language)). |
+| `pageDirection` | of the language | `'ltr'` or `'rtl'`. Without it, right to left for Arabic and left to right for the others. |
 | `outputMode` | `'dsd'` | `'dsd'` (Declarative Shadow DOM), or `'html'` / `'light'` for plain light-DOM HTML. |
 | `includeStyles` | `true` | Inline the element's styles in the output. |
 | `inlineSpec` | `true` | With a spec object, inline it in the output, so the element doesn't fetch it again. |
@@ -183,10 +184,29 @@ Their output is static HTML that no element takes over, so their defaults are th
 
 | Function | Options |
 | :--- | :--- |
-| `renderEndpoint` | `spec`, `path`, `method` (all required), `renderStyle` (`'read'`), `layout` (`'column'`), `schemaStyle` (`'table'`), `allowTry` (`false`), `theme`, `colorScheme`, `includeStyles`, and the options of the table above. |
-| `renderSchema` | `schema` (required: a name or a schema object), `spec` (required with a name), `schemaStyle` (`'table'`), `schemaExpandLevel`, `theme`, `colorScheme`, `includeStyles`. |
+| `renderEndpoint` | `spec`, `path`, `method` (all required), `renderStyle` (`'read'`), `layout` (`'column'`), `schemaStyle` (`'table'`), `allowTry` (`false`), `theme`, `colorScheme`, `language`, `labels`, `includeStyles`, and the options of the table above. |
+| `renderSchema` | `schema` (required: a name or a schema object), `spec` (required with a name), `schemaStyle` (`'table'`), `schemaExpandLevel`, `theme`, `colorScheme`, `language`, `labels`, `includeStyles`. |
 
 The types are in the package's `index.d.ts`.
+
+## Another language
+
+`language` writes the HTML in one of [RapiDoc's languages](/docs/rapidoc/customizing/language/), and sets the attribute for the element that takes over:
+
+```javascript
+const reference = await renderRapiDoc({
+  spec: './specs/petstore.yaml',
+  specUrl: '/petstore.yaml',
+  language: 'de',
+  labels: { overview: 'Start' }, // your own words, over those of the language
+});
+```
+
+The package has all the languages, so there is nothing to load at build time. In the browser, `<rapi-doc>` loads `lang/de.js` from the folder `rapidoc-min.js` is in: if you host that file yourself, put the `lang` folder of the `rapidoc` package's `dist` next to it. The HTML stays until the pack is there. If it is missing, the element takes over in English.
+
+Static output (`outputMode: 'html'`, `renderEndpoint`, `renderSchema`) needs no pack. Give `labels` here, at build time: `labels` you set later in the browser are not in the HTML.
+
+Set `<html lang="de">` in your page yourself. For Arabic, also put `dir="rtl"` on the element you place a sidebar from `getNavBarHtml` in.
 
 ## Errors
 
@@ -204,12 +224,13 @@ For a site that draws its own navigation beside a headless `<rapi-doc>`, as the 
 | `showMethodInNavBar` | `'as-colored-text'` | `'false'`, `'as-plain-text'`, `'as-colored-text'` or `'as-colored-block'`, as on the element. |
 | `usePathInNavBar` | `false` | Show each operation's path instead of its summary. |
 | `methodBadgeFormat` | `'3-char'` | With `'as-colored-block'`: `'3-char'` (`DEL`) or `'full'` (`DELETE`). |
+| `language`, `labels` | `'en'` | As for `renderRapiDoc`. |
 | `includeSearch`, `searchPlaceholder` | `true`, `'Filter...'` | The filter box above the list. |
 | `includeOverview` | `true` | The link to the API's overview. |
 | `backToDocsHref`, `backToDocsLabel` | | A link below the list. |
 | `itemClassName` | | A class added to every operation link. |
 
-`getSpecNavigation(spec)` returns the same tags and operations as data, to build your own: `title`, `version`, `description`, `tagGroups`, `tags` and `remainingTags`. Each tag has `name`, `displayName`, `description`, `elementId`, `expanded` and `paths`, its operations, each with exactly `method`, `path`, `summary`, `description`, `elementId` (its anchor in `<rapi-doc>`), `operationId`, `deprecated` and `isWebhook`. Operations and tags marked `x-internal` or `x-hidden` are left out.
+`getSpecNavigation(spec, options)` returns the same tags and operations as data, to build your own: `title`, `version`, `description`, `tagGroups`, `tags` and `remainingTags`. Each tag has `name`, `displayName`, `description`, `elementId`, `expanded` and `paths`, its operations, each with exactly `method`, `path`, `summary`, `description`, `elementId` (its anchor in `<rapi-doc>`), `operationId`, `deprecated` and `isWebhook`. Operations and tags marked `x-internal` or `x-hidden` are left out.
 
 <Aside>
   The pre-rendered HTML comes from the same templates and components as the element, so the two match. Use versions of `@rapidoc/prerender` and `rapidoc` released together.

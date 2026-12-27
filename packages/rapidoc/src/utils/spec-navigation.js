@@ -4,6 +4,7 @@
  * `@rapidoc/prerender` and the portal's search use it, so they show the same things. Headless.
  */
 import { isInternalOrHidden } from "./common-utils.js";
+import { fill, tagTitle, textsOf } from "./language.js";
 
 /** A tag's operations, without the hidden ones (x-internal, x-hidden). */
 export function visibleOperations(tag) {
@@ -89,32 +90,37 @@ export function resolveLink(resolvedSpec, elementId) {
  *
  * @param {object} resolvedSpec - The parsed spec
  * @param {{ info?: boolean, servers?: boolean, auth?: boolean, components?: boolean }} sections
+ * @param {object} [texts] - The texts of the page's language
  * @returns {Array<{ id: string, type: "intro" | "tag" | "component", label: string, tag?: object, sections?: string[] }>}
  */
-export function specPages(resolvedSpec, sections = {}) {
+export function specPages(resolvedSpec, sections = {}, texts = textsOf()) {
   const pages = [];
   // The overview, servers and authentication are often a few lines each: they share one page
   const intro = [
-    sections.info && { id: "overview", label: "Overview" },
-    sections.servers && { id: "servers", label: "API Servers" },
-    sections.auth && { id: "auth", label: "Authentication" },
+    sections.info && { id: "overview", label: texts.overview },
+    sections.servers && { id: "servers", label: texts.apiServers },
+    sections.auth && { id: "auth", label: texts.authentication },
   ].filter(Boolean);
   if (intro.length > 0) {
     pages.push({
       id: intro[0].id,
       type: "intro",
-      label: sections.info ? intro[0].label : intro.map(({ label }) => label).join(" and "),
+      label: sections.info
+        ? intro[0].label
+        : intro
+            .map(({ label }) => label)
+            .reduce((first, second) => fill(texts.firstAndSecond, { first, second })),
       sections: intro.map(({ id }) => id),
     });
   }
   // A tag listed in two groups has one page
   for (const tag of new Set(navigationSections(resolvedSpec).flatMap((section) => section.tags))) {
-    pages.push({ id: tag.elementId, type: "tag", label: tag.displayName || tag.name, tag });
+    pages.push({ id: tag.elementId, type: "tag", label: tagTitle(tag, texts), tag });
   }
   const component = resolvedSpec?.components?.find((c) => c.subComponents?.length > 0);
   if (sections.components && component) {
     const id = `cmp--${component.name.toLowerCase()}`;
-    pages.push({ id, type: "component", label: "Components" });
+    pages.push({ id, type: "component", label: texts.components });
   }
   return pages;
 }
@@ -184,19 +190,20 @@ export function tagContext(pages, tag) {
  * group, and a parent tag with nothing of its own to show, has no `tag`.
  *
  * @param {object} resolvedSpec - The parsed spec
+ * @param {object} [texts] - The texts of the page's language
  * @returns {Array<{ label: string, description: string, tag: object | null, children: Array<object> }>}
  */
-export function tagTree(resolvedSpec) {
+export function tagTree(resolvedSpec, texts = textsOf()) {
   const roots = [];
   for (const { group, tags } of navigationSections(resolvedSpec)) {
     const nodes = new Map();
     // A group and a tag in it can have the same name; a parent tag and its own entry are one node
-    const nodeOf = ({ name, displayName, description }, isTag, siblings) => {
-      const key = `${isTag ? "tag" : "group"}:${name.toLowerCase()}`;
+    const nodeOf = (item, isTag, siblings) => {
+      const key = `${isTag ? "tag" : "group"}:${item.name.toLowerCase()}`;
       if (!nodes.has(key)) {
         const node = {
-          label: displayName || name,
-          description: description || "",
+          label: tagTitle(item, texts),
+          description: item.description || "",
           tag: null,
           children: [],
         };

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { resolveServerUrl } from "~/utils/spec-parser";
 import { renderTemplateToString } from "../../packages/rapidoc-prerender/src/internal.js";
 import securitySchemeTemplate from "~/templates/security-scheme-template";
+import { textsOf } from "~/utils/language";
 
 // Relative server URLs are relative to the spec's address (OpenAPI), not text appended to the page's origin
 
@@ -60,6 +61,7 @@ describe("the Authentication section with an unusual server URL", () => {
   const render = (computedUrl) =>
     renderTemplateToString(
       securitySchemeTemplate.call({
+        texts: textsOf(),
         allowAuthentication: "true",
         selectedServer: { url: computedUrl, computedUrl },
         resolvedSpec: {

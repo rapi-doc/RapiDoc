@@ -12,6 +12,8 @@ import {
 } from "~/utils/request-utils";
 import { copyToClipboard, downloadResource, viewResource } from "~/utils/common-utils";
 import { requestStatusText } from "~/utils/request-status";
+import { exampleLabel } from "~/utils/schema-utils";
+import { fill, fillHtml } from "~/utils/language";
 import {
   addEnumValues,
   automaticHeaders,
@@ -157,7 +159,8 @@ export default class ApiTryDialog extends ApiRequest {
           color: var(--muted-foreground);
           font-family: var(--font-mono);
           font-size: var(--font-size-small);
-          padding: 0 4px 0 10px;
+          padding-block: 0;
+          padding-inline: 10px 4px;
           max-width: 40%;
           align-self: center;
           overflow: hidden;
@@ -179,7 +182,7 @@ export default class ApiTryDialog extends ApiRequest {
           color: var(--foreground);
           white-space: nowrap;
           overflow-x: auto;
-          padding-right: 8px;
+          padding-inline-end: 8px;
         }
         input.td-path-param {
           font-family: var(--font-mono);
@@ -199,7 +202,7 @@ export default class ApiTryDialog extends ApiRequest {
         }
         .td-icon-btn {
           border: none;
-          border-left: 1px solid var(--border);
+          border-inline-start: 1px solid var(--border);
           background: transparent;
           color: var(--muted-foreground);
           padding: 0 12px;
@@ -234,7 +237,7 @@ export default class ApiTryDialog extends ApiRequest {
           min-width: 0;
           max-height: 100%;
           overflow: auto;
-          border-right: 1px solid var(--border);
+          border-inline-end: 1px solid var(--border);
         }
         .td-response {
           flex: 1 1 0;
@@ -257,14 +260,14 @@ export default class ApiTryDialog extends ApiRequest {
           background: color-mix(in srgb, var(--muted) 55%, transparent);
           color: var(--foreground);
           font: 600 var(--font-size-regular) var(--font-sans);
-          text-align: left;
+          text-align: start;
           cursor: pointer;
         }
         .td-section:hover {
           background: var(--muted);
         }
         .td-section .td-summary {
-          margin-left: auto;
+          margin-inline-start: auto;
           font-weight: 400;
           font-size: var(--font-size-small);
           color: var(--muted-foreground);
@@ -273,7 +276,8 @@ export default class ApiTryDialog extends ApiRequest {
           display: flex;
           align-items: center;
           gap: 6px;
-          padding: 0 16px 0 0;
+          padding-block: 0;
+          padding-inline: 0 16px;
           border-bottom: 1px solid var(--border);
           background: color-mix(in srgb, var(--muted) 55%, transparent);
         }
@@ -287,7 +291,7 @@ export default class ApiTryDialog extends ApiRequest {
           flex: none;
           width: 16px;
           height: 16px;
-          margin-left: 4px;
+          margin-inline-start: 4px;
           color: var(--muted-foreground);
           transform: rotate(-90deg);
           transform-origin: 50% 50%;
@@ -380,7 +384,8 @@ export default class ApiTryDialog extends ApiRequest {
           color: var(--muted-foreground);
         }
         .td-name {
-          padding: 0 10px 0 0;
+          padding-block: 0;
+          padding-inline: 0 10px;
           font-family: var(--font-mono);
           overflow: hidden;
           text-overflow: ellipsis;
@@ -432,7 +437,8 @@ export default class ApiTryDialog extends ApiRequest {
           flex-wrap: wrap;
           align-items: center;
           gap: 6px;
-          padding: 6px 8px 6px 10px;
+          padding-block: 6px;
+          padding-inline: 10px 8px;
         }
         .td-chip {
           display: inline-flex;
@@ -454,7 +460,7 @@ export default class ApiTryDialog extends ApiRequest {
           background: color-mix(in srgb, var(--primary) 12%, transparent);
         }
         .td-chip.chosen {
-          padding-right: 2px;
+          padding-inline-end: 2px;
           cursor: default;
         }
         .td-chip.unknown {
@@ -493,8 +499,8 @@ export default class ApiTryDialog extends ApiRequest {
         .td-list {
           position: absolute;
           top: calc(100% + 2px);
-          left: 6px;
-          right: 6px;
+          inset-inline-start: 6px;
+          inset-inline-end: 6px;
           z-index: 5;
           background: var(--card);
           border: 1px solid var(--border);
@@ -567,7 +573,8 @@ export default class ApiTryDialog extends ApiRequest {
           display: flex;
           align-items: center;
           min-height: 2.75em;
-          padding: 0 16px 0 0;
+          padding-block: 0;
+          padding-inline: 0 16px;
           border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
         }
         .td-auth-pick {
@@ -577,13 +584,14 @@ export default class ApiTryDialog extends ApiRequest {
           align-items: center;
           gap: 12px;
           align-self: stretch;
-          padding: 0 0 0 16px;
+          padding-block: 0;
+          padding-inline: 16px 0;
           border: none;
           background: transparent;
           color: var(--foreground);
           font: inherit;
           font-size: var(--font-size-small);
-          text-align: left;
+          text-align: start;
           cursor: pointer;
         }
         .td-auth-pick:focus-visible {
@@ -611,8 +619,8 @@ export default class ApiTryDialog extends ApiRequest {
           white-space: nowrap;
         }
         .td-auth-state {
-          margin-left: auto;
-          padding-left: 8px;
+          margin-inline-start: auto;
+          padding-inline-start: 8px;
           font-size: var(--font-size-xs);
           color: var(--muted-foreground);
           white-space: nowrap;
@@ -622,7 +630,7 @@ export default class ApiTryDialog extends ApiRequest {
         }
         .td-auth-setup {
           flex: none;
-          margin-left: 8px;
+          margin-inline-start: 8px;
           padding: 4px 8px;
           border: 1px solid transparent;
           border-radius: var(--radius);
@@ -798,7 +806,7 @@ export default class ApiTryDialog extends ApiRequest {
             flex: none;
             max-height: none;
             overflow: visible;
-            border-right: none;
+            border-inline-end: none;
           }
           .td-response {
             border-top: 1px solid var(--border);
@@ -890,7 +898,7 @@ export default class ApiTryDialog extends ApiRequest {
             ms: Math.round(this.requestElapsedMs || 0),
           }
         : phase === "failed"
-          ? { status: 0, statusText: "No response", ms: 0 }
+          ? { status: 0, statusText: this.texts.noResponse, ms: 0 }
           : null;
     this.dispatchEvent(
       new CustomEvent("try-dialog-close", {
@@ -959,11 +967,14 @@ export default class ApiTryDialog extends ApiRequest {
 
   autoHeaders() {
     const body = this.currentBody();
-    return automaticHeaders({
-      contentType: body ? body.mimeType : "",
-      accept: this.accept,
-      apiKeys: this.activeApiKeys(),
-    });
+    return automaticHeaders(
+      {
+        contentType: body ? body.mimeType : "",
+        accept: this.accept,
+        apiKeys: this.activeApiKeys(),
+      },
+      this.texts,
+    );
   }
 
   buildFetchHeaders() {
@@ -1132,7 +1143,7 @@ export default class ApiTryDialog extends ApiRequest {
 
   schemeChoice(id) {
     const scheme = (this.securitySchemes || []).find((s) => s.securitySchemeId === id);
-    return { id, type: schemeTypeLabel(scheme), set: Boolean(scheme?.finalKeyValue) };
+    return { id, type: schemeTypeLabel(scheme, this.texts), set: Boolean(scheme?.finalKeyValue) };
   }
 
   authTemplate() {
@@ -1140,13 +1151,15 @@ export default class ApiTryDialog extends ApiRequest {
     if (schemes.length === 0) return nothing;
     const choice = this.draft.auth;
     const current = schemes.find((s) => s.id === choice);
+    const { texts } = this;
+    const stateOf = (scheme) => (scheme.set ? texts.configured : texts.notConfigured);
     const summary =
       choice === "none"
-        ? "None"
+        ? texts.authNone
         : current
-          ? `${current.id} · ${current.set ? "configured" : "not configured"}`
-          : "As set in Authentication";
-    const pick = (id, name, type, state) =>
+          ? `${current.id} · ${stateOf(current)}`
+          : texts.asSetInAuthentication;
+    const pick = (id, name, type, scheme = null) =>
       html`<div class="td-auth-row">
         <button
           type="button"
@@ -1158,7 +1171,7 @@ export default class ApiTryDialog extends ApiRequest {
           <span class="td-radio" aria-hidden="true"></span>
           <span class="td-auth-name">${name}</span>
           ${type ? html`<span class="td-auth-type">${type}</span>` : nothing}
-          ${state ? html`<span class="td-auth-state ${state === "configured" ? "set" : ""}">${state}</span>` : nothing}
+          ${scheme ? html`<span class="td-auth-state ${scheme.set ? "set" : ""}">${stateOf(scheme)}</span>` : nothing}
         </button>
         ${
           id === "none"
@@ -1166,25 +1179,24 @@ export default class ApiTryDialog extends ApiRequest {
             : html`<button
                 type="button"
                 class="td-auth-setup"
-                title="Set ${name} up; it applies to every operation on this page"
+                title="${fill(texts.setUpHint, { name })}"
                 @click="${() => this.setUpAuth(id)}"
               >
-                ${state === "configured" ? "Change" : "Set up"} ↗
+                ${scheme?.set ? texts.change : texts.setUp} ↗
               </button>`
         }
       </div>`;
-    return html`${this.sectionHeader("auth", "Auth", summary)}
+    return html`${this.sectionHeader("auth", texts.auth, summary)}
     ${
       this.openSections.auth
-        ? html`<div role="radiogroup" aria-label="Auth for this request">
-              ${pick("none", "None", "send without credentials", "")}
-              ${schemes.map((s) => pick(s.id, s.id, s.type, s.set ? "configured" : "not configured"))}
+        ? html`<div role="radiogroup" aria-label="${texts.authForRequest}">
+              ${pick("none", texts.authNone, texts.noCredentials)}
+              ${schemes.map((s) => pick(s.id, s.id, s.type, s))}
             </div>
             ${
               current && !current.set
                 ? html`<p class="td-auth-note">
-                    ${current.id} isn't configured, so the request goes without it. Set it up once and
-                    it applies to every operation.
+                    ${fill(texts.authMissing, { name: current.id })}
                   </p>`
                 : nothing
             }`
@@ -1237,12 +1249,13 @@ export default class ApiTryDialog extends ApiRequest {
   }
 
   checkCell(list: RowList, row) {
+    const { texts } = this;
     if (row.required) {
       return this.checkMark({
         checked: true,
         disabled: true,
-        label: `${row.name} is required and always sent`,
-        title: "Required, always sent",
+        label: fill(texts.nameAlwaysSent, { name: row.name }),
+        title: texts.requiredAlwaysSent,
       });
     }
     // ticked only when the request sends the row, as the cURL shows
@@ -1250,12 +1263,8 @@ export default class ApiTryDialog extends ApiRequest {
     return this.checkMark({
       checked: Boolean(row.enabled) && sendable,
       disabled: !sendable,
-      label: `Send ${row.name || "this row"}`,
-      title: sendable
-        ? ""
-        : row.name
-          ? "Add a value to send it"
-          : "Add a name and a value to send it",
+      label: fill(texts.sendName, { name: row.name || texts.thisRow }),
+      title: sendable ? "" : row.name ? texts.addValue : texts.addNameAndValue,
       onToggle: () => this.toggleRow(list, row.id),
     });
   }
@@ -1263,13 +1272,13 @@ export default class ApiTryDialog extends ApiRequest {
   nameCell(list: RowList, row) {
     if (row.spec) {
       return html`<span class="td-name" title="${row.description || row.name}"
-        >${row.name}${row.required ? html`<span class="td-req" aria-hidden="true"> *</span>` : nothing}${row.type ? html`<small>${row.type}${row.deprecated ? " · deprecated" : ""}</small>` : nothing}</span
+        >${row.name}${row.required ? html`<span class="td-req" aria-hidden="true"> *</span>` : nothing}${row.type ? html`<small>${row.type}${row.deprecated ? ` · ${this.texts.deprecatedField}` : ""}</small>` : nothing}</span
       >`;
     }
     return html`<input
       class="td-cell"
-      placeholder="Name"
-      aria-label="${list === "headers" ? "Header" : list === "form" ? "Field" : "Parameter"} name"
+      placeholder="${this.texts.name}"
+      aria-label="${list === "headers" ? this.texts.headerName : list === "form" ? this.texts.fieldName : this.texts.parameterName}"
       .value="${live(row.name)}"
       @input="${(e) => this.editRowIn(list, row.id, { name: e.target.value })}"
     />`;
@@ -1282,7 +1291,7 @@ export default class ApiTryDialog extends ApiRequest {
       return html`<input
         type="file"
         class="td-cell"
-        aria-label="${row.name} file"
+        aria-label="${fill(this.texts.fileOf, { name: row.name })}"
         @change="${(e) => this.editRowIn(list, row.id, { file: e.target.files?.[0] || null, value: e.target.files?.[0]?.name || "" })}"
       />`;
     }
@@ -1290,8 +1299,8 @@ export default class ApiTryDialog extends ApiRequest {
     return html`<input
       class="td-cell ${this.missing.includes(row.name) && row.required ? "missing" : ""}"
       data-field="${row.name}"
-      placeholder="${row.placeholder || (row.isArray ? "a,b,c" : "Value")}"
-      aria-label="${row.name || "New row"} value"
+      placeholder="${row.placeholder || (row.isArray ? "a,b,c" : this.texts.value)}"
+      aria-label="${fill(this.texts.valueOf, { name: row.name || this.texts.newRow })}"
       .value="${live(text ?? "")}"
       @input="${(e) => this.editRowIn(list, row.id, { value: e.target.value })}"
     />`;
@@ -1316,7 +1325,7 @@ export default class ApiTryDialog extends ApiRequest {
         this.editRowIn(list, row.id, { value: row.value === value ? "" : value });
       }
     };
-    return html`<div class="td-chips" role="group" aria-label="${row.name} values" data-field="${row.name}">
+    return html`<div class="td-chips" role="group" aria-label="${fill(this.texts.valuesOf, { name: row.name })}" data-field="${row.name}">
       ${row.enum.map(
         (o) => html`<button
           type="button"
@@ -1333,6 +1342,7 @@ export default class ApiTryDialog extends ApiRequest {
 
   // Long enums: chosen values as chips, a filter field and a list under it
   pickerTemplate(list: RowList, row) {
+    const { texts } = this;
     const multiple = row.isArray;
     const chosen: string[] = multiple
       ? Array.isArray(row.value)
@@ -1389,13 +1399,13 @@ export default class ApiTryDialog extends ApiRequest {
       ${shown.map(
         (v) => html`<span
           class="td-chip chosen ${known.has(v) ? "" : "unknown"}"
-          title="${known.has(v) ? row.enum.find((o) => o.value === v)?.description || v : "Not in the spec, sent anyway"}"
+          title="${known.has(v) ? row.enum.find((o) => o.value === v)?.description || v : texts.notInSpec}"
           >${known.has(v) ? "" : "⚠ "}${v}${
             multiple
               ? html`<button
                   type="button"
                   class="td-chip-x"
-                  aria-label="Remove ${v}"
+                  aria-label="${fill(texts.removeName, { name: v })}"
                   @click="${() => setChosen(chosen.filter((x) => x !== v))}"
                 >
                   ×
@@ -1421,11 +1431,11 @@ export default class ApiTryDialog extends ApiRequest {
         class="td-filter"
         role="combobox"
         data-field="${row.name}"
-        aria-label="Filter ${row.name} values"
+        aria-label="${fill(texts.filterValues, { name: row.name })}"
         aria-expanded="${open ? "true" : "false"}"
         aria-controls="${listId}"
         aria-activedescendant="${ifDefined(open && matches.length ? `${listId}-${active}` : undefined)}"
-        placeholder="${chosen.length ? "" : "type to filter…"}"
+        placeholder="${chosen.length ? "" : texts.typeToFilter}"
         .value="${live(filter)}"
         @focus="${() => {
           this.pickerRow = row.id;
@@ -1452,17 +1462,21 @@ export default class ApiTryDialog extends ApiRequest {
           ? html`<div class="td-list" @mousedown="${(e) => e.preventDefault()}">
               <div class="td-list-head">
                 <span
-                  >${filter ? `${matches.length} of ${row.enum.length}` : `${row.enum.length} values`} ·
-                  ${chosen.length} chosen</span
+                  >${
+                    filter
+                      ? fill(texts.countOfTotal, { count: matches.length, total: row.enum.length })
+                      : fill(texts.valueCount, { count: row.enum.length })
+                  } ·
+                  ${fill(texts.chosenCount, { count: chosen.length })}</span
                 >
                 ${
                   multiple
-                    ? html`<button type="button" class="td-link" @click="${() => setChosen(row.enum.map((o) => o.value))}">All</button
-                        ><button type="button" class="td-link" @click="${() => setChosen([])}">None</button>`
+                    ? html`<button type="button" class="td-link" @click="${() => setChosen(row.enum.map((o) => o.value))}">${texts.chooseAll}</button
+                        ><button type="button" class="td-link" @click="${() => setChosen([])}">${texts.chooseNone}</button>`
                     : nothing
                 }
               </div>
-              <ul id="${listId}" role="listbox" aria-label="${row.name} values" aria-multiselectable="${multiple ? "true" : "false"}">
+              <ul id="${listId}" role="listbox" aria-label="${fill(this.texts.valuesOf, { name: row.name })}" aria-multiselectable="${multiple ? "true" : "false"}">
                 ${matches.map(
                   (o, i) => html`<li
                     id="${listId}-${i}"
@@ -1479,12 +1493,12 @@ export default class ApiTryDialog extends ApiRequest {
                 ${
                   filter.trim() && matches.length === 0
                     ? html`<li role="option" aria-selected="false" class="td-unknown" @click="${() => addTyped([filter.trim()])}">
-                        Enter adds “${filter.trim()}” anyway: it is not in the spec
+                        ${fill(texts.enterAdds, { value: filter.trim() })}
                       </li>`
                     : nothing
                 }
               </ul>
-              <p class="td-list-hint">↑ ↓ move · Enter picks · Backspace removes the last · paste a, b, c</p>
+              <p class="td-list-hint">${texts.pickerKeys}</p>
             </div>`
           : nothing
       }
@@ -1492,21 +1506,26 @@ export default class ApiTryDialog extends ApiRequest {
   }
 
   queryTemplate() {
+    const { texts } = this;
     const rows = this.draft.query;
     const sent = rowsToSend(rows).length;
     const total = rows.filter((r) => r.spec || r.name).length;
-    return html`${this.sectionHeader("query", "Query", total ? `${sent} of ${total} sent` : "none")}
+    return html`${this.sectionHeader("query", texts.query, total ? fill(texts.sentOfTotal, { sent, total }) : texts.none)}
     ${this.openSections.query ? rows.map((r) => this.rowTemplate("query", r)) : nothing}`;
   }
 
   headersTemplate() {
+    const { texts } = this;
     const auto = this.autoHeaders();
     const own = rowsToSend(this.draft.headers);
     const ownNames = new Set(own.map((r) => r.name.toLowerCase()));
     const autoOff = this.draft.autoOff || {};
     const autoSent = auto.filter((h) => !ownNames.has(h.name.toLowerCase()) && !autoOff[h.name]);
-    const summary = `${autoSent.length + own.length} sent${auto.length ? ` · ${autoSent.length} automatic` : ""}`;
-    return html`${this.sectionHeader("headers", "Headers", summary)}
+    const sent = fill(texts.sentCount, { count: autoSent.length + own.length });
+    const summary = auto.length
+      ? `${sent} · ${fill(texts.automaticCount, { count: autoSent.length })}`
+      : sent;
+    return html`${this.sectionHeader("headers", texts.headers, summary)}
     ${
       this.openSections.headers
         ? html`${auto.map((h) => {
@@ -1515,14 +1534,14 @@ export default class ApiTryDialog extends ApiRequest {
               ${this.checkMark({
                 checked: !autoOff[h.name] && !replaced,
                 disabled: replaced,
-                label: `Send ${h.name}`,
+                label: fill(texts.sendName, { name: h.name }),
                 title: replaced
-                  ? "Replaced by your header of the same name"
-                  : `Added from ${h.source}`,
+                  ? texts.replacedHeader
+                  : fill(texts.addedFrom, { source: h.source }),
                 onToggle: () =>
                   this.setDraft({ autoOff: { ...autoOff, [h.name]: !autoOff[h.name] } }),
               })}
-              <span class="td-name">${h.name}<small>auto · from ${h.source}</small></span>
+              <span class="td-name">${h.name}<small>${fill(texts.automaticFrom, { source: h.source })}</small></span>
               <span class="td-auto-value">${h.secret ? maskSecret(h.value) : h.value}</span>
             </div>`;
           })}
@@ -1534,9 +1553,10 @@ export default class ApiTryDialog extends ApiRequest {
   bodyTemplate() {
     const body = this.currentBody();
     if (!body) return nothing;
+    const { texts } = this;
     const types = this.draft.bodyTypes;
     const isJson = body.mimeType.includes("json");
-    const json = isJson && body.kind === "text" ? checkJsonBody(this.draft.bodyText) : null;
+    const json = isJson && body.kind === "text" ? checkJsonBody(this.draft.bodyText, texts) : null;
     const pickType = (mimeType) => {
       const t = types.find((x) => x.mimeType === mimeType);
       this.setDraft({
@@ -1550,18 +1570,18 @@ export default class ApiTryDialog extends ApiRequest {
       this.setDraft({ bodyExample: id, bodyText: ex?.value ?? "" });
     };
     return html`<div class="td-section-tools">
-        ${this.sectionHeader("body", "Body", "")}
+        ${this.sectionHeader("body", texts.body, "")}
         ${
           types.length > 1
-            ? html`<select class="select-sm" aria-label="Media type" @change="${(e) => pickType(e.target.value)}">
+            ? html`<select class="select-sm" aria-label="${texts.bodyMediaType}" @change="${(e) => pickType(e.target.value)}">
                 ${types.map((t) => html`<option value="${t.mimeType}" ?selected="${t.mimeType === body.mimeType}">${t.mimeType}</option>`)}
               </select>`
             : html`<span class="td-note">${body.mimeType}</span>`
         }
         ${
           body.examples.length > 1
-            ? html`<select class="select-sm" aria-label="Example" @change="${(e) => pickExample(e.target.value)}">
-                ${body.examples.map((x) => html`<option value="${x.id}" ?selected="${x.id === this.draft.bodyExample}">${x.summary}</option>`)}
+            ? html`<select class="select-sm" aria-label="${texts.example}" @change="${(e) => pickExample(e.target.value)}">
+                ${body.examples.map((x) => html`<option value="${x.id}" ?selected="${x.id === this.draft.bodyExample}">${exampleLabel({ exampleId: x.id, exampleSummary: x.summary === x.id ? "" : x.summary, exampleNumber: x.number }, texts)}</option>`)}
               </select>`
             : nothing
         }
@@ -1572,7 +1592,7 @@ export default class ApiTryDialog extends ApiRequest {
                 class="btn btn-sm btn-outline"
                 @click="${() => this.setDraft({ bodyText: formatJsonBody(this.draft.bodyText) })}"
               >
-                Format
+                ${texts.formatBody}
               </button>`
             : nothing
         }
@@ -1583,7 +1603,7 @@ export default class ApiTryDialog extends ApiRequest {
           : body.kind === "text"
             ? html`<textarea
                   class="td-body-text"
-                  aria-label="Request body"
+                  aria-label="${texts.requestBody}"
                   spellcheck="false"
                   .value="${live(this.draft.bodyText)}"
                   @input="${(e) => this.setDraft({ bodyText: e.target.value })}"
@@ -1592,11 +1612,11 @@ export default class ApiTryDialog extends ApiRequest {
             : body.kind === "form"
               ? body.fields.map((r) => this.rowTemplate("form", r))
               : html`<div class="td-row">
-                  <span></span><span class="td-name">File</span>
+                  <span></span><span class="td-name">${texts.file}</span>
                   <input
                     type="file"
                     class="td-cell"
-                    aria-label="Request body file"
+                    aria-label="${texts.requestBodyFile}"
                     @change="${(e) => this.setDraft({ bodyFile: e.target.files?.[0] || null })}"
                   />
                 </div>`
@@ -1623,7 +1643,7 @@ export default class ApiTryDialog extends ApiRequest {
           this.sentCurlOpen = !open;
         }}"
       >
-        Request sent, as cURL
+        ${this.texts.sentAsCurl}
         <span class="td-summary">${this.method.toUpperCase()} ${this.path}</span>
         <svg class="td-chev ${open ? "open" : ""}" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
       </button>
@@ -1632,7 +1652,7 @@ export default class ApiTryDialog extends ApiRequest {
           ? html`<div class="td-pane td-sent">
               <pre class="td-pre">${this.sentCurl}</pre>
               <div class="td-actions">
-                <button type="button" class="btn btn-sm btn-outline" @click="${(e) => copyToClipboard(this.sentCurl, e)}">Copy</button>
+                <button type="button" class="btn btn-sm btn-outline" @click="${(e) => copyToClipboard(this.sentCurl, e, this.texts)}">${this.texts.copy}</button>
               </div>
             </div>`
           : nothing
@@ -1640,6 +1660,7 @@ export default class ApiTryDialog extends ApiRequest {
   }
 
   responsePaneTemplate() {
+    const { texts } = this;
     const phase = this.requestPhase || "idle";
     if (phase === "idle") {
       const codes = Object.keys(this.responses || {});
@@ -1647,18 +1668,20 @@ export default class ApiTryDialog extends ApiRequest {
         ${
           this.missing.length
             ? html`<p class="td-alert" role="alert">
-                Fill in ${this.missing.map((m, i) => html`${i ? ", " : ""}<code>${m}</code>`)} to send.
+                ${fillHtml(texts.fillIn, {
+                  names: this.missing.map((m, i) => html`${i ? ", " : ""}<code>${m}</code>`),
+                })}
               </p>`
             : nothing
         }
         <div>
-          <p class="td-label">This request, as cURL</p>
+          <p class="td-label">${texts.requestAsCurl}</p>
           <pre class="td-pre">${this.currentCurl()}</pre>
         </div>
         ${
           codes.length
             ? html`<div>
-                <p class="td-label">Expected responses</p>
+                <p class="td-label">${texts.expectedResponses}</p>
                 <dl class="td-codes">
                   ${codes.map(
                     (c) => html`<dt>${c}</dt>
@@ -1670,25 +1693,28 @@ export default class ApiTryDialog extends ApiRequest {
         }
       </div>`;
     }
-    const statusLine = requestStatusText({
-      phase,
-      elapsedMs:
-        this.loading && this.requestStartedAt
-          ? performance.now() - this.requestStartedAt
-          : this.requestElapsedMs,
-      url: this.requestTarget,
-      responseText: this.responseText,
-      contentType: this.responseContentType,
-      wasStreaming: this.stoppedWhileStreaming,
-    });
+    const statusLine = requestStatusText(
+      {
+        phase,
+        elapsedMs:
+          this.loading && this.requestStartedAt
+            ? performance.now() - this.requestStartedAt
+            : this.requestElapsedMs,
+        url: this.requestTarget,
+        responseText: this.responseText,
+        contentType: this.responseContentType,
+        wasStreaming: this.stoppedWhileStreaming,
+      },
+      texts,
+    );
     if (phase === "failed" && !this.lastHttp) {
       return html`${this.sentRequestTemplate()}<div class="td-pane">
         <p class="td-alert" role="alert">${this.responseMessage}</p>
         <div class="td-actions">
-          <button type="button" class="btn btn-outline" @click="${(e) => copyToClipboard(this.currentCurl(), e)}">Copy as cURL</button>
-          <button type="button" class="btn btn-outline" @click="${() => this.send()}">Retry</button>
+          <button type="button" class="btn btn-outline" @click="${(e) => copyToClipboard(this.currentCurl(), e, texts, texts.copyAsCurl)}">${texts.copyAsCurl}</button>
+          <button type="button" class="btn btn-outline" @click="${() => this.send()}">${texts.retry}</button>
         </div>
-        <p class="td-note">The same request often works from a terminal, where CORS doesn't apply.</p>
+        <p class="td-note">${texts.corsHint}</p>
       </div>`;
     }
     return html`<div class="td-status">
@@ -1699,21 +1725,21 @@ export default class ApiTryDialog extends ApiRequest {
         ${
           this.loading
             ? html`<button type="button" class="btn btn-sm btn-outline" part="btn btn-stop" @click="${this.onStopRequestClick}">
-                ${this.streaming ? "Stop" : "Cancel"}
+                ${this.streaming ? this.texts.dialogStop : this.texts.dialogCancel}
               </button>`
-            : html`<button type="button" class="btn btn-sm btn-outline" @click="${(e) => copyToClipboard(this.responseText, e)}">Copy</button>`
+            : html`<button type="button" class="btn btn-sm btn-outline" @click="${(e) => copyToClipboard(this.responseText, e, texts)}">${texts.copy}</button>`
         }
       </div>
       ${this.sentRequestTemplate()}
       ${
         this.responseIsBlob
           ? html`<div class="td-pane">
-              ${this.responseBlobType === "image" ? html`<img style="max-width:100%; object-fit:contain" src="${ifDefined(this.responseBlobUrl)}" alt="Response image" />` : nothing}
+              ${this.responseBlobType === "image" ? html`<img style="max-width:100%; object-fit:contain" src="${ifDefined(this.responseBlobUrl)}" alt="${texts.responseImage}" />` : nothing}
               <div class="td-actions">
-                <button type="button" class="btn btn-outline" @click="${() => downloadResource(this.responseBlobUrl, this.respContentDisposition)}">Download</button>
+                <button type="button" class="btn btn-outline" @click="${() => downloadResource(this.responseBlobUrl, this.respContentDisposition)}">${texts.dialogDownload}</button>
                 ${
                   this.responseBlobType === "view" || this.responseBlobType === "image"
-                    ? html`<button type="button" class="btn btn-outline" @click="${() => viewResource(this.responseBlobUrl)}">View in a new tab</button>`
+                    ? html`<button type="button" class="btn btn-outline" @click="${() => viewResource(this.responseBlobUrl)}">${texts.dialogViewInNewTab}</button>`
                     : nothing
                 }
               </div>
@@ -1731,7 +1757,7 @@ export default class ApiTryDialog extends ApiRequest {
                   this.respHeadersOpen = !this.respHeadersOpen;
                 }}"
               >
-                Response headers
+                ${texts.responseHeaders}
                 <span class="td-summary">${this.responseHeaders.trim().split("\n").length}</span>
                 <svg class="td-chev ${this.respHeadersOpen ? "open" : ""}" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
               </button>
@@ -1753,7 +1779,7 @@ export default class ApiTryDialog extends ApiRequest {
       return html`<input
         class="td-path-param ${this.missing.includes(name) ? "missing" : ""}"
         data-field="${name}"
-        aria-label="${name} (path parameter, required)"
+        aria-label="${fill(this.texts.pathParameterRequired, { name })}"
         title="${row?.description || name}"
         placeholder="${name}"
         size="${Math.max(String(value || name).length, 3)}"
@@ -1764,6 +1790,7 @@ export default class ApiTryDialog extends ApiRequest {
   }
 
   render() {
+    const { texts } = this;
     if (!this.draft) return html`<dialog class="try-dialog" part="try-dialog"></dialog>`;
     const method = String(this.method).toLowerCase();
     const serverUrl = this.draft.serverUrl || this.serverUrl;
@@ -1773,7 +1800,7 @@ export default class ApiTryDialog extends ApiRequest {
     return html`<dialog
       class="try-dialog"
       part="try-dialog"
-      aria-label="Try ${method.toUpperCase()} ${this.path}"
+      aria-label="${fill(texts.tryOperation, { operation: `${method.toUpperCase()} ${this.path}` })}"
       @close="${this.onDialogClose}"
       @keydown="${this.onDialogKeyDown}"
     >
@@ -1784,7 +1811,7 @@ export default class ApiTryDialog extends ApiRequest {
             servers.length > 1
               ? html`<select
                   class="td-server"
-                  aria-label="Server"
+                  aria-label="${texts.server}"
                   @change="${(e) => this.setDraft({ serverUrl: e.target.value })}"
                 >
                   ${servers.map((s) => html`<option value="${s}" ?selected="${s === serverUrl}">${s}</option>`)}
@@ -1795,22 +1822,22 @@ export default class ApiTryDialog extends ApiRequest {
           <button
             type="button"
             class="td-icon-btn"
-            title="Copy as cURL"
+            title="${texts.copyAsCurl}"
             @click="${(e) => {
-              copyToClipboard(this.currentCurl(), e);
+              copyToClipboard(this.currentCurl(), e, texts);
               this.copied = true;
               setTimeout(() => {
                 this.copied = false;
               }, 1200);
             }}"
           >
-            ${this.copied ? "Copied" : "cURL"}
+            ${this.copied ? texts.copied : "cURL"}
           </button>
         </div>
         ${
           this.loading
             ? html`<button type="button" class="btn btn-outline" part="btn btn-stop" @click="${this.onStopRequestClick}">
-                ${this.streaming ? "Stop" : "Cancel"}
+                ${this.streaming ? this.texts.dialogStop : this.texts.dialogCancel}
               </button>`
             : nothing
         }
@@ -1822,9 +1849,9 @@ export default class ApiTryDialog extends ApiRequest {
           aria-busy="${this.loading ? "true" : "false"}"
           @click="${() => this.send()}"
         >
-          ${this.loading ? "Sending…" : this.mockServer === "true" ? "Send (Mock)" : "Send"}
+          ${this.loading ? texts.sending : this.mockServer === "true" ? texts.sendMock : texts.send}
         </button>
-        <button type="button" class="td-close" aria-label="Close" @click="${() => this.close()}">×</button>
+        <button type="button" class="td-close" aria-label="${texts.close}" @click="${() => this.close()}">×</button>
       </div>
       <div class="td-main">
         <div class="td-request" part="try-dialog-request">
@@ -1835,10 +1862,10 @@ export default class ApiTryDialog extends ApiRequest {
       <div class="td-footer">
         <span
           >${this.summary ? `${this.summary} · ` : nothing}<button type="button" class="td-link" @click="${() => this.resetDraft()}">
-            Reset to examples
+            ${texts.resetToExamples}
           </button></span
         >
-        <span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> sends · <kbd>Esc</kbd> closes, nothing is lost</span>
+        <span>${fillHtml(texts.dialogKeys, { send: html`<kbd>Ctrl</kbd> + <kbd>Enter</kbd>`, close: html`<kbd>Esc</kbd>` })}</span>
       </div>
     </dialog>`;
   }

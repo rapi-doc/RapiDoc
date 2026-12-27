@@ -59,6 +59,7 @@ Default exports are section templates; named exports are helpers used by other t
 - **String flags.** Host flags are compared as exact strings (`=== "true"` or `=== "false"`),
   never by truthiness; `[focused-endpoint-template.js:focusedEndpointTemplate]` also accepts
   boolean `false` for `showInfo`.
+- **Texts.** What a reader sees comes from `this.texts` (`../lang/README.md`), never from the template.
 - **Markdown.** Every `marked` result passes through `sanitizeHTML` before `unsafeHTML`.
 - **Loading states.** `mainBodyTemplate` returns `""` without `resolvedSpec`, then renders
   `#spec-not-found` on `specLoadError`, a loader while loading, and an error on `loadFailed`.

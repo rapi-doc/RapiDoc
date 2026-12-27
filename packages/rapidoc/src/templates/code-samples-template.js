@@ -6,9 +6,9 @@ import { html } from "lit";
 import { copyToClipboard } from "~/utils/common-utils";
 import { scheduleHighlight } from "~/utils/highlighter";
 
-export default function codeSamplesTemplate(xCodeSamples) {
+export default function codeSamplesTemplate(xCodeSamples, texts) {
   return html` <div class="code-samples-container">
-    <h4 class="rapidoc-heading label-heading table-title top-gap" part="heading heading-4">Code samples</h4>
+    <h4 class="rapidoc-heading label-heading table-title top-gap" part="heading heading-4">${texts.codeSamples}</h4>
     <div
       part="tab-panel"
       class="tab-panel col"
@@ -39,10 +39,10 @@ export default function codeSamplesTemplate(xCodeSamples) {
               class="btn btn-sm btn-outline toolbar-btn"
               part="btn btn-outline btn-copy"
               @click="${(e) => {
-                copyToClipboard(v.source, e);
+                copyToClipboard(v.source, e, texts);
               }}"
             >
-              Copy
+              ${texts.copy}
             </button>
             <pre><code class="language-${v.lang?.toLowerCase()}">${v.source}</code></pre>
           </div>`,

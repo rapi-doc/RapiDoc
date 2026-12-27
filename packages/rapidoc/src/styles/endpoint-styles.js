@@ -58,7 +58,7 @@ export default css`
   .external-docs-arrow {
     transform: rotate(270deg) scale(1.5);
     display: inline-block;
-    margin-left: 5px;
+    margin-inline-start: 5px;
   }
 
   .section-expand-collapse-container {
@@ -69,7 +69,7 @@ export default css`
 
   /* a block, so it fills the callback box less its indent; width: 100% plus the margin overflowed the box */
   .callback-operation-list {
-    margin-left: 16px;
+    margin-inline-start: 16px;
   }
 
   .callback-operation-item {
@@ -93,7 +93,7 @@ export default css`
     padding: 0;
     line-height: 20px;
     vertical-align: baseline;
-    text-align: left;
+    text-align: start;
   }
 
   /*
@@ -195,7 +195,6 @@ export default css`
     font-size: var(--font-size-small);
   }
   .tag-operations-path {
-    direction: ltr;
     overflow-wrap: anywhere;
   }
   .tag-operations-summary {
@@ -462,11 +461,13 @@ export default css`
   /* show-tags: a tag's name, smaller than the full reference's section headings and lined up with the
      method badges; two classes, to win over the shared .rapidoc-heading:is(h2) sizes */
   .rapidoc-heading.mini-tag-title {
-    margin: 12px 16px 4px calc(16px + clamp(1px, var(--endpoint-body-left-border-width), 5px));
+    margin-block: 12px 4px;
+    margin-inline: calc(16px + clamp(1px, var(--endpoint-body-left-border-width), 5px)) 16px;
     font-size: var(--h4-font-size);
   }
   .mini-tag-descr {
-    padding: 0 16px 12px calc(16px + clamp(1px, var(--endpoint-body-left-border-width), 5px));
+    padding-block: 0 12px;
+    padding-inline: calc(16px + clamp(1px, var(--endpoint-body-left-border-width), 5px)) 16px;
   }
   .m-endpoint {
     border-radius: min(var(--radius), 1rem);
@@ -478,7 +479,8 @@ export default css`
   /* View mode: the method-colored stripe on the left of an operation, head and body alike. Its
      width is --endpoint-body-left-border-width, kept between 1px and 5px */
   .m-endpoint > .endpoint-head {
-    border-width: 1px 1px 1px clamp(1px, var(--endpoint-body-left-border-width), 5px);
+    border-width: 1px;
+    border-inline-start-width: clamp(1px, var(--endpoint-body-left-border-width), 5px);
     border-style: solid;
     border-color: transparent;
     border-top-color: var(--border);
@@ -554,7 +556,8 @@ export default css`
   .m-endpoint .endpoint-body {
     flex-wrap: wrap;
     padding: 16px 0px 0 0px;
-    border-width: 0px 1px 1px clamp(1px, var(--endpoint-body-left-border-width), 5px);
+    border-width: 0px 1px 1px;
+    border-inline-start-width: clamp(1px, var(--endpoint-body-left-border-width), 5px);
     border-style: solid;
     border-color: var(--method-color, var(--method-default));
     border-bottom-left-radius: min(var(--radius), 1rem);
@@ -838,10 +841,12 @@ export default css`
     :host([layout='row']) .view-mode-request.row-layout,
     .m-endpoint .request-panel.row-layout,
     .view-mode-request.row-layout {
-      border-width: 0 1px 0 0;
+      border-width: 0;
+      border-inline-end-width: 1px;
       border-style: dashed;
       border-color: var(--method-color, var(--primary));
-      padding: 16px 20px 16px 8px;
+      padding-block: 16px;
+      padding-inline: 8px 20px;
     }
 
     /* Row layout divider in Read & Focused Mode: light shade of accent color (50% transparency) */
@@ -849,10 +854,12 @@ export default css`
     :host([layout='row']) .expanded-req-resp-container.row-layout .request-panel,
     .expanded-endpoint-body .request-panel.row-layout,
     .expanded-req-resp-container.row-layout .request-panel {
-      border-width: 0 1px 0 0;
+      border-width: 0;
+      border-inline-end-width: 1px;
       border-style: dashed;
       border-color: color-mix(in srgb, var(--method-color, var(--primary)) 50%, transparent);
-      padding: 16px 20px 16px 8px;
+      padding-block: 16px;
+      padding-inline: 8px 20px;
     }
 
     /* Direct 50% opacity overrides for Read / Focused Mode */
@@ -902,7 +909,8 @@ export default css`
     :host([layout='row']) api-response,
     .req-resp-container.row-layout api-response,
     .expanded-req-resp-container.row-layout api-response {
-      padding: 16px 8px 16px 20px;
+      padding-block: 16px;
+      padding-inline: 20px 8px;
     }
     .summary {
       padding: 8px 16px;

@@ -92,7 +92,7 @@ export default css`
       & .descr-chip {
         display: inline-block;
         line-break: anywhere;
-        margin-right: 8px;
+        margin-inline-end: 8px;
       }
 
       /* one-line stand-in for a table, code block, HTML block or blockquote; shown only in collapsed rows */
@@ -270,7 +270,8 @@ export default css`
     margin: 0 2px;
 
     &:first-of-type {
-      margin: 0 2px 0 0;
+      margin-block: 0;
+      margin-inline: 0 2px;
     }
   }
   .schema-root-type {

@@ -1,0 +1,10 @@
+{
+  "description": "Routes when the page is in another language: the language pack is one more file. A region is left out of its name.",
+  "page": "routes",
+  "options": {
+    "uiPath": "/reference",
+    "options": {
+      "language": "pt-BR"
+    }
+  }
+}

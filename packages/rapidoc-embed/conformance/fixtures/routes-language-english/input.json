@@ -1,0 +1,9 @@
+{
+  "description": "Routes when the page is in English: the bundle has the texts, so there is no language pack.",
+  "page": "routes",
+  "options": {
+    "options": {
+      "language": "en-GB"
+    }
+  }
+}

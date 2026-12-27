@@ -32,6 +32,7 @@ OAUTH_RECEIVER_FILE = "oauth-receiver.html"
 _BASE_STYLE = "html,body{height:100%;margin:0}rapi-doc{height:100vh;width:100%}"
 _HTML_TYPE = "text/html; charset=utf-8"
 _ATTRIBUTE_NAME = re.compile(r"[a-z][a-z0-9-]*")
+_LANGUAGE_CODE = re.compile(r"[a-z]{2,3}")
 
 
 def _given(value: Any) -> Any:
@@ -96,6 +97,16 @@ def ui_path_of(options: Mapping[str, Any] | None = None) -> str:
     """The ``uiPath`` option, or its default. The site root is ``/``: an empty string is an absent option."""
     path = _given((options or {}).get("uiPath"))
     return DEFAULT_UI_PATH if path is None else path
+
+
+def language_file(options: Mapping[str, Any] | None = None) -> str | None:
+    """The language pack <rapi-doc> loads for its ``language`` attribute: ``lang/pt.js`` for ``pt-BR``.
+
+    ``None`` for English, which is in the bundle, and for what is not a language.
+    """
+    language = ((options or {}).get("options") or {}).get("language")
+    code = re.split(r"[-_]", str(language or "").strip().lower())[0]
+    return f"lang/{code}.js" if _LANGUAGE_CODE.fullmatch(code) and code != "en" else None
 
 
 def embed_urls(options: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -244,4 +255,14 @@ def embed_routes(options: Mapping[str, Any] | None = None) -> list[dict[str, str
                 "contentType": "text/plain; charset=utf-8",
             },
         ]
+        language = language_file(options)
+        if language:
+            routes.append(
+                {
+                    "path": f"{path}/{language}",
+                    "kind": "file",
+                    "file": language,
+                    "contentType": "text/javascript; charset=utf-8",
+                }
+            )
     return routes

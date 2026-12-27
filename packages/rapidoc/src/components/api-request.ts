@@ -30,10 +30,13 @@ import { inputParametersTemplate } from "~/templates/request-params-template";
 import requestBodyTemplate from "~/templates/request-body-template";
 import apiCallTemplate from "~/templates/api-response-template";
 import { isExpandedStyle } from "~/utils/render-style";
+import { fill, textsOf } from "~/utils/language";
 
 @customElement("api-request")
 export default class ApiRequest extends LitElement {
   @property({ type: Object }) config: any;
+  /** Every text, in the page's language (utils/language.js) */
+  @property({ attribute: false }) texts: any = textsOf();
   @property({ type: String, attribute: "server-url" }) serverUrl = "";
   @property({ type: Array }) servers: any = [];
   @property({ type: String }) method = "";
@@ -242,7 +245,7 @@ export default class ApiRequest extends LitElement {
           color: var(--muted-foreground);
           font-size: var(--font-size-small);
           line-height: 1.35;
-          text-align: right;
+          text-align: end;
         }
         .response-message {
           font-weight: bold;
@@ -272,14 +275,16 @@ export default class ApiRequest extends LitElement {
             }
 
             &:not(:first-child) input[type='file'] {
-              padding-right: 2.25em;
+              padding-inline-end: 2.25em;
             }
           }
 
           /* Inset by the file input's border + padding, so it lines up with Choose File */
           & .file-input-add-btn {
             align-self: flex-start;
-            margin: 4px 0 0 0.45em;
+            margin-top: 4px;
+            margin-bottom: 0;
+            margin-inline: 0.45em 0;
             font-weight: 400;
           }
         }
@@ -287,7 +292,7 @@ export default class ApiRequest extends LitElement {
         .file-input-remove-btn {
           position: absolute;
           top: 50%;
-          right: 0.45em;
+          inset-inline-end: 0.45em;
           transform: translateY(-50%);
           padding: 0 0.25em;
           font-size: 1.25em;
@@ -376,7 +381,7 @@ export default class ApiRequest extends LitElement {
           gap: 0.5em;
           flex: 0 1 auto;
           max-width: 100%;
-          margin-left: auto;
+          margin-inline-start: auto;
         }
         /* try-style="dialog": the dialog's last response, a click reopens it */
         .try-last-result {
@@ -456,6 +461,7 @@ export default class ApiRequest extends LitElement {
       this.tryStyle,
       this.callback,
       this.webhook,
+      this.texts,
     ];
   }
 
@@ -494,8 +500,8 @@ export default class ApiRequest extends LitElement {
     >
       ${
         this.callback === "true"
-          ? html`<h6 class="rapidoc-heading label-heading tiny-title" part="section-request-title heading heading-6">Callback request</h6>`
-          : html`<h4 class="rapidoc-heading label-heading req-res-title" part="section-request-title heading heading-4">Request</h4>`
+          ? html`<h6 class="rapidoc-heading label-heading tiny-title" part="section-request-title heading heading-6">${this.texts.callbackRequest}</h6>`
+          : html`<h4 class="rapidoc-heading label-heading req-res-title" part="section-request-title heading heading-4">${this.texts.request}</h4>`
       }
       <div>
         ${guard(this.parameterGuardDeps, () => inputParametersTemplate.call(this, "path"))}
@@ -862,7 +868,7 @@ export default class ApiRequest extends LitElement {
       responseClone = fetchResponse.clone(); // create a response clone to allow reading response body again (response.json, response.text etc)
       // One line, so the status row keeps its height from TRY to the response
       this.responseMessage = html`${fetchResponse.statusText ? `${fetchResponse.statusText}:${fetchResponse.status}` : fetchResponse.status}
-        <span class="response-meta">· Took ${formatElapsed(endTime - startTime)}</span>`;
+        <span class="response-meta">· ${fill(this.texts.took, { time: formatElapsed(endTime - startTime) })}</span>`;
       this.responseUrl = fetchResponse.url;
       const respHeadersObj = {};
       fetchResponse.headers.forEach((hdrVal, hdr) => {
@@ -884,8 +890,14 @@ export default class ApiRequest extends LitElement {
         // A stream's status: its whole time and how many items came, not the time to its first byte
         this.responseMessage = html`${fetchResponse.statusText ? `${fetchResponse.statusText}:${fetchResponse.status}` : fetchResponse.status}
           <span class="response-meta"
-            >· ${itemsLabel(countStreamItems(streamedText, this.responseContentType), this.responseContentType)} in
-            ${formatElapsed(performance.now() - startTime)}</span
+            >· ${fill(this.texts.itemsInTime, {
+              items: itemsLabel(
+                countStreamItems(streamedText, this.responseContentType),
+                this.responseContentType,
+                this.texts,
+              ),
+              time: formatElapsed(performance.now() - startTime),
+            })}</span
           >`;
         processed = {
           responseText: streamedText,
@@ -956,7 +968,7 @@ export default class ApiRequest extends LitElement {
         this.responseStatus = "error";
         this.responseMessage = fetchResponse
           ? `${err.message}` // the response came, reading its body failed
-          : networkErrorText(tempRequest.url, tempRequest.method);
+          : networkErrorText(tempRequest.url, tempRequest.method, this.texts);
         this.requestPhase = "failed";
       }
     } finally {

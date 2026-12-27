@@ -37,8 +37,12 @@ export default defineConfig(({ mode }) => {
  * @license
  * ${pkg.name} v${version}
  * (c) ${new Date().getFullYear()} ${pkg.author}
- * SPDX-License-Identifier: ${pkg.license}
- * Bundled third-party code and its licenses: ${fileName}${LICENSE_FILE_SUFFIX}
+ * SPDX-License-Identifier: ${pkg.license}${
+   // A language pack is RapiDoc's own text only: it has no such file
+   fileName.startsWith("lang/")
+     ? ""
+     : `\n * Bundled third-party code and its licenses: ${fileName}${LICENSE_FILE_SUFFIX}`
+ }
  */`
           : null,
       ),
@@ -93,6 +97,9 @@ export default defineConfig(({ mode }) => {
         formats: ["es"],
         fileName: () => "rapidoc-min.js",
       },
+      // The language packs (src/lang/): dist/lang/de.js, ... Fixed names, as pages, servers and
+      // integrations copy or serve them by name
+      rolldownOptions: { output: { chunkFileNames: "lang/[name].js" } },
       outDir: resolve(__dirname, "dist"),
       emptyOutDir: true,
     },

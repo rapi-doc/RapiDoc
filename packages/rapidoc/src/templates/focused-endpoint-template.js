@@ -21,6 +21,7 @@ import {
   resolveLink,
   visibleOperations,
 } from "~/utils/spec-navigation";
+import { tagTitle } from "~/utils/language";
 
 /** The pages of focused mode, in the order of the sidebar: like tag mode, and one for each operation */
 function focusedPages() {
@@ -77,7 +78,7 @@ function operationTemplate(tag, operation) {
   return expandedEndpointBodyTemplate.call(
     this,
     operation,
-    tag.displayName || tag.name || "",
+    tagTitle(tag, this.texts),
     tag.description || "",
     visibleOperations(tag)[0] === operation,
   );

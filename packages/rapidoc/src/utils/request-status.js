@@ -5,6 +5,7 @@
  * Phases: idle → waiting → (streaming) → done | failed | stopped.
  */
 import { streamKind } from "./stream-utils.js";
+import { countText, fill, textsOf } from "./language.js";
 
 /** After this long without a response, the status line says the server is slow (the request goes on) */
 export const SLOW_AFTER_MS = 10000;
@@ -35,9 +36,8 @@ export function countStreamItems(text, contentType) {
 }
 
 /** "3 events" / "1 line" for a streamed body */
-export function itemsLabel(count, contentType) {
-  const noun = streamKind(contentType) === "sse" ? "event" : "line";
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+export function itemsLabel(count, contentType, texts = textsOf()) {
+  return countText(texts, streamKind(contentType) === "sse" ? "event" : "line", count);
 }
 
 /**
@@ -51,28 +51,26 @@ export function itemsLabel(count, contentType) {
  * @param {string} [state.responseText] - The streamed text so far
  * @param {string} [state.contentType] - The response's Content-Type (streams)
  * @param {boolean} [state.wasStreaming] - For `stopped`: the response had started streaming
+ * @param {object} [texts] - The texts of the page's language
  */
-export function requestStatusText({
-  phase,
-  elapsedMs,
-  url = "",
-  responseText = "",
-  contentType = "",
-  wasStreaming = false,
-}) {
-  const elapsed = formatElapsed(elapsedMs);
+export function requestStatusText(
+  { phase, elapsedMs, url = "", responseText = "", contentType = "", wasStreaming = false },
+  texts = textsOf(),
+) {
+  const time = formatElapsed(elapsedMs);
+  const items = () => itemsLabel(countStreamItems(responseText, contentType), contentType, texts);
   if (phase === "waiting") {
     return elapsedMs >= SLOW_AFTER_MS
-      ? `The server is taking a while (${elapsed})`
-      : `Waiting for ${url || "the server"}… ${elapsed}`;
+      ? fill(texts.serverSlow, { time })
+      : fill(texts.waitingFor, { server: url || texts.theServer, time });
   }
   if (phase === "streaming") {
-    return `Streaming… ${itemsLabel(countStreamItems(responseText, contentType), contentType)}, ${elapsed}`;
+    return fill(texts.streaming, { items: items(), time });
   }
   if (phase === "stopped") {
     return wasStreaming
-      ? `Stopped after ${itemsLabel(countStreamItems(responseText, contentType), contentType)}, ${elapsed}`
-      : `Cancelled after ${elapsed}`;
+      ? fill(texts.stoppedAfter, { items: items(), time })
+      : fill(texts.cancelledAfter, { time });
   }
   return "";
 }
@@ -81,9 +79,9 @@ export function requestStatusText({
  * What a failed fetch means. The browser reports a server that doesn't exist, can't be reached, or
  * refuses this page (CORS) with the same error, so the message names all three.
  */
-export function networkErrorText(url, method = "") {
+export function networkErrorText(url, method = "", texts = textsOf()) {
   if (String(method).toUpperCase() === "TRACE") {
-    return "Browsers don't send TRACE requests from a page. Use the cURL command instead.";
+    return texts.noTrace;
   }
   let host = url;
   try {
@@ -91,5 +89,5 @@ export function networkErrorText(url, method = "") {
   } catch {
     // not an absolute URL: name it as given
   }
-  return `Couldn't reach ${host}: the server doesn't exist, isn't reachable, or doesn't allow requests from this page (CORS).`;
+  return fill(texts.unreachable, { server: host });
 }

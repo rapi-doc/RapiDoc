@@ -5,6 +5,7 @@ import SchemaStyles from "../styles/schema-styles.js";
 import BorderStyles from "../styles/border-styles.js";
 import CustomStyles from "../styles/custom-styles.js";
 import SchemaBaseElement from "./schema-base-element";
+import { fill } from "../utils/language.js";
 
 @customElement("schema-tree")
 export default class SchemaTree extends SchemaBaseElement {
@@ -128,7 +129,7 @@ export default class SchemaTree extends SchemaBaseElement {
     if (!this.data) {
       return html`
         <div class="tree">
-          <span class="mono-font" style="color:var(--destructive)"> Schema not found </span>
+          <span class="mono-font" style="color:var(--destructive)"> ${this.texts.schemaNotFound} </span>
         </div>
       `;
     }
@@ -151,6 +152,8 @@ export default class SchemaTree extends SchemaBaseElement {
     if (this.isFieldHidden(node)) {
       return "";
     }
+    const { texts } = this;
+    const name = this.nameOf(node);
 
     const leftPadding = 12;
     const minFieldColWidth = 400 - indentLevel * leftPadding;
@@ -168,8 +171,8 @@ export default class SchemaTree extends SchemaBaseElement {
       return html`
         <div class="tr primitive">
           <div class="td key" style="min-width:${minFieldColWidth}px">
-            ${node.name ? html`<span class="key-label" title="${node.name}">${node.name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}:</span>` : ""}
-            <span class="recursive" title="This schema is inside itself. It is shown once, further up.">${this.recursiveLabel(node)}</span>
+            ${name ? html`<span class="key-label" title="${name}">${name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}:</span>` : ""}
+            <span class="recursive" title="${texts.recursiveHint}">${this.recursiveLabel(node)}</span>
           </div>
           ${this.renderDescrCell(node.description)}
         </div>
@@ -180,13 +183,11 @@ export default class SchemaTree extends SchemaBaseElement {
     if (node.kind === "array") {
       const items = node.items;
       if (!items) {
-        const fieldTitle = node.name
-          ? `${node.name}${readWriteTip ? ` (${readWriteTip})` : ""}`
-          : "";
+        const fieldTitle = name ? `${name}${readWriteTip ? ` (${readWriteTip})` : ""}` : "";
         return html`
-          <div class="tr ${isExpanded ? "expanded" : "collapsed"} array ${nullClass}" title="${node.deprecated ? "Deprecated" : nothing}">
+          <div class="tr ${isExpanded ? "expanded" : "collapsed"} array ${nullClass}" title="${node.deprecated ? texts.deprecated : nothing}">
             <div class="td key ${node.deprecated ? "deprecated" : ""}" style="min-width:${minFieldColWidth}px">
-              ${deprecatedIcon}${node.name ? html`<span class="key-label" title="${fieldTitle}">${node.name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}${readWriteBadge}:</span>` : ""}
+              ${deprecatedIcon}${name ? html`<span class="key-label" title="${fieldTitle}">${name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}${readWriteBadge}:</span>` : ""}
               <span class="open-bracket array">[ ]${nullSuffix}</span>
             </div>
             ${this.renderDescrCell(node.description)}
@@ -202,14 +203,12 @@ export default class SchemaTree extends SchemaBaseElement {
           items.type ||
           "string";
         const dataTypeCss = this.getDataTypeCss(items.typeCss || itemType);
-        const fieldTitle = node.name
-          ? `${node.name}${readWriteTip ? ` (${readWriteTip})` : ""}`
-          : "";
+        const fieldTitle = name ? `${name}${readWriteTip ? ` (${readWriteTip})` : ""}` : "";
 
         return html`
-          <div class="tr primitive ${nullClass}" title="${node.deprecated || items.deprecated ? "Deprecated" : nothing}">
+          <div class="tr primitive ${nullClass}" title="${node.deprecated || items.deprecated ? texts.deprecated : nothing}">
             <div class="td key ${node.deprecated || items.deprecated ? "deprecated" : ""}" style="min-width:${minFieldColWidth}px">
-              ${deprecatedIcon}${node.name ? html`<span class="key-label" title="${fieldTitle}">${node.name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}:</span>` : ""}
+              ${deprecatedIcon}${name ? html`<span class="key-label" title="${fieldTitle}">${name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}:</span>` : ""}
               <span class="${dataTypeCss}" title="${readWriteTip || nothing}">[${itemType}]${nullSuffix}${readWriteBadge}</span>
             </div>
             ${this.renderDescrCell(node.description || items.description, items)}
@@ -223,23 +222,21 @@ export default class SchemaTree extends SchemaBaseElement {
           class="open-bracket array-of-object"
           role="button"
           tabindex="0"
-          aria-label="Toggle ${node.name || "object"}"
+          aria-label="${fill(texts.toggle, { name: name || "object" })}"
           aria-expanded="${isExpanded ? "true" : "false"}"
           >${nullMarker}<span class="open-bracket-expanded">[{</span><span class="open-bracket-collapsed">[{...}]</span></span
         >`;
         const closeBracket = "}]";
-        const fieldTitle = node.name
-          ? `${node.name}${readWriteTip ? ` (${readWriteTip})` : ""}`
-          : "";
+        const fieldTitle = name ? `${name}${readWriteTip ? ` (${readWriteTip})` : ""}` : "";
 
         return html`
           <div
             class="tr ${isExpanded ? "expanded" : "collapsed"} object ${nullClass}"
-            title="${node.deprecated || items.deprecated ? "Deprecated" : nothing}"
+            title="${node.deprecated || items.deprecated ? texts.deprecated : nothing}"
             .schemaNode=${node}
           >
             <div class="td key ${node.deprecated || items.deprecated ? "deprecated" : ""}" style="min-width:${minFieldColWidth}px">
-              ${deprecatedIcon}${node.name ? html`<span class="key-label" title="${fieldTitle}">${node.name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}${readWriteBadge}:</span>` : ""}
+              ${deprecatedIcon}${name ? html`<span class="key-label" title="${fieldTitle}">${name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}${readWriteBadge}:</span>` : ""}
               ${openBracket}
             </div>
             ${this.renderDescrCell(node.description || items.description)}
@@ -268,19 +265,17 @@ export default class SchemaTree extends SchemaBaseElement {
           data-array-type="${arrType}"
           role="button"
           tabindex="0"
-          aria-label="Toggle ${node.name || "array"}"
+          aria-label="${fill(texts.toggle, { name: name || "array" })}"
           aria-expanded="${isExpanded ? "true" : "false"}"
           >${nullMarker}<span class="open-bracket-expanded">[[ ${arrType} </span><span class="open-bracket-collapsed">[[...]]</span></span
         >`;
         const closeBracket = "]]";
-        const fieldTitle = node.name
-          ? `${node.name}${readWriteTip ? ` (${readWriteTip})` : ""}`
-          : "";
+        const fieldTitle = name ? `${name}${readWriteTip ? ` (${readWriteTip})` : ""}` : "";
 
         return html`
-          <div class="tr ${isExpanded ? "expanded" : "collapsed"} array ${nullClass}" title="${node.deprecated ? "Deprecated" : nothing}" .schemaNode=${node}>
+          <div class="tr ${isExpanded ? "expanded" : "collapsed"} array ${nullClass}" title="${node.deprecated ? texts.deprecated : nothing}" .schemaNode=${node}>
             <div class="td key ${node.deprecated ? "deprecated" : ""}" style="min-width:${minFieldColWidth}px">
-              ${deprecatedIcon}${node.name ? html`<span class="key-label" title="${fieldTitle}">${node.name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}${readWriteBadge}:</span>` : ""}
+              ${deprecatedIcon}${name ? html`<span class="key-label" title="${fieldTitle}">${name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}${readWriteBadge}:</span>` : ""}
               ${openBracket}
             </div>
             ${this.renderDescrCell(node.description)}
@@ -293,16 +288,16 @@ export default class SchemaTree extends SchemaBaseElement {
       }
 
       // If array of unions or others
-      const fieldTitle = node.name ? `${node.name}${readWriteTip ? ` (${readWriteTip})` : ""}` : "";
+      const fieldTitle = name ? `${name}${readWriteTip ? ` (${readWriteTip})` : ""}` : "";
       return html`
-        <div class="tr ${isExpanded ? "expanded" : "collapsed"} array ${nullClass}" title="${node.deprecated ? "Deprecated" : nothing}" .schemaNode=${node}>
+        <div class="tr ${isExpanded ? "expanded" : "collapsed"} array ${nullClass}" title="${node.deprecated ? texts.deprecated : nothing}" .schemaNode=${node}>
           <div class="td key ${node.deprecated ? "deprecated" : ""}" style="min-width:${minFieldColWidth}px">
-            ${deprecatedIcon}${node.name ? html`<span class="key-label" title="${fieldTitle}">${node.name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}${readWriteBadge}:</span>` : ""}
+            ${deprecatedIcon}${name ? html`<span class="key-label" title="${fieldTitle}">${name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}${readWriteBadge}:</span>` : ""}
             <span
               class="open-bracket array"
               role="button"
               tabindex="0"
-              aria-label="Toggle ${node.name || "array"}"
+              aria-label="${fill(texts.toggle, { name: name || "array" })}"
               aria-expanded="${isExpanded ? "true" : "false"}"
               >${nullMarker}<span class="open-bracket-expanded">[</span><span class="open-bracket-collapsed">[...]</span></span
             >
@@ -322,17 +317,17 @@ export default class SchemaTree extends SchemaBaseElement {
         class="open-bracket object"
         role="button"
         tabindex="0"
-        aria-label="Toggle ${node.name || "object"}"
+        aria-label="${fill(texts.toggle, { name: name || "object" })}"
         aria-expanded="${isExpanded ? "true" : "false"}"
         >${nullMarker}<span class="open-bracket-expanded">{</span><span class="open-bracket-collapsed">{...}</span></span
       >`;
       const closeBracket = "}";
-      const fieldTitle = node.name ? `${node.name}${readWriteTip ? ` (${readWriteTip})` : ""}` : "";
+      const fieldTitle = name ? `${name}${readWriteTip ? ` (${readWriteTip})` : ""}` : "";
 
       return html`
-        <div class="tr ${isExpanded ? "expanded" : "collapsed"} object ${nullClass}" title="${node.deprecated ? "Deprecated" : nothing}" .schemaNode=${node}>
+        <div class="tr ${isExpanded ? "expanded" : "collapsed"} object ${nullClass}" title="${node.deprecated ? texts.deprecated : nothing}" .schemaNode=${node}>
           <div class="td key ${node.deprecated ? "deprecated" : ""}" style="min-width:${minFieldColWidth}px">
-            ${deprecatedIcon}${node.name ? html`<span class="key-label" title="${fieldTitle}">${node.name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}${readWriteBadge}:</span>` : ""}
+            ${deprecatedIcon}${name ? html`<span class="key-label" title="${fieldTitle}">${name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}${readWriteBadge}:</span>` : ""}
             ${openBracket}
           </div>
           ${this.renderDescrCell(node.description)}
@@ -356,10 +351,11 @@ export default class SchemaTree extends SchemaBaseElement {
     // 3. Union kind (oneOf / anyOf)
     if (node.kind === "union") {
       const opLabel =
-        (node.operator === "anyOf" ? "ANY OF" : "ONE OF") + (node.suffix ? ` ${node.suffix}` : "");
+        (node.operator === "anyOf" ? texts.anyOf : texts.oneOf) +
+        (node.suffix ? ` ${node.suffix}` : "");
       const newIndent = parentType === "xxx-of-option" ? indentLevel : indentLevel + 1;
       // Options are already labelled by their OPT row, so only property names are shown
-      const showName = node.name && parentType !== "xxx-of-option";
+      const showName = name && parentType !== "xxx-of-option";
       // A named union puts its label and options one level inside the property row
       const bodyFieldColWidth = showName ? minFieldColWidth - leftPadding : minFieldColWidth;
 
@@ -376,7 +372,7 @@ export default class SchemaTree extends SchemaBaseElement {
               <div>
                 <div class="tr expanded xxx-of-option">
                   <div class="td key" style="min-width:${bodyFieldColWidth}px">
-                    <span class="key-label xxx-of-key">OPT ${opt.optionIndex || i + 1}</span>
+                    <span class="key-label xxx-of-key">${fill(texts.optionShort, { number: opt.optionIndex || i + 1 })}</span>
                     ${opt.optionTitle ? html`<span class="xxx-of-descr">${opt.optionTitle}</span>` : ""}
                   </div>
                 </div>
@@ -394,8 +390,8 @@ export default class SchemaTree extends SchemaBaseElement {
             ? html`
                 <div class="tr expanded xxx-of-prop">
                   <div class="td key" style="min-width:${minFieldColWidth}px">
-                    <span class="key-label" title="${node.name}"
-                      >${node.name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}:</span
+                    <span class="key-label" title="${name}"
+                      >${name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}:</span
                     >
                   </div>
                   ${this.renderDescrCell(node.description)}
@@ -410,12 +406,12 @@ export default class SchemaTree extends SchemaBaseElement {
     // 4. Primitive kind
     if (node.kind === "primitive") {
       const dataTypeCss = this.getDataTypeCss(node.typeCss || node.type);
-      const fieldTitle = node.name ? `${node.name}${readWriteTip ? ` (${readWriteTip})` : ""}` : "";
+      const fieldTitle = name ? `${name}${readWriteTip ? ` (${readWriteTip})` : ""}` : "";
 
       return html`
-        <div class="tr primitive" title="${node.deprecated ? "Deprecated" : nothing}">
+        <div class="tr primitive" title="${node.deprecated ? texts.deprecated : nothing}">
           <div class="td key ${node.deprecated ? "deprecated" : ""}" style="min-width:${minFieldColWidth}px">
-            ${deprecatedIcon}${node.name ? html`<span class="key-label" title="${fieldTitle}">${node.name}${node.required ? html`<span style="color:var(--destructive);">*</span>` : ""}:</span>` : ""}
+            ${deprecatedIcon}${name ? html`<span class="key-label" title="${fieldTitle}">${name}${node.required ? html`<span style="color:var(--destructive);">*</span>` : ""}:</span>` : ""}
             <span class="${dataTypeCss}" title="${readWriteTip || nothing}"
               >${parentType === "array" ? `[${node.typeLabel || node.type}]` : node.typeLabel || node.type}${readWriteBadge}</span
             >
