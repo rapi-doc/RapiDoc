@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { renderRapiDoc } from "@rapidoc/prerender";
 import { renderTemplateToString } from "../../packages/rapidoc-prerender/src/internal.js";
-import { renderLongFormatExamples } from "~/templates/request-params-template";
+import {
+  inputParametersTemplate,
+  renderLongFormatExamples,
+} from "~/templates/request-params-template";
 import { apiCallTemplate } from "~/templates/api-response-template";
 
 const spec = {
@@ -239,6 +242,18 @@ describe("Semantic heading markup", () => {
     assert.ok(lists.length > 0, "some element exports btn-clear");
     for (const list of lists)
       assert.match(list, /(^|[\s,])btn-fill-example:btn-fill-example(,|\s|$)/);
+  });
+
+  it("puts the star of a required parameter after its name, like a form field's", () => {
+    const parameters = [
+      { name: "status", in: "query", required: true, schema: { type: "string" } },
+      { name: "limit", in: "query", schema: { type: "integer" } },
+    ];
+    const html = renderTemplateToString(inputParametersTemplate.call({ parameters }, "query"));
+    const names = [...html.matchAll(/part="param-name">([\s\S]*?)<\/div>/g)].map((m) =>
+      m[1].replace(/<[^>]*>/g, "").trim(),
+    );
+    assert.deepEqual(names, ["status*", "limit"]);
   });
 
   it("renders authentication and server variables as lists, not tables", async () => {
