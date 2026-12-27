@@ -1,5 +1,18 @@
 # @rapidoc/portal
 
+## 2.4.0
+
+### Minor Changes
+
+- cc2a575: An API can have its own RapiDoc attributes, under `apis[].rapidoc`: for example `generate-missing-tags` for the one spec without tags, or `allow-try: false` for one API. They are added to those of the portal's `rapidoc:` and win over them.
+
+### Patch Changes
+
+- Updated dependencies [43dfced]
+  - rapidoc@16.1.0
+  - @rapidoc/prerender@2.4.0
+  - @rapidoc/mcp@2.4.0
+
 ## 2.3.0
 
 ### Minor Changes
