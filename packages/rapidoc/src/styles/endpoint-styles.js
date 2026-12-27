@@ -276,6 +276,112 @@ export default css`
   .tag-list-description:empty {
     display: none;
   }
+  .tag-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-small);
+  }
+  .tag-chips > li {
+    flex-grow: 1;
+    max-width: 100%;
+  }
+  .tag-chips > .tag-chips-group {
+    flex-basis: 100%;
+  }
+  /* Among groups, a row can end early: its chips keep their own width */
+  .tag-chips:has(> .tag-chips-group) > li {
+    flex-grow: 0;
+  }
+  /* Takes the free space of the last row, whose chips keep their own width. The margin undoes the gap. */
+  .tag-chips::after {
+    content: "";
+    flex-grow: 1000;
+    margin-inline-start: -8px;
+  }
+  /* A group has space around it, so it reads as one */
+  .tag-chips-group:not(:first-child),
+  .tag-chips-group + li {
+    margin-top: 12px;
+  }
+  .tag-chips-group > .tag-chips {
+    margin-top: 8px;
+    margin-inline-start: 4px;
+    padding-inline-start: 18px;
+    border-inline-start: 2px solid var(--border);
+  }
+  /* Operations: as many equal columns as fit, each at least 280px. A long name is cut. */
+  .tag-chips-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  }
+  .tag-chips-columns::after {
+    content: none;
+  }
+  .tag-chips-columns > li {
+    display: flex;
+  }
+  .tag-chips-columns .tag-chip {
+    flex: 1;
+    min-width: 0;
+  }
+  .tag-chips-parent {
+    font-size: var(--font-size-regular);
+    font-weight: 600;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+  }
+  .tag-chips-group .tag-chips-group > .tag-chips-parent {
+    font-size: var(--font-size-small);
+  }
+  .tag-chip {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    color: var(--foreground);
+    text-decoration: none;
+  }
+  .tag-chips-group > .tag-chip {
+    width: fit-content;
+  }
+  .tag-chip:hover {
+    text-decoration: none;
+    background: var(--code-bg);
+  }
+  .tag-chip:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  /* A tag looks like one, with a point. Without corner-shape, its corners are round like the others. */
+  @supports (corner-start-start-shape: bevel) {
+    .tag-shape {
+      padding-inline-start: 18px;
+      border-radius: 5px;
+      border-start-start-radius: 12px 50%;
+      border-end-start-radius: 12px 50%;
+      corner-start-start-shape: bevel;
+      corner-end-start-shape: bevel;
+    }
+  }
+  .tag-chip-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .tag-chips-columns .tag-chip-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tag-chip-count {
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
   .tag-pagination {
     display: flex;
     margin-top: 24px;

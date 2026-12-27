@@ -60,9 +60,9 @@ export interface RenderRapiDocOptions extends SpecOptions {
   /** The operation shown first in focused mode (default `"overview"`, or the first operation when `showInfo` is off). */
   focusedElementId?: string;
   /** With `renderStyle: "tag"` or `"focused"`, what is shown below a tag's description. Default `"count"`. */
-  showTagOperations?: "count" | "list" | "false" | false;
-  /** With `renderStyle: "tag"` or `"focused"`, list the tags at the end of the first page. Default `true`. */
-  showTagList?: BooleanLike;
+  showTagOperations?: "count" | "list" | "chips" | "false" | false;
+  /** With `renderStyle: "tag"` or `"focused"`, what the first page shows about the tags. Default `"list"`; `true` is its old name. */
+  showTagList?: "list" | "count" | "chips" | BooleanLike;
   /** Any other attribute of `<rapi-doc>`, in camelCase or kebab-case: written to the element (DSD output). */
   [attribute: string]: unknown;
 }
