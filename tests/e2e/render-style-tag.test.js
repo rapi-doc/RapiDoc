@@ -271,6 +271,8 @@ describe('E2E: render-style="tag"', () => {
       .locator('a[href="#tag--refunds"], a[href="#tag--exchanges"]')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
     assert.equal(refunds, exchanges, "side by side");
+    const orders = await list.locator('a[href="#tag--orders"]').boundingBox();
+    assert.ok(orders.width < 200, `alone before a group, not stretched: ${orders.width}px`);
     await list.locator('a[href="#tag--refunds"]').click();
     await waitForPage("tag--refunds");
     await load({ "show-tag-list": "true" });
@@ -550,31 +552,61 @@ describe('E2E: render-style="tag"', () => {
     assert.equal((await shown()).summary, "");
   });
 
-  it("keeps the same gap between chips when a long name is cut", async () => {
+  it("fills each row with chips, and shows the whole name of each", async () => {
     await page.setViewportSize({ width: 1400, height: 800 });
     await load({ "show-tag-operations": "chips" });
     await page.evaluate(async () => {
-      const get = (summary) => ({ get: { tags: ["a"], summary, responses: {} } });
-      const long =
-        "A summary that is much too long for one chip, whatever the width of the page is";
-      const paths = { "/1": get(long), "/2": get("Short"), "/3": get(long), "/4": get("Short") };
+      const long = "A summary that needs more room than most, for one operation of the API";
+      const paths = Object.fromEntries(
+        [long, "Short", long, long, "Short", long, "Short"].map((summary, i) => [
+          `/${i}`,
+          { get: { tags: ["a"], summary, responses: {} } },
+        ]),
+      );
       const info = { title: "T", version: "1" };
       const doc = document.getElementById("thedoc");
       await doc.loadSpec({ openapi: "3.1.0", info, tags: [{ name: "a" }, { name: "b" }], paths });
       await doc.scrollToPath("tag--a");
     });
-    const chips = page.locator('rapi-doc a[part="tag-chip"]');
-    await chips.nth(3).waitFor({ timeout: 3000 });
-    const boxes = await chips.evaluateAll((els) =>
-      els
-        .map((el) => el.getBoundingClientRect())
-        .map(({ left, right, top }) => ({ left, right, top })),
+    const list = page.locator('rapi-doc ul[part="section-tag-operations"]');
+    await list.waitFor({ timeout: 3000 });
+    const measure = () =>
+      list.evaluate((el) => {
+        const { left, right, bottom } = el.getBoundingClientRect();
+        const rows = new Map();
+        for (const chip of el.querySelectorAll(".tag-chip")) {
+          const box = chip.getBoundingClientRect();
+          rows.set(box.top, [...(rows.get(box.top) || []), box]);
+        }
+        const all = [...rows.values()];
+        return {
+          starts: all.map((row) => Math.round(row[0].left - left)),
+          ends: all.map((row) => Math.round(right - row.at(-1).right)),
+          gaps: all.flatMap((row) =>
+            row.slice(1).map((box, i) => Math.round(box.left - row[i].right)),
+          ),
+          below: Math.round(bottom - all.at(-1)[0].bottom),
+          cut: [...el.querySelectorAll(".tag-chip-name")].filter(
+            (name) => name.scrollWidth > name.clientWidth,
+          ).length,
+        };
+      });
+    const wide = await measure();
+    assert.ok(wide.ends.length > 1 && wide.gaps.length > 1, JSON.stringify(wide));
+    assert.ok(wide.starts.every((start) => start === 0));
+    assert.ok(
+      wide.ends.slice(0, -1).every((end) => end === 0),
+      `full rows: ${wide.ends}`,
     );
-    const gaps = boxes
-      .slice(1)
-      .map((box, i) => (box.top === boxes[i].top ? Math.round(box.left - boxes[i].right) : 8));
-    assert.equal(boxes[0].top, boxes[1].top, "a cut chip has another beside it");
-    assert.deepEqual(gaps, [8, 8, 8]);
+    assert.ok(wide.ends.at(-1) > 100, "the last row is not stretched");
+    assert.ok(wide.gaps.every((gap) => gap === 8));
+    assert.equal(wide.below, 0, "no empty row at the end");
+    assert.equal(wide.cut, 0);
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    const narrow = await measure();
+    assert.ok(narrow.ends.every((end) => end >= 0));
+    assert.equal(narrow.cut, 0, "a long name takes two lines");
   });
 
   it("starts on the first tag without the overview, and leaves the address alone with update-route=false", async () => {

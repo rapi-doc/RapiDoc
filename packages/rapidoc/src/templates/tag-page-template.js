@@ -68,7 +68,7 @@ function operationListTemplate(host, operations) {
 
 /**
  * One chip per operation: its method and summary, or its path without one (`shortSummary` can start with
- * the method). The path is in the tooltip, with the whole of a cut summary.
+ * the method). The tooltip has both.
  */
 function operationChipsTemplate(host, operations) {
   return html`<ul class="tag-chips" part="section-tag-operations" role="list">

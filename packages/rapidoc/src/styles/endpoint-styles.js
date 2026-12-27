@@ -285,13 +285,22 @@ export default css`
     list-style: none;
     font-size: var(--font-size-small);
   }
-  /* The limit is on the item: on the chip alone, the item would keep the width of the whole name */
   .tag-chips > li {
-    max-width: min(100%, 28em);
+    flex-grow: 1;
+    max-width: 100%;
   }
   .tag-chips > .tag-chips-group {
     flex-basis: 100%;
-    max-width: 100%;
+  }
+  /* Among groups, a row can end early: its chips keep their own width */
+  .tag-chips:has(> .tag-chips-group) > li {
+    flex-grow: 0;
+  }
+  /* Takes the free space of the last row, whose chips keep their own width. The margin undoes the gap. */
+  .tag-chips::after {
+    content: "";
+    flex-grow: 1000;
+    margin-inline-start: -8px;
   }
   .tag-chips-group > .tag-chips {
     margin-top: 8px;
@@ -304,17 +313,17 @@ export default css`
     color: var(--muted-foreground);
   }
   .tag-chip {
-    display: inline-flex;
+    display: flex;
     align-items: baseline;
     gap: 8px;
-    box-sizing: border-box;
-    max-width: 100%;
     padding: 4px 10px;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: 14px;
     color: var(--foreground);
     text-decoration: none;
-    vertical-align: top;
+  }
+  .tag-chips-group > .tag-chip {
+    width: fit-content;
   }
   .tag-chip:hover {
     background: var(--code-bg);
@@ -325,9 +334,7 @@ export default css`
   }
   .tag-chip-name {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .tag-chip-count {
     color: var(--muted-foreground);
