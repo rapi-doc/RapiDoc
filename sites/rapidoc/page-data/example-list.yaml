@@ -182,6 +182,12 @@ examples:
             href: /examples/nested-tags
             description: Tags nested three levels deep. Switch the render style, the list of tags and the list of operations in the Options panel.
 
+  - Tag and Operation Lists:
+      href: /examples/tag-lists
+      description: GitHub's API, with 34 tags and 908 operations. Switch how its tags and operations are listed in the Options panel - as a list, a count or small chips, or not at all.
+      category: Layouts & Views
+      icon: tag
+
   - Tags Made From Paths:
       href: /examples/generate-missing-tags
       description: A spec without tags, grouped by its paths with generate-missing-tags. Versions and api are skipped, and a list skips other path parts too.

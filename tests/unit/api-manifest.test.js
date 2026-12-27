@@ -371,6 +371,11 @@ describe("rapidoc metadata", () => {
       assert.deepEqual(schema.properties[name].type, ["boolean", "string"]);
     }
     assert.deepEqual(schema.properties["render-style"].enum, ["read", "view", "focused", "tag"]);
+    assert.deepEqual(
+      schema.properties["show-tag-list"].enum,
+      [true, false, "list", "count", "chips", "false", "true"],
+      "as booleans too",
+    );
     assert.equal(schema.properties.theme.enum, undefined);
     assert.equal(schema.properties["mock-server-delay"].type, "number");
   });

@@ -1251,6 +1251,25 @@ describe('renderRapiDoc with renderStyle "tag"', () => {
     const list = await render({ focusedElementId: "tag--orders", showTagOperations: "list" });
     assert.match(list, /class="tag-operations-list"/);
     assert.match(list, /expanded-req-resp-container column-layout/);
+    const chips = await render({ focusedElementId: "tag--orders", showTagOperations: "chips" });
+    assert.equal(chips.match(/<a class="tag-chip"/g).length, 3);
+    assert.doesNotMatch(chips, /class="tag-operations-(list|count)"/);
+    // Without a summary: the path, not the description
+    const responses = {};
+    const paths = {
+      "/a": { get: { responses }, post: { description: "Some text", responses } },
+      "/b": { get: { summary: "Read b", responses } },
+    };
+    const markup = await render({
+      spec: { openapi: "3.1.0", info: { title: "T", version: "1" }, paths },
+      focusedElementId: "tag--general",
+      showTagOperations: "chips",
+    });
+    const names = [...markup.matchAll(/class="tag-chip-name">(?:<!--.*?-->)*([^<]*)/g)];
+    assert.deepEqual(
+      names.map((match) => match[1]),
+      ["/a", "/a", "Read b"],
+    );
     const none = await render({ focusedElementId: "tag--orders", showTagOperations: false });
     assert.doesNotMatch(none, /part="section-tag-operations"/);
   });
@@ -1285,6 +1304,33 @@ describe('renderRapiDoc with renderStyle "tag"', () => {
     }
     outputMode = "html";
     assert.equal(await hasToggle("Short.", "- a\n- b"), false, "plain HTML has nothing to click");
+  });
+
+  it("counts tags, operations and webhooks in place of the list (showTagList)", async () => {
+    const op = (...tags) => ({ tags, responses: {} });
+    const spec = {
+      openapi: "3.1.0",
+      info: { title: "T", version: "1" },
+      paths: { "/a": { get: op("One"), post: op("One", "Two") } },
+      webhooks: { "a-made": { post: op("Two") } },
+    };
+    for (const renderStyle of ["tag", "focused"]) {
+      const count = await render({ spec, renderStyle, showTagList: "count" });
+      // The operation in both tags counts once
+      assert.match(
+        count,
+        /class="tag-operations-count">(<!--.*?-->)*2 tags · 2 operations · 1 webhook/,
+      );
+      assert.doesNotMatch(count, /class="tag-list-row/);
+    }
+    const chips = await render({ spec, showTagList: "chips" });
+    assert.match(chips, /aria-label="One 2 operations"/);
+    assert.match(chips, /aria-label="Two 2 operations"/);
+    assert.match(chips, /class="tag-chip tag-shape"/);
+    assert.doesNotMatch(chips, /class="tag-list-row/);
+    for (const showTagList of ["list", "true", true]) {
+      assert.match(await render({ spec, showTagList }), /class="tag-list-row/, String(showTagList));
+    }
   });
 
   it("has the same tag list, operations summary and top link in focused mode", async () => {

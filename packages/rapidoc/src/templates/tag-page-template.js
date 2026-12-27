@@ -66,14 +66,32 @@ function operationListTemplate(host, operations) {
   </ul>`;
 }
 
+/**
+ * One chip per operation: its method and summary, or its path without one (`shortSummary` can start with
+ * the method). The tooltip has both in full: a long name is cut.
+ */
+function operationChipsTemplate(host, operations) {
+  return html`<ul class="tag-chips tag-chips-columns" part="section-tag-operations" role="list">
+    ${operations.map((op) => {
+      const address = `${op.method.toUpperCase()} ${op.path}`;
+      return html`<li>
+        <a class="tag-chip" part="tag-chip" href="${hrefOf(host, op.elementId)}" data-section-id="${op.elementId}" title="${op.summary ? `${op.summary}\n${address}` : address}">
+          <span class="method-fg bold-text ${op.method}">${op.method.toUpperCase()}</span>
+          <span class="tag-chip-name">${op.summary || op.path}</span>
+        </a>
+      </li>`;
+    })}
+  </ul>`;
+}
+
 /** Below the tag's description (show-tag-operations) */
 export function tagOperationsTemplate(operations) {
   // In focused mode the operations are not on the page, so a single one is worth showing too
   const least = this.renderStyle === "focused" ? 1 : 2;
   if (operations.length < least || this.showTagOperations === "false") return "";
-  return this.showTagOperations === "list"
-    ? operationListTemplate(this, operations)
-    : operationCountTemplate(operations);
+  if (this.showTagOperations === "list") return operationListTemplate(this, operations);
+  if (this.showTagOperations === "chips") return operationChipsTemplate(this, operations);
+  return operationCountTemplate(operations);
 }
 
 /** At the top of a page: a small link to the one before it, for a reader who scrolls up to the start */
@@ -165,11 +183,61 @@ function tagListItemTemplate(host, { label, description, tag, children }, isExpa
   </li>`;
 }
 
-/** At the end of the first page (show-tag-list): every tag, at its own level of the hierarchy */
+/** In place of the list of tags: "80 tags · 644 operations · 12 webhooks" */
+function tagCountTemplate(host, tags) {
+  // An operation in several tags is one operation
+  const operations = new Map();
+  for (const op of tags.flatMap(visibleOperations)) {
+    operations.set(`${op.isWebhook ? "webhook " : ""}${op.method} ${op.path}`, op);
+  }
+  const webhooks = [...operations.values()].filter((op) => op.isWebhook).length;
+  const counts = [
+    [tags.length, "tag"],
+    [operations.size - webhooks, "operation"],
+    [webhooks, "webhook"],
+  ];
+  const text = counts
+    .filter(([count]) => count > 0)
+    .map(([count, name]) => `${count} ${name}${count === 1 ? "" : "s"}`)
+    .join(" · ");
+  return html`<section class="regular-font ${sectionGapClass(host.renderStyle)}" part="section-tag-list">
+    <p class="tag-operations-count">${text}</p>
+  </section>`;
+}
+
+/**
+ * One tag as a chip with its number of operations. A tag with others below it has a line of its own, and
+ * theirs under it. A parent without a page of its own is text, not a link.
+ */
+function tagChipTemplate(host, { label, tag, children }) {
+  const count = visibleOperations(tag).length;
+  const countText = `${count} ${count === 1 ? "operation" : "operations"}`;
+  return html`<li class="${children.length > 0 ? "tag-chips-group" : ""}">
+    ${
+      tag
+        ? html`<a class="tag-chip tag-shape" part="tag-chip" href="${hrefOf(host, tag.elementId)}" data-section-id="${tag.elementId}" title="${label}" aria-label="${count > 0 ? `${label} ${countText}` : label}">
+            <span class="tag-chip-name">${label}</span>
+            ${count > 0 ? html`<span class="tag-chip-count">${count}</span>` : ""}
+          </a>`
+        : html`<span class="tag-chips-parent">${label}</span>`
+    }
+    ${children.length > 0 ? html`<ul class="tag-chips" role="list">${children.map((child) => tagChipTemplate(host, child))}</ul>` : ""}
+  </li>`;
+}
+
+/** At the end of the first page (show-tag-list): every tag, at its own level of the hierarchy, or a count */
 export function tagListTemplate(pages) {
   if (this.showTagList === "false" || this.showInfo !== "true") return "";
-  if (pages.filter((page) => page.tag).length < 2) return "";
+  const tags = pages.filter((page) => page.tag).map((page) => page.tag);
+  if (tags.length < 2) return "";
+  if (this.showTagList === "count") return tagCountTemplate(this, tags);
   const tree = tagTree(this.resolvedSpec);
+  if (this.showTagList === "chips") {
+    return html`<section class="regular-font ${sectionGapClass(this.renderStyle)}" part="section-tag-list">
+      <h2 class="rapidoc-heading sub-title" part="section-tag-list-title heading heading-2">Tags</h2>
+      <ul class="tag-chips" role="list">${tree.map((node) => tagChipTemplate(this, node))}</ul>
+    </section>`;
+  }
   // The button for whole descriptions is there only when one has more to show, and not in plain HTML
   // (@rapidoc/prerender), where no element answers a click
   const hasMore = (nodes) =>

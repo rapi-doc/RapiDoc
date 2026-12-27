@@ -82,6 +82,8 @@ interface AttributeControl {
   values?: string[];
   /** Values to offer after the element's own list, for an attribute that also takes other values. */
   extraValues?: string[];
+  /** Values of the element that are old names of others: they still work, and are not offered. */
+  oldValues?: string[];
   /** A colour to show next to a value. */
   swatches?: Record<string, string>;
   info?: string;
@@ -90,7 +92,7 @@ interface AttributeControl {
 /** The attributes the tuner has a control for, in display order within each group. */
 const ATTRIBUTE_CONTROLS: Record<string, AttributeControl> = {
   "render-style": {},
-  "show-tag-list": {},
+  "show-tag-list": { oldValues: ["true"] },
   "show-tag-operations": {},
   "schema-style": {},
   layout: {},
@@ -259,7 +261,9 @@ function attributeControl(
   if (!declared) {
     throw new Error(`controller-registry: <${tag}> has no attribute "${attr}"`);
   }
-  const allowed = (declared.allowed ?? []).map(String).filter((value) => !isNote(value));
+  const allowed = (declared.allowed ?? [])
+    .map(String)
+    .filter((value) => !isNote(value) && !extra.oldValues?.includes(value));
   const initial =
     declared.default === undefined
       ? undefined

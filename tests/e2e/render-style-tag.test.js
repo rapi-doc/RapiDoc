@@ -248,6 +248,35 @@ describe('E2E: render-style="tag"', () => {
 
     await load({ "show-tag-list": "false" });
     assert.equal(await list.count(), 0, "show-tag-list");
+    await load({ "show-tag-list": "count" });
+    assert.equal((await list.innerText()).trim(), "4 tags · 7 operations");
+    assert.equal(await list.locator("a, h2").count(), 0, "one line in place of the list");
+    await load({ "show-tag-list": "chips" });
+    const chips = await list.locator("li > a, li > .tag-chips-parent").evaluateAll((els) =>
+      els.map((el) => {
+        let depth = 0;
+        for (let up = el.closest("ul"); up; up = up.parentElement.closest("ul")) depth += 1;
+        return `${depth} ${el.getAttribute("href") || "-"} ${el.innerText.replace(/\s+/g, " ").trim()}`;
+      }),
+    );
+    assert.deepEqual(chips, [
+      "1 - Store",
+      "2 #tag--orders Orders 3",
+      "2 - Returns",
+      "3 #tag--refunds Refunds 1",
+      "3 #tag--exchanges Exchanges 1",
+      "1 #tag--shipping Shipping 2",
+    ]);
+    const [refunds, exchanges] = await list
+      .locator('a[href="#tag--refunds"], a[href="#tag--exchanges"]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    assert.equal(refunds, exchanges, "side by side");
+    const orders = await list.locator('a[href="#tag--orders"]').boundingBox();
+    assert.ok(orders.width < 200, `alone before a group, not stretched: ${orders.width}px`);
+    await list.locator('a[href="#tag--refunds"]').click();
+    await waitForPage("tag--refunds");
+    await load({ "show-tag-list": "true" });
+    assert.equal(await list.locator(".tag-list-row").count(), 6, "true is the same as list");
     await load({ "show-info": "false", "goto-path": "servers" });
     await waitForPage("servers");
     assert.equal(await list.count(), 0, "only with the overview");
@@ -497,7 +526,7 @@ describe('E2E: render-style="tag"', () => {
     }
   });
 
-  it("shows a list, a count or nothing above the operations (show-tag-operations)", async () => {
+  it("shows a list, chips, a count or nothing above the operations (show-tag-operations)", async () => {
     await load({ "show-tag-operations": "list", "goto-path": "tag--orders" });
     await waitForPage("tag--orders");
     assert.match(
@@ -507,9 +536,81 @@ describe('E2E: render-style="tag"', () => {
     await page.locator('rapi-doc [part="section-tag-operations"] a[href="#get-order"]').click();
     await page.waitForFunction(() => location.hash === "#get-order", null, { timeout: 3000 });
 
+    await load({ "show-tag-operations": "chips", "goto-path": "tag--orders" });
+    await waitForPage("tag--orders");
+    const chips = page.locator('rapi-doc [part="section-tag-operations"] a');
+    assert.deepEqual(
+      (await chips.allInnerTexts()).slice(0, 2).map((text) => text.replace(/\s+/g, " ").trim()),
+      ["GET List orders", "POST Create an order"],
+    );
+    assert.equal(await chips.first().getAttribute("title"), "List orders\nGET /orders");
+    await chips.nth(2).click();
+    await page.waitForFunction(() => location.hash === "#get-order", null, { timeout: 3000 });
+
     await load({ "show-tag-operations": "false", "goto-path": "tag--orders" });
     await waitForPage("tag--orders");
     assert.equal((await shown()).summary, "");
+  });
+
+  it("fills the width with chips: rows of tags, and equal columns of operations", async () => {
+    await page.setViewportSize({ width: 1400, height: 800 });
+    await load({ "show-tag-operations": "chips", "show-tag-list": "chips" });
+    await page.evaluate(async () => {
+      const names = Array.from({ length: 30 }, (_, i) => `tag-${"x".repeat(i % 7)}${i}`);
+      const long = "A summary that needs much more room than one column has, for an organization";
+      const get = (tag, summary) => ({ get: { tags: [tag], summary, responses: {} } });
+      const paths = Object.fromEntries([
+        ...names.map((name) => [`/${name}`, get(name, name)]),
+        ...["Short", long, "Short", long, "Short"].map((text, i) => [`/a/${i}`, get("a", text)]),
+      ]);
+      const info = { title: "T", version: "1" };
+      await document.getElementById("thedoc").loadSpec({ openapi: "3.1.0", info, paths });
+    });
+    const measure = (selector) =>
+      page.locator(`rapi-doc ${selector}`).evaluate((el) => {
+        const { left, right, bottom } = el.getBoundingClientRect();
+        const rows = new Map();
+        for (const chip of el.querySelectorAll(".tag-chip")) {
+          const box = chip.getBoundingClientRect();
+          rows.set(box.top, [...(rows.get(box.top) || []), box]);
+        }
+        const all = [...rows.values()];
+        const names = [...el.querySelectorAll(".tag-chip-name")];
+        return {
+          perRow: all.map((row) => row.length),
+          starts: all.map((row) => Math.round(row[0].left - left)),
+          ends: all.map((row) => Math.round(right - row.at(-1).right)),
+          widths: [...new Set(all.flat().map((box) => Math.round(box.width)))],
+          heights: [...new Set(all.flat().map((box) => Math.round(box.height)))],
+          below: Math.round(bottom - Math.max(...all.at(-1).map((box) => box.bottom))),
+          cut: names.filter((name) => name.scrollWidth > name.clientWidth).length,
+        };
+      });
+
+    const tags = await measure('[part="section-tag-list"] > ul');
+    assert.ok(tags.perRow.length > 1, "several rows");
+    assert.ok(tags.starts.every((start) => start === 0));
+    assert.ok(
+      tags.ends.slice(0, -1).every((end) => end === 0),
+      `full rows: ${tags.ends}`,
+    );
+    assert.equal(tags.below, 0, "no empty row at the end");
+
+    await page.locator('rapi-doc [part="section-tag-list"] a[href="#tag--a"]').click();
+    await waitForPage("tag--a");
+    const operations = '[part="section-tag-operations"]';
+    const wide = await measure(operations);
+    assert.ok(wide.perRow[0] >= 3, `columns: ${wide.perRow}`);
+    assert.equal(wide.widths.length, 1, `one width: ${wide.widths}`);
+    assert.equal(wide.ends[0], 0);
+    assert.equal(wide.heights.length, 1, `one line each: ${wide.heights}`);
+    assert.equal(wide.cut, 2, "the two long names");
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    const narrow = await measure(operations);
+    assert.deepEqual(narrow.perRow, [1, 1, 1, 1, 1]);
+    assert.ok(narrow.ends.every((end) => end === 0));
+    assert.deepEqual(narrow.heights, wide.heights);
   });
 
   it("starts on the first tag without the overview, and leaves the address alone with update-route=false", async () => {
