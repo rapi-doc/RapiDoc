@@ -192,6 +192,7 @@ navigation:
           - { label: "SSO in RapiDoc Portal", href: "https://portal.rapidocui.com/docs/access/overview/" }
       - label: "Try It"
         items:
+          - { slug: rapidoc/streaming, label: "Streaming Responses" }
           - { slug: rapidoc/mocking/in-browser, label: "In-Browser Mock" }
       - label: "Scripting"
         items:

@@ -1,0 +1,117 @@
+---
+title: Streaming Responses
+description: Describe Server-Sent Events and JSON Lines in your OpenAPI spec, and let readers watch the events arrive with Try.
+---
+
+import { Aside } from '@rapidoc/portal/components';
+
+Some APIs send their response piece by piece: an AI model's reply token by token, the progress of a job, a large export. RapiDoc documents these streams, and **Try** shows each event as it arrives.
+
+<Aside type="tip" title="See it running">
+  The [streaming example](/examples/streaming) has a chat completion as Server-Sent Events and an export as JSON Lines. Press **Try** on either one: the in-browser mock sends the events.
+</Aside>
+
+## Supported formats
+
+| Format | Media type |
+| :--- | :--- |
+| **Server-Sent Events** (SSE) | `text/event-stream` |
+| **JSON Lines** (NDJSON) | `application/jsonl`, `application/x-ndjson` and their variants |
+| **JSON Text Sequences** | `application/json-seq` |
+
+## Describe a stream in OpenAPI 3.2
+
+OpenAPI 3.2 has `itemSchema` for this. It describes one item of the stream (one event, or one line), where `schema` describes the whole body:
+
+```yaml title="openapi.yaml"
+openapi: 3.2.0
+paths:
+  /chat:
+    post:
+      summary: Stream a reply
+      responses:
+        "200":
+          description: One `delta` event per token, then a `done` event.
+          content:
+            text/event-stream:
+              itemSchema:
+                type: object
+                required: [data]
+                properties:
+                  event: { type: string, enum: [delta, done] }
+                  id: { type: string }
+                  data: { type: string, description: The token }
+              example:
+                - { event: delta, id: "1", data: Hel }
+                - { event: delta, id: "2", data: lo! }
+                - { event: done, id: "3", data: "" }
+```
+
+The response is then marked **Stream · items arrive one after another**, its **Schema** tab describes one item, and its **Example** tab shows the items as they are sent:
+
+```text
+event: delta
+id: 1
+data: Hel
+
+event: delta
+id: 2
+data: lo!
+
+event: done
+id: 3
+data:
+```
+
+An example is a list of items, or a string with the stream as it is sent. Without one, RapiDoc shows an item generated from the `itemSchema`.
+
+A request body can be a stream too: `itemSchema` works the same way there.
+
+## Describe a stream in OpenAPI 3.0 or 3.1
+
+These versions have no `itemSchema`. Use a string `schema`, write the stream as the example, and explain the events in the description:
+
+```yaml title="openapi.yaml"
+openapi: 3.1.0
+paths:
+  /chat:
+    post:
+      summary: Stream a reply
+      responses:
+        "200":
+          description: One `delta` event per token, then a `done` event.
+          content:
+            text/event-stream:
+              schema: { type: string }
+              example: |
+                event: delta
+                data: Hel
+
+                event: delta
+                data: lo!
+```
+
+**Try** works the same with both.
+
+## Try a stream
+
+**Try** reads the response as a stream when the server's `Content-Type` is one of the formats above, whatever the spec says:
+
+- Each event is shown as soon as it arrives, with a running count and the time.
+- **STOP** ends the request. What has arrived so far stays on the page.
+- Any method works, with the request's body, headers and authentication, as RapiDoc uses `fetch` and not the browser's `EventSource`.
+
+If an operation answers with either JSON or a stream, list both media types under `content`. The one the reader selects in the response section is sent as the `Accept` header.
+
+<Aside type="note" title="Everything arrives at once?">
+  Then something between the API and the browser is holding the response back, often a proxy that buffers it. For nginx, turn `proxy_buffering` off for that path, or send the header `X-Accel-Buffering: no` with the response.
+</Aside>
+
+## Mock a stream
+
+With `itemSchema`, both mocks send one item at a time, so readers can try a stream without a backend:
+
+- [In-Browser Mock](/docs/rapidoc/mocking/in-browser/#what-the-mock-answers): set the gap between the items with `mock-server-delay`.
+- [RapiMock](https://mock.rapidocui.com/): set it with `--stream-interval`.
+
+They send the items of your example. Without an example, they generate a few from the `itemSchema`. A stream described with `schema` is sent in one piece.

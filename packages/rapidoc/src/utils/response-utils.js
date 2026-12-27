@@ -1,15 +1,21 @@
 import { formatXml } from "./xml-utils.js";
-import { schemaToAST, generateExample, standardizeExample } from "./schema-utils.js";
+import {
+  schemaToAST,
+  generateExample,
+  mediaTypeExample,
+  standardizeExample,
+} from "./schema-utils.js";
 import { serializeStreamItems, streamItemLabel } from "./stream-utils.js";
 
 /**
  * Examples of an OpenAPI 3.2 sequential media type (`itemSchema`), as the stream's text. An Example
- * Object whose value is an array is a list of items; a string is the stream as sent. Without
+ * Object whose value is an array, and an `example` that is one, is a list of items; a string is the
+ * stream as sent. Without
  * examples, one item is generated from the item schema.
  */
 export function streamExamples(mimeType, mediaTypeObj, includeReadOnly, includeWriteOnly) {
   const fromSpec =
-    standardizeExample(mediaTypeObj.examples) || standardizeExample(mediaTypeObj.example);
+    standardizeExample(mediaTypeObj.examples) || mediaTypeExample(mediaTypeObj.example);
   const toEntry = (id, items, summary = "", description = "") => ({
     exampleId: id,
     exampleSummary: summary,
@@ -213,7 +219,7 @@ export function prepareResponseDefinitions(responses, options = {}) {
               mimeRespObj?.schema,
               mimeResp,
               standardizeExample(mimeRespObj?.examples),
-              standardizeExample(mimeRespObj?.example),
+              mimeRespObj?.example,
               !isCallbackOrWebhook,
               isCallbackOrWebhook,
               mimeResp.includes("json") ? "json" : "text",

@@ -234,8 +234,8 @@ export function inputParametersTemplate(paramType) {
         generateExample(
           declaredParamSchema,
           serializeStyle || "json",
-          {},
-          {},
+          null,
+          null,
           this.callback === "true" || this.webhook === "true" ? true : false,
           this.callback === "true" || this.webhook === "true" ? false : true,
           "text",
