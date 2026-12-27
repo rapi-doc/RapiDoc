@@ -82,6 +82,8 @@ export default {
   deprecatedOperation: "УСТАРЕЛО",
   webhookOperation: "Вебхук",
   codeSamples: "Примеры кода",
+  showMore: "Показать больше",
+  showLess: "Показать меньше",
   callbacks: "Обратные вызовы",
 
   request: "Запрос",

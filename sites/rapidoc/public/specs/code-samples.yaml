@@ -79,3 +79,38 @@ paths:
             $.ajax(settings).done(function (response) {
                 console.log(response);
             });
+
+        # More than 20 lines: shortened, with "Show more" under it
+        - lang: python
+          label: 'Python'
+          source: |
+            import requests
+
+            BASE_URL = "https://inventory-fac4.restdb.io/rest"
+            HEADERS = {
+                "content-type": "application/json",
+                "x-apikey": "560bd47058e7ab1b2648f4e7",
+                "cache-control": "no-cache",
+            }
+
+
+            def motorbikes(page_size=50):
+                """Every motorbike, one page after the other."""
+                skip = 0
+                while True:
+                    response = requests.get(
+                        f"{BASE_URL}/motorbikes",
+                        headers=HEADERS,
+                        params={"max": page_size, "skip": skip},
+                        timeout=10,
+                    )
+                    response.raise_for_status()
+                    page = response.json()
+                    yield from page
+                    if len(page) < page_size:
+                        return
+                    skip += page_size
+
+
+            for motorbike in motorbikes():
+                print(motorbike)
