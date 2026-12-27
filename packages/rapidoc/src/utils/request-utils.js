@@ -267,3 +267,11 @@ export function buildMultipartFormData(fields = []) {
 
   return formData;
 }
+
+/**
+ * Whether a parameter or form field starts with its example: `fill-request-fields-with-example` is
+ * on, and the parameter or the field's schema doesn't have `x-fill-example: no`.
+ */
+export function startsWithExample(spec, fillExamples) {
+  return fillExamples && spec?.["x-fill-example"] !== "no";
+}
