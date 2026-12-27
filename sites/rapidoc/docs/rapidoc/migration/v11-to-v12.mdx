@@ -211,4 +211,5 @@ Since 12.1.1, RapiDoc puts sections in the address bar in one form only: `#` fol
 
 - With the default (`route-prefix="#"`, or no attribute), nothing changes. Delete the attribute; leaving it in has no effect.
 - With a prefix of your own, bookmarks and links of the form `…#/api/get-user-by-id` no longer open their section. Link to `#get-user-by-id` instead.
+- With a query parameter as the prefix (`route-prefix="&operation="`), read the parameter in your page and pass it to `goto-path`. See [In a query parameter](/docs/rapidoc/customizing/linking/#in-a-query-parameter).
 - If your app's router owns the URL, set `update-route="false"` so RapiDoc leaves the address bar alone, and follow the section in view with the `nav-active-change` event. See [The address bar](/docs/rapidoc/customizing/linking/#the-address-bar).
