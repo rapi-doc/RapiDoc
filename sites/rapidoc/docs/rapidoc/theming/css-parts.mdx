@@ -269,3 +269,15 @@ rapi-doc::part(param-details) {
   color: var(--muted-foreground);
 }
 ```
+
+The list has no box of its own. To give it one:
+
+```css
+rapi-doc::part(param-list) {
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+rapi-doc::part(param) {
+  padding-inline: 0.5rem;
+}
+```

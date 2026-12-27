@@ -18,29 +18,22 @@ export default class SchemaTable extends SchemaBaseElement {
           line-height: calc(var(--font-size-small) + 6px);
 
           & .table-container {
-            border: 1px solid var(--border);
-            /* Card surface, same as .param-list */
-            background: color-mix(in srgb, var(--card) 80%, transparent);
             overflow-x: auto;
             max-width: 100%;
           }
           & .table-header {
             display: flex;
-            background: var(--card);
-            padding: 8px 4px;
+            padding: 0 0 4px;
             border-bottom: 1px solid var(--border);
 
             & .td {
               font-family: var(--font-sans);
-              font-weight: bold;
-              color: var(--foreground);
+              font-size: var(--font-size-xs);
+              font-weight: 500;
+              color: var(--muted-foreground);
             }
           }
           & .tr {
-            width: calc(100% - 5px);
-            padding: 0 0 0 5px;
-            border-bottom: 1px dotted var(--border);
-
             &.expanded {
               & .obj-toggle::after {
                 content: '-';
@@ -56,6 +49,17 @@ export default class SchemaTable extends SchemaBaseElement {
               & + .object-body {
                 display: none;
               }
+            }
+          }
+          & .tr:not(.table-header) {
+            border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+
+            &:hover {
+              background: color-mix(in srgb, var(--foreground) 4%, transparent);
+            }
+            /* The line of what is inside the row under the pointer stands out, like the tree's */
+            &.expanded:not(.xxx-of-option):hover + .object-body {
+              --lit-line: calc(var(--line) * 16px + 6px);
             }
           }
           & .td {
@@ -74,9 +78,31 @@ export default class SchemaTable extends SchemaBaseElement {
               color: var(--destructive);
             }
           }
+          /* A step per level, with a line under the toggle of each parent, like the tree's */
+          & .tr:not(.table-header) .key {
+            --step: 16px;
+            padding-left: calc(var(--step) * (var(--level, 0) + 1));
+            background:
+              linear-gradient(var(--muted-foreground) 0 0) no-repeat var(--lit-line, -1px) 0 / 1px 100%,
+              repeating-linear-gradient(
+                  to right,
+                  transparent 0 6px,
+                  var(--border) 6px 7px,
+                  transparent 7px var(--step)
+                )
+                no-repeat 0 0 / calc(var(--step) * var(--level, 0)) 100%;
+          }
+          /* An option lines up with its oneOf / anyOf, and what it holds is a step inside it */
+          & .tr:not(.table-header) .key.option {
+            padding-left: calc(var(--step) * var(--level, 0));
+          }
           & .key-type {
             white-space: normal;
             width: 150px;
+            padding-inline-end: 12px;
+          }
+          & .tr:not(.table-header) .key-type {
+            font-family: var(--font-mono);
           }
           &.collapsed-all-descr .tr:not(.expanded-descr) {
             overflow: hidden;
@@ -92,8 +118,7 @@ export default class SchemaTable extends SchemaBaseElement {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          margin-left: -16px;
-          margin-top: -2px;
+          margin: -2px 2px 0 -16px;
           color: var(--primary);
           cursor: pointer;
           font-size: 14px;
@@ -112,7 +137,7 @@ export default class SchemaTable extends SchemaBaseElement {
           }
           &:focus-visible {
             outline: 2px solid var(--primary);
-            border-color: var(--primary);
+            outline-offset: -2px; /* the cell cuts off what is outside it */
           }
         }
 
@@ -127,8 +152,6 @@ export default class SchemaTable extends SchemaBaseElement {
               display: grid;
               grid-column: 1 / -1;
               grid-template-columns: subgrid;
-              width: 100%;
-              padding: 0 4px;
               box-sizing: border-box;
 
               & .key,
@@ -160,6 +183,10 @@ export default class SchemaTable extends SchemaBaseElement {
             }
             & .tr > .key-descr {
               grid-column: 1 / -1;
+            }
+            /* a description's line would break the lines of the levels */
+            & .tr:not(.table-header) .key {
+              background: none;
             }
             & .table-header > .key-descr {
               display: none;
@@ -202,12 +229,16 @@ export default class SchemaTable extends SchemaBaseElement {
     `;
   }
 
+  /** Right after the name, with no space between them. */
+  renderRequired(node) {
+    return node.required ? html`<span style="color:var(--destructive);">*</span>` : "";
+  }
+
   renderAST(node, parentType = "", schemaLevel = 0, indentLevel = 0) {
     if (this.isFieldHidden(node)) {
       return "";
     }
 
-    const leftPadding = 16 * (indentLevel + 1);
     const isExpanded = this.startsExpanded(node, schemaLevel);
     const nullClass = node.nullable ? "nullable" : "";
     const deprecatedIcon = this.renderDeprecatedIcon(node);
@@ -218,9 +249,8 @@ export default class SchemaTable extends SchemaBaseElement {
     if (node.truncated) {
       return html`
         <div class="tr primitive" data-obj="${node.name || ""}">
-          <div class="td key" style="padding-left:${leftPadding}px">
-            <span class="key-label" title="${node.name || nothing}">${node.name || ""}</span>
-            ${node.required ? html`<span style="color:var(--destructive);">*</span>` : ""}
+          <div class="td key" style="--level:${indentLevel}">
+            <span class="key-label" title="${node.name || nothing}">${node.name || ""}</span>${this.renderRequired(node)}
           </div>
           <div class="td key-type" title="This schema is inside itself. It is shown once, further up.">${this.recursiveLabel(node)}</div>
           ${this.renderDescrCell(node.description)}
@@ -235,9 +265,8 @@ export default class SchemaTable extends SchemaBaseElement {
         const typeLabel = node.dataTypeLabel || (node.nullable ? "array ┃ null" : "array");
         return html`
           <div class="tr array ${nullClass}" data-obj="${node.name || ""}">
-            <div class="td key" style="padding-left:${leftPadding}px">
-              <span class="key-label" title="${node.name || nothing}">${deprecatedIcon}${node.name || ""}</span>
-              ${node.required ? html`<span style="color:var(--destructive);">*</span>` : ""}
+            <div class="td key" style="--level:${indentLevel}">
+              <span class="key-label" title="${node.name || nothing}">${deprecatedIcon}${node.name || ""}</span>${this.renderRequired(node)}
             </div>
             <div class="td key-type" title="${readWriteTip || nothing}">${typeLabel}${readWriteBadge}</div>
             ${this.renderDescrCell(node.description)}
@@ -255,9 +284,8 @@ export default class SchemaTable extends SchemaBaseElement {
 
         return html`
           <div class="tr primitive ${nullClass}" title="${node.deprecated || items.deprecated ? "Deprecated" : nothing}">
-            <div class="td key ${node.deprecated || items.deprecated ? "deprecated" : ""}" style="padding-left:${leftPadding}px">
-              ${deprecatedIcon}${node.name ? html`<span class="key-label" title="${node.name}">${node.name}</span>` : ""}
-              ${node.required ? html`<span style="color:var(--destructive);">*</span>` : ""}
+            <div class="td key ${node.deprecated || items.deprecated ? "deprecated" : ""}" style="--level:${indentLevel}">
+              ${deprecatedIcon}${node.name ? html`<span class="key-label" title="${node.name}">${node.name}</span>` : ""}${this.renderRequired(node)}
             </div>
             <div class="td key-type ${dataTypeCss}" title="${readWriteTip || nothing}">
               [${itemType}]${node.nullable ? " ┃ null" : ""}${readWriteBadge}
@@ -296,7 +324,7 @@ export default class SchemaTable extends SchemaBaseElement {
           title="${node.deprecated ? `Deprecated ${node.name}` : node.name || nothing}"
           .schemaNode=${node}
         >
-          <div class="td key ${node.deprecated ? "deprecated" : ""}" style="padding-left:${leftPadding}px">
+          <div class="td key ${node.deprecated ? "deprecated" : ""}" style="--level:${indentLevel}">
             ${
               node.name && hasChildren
                 ? html`<button
@@ -307,11 +335,7 @@ export default class SchemaTable extends SchemaBaseElement {
                     aria-expanded="${isExpanded ? "true" : "false"}"
                   ></button>`
                 : ""
-            }
-            <span class="key-label" title="${node.name || nothing}" style="display:inline-block; ${hasChildren ? "margin-left:-6px;" : ""}">
-              ${deprecatedIcon}${node.name || ""}
-            </span>
-            ${node.required ? html`<span style="color:var(--destructive);">*</span>` : ""}
+            }<span class="key-label" title="${node.name || nothing}">${deprecatedIcon}${node.name || ""}</span>${this.renderRequired(node)}
           </div>
           <div class="td key-type" title="${readWriteTip || nothing}">${arrLabel}${readWriteBadge}</div>
           ${this.renderDescrCell(node.description || items.description)}
@@ -319,7 +343,7 @@ export default class SchemaTable extends SchemaBaseElement {
         ${
           hasChildren
             ? html`
-                <div class="object-body">
+                <div class="object-body" style="--line:${indentLevel}">
                   ${
                     !this.showContents(node, isExpanded || !node.name)
                       ? ""
@@ -360,7 +384,7 @@ export default class SchemaTable extends SchemaBaseElement {
                   title="${node.deprecated ? `Deprecated ${node.name}` : node.name}"
                   .schemaNode=${node}
                 >
-                  <div class="td key ${node.deprecated ? "deprecated" : ""}" style="padding-left:${leftPadding}px">
+                  <div class="td key ${node.deprecated ? "deprecated" : ""}" style="--level:${indentLevel}">
                     ${
                       hasChildren
                         ? html`<button
@@ -371,15 +395,7 @@ export default class SchemaTable extends SchemaBaseElement {
                             aria-expanded="${isExpanded ? "true" : "false"}"
                           ></button>`
                         : ""
-                    }
-                    <span
-                      class="key-label"
-                      title="${node.name || nothing}"
-                      style="display:inline-block; ${hasChildren ? "margin-left:-6px;" : ""}"
-                    >
-                      ${deprecatedIcon}${node.name}
-                    </span>
-                    ${node.required ? html`<span style="color:var(--destructive);">*</span>` : ""}
+                    }<span class="key-label" title="${node.name || nothing}">${deprecatedIcon}${node.name}</span>${this.renderRequired(node)}
                   </div>
                   <div class="td key-type" title="${readWriteTip || nothing}">${typeLabel}${readWriteBadge}</div>
                   ${this.renderDescrCell(node.description)}
@@ -390,7 +406,7 @@ export default class SchemaTable extends SchemaBaseElement {
         ${
           hasChildren
             ? html`
-                <div class="object-body">
+                <div class="object-body" style="--line:${indentLevel}">
                   ${
                     // A nameless object has no row to collapse it: its contents always show
                     this.showContents(node, isExpanded || !node.name)
@@ -422,22 +438,21 @@ export default class SchemaTable extends SchemaBaseElement {
           ${
             showName
               ? html`
-                  <div class="td key" style="padding-left:${leftPadding}px">
-                    <span class="key-label" title="${node.name}">${node.name}</span>
-                    ${node.required ? html`<span style="color:var(--destructive);">*</span>` : ""}
+                  <div class="td key" style="--level:${indentLevel}">
+                    <span class="key-label" title="${node.name}">${node.name}</span>${this.renderRequired(node)}
                   </div>
                   <div class="td key-type"><span class="xxx-of-key">${opLabel}</span></div>
                 `
               : html`
-                  <div class="td key" style="padding-left:${leftPadding}px">
-                    <span class="xxx-of-key" style="margin-left:-6px">${opLabel}</span>
+                  <div class="td key" style="--level:${indentLevel}">
+                    <span class="xxx-of-key">${opLabel}</span>
                   </div>
                   <div class="td key-type"></div>
                 `
           }
           ${this.renderDescrCell(node.description)}
         </div>
-        <div class="object-body">
+        <div class="object-body" style="--line:${indentLevel}">
           ${node.options?.map((opt, i) =>
             opt.kind === "primitive"
               ? // A primitive option fits on a single row: the badge, then its type and description
@@ -446,7 +461,7 @@ export default class SchemaTable extends SchemaBaseElement {
                 </div>`
               : html`
                   <div class="tr expanded xxx-of-option" data-obj="OPTION ${opt.optionIndex || i + 1}">
-                    <div class="td key" style="padding-left:${leftPadding + 16}px">
+                    <div class="td key option" style="--level:${indentLevel + 1}">
                       <span class="xxx-of-key">OPT ${opt.optionIndex || i + 1}</span>
                       ${
                         opt.optionTitle
@@ -474,11 +489,11 @@ export default class SchemaTable extends SchemaBaseElement {
 
       return html`
         <div class="tr primitive ${nullClass}" title="${node.deprecated ? "Deprecated" : nothing}">
-          <div class="td key ${node.deprecated ? "deprecated" : ""}" style="padding-left:${leftPadding}px">
+          <div class="td key ${node.deprecated ? "deprecated" : ""} ${isOption ? "option" : ""}" style="--level:${indentLevel}">
             ${
               isOption
-                ? html`<span class="xxx-of-key">OPT ${node.optionIndex}</span
-                  >${
+                ? html`<span class="xxx-of-key">OPT ${node.optionIndex}</span>
+                  ${
                     node.optionTitle
                       ? html`<span class="xxx-of-descr">${node.optionTitle}</span>`
                       : ""
@@ -488,8 +503,7 @@ export default class SchemaTable extends SchemaBaseElement {
               node.name && !isOption
                 ? html`<span class="key-label" title="${node.name}">${node.name}</span>`
                 : ""
-            }
-            ${node.required ? html`<span style="color:var(--destructive);">*</span>` : ""}
+            }${this.renderRequired(node)}
           </div>
           <div class="td key-type ${dataTypeCss}" title="${readWriteTip || nothing}">
             ${parentType === "array" ? `[${node.typeLabel || node.type}]` : node.typeLabel || node.type}${readWriteBadge}

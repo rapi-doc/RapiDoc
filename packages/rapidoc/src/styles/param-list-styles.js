@@ -3,7 +3,8 @@ import { css } from "lit";
 /**
  * Parameter lists: one `<li class="param">` per parameter on a shared three-column grid
  * (label | input | constraint). Each row is a subgrid, so columns line up across rows and
- * every row draws its own full-width border. Stacks to one column on narrow containers.
+ * every row draws its own full-width border. The list sits on the page, without a box, like the schemas.
+ * Stacks to one column on narrow containers.
  */
 export default css`
   .param-list-container {
@@ -16,10 +17,7 @@ export default css`
     margin: 0;
     padding: 0;
     list-style: none;
-    border: 1px solid var(--border);
-    border-radius: min(var(--radius), 0.5rem);
-    /* Card surface: --card, partly transparent so a background gradient shows through */
-    background: color-mix(in srgb, var(--card) 80%, transparent);
+    border-top: 1px solid var(--border);
     font-size: var(--font-size-small);
     line-height: calc(var(--font-size-small) + 4px);
     word-break: break-word;
@@ -32,11 +30,11 @@ export default css`
     grid-template-columns: subgrid;
     column-gap: var(--param-gap);
     row-gap: var(--param-row-gap);
-    padding: var(--param-padding);
+    padding: var(--param-padding) 0;
     margin: 0;
 
     & + .param {
-      border-top: 1px solid var(--border);
+      border-top: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
     }
   }
 

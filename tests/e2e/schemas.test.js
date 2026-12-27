@@ -79,7 +79,7 @@ describe("E2E: Schema Trees, Tables & Deep Nesting", () => {
 
     it("renders the null marker on a nullable array", async () => {
       const tree = await readSchema("schema-tree");
-      assert.ok(tree?.text.includes("null┃[string]"), "schema-tree renders null┃[string]");
+      assert.ok(tree?.text.includes("[string]┃null"), "schema-tree renders [string]┃null");
     });
   });
 
@@ -102,6 +102,100 @@ describe("E2E: Schema Trees, Tables & Deep Nesting", () => {
         };
       });
       assert.deepEqual(found, { tree: false, table: true });
+    });
+
+    it("sits on the page like the tree: no box, and names of one level in one line", async () => {
+      const found = await page.evaluate(() => {
+        const resp = document.getElementById("thedoc").shadowRoot.querySelector("api-response");
+        const root = resp.shadowRoot.querySelector("schema-table").shadowRoot;
+        const container = getComputedStyle(root.querySelector(".table-container"));
+        const starts = {};
+        // A deprecated field has an icon before its name
+        for (const key of root.querySelectorAll(".tr:not(.table-header) > .key:not(.deprecated)")) {
+          const label = key.querySelector(".key-label");
+          if (!label?.textContent) continue;
+          const text = document.createRange();
+          text.selectNodeContents(label);
+          const start = Math.round(
+            text.getBoundingClientRect().left - key.getBoundingClientRect().left,
+          );
+          (starts[key.style.getPropertyValue("--level")] ??= new Set()).add(start);
+        }
+        const row = root.querySelector(".tr.primitive");
+        const columns = (tr) => [...tr.children].map((td) => td.getBoundingClientRect().left);
+        // The type with the longest text ends before the next column
+        const text = document.createRange();
+        const gaps = [...root.querySelectorAll(".tr:not(.table-header) > .key-type")].map(
+          (type) => {
+            text.selectNodeContents(type);
+            return (
+              type.nextElementSibling.getBoundingClientRect().left -
+              text.getBoundingClientRect().right
+            );
+          },
+        );
+        return {
+          header: columns(root.querySelector(".table-header")),
+          row: columns(row),
+          gap: Math.min(...gaps),
+          border: container.borderTopWidth,
+          background: container.backgroundColor,
+          starts: Object.entries(starts).map(([level, all]) => [Number(level), ...all]),
+        };
+      });
+      assert.deepEqual(found.header, found.row, "the header's columns");
+      assert.ok(found.gap >= 11, `space after a type: ${found.gap}px`);
+      assert.equal(found.border, "0px");
+      assert.equal(found.background, "rgba(0, 0, 0, 0)");
+      assert.ok(found.starts.length > 1, "several levels");
+      for (const [level, ...starts] of found.starts) {
+        assert.deepEqual(starts, [16 * (level + 1)], `level ${level}`);
+      }
+    });
+
+    it("lines up the options of a oneOf with its field, and nests their content", async () => {
+      const found = await page.evaluate(async () => {
+        const table = document.createElement("schema-table");
+        const field = { kind: "primitive", name: "number", type: "string" };
+        table.data = {
+          kind: "object",
+          properties: [
+            {
+              kind: "union",
+              name: "payment",
+              operator: "oneOf",
+              options: [
+                { kind: "object", name: "Card", optionIndex: 1, properties: [field] },
+                { kind: "primitive", type: "string", optionIndex: 2, optionTitle: "Voucher" },
+              ],
+            },
+          ],
+        };
+        document.body.append(table);
+        await table.updateComplete;
+        const left = (text) => {
+          const all = [...table.shadowRoot.querySelectorAll(".key .key-label, .key .xxx-of-key")];
+          return all.find((el) => el.textContent === text).getBoundingClientRect().left;
+        };
+        const lefts = ["payment", "OPT 1", "OPT 2", "Card", "number"].map(left);
+        table.remove();
+        return lefts.map((x) => Math.round(x - lefts[0]));
+      });
+      assert.deepEqual(found, [0, 0, 0, 16, 32]);
+    });
+
+    it("highlights the line of the fields inside the row under the pointer", async () => {
+      const table = page.locator("rapi-doc api-response schema-table").first();
+      const parent = table.locator(".tr.expanded.object").first();
+      const inside = parent.locator("xpath=following-sibling::*[1]").locator(".tr > .key").first();
+      const line = () => inside.evaluate((key) => getComputedStyle(key).backgroundPosition);
+      const before = await line();
+      await parent.hover();
+      const level = await parent
+        .locator(".key")
+        .evaluate((key) => key.style.getPropertyValue("--level"));
+      assert.match(before, /^-1px/);
+      assert.ok((await line()).startsWith(`${16 * level + 6}px`), await line());
     });
 
     it("renders the null marker on a nullable array", async () => {
