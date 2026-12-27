@@ -1326,6 +1326,7 @@ describe('renderRapiDoc with renderStyle "tag"', () => {
     const chips = await render({ spec, showTagList: "chips" });
     assert.match(chips, /aria-label="One 2 operations"/);
     assert.match(chips, /aria-label="Two 2 operations"/);
+    assert.match(chips, /class="tag-chip tag-shape"/);
     assert.doesNotMatch(chips, /class="tag-list-row/);
     for (const showTagList of ["list", "true", true]) {
       assert.match(await render({ spec, showTagList }), /class="tag-list-row/, String(showTagList));

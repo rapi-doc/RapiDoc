@@ -334,10 +334,11 @@ export default class RapiDoc extends LitElement {
    * class="mono yellow">false</span> nothing. In <span class="mono yellow">tag</span> mode the operations follow, so a
    * tag with only one shows none of them.
    * @summary What a tag's page shows below its description: a count, a list of links, chips or nothing
+   * @example /examples/tag-lists
    * @group Layout & Scrolling
    */
   @property({ type: String, attribute: "show-tag-operations" })
-  showTagOperations: "count" | "list" | "chips" | "false" = "count";
+  showTagOperations: "list" | "count" | "chips" | "false" = "count";
 
   /**
    * With <span class="mono yellow">render-style="tag"</span> or <span class="mono
@@ -353,6 +354,7 @@ export default class RapiDoc extends LitElement {
    * An API with one tag, or without the overview
    * (<span class="mono yellow">show-info="false"</span>), shows none of them.
    * @summary What the first page shows about the tags: a list, a count, chips or nothing
+   * @example /examples/tag-lists
    * @group Layout & Scrolling
    */
   @property({ type: String, attribute: "show-tag-list" })

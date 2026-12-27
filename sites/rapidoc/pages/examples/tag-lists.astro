@@ -1,0 +1,18 @@
+---
+import ExampleLayout from '../../layouts/ExampleLayout.astro';
+---
+
+<ExampleLayout
+  autoRenderRapiDoc={true}
+  specUrl="/specs-test/github-large.yaml"
+  controls={['render-style', 'show-tag-list', 'show-tag-operations', 'layout', 'theme', 'color-scheme']}
+  rapidocProps={{
+    'render-style': 'tag',
+    'show-tag-list': 'chips',
+    'show-tag-operations': 'chips',
+    'show-header': 'false',
+    'allow-try': 'false',
+    'allow-authentication': 'false',
+    'allow-server-selection': 'false',
+  }}
+/>

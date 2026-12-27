@@ -68,10 +68,10 @@ function operationListTemplate(host, operations) {
 
 /**
  * One chip per operation: its method and summary, or its path without one (`shortSummary` can start with
- * the method). The tooltip has both.
+ * the method). The tooltip has both in full: a long name is cut.
  */
 function operationChipsTemplate(host, operations) {
-  return html`<ul class="tag-chips" part="section-tag-operations" role="list">
+  return html`<ul class="tag-chips tag-chips-columns" part="section-tag-operations" role="list">
     ${operations.map((op) => {
       const address = `${op.method.toUpperCase()} ${op.path}`;
       return html`<li>
@@ -215,7 +215,7 @@ function tagChipTemplate(host, { label, tag, children }) {
   return html`<li class="${children.length > 0 ? "tag-chips-group" : ""}">
     ${
       tag
-        ? html`<a class="tag-chip" part="tag-chip" href="${hrefOf(host, tag.elementId)}" data-section-id="${tag.elementId}" title="${label}" aria-label="${count > 0 ? `${label} ${countText}` : label}">
+        ? html`<a class="tag-chip tag-shape" part="tag-chip" href="${hrefOf(host, tag.elementId)}" data-section-id="${tag.elementId}" title="${label}" aria-label="${count > 0 ? `${label} ${countText}` : label}">
             <span class="tag-chip-name">${label}</span>
             ${count > 0 ? html`<span class="tag-chip-count">${count}</span>` : ""}
           </a>`

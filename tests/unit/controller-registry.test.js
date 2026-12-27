@@ -64,12 +64,13 @@ test("controller-registry", async (t) => {
       { label: "tag", rawVal: "tag" },
     ]);
     assert.equal(CONTROL_REGISTRY.mcp.type, "toggle", "true/false is a toggle");
+    const oldValues = { "show-tag-list": ["true"] }; // old names that still work, not offered
     for (const control of Object.values(CONTROL_REGISTRY)) {
       const attribute = attributes[control.attr];
       if (control.type !== "segmented" || !attribute?.values || attribute.open) continue;
       assert.deepEqual(
         control.options.map((option) => option.rawVal),
-        attribute.values,
+        attribute.values.filter((value) => !oldValues[control.attr]?.includes(value)),
         control.attr,
       );
       const initial = control.options.find((option) => option.isDefault)?.rawVal;
