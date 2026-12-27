@@ -6,6 +6,7 @@ import { keyed } from "lit/directives/keyed.js";
 
 import { copyToClipboard } from "~/utils/common-utils";
 import { scheduleHighlight } from "~/utils/highlighter";
+import { showMoreButton } from "~/templates/show-more-template";
 
 // A sample longer than this shows its first 15 lines (tab-styles.js) and "Show more". The difference is on
 // purpose: a button that hides only a line or two is not worth it.
@@ -59,14 +60,7 @@ export default function codeSamplesTemplate(xCodeSamples, texts) {
               ${texts.copy}
             </button>
             <pre><code class="language-${v.lang?.toLowerCase()}">${v.source}</code></pre>
-            ${
-              // <details> rather than a script: it also works in pre-rendered HTML without the element
-              isLong(v.source)
-                ? html`<details class="show-more">
-                    <summary><span class="more">${texts.showMore}</span><span class="less">${texts.showLess}</span></summary>
-                  </details>`
-                : ""
-            }
+            ${isLong(v.source) ? showMoreButton(texts) : ""}
           </div>`,
       )}
     </div>
