@@ -50,12 +50,14 @@ import mainBodyTemplate from "../../rapidoc/src/templates/main-body-template.js"
 import { expandedEndpointBodyTemplate } from "../../rapidoc/src/templates/expanded-endpoint-template.js";
 import { schemaToAST } from "../../rapidoc/src/utils/schema-utils.js";
 import { defaultLayoutOf } from "../../rapidoc/src/utils/render-style.js";
+import { tagTitle } from "../../rapidoc/src/utils/language.js";
 import { visibleOperations } from "../../rapidoc/src/utils/spec-navigation.js";
 import { DEFAULT_THEME, applyCustomTheme } from "../../rapidoc/src/styles/theme-tokens.js";
 import { parse as parseYaml } from "yaml";
 import { html } from "lit";
 import { createRenderer, getPrerenderCss, hidden, MAX_WORK, PageTooLarge } from "./components.js";
 import { escapeHtml } from "./serializer.js";
+import { LANGUAGE_OPTIONS, textsFor } from "./languages.js";
 import { SPEC_OPTIONS, isTrue, pick, readOptions, toAttributeName } from "./options.js";
 
 const isHttpUrl = (text) => /^https?:\/\//i.test(text);
@@ -222,7 +224,7 @@ const ELEMENT_DEFAULTS = {
   tryStyle: "inline",
   fetchCredentials: "",
   mockServer: "false",
-  pageDirection: "ltr",
+  pageDirection: "",
   showTagOperations: "count",
   showTagList: "list",
   showComponents: "false",
@@ -237,6 +239,8 @@ const ELEMENT_DEFAULTS = {
   cssClasses: "",
   persistAuth: "false",
   mcp: "false",
+  language: "en",
+  labels: undefined,
 };
 
 /** What plain HTML has instead: no script opens a cut-off description, or sends a request. */
@@ -289,6 +293,7 @@ function renderBody(resolvedSpec, settings, options = {}) {
     isPrerendering: true,
     resolvedSpec,
     config: configOf(settings),
+    texts: textsFor(settings),
     selectedServer: resolvedSpec.servers?.[0],
     focusedElementId:
       focusedElementId ||
@@ -543,6 +548,8 @@ const RENDER_OWN_OPTIONS = [
  * @param {string} [options.focusedElementId] - What focused mode shows first, or the tag (or an operation in it) of tag mode
  * @param {'count'|'list'|'chips'|'false'} [options.showTagOperations='count'] - Below a tag's description in tag and focused mode
  * @param {'list'|'count'|'chips'|boolean|string} [options.showTagList='list'] - The tags at the end of the first page in tag and focused mode
+ * @param {string} [options.language='en'] - The language of RapiDoc's own texts; the element loads its pack
+ * @param {Object|string} [options.labels] - Texts of your own, by the names in rapidoc's lang/en.js
  * @returns {Promise<string>} HTML
  */
 export async function renderRapiDoc(options) {
@@ -593,7 +600,10 @@ ${serializedBody}
   // Only what the caller passed: for everything else the element's defaults apply, as rendered above
   const attrsMap = new Map();
   for (const [name, value] of Object.entries(passed)) {
-    attrsMap.set(toAttributeName(name), String(value));
+    attrsMap.set(
+      toAttributeName(name),
+      typeof value === "object" ? JSON.stringify(value) : String(value),
+    );
   }
   if (typeof spec === "string" && isHttpUrl(spec.trim())) {
     attrsMap.set("spec-url", spec.trim());
@@ -625,6 +635,8 @@ ${serializedBody}
  * @param {boolean} [options.includeStyles=true] - Prepend the scoped CSS
  * @param {boolean|string} [options.allowTry=false]
  * @param {'table'|'tree'} [options.schemaStyle='table']
+ * @param {string} [options.language='en']
+ * @param {Object|string} [options.labels]
  * @returns {Promise<string>} HTML
  */
 export async function renderEndpoint(options) {
@@ -637,6 +649,7 @@ export async function renderEndpoint(options) {
       "colorScheme",
       "allowTry",
       "schemaStyle",
+      ...LANGUAGE_OPTIONS,
       ...SPEC_OPTIONS,
     ],
   });
@@ -673,7 +686,7 @@ export async function renderEndpoint(options) {
     if (foundIdx !== -1) {
       matchedPath = tag.paths[foundIdx];
       // The heading shows what the navigation shows: x-displayName, the 3.2 summary, else the name
-      matchedTagName = tag.displayName || tag.name;
+      matchedTagName = tagTitle(tag, textsFor(o));
       matchedTagDescription = tag.description || "";
       isFirstOperation = foundIdx === 0;
       break;
@@ -695,12 +708,14 @@ export async function renderEndpoint(options) {
     colorScheme,
     schemaStyle,
     allowTry: String(allowTry),
+    ...pick(o, LANGUAGE_OPTIONS),
   };
   const context = {
     ...settings,
     isStaticHtml: true,
     resolvedSpec,
     config: configOf(settings),
+    texts: textsFor(settings),
     selectedServer: resolvedSpec.servers?.[0],
   };
 
@@ -735,6 +750,8 @@ ${serializedHtml}
  * @param {string} [options.theme='amber'] - A preset or a hex color
  * @param {'dark'|'light'|'system'} [options.colorScheme='dark']
  * @param {boolean} [options.includeStyles=true] - Prepend the scoped CSS
+ * @param {string} [options.language='en']
+ * @param {Object|string} [options.labels]
  * @returns {Promise<string>} HTML
  */
 export async function renderSchema(options) {
@@ -746,9 +763,10 @@ export async function renderSchema(options) {
     theme = DEFAULT_THEME,
     colorScheme = "dark",
     includeStyles = true,
+    ...languageOptions
   } = readOptions("renderSchema", options, {
     own: ["schema", "spec", "includeStyles"],
-    attributes: ["schemaStyle", "schemaExpandLevel", "theme", "colorScheme"],
+    attributes: ["schemaStyle", "schemaExpandLevel", "theme", "colorScheme", ...LANGUAGE_OPTIONS],
   });
 
   let resolvedSchema = schema;
@@ -774,11 +792,12 @@ export async function renderSchema(options) {
     throw new Error("Invalid schema provided to renderSchema().");
   }
 
+  const texts = textsFor(languageOptions);
   const ast = schemaToAST(resolvedSchema);
   const view =
     schemaStyle === "tree"
-      ? html`<schema-tree .data="${ast}" .schemaExpandLevel="${schemaExpandLevel}"></schema-tree>`
-      : html`<schema-table .data="${ast}" .schemaExpandLevel="${schemaExpandLevel}"></schema-table>`;
+      ? html`<schema-tree .texts="${texts}" .data="${ast}" .schemaExpandLevel="${schemaExpandLevel}"></schema-tree>`
+      : html`<schema-table .texts="${texts}" .data="${ast}" .schemaExpandLevel="${schemaExpandLevel}"></schema-table>`;
   const serializedHtml = createRenderer({ isStatic: true })(view);
 
   const containerClass = "rapidoc-schema-container";

@@ -19,7 +19,9 @@ import {
   buildVueTypes,
   buildIntegrationManifest,
   plainText,
+  writeRapidocMetadata,
 } from "../../scripts/rapidoc-metadata.js";
+import english from "../../packages/rapidoc/src/lang/en.js";
 
 const manifest = readApiManifest();
 const elements = readElementManifests();
@@ -468,6 +470,19 @@ describe("rapidoc metadata", () => {
       "openapi-url",
       "for",
     ]);
+  });
+
+  it("writes every English text as JSON, to translate for labels", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-metadata-"));
+    try {
+      writeRapidocMetadata(dir);
+      const texts = JSON.parse(fs.readFileSync(path.join(dir, "lang/en.json"), "utf8"));
+      assert.deepEqual(texts, english);
+      const { files } = JSON.parse(fs.readFileSync(path.join(dir, "integration.json"), "utf8"));
+      assert.ok(!("lang/en.json" in files), "servers have no use for it");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("lists the files of a build with size and SRI hash", () => {

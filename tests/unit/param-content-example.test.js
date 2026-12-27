@@ -2,10 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderTemplateToString } from "../../packages/rapidoc-prerender/src/internal.js";
 import { inputParametersTemplate } from "~/templates/request-params-template";
+import { textsOf } from "~/utils/language";
 
 // A query parameter described by content, whose example is an object (#1016)
 function render(media, paramExtras = {}) {
   const doc = {
+    texts: textsOf(),
     allowTry: "true",
     fillRequestFieldsWithExample: "true",
     activeParameterSchemaTabs: {},

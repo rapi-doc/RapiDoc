@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class RapiDocResponderTests {
 
@@ -93,6 +94,26 @@ class RapiDocResponderTests {
 		}
 		RapiDocResponder.Response license = get(responder, "/docs/rapidoc-min.js.LICENSE.txt", "");
 		assertEquals("text/plain; charset=utf-8", license.headers().get("content-type"));
+	}
+
+	@Test
+	void servesTheLanguagePackOfThePage() {
+		assumeTrue(BUNDLE.has("lang/de.js"), "this rapidoc release has no language packs");
+		RapiDocResponder responder = new RapiDocResponder(Map.of("options", Map.of("language", "de")), null, true,
+				BUNDLE);
+		RapiDocResponder.Response response = get(responder, "/docs/lang/de.js", "");
+		assertEquals("text/javascript; charset=utf-8", response.headers().get("content-type"));
+		assertArrayEquals(BUNDLE.file("lang/de.js"), response.body());
+		// Only the page's own language
+		assertNull(get(responder, "/docs/lang/fr.js", ""));
+	}
+
+	@Test
+	void showsThePageInALanguageWithoutAPack() {
+		RapiDocResponder responder = new RapiDocResponder(Map.of("options", Map.of("language", "xx")), null, true,
+				BUNDLE);
+		assertEquals(200, get(responder, "/docs", "").status());
+		assertNull(get(responder, "/docs/lang/xx.js", ""));
 	}
 
 	@Test

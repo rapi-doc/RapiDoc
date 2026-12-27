@@ -9,6 +9,7 @@
  * out keeps its request documentation and shows a disabled TRY DISABLED button.
  */
 import { operationFacts, operationRank, parseOperationFilter } from "./filter-operations.js";
+import { fill, textsOf } from "./language.js";
 
 const filters = new Map();
 
@@ -49,15 +50,15 @@ function factsOf(path) {
 }
 
 /** A term as words: `deprecated` → "deprecated operations", `tag:x` → "operations tagged x" */
-function describeTerm(term) {
+function describeTerm(term, texts) {
   const text = String(term || "");
   const prefixed = text.match(/^(tag|badge):"?(.+?)"?$/i);
   if (prefixed) {
     return prefixed[1].toLowerCase() === "tag"
-      ? `operations tagged ${prefixed[2]}`
-      : `operations with the ${prefixed[2]} badge`;
+      ? fill(texts.taggedOperations, { tag: prefixed[2] })
+      : fill(texts.badgeOperations, { badge: prefixed[2] });
   }
-  if (text.toLowerCase() === "deprecated") return "deprecated operations";
+  if (text.toLowerCase() === "deprecated") return texts.deprecatedOperations;
   return text;
 }
 
@@ -67,16 +68,18 @@ function describeTerm(term) {
  * the include terms the operation is not among.
  * @param {string} allowTry
  * @param {object} path
+ * @param {object} [texts] - The texts of the page's language
  */
-export function tryReasonFor(allowTry, path) {
+export function tryReasonFor(allowTry, path, texts = textsOf()) {
   if (!isTryFilter(allowTry) || !path) return "";
   const filter = filterOf(String(allowTry).trim());
   if (!filter) return "";
   const facts = factsOf(path);
   const excluded = filter.exclude.find((test) => test(facts));
-  if (excluded) return `Try is off for ${describeTerm(excluded.term)}`;
+  if (excluded) return fill(texts.tryOffFor, { operations: describeTerm(excluded.term, texts) });
   if (operationRank(filter, facts) >= 0) return "";
-  return `Try is only on for ${filter.include.map((test) => describeTerm(test.term)).join(", ")}`;
+  const operations = filter.include.map((test) => describeTerm(test.term, texts)).join(", ");
+  return fill(texts.tryOnlyFor, { operations });
 }
 
 /** For what is element-wide (the authentication section): "false" only when Try is off everywhere */

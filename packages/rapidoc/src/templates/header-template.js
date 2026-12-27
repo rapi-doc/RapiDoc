@@ -3,14 +3,15 @@
  */
 import { html } from "lit";
 import logoTemplate from "~/templates/logo-template";
+import { directionOf } from "~/utils/language";
 import { isExpandedStyle } from "~/utils/render-style";
 
 export default function headerTemplate() {
-  return html`<header class="row main-header regular-font" part="section-header">
+  return html`<header class="row main-header regular-font" dir="${directionOf(this)}" part="section-header">
     <div class="only-large-screen-flex" style="align-items: center;">
       <slot name="logo" class="logo" part="section-logo">
-        ${logoTemplate("height:36px;width:36px;margin-left:5px")}
-        <!-- m-logo style="height:36px;width:36px;margin-left:5px"></m-logo -->
+        ${logoTemplate("height:36px;width:36px;margin-inline-start:5px")}
+        <!-- m-logo style="height:36px;width:36px;margin-inline-start:5px"></m-logo -->
       </slot>
       <div class="header-title" part="label-header-title">${this.headingText}</div>
     </div>
@@ -26,7 +27,7 @@ export default function headerTemplate() {
                 class="header-input mono-font"
                 part="textbox textbox-spec-url"
                 autocomplete="off"
-                placeholder="Spec URL"
+                placeholder="${this.texts.specUrl}"
                 value="${this.specUrl || ""}"
                 @change="${this.onSpecUrlChange}"
                 spellcheck="false"
@@ -49,13 +50,13 @@ export default function headerTemplate() {
               />
               <button
                 class="btn btn-primary only-large-screen"
-                style="margin-left:10px;"
+                style="margin-inline-start:10px;"
                 part="btn btn-fill"
                 @click="${this.onFileLoadClick}"
               >
-                LOCAL FILE
+                ${this.texts.localFile}
               </button>
-              ${this.specFileError ? html`<span role="alert" style="margin-left:10px; font-size:var(--font-size-small)">${this.specFileError}</span>` : ""}
+              ${this.specFileError ? html`<span role="alert" style="margin-inline-start:10px; font-size:var(--font-size-small)">${this.specFileError}</span>` : ""}
             `
       }
       <slot name="header"></slot>
@@ -69,9 +70,9 @@ export default function headerTemplate() {
                 autocomplete="off"
                 type="text"
                 part="textbox textbox-header-filter"
-                placeholder="Filter"
+                placeholder="${this.texts.filter}"
                 @change="${this.onSearchChange}"
-                style="max-width:130px;margin-left:10px;"
+                style="max-width:130px;margin-inline-start:10px;"
                 spellcheck="false"
               />
               <div class="header-action-icon" @click="${this.onSearchChange}">&#x21a9;</div>
@@ -84,10 +85,10 @@ export default function headerTemplate() {
               <button
                 class="btn btn-primary only-large-screen"
                 part="btn btn-fill btn-search"
-                style="margin-left:10px;"
+                style="margin-inline-start:10px;"
                 @click="${this.onShowAdvancedSearchClicked}"
               >
-                Search
+                ${this.texts.search}
               </button>
             `
       }

@@ -90,6 +90,17 @@ def test_serves_the_oauth_return_page_the_bundle_and_its_license():
     )
 
 
+def test_serves_the_language_pack_of_the_page():
+    pack = rapidoc_manifest()["files"].get("lang/de.js")
+    if not pack:
+        pytest.skip("this rapidoc release has no language packs")
+    c = client(rapidoc_urls(spec_url="/openapi.json", options={"language": "de"}))
+    response = c.get("/docs/lang/de.js")
+    assert response["content-type"] == "text/javascript; charset=utf-8"
+    assert len(response.content) == pack["bytes"]
+    assert c.get("/docs/lang/fr.js").status_code == 404
+
+
 def test_answers_304_when_the_browser_already_has_the_bundle():
     c = client(rapidoc_urls(spec_url="/openapi.json"))
     etag = c.get("/docs/rapidoc-min.js")["etag"]

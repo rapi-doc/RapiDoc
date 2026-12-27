@@ -1,0 +1,117 @@
+---
+title: Languages
+description: Show RapiDoc in Arabic, German, French, Spanish, Portuguese, Russian, Chinese or Japanese, replace single texts, or add a language of your own.
+---
+
+import { Aside } from '@rapidoc/portal/components';
+
+RapiDoc's own texts, such as headings, buttons, hints and messages, are in English. Set `language` to show them in another language:
+
+```html
+<rapi-doc spec-url="/openapi.yaml" language="de"></rapi-doc>
+```
+
+| `language` | |
+| :--- | :--- |
+| `en` | English (default) |
+| `ar` | Arabic, right to left |
+| `de` | German |
+| `es` | Spanish |
+| `fr` | French |
+| `ja` | Japanese |
+| `pt` | Portuguese (Brazil) |
+| `ru` | Russian |
+| `zh` | Chinese (Simplified) |
+
+A region is ignored: `pt-BR` is `pt`. For a language that is not in the list, RapiDoc stays in English. It does not look at the browser's language or the page's. `<rapi-doc-mini>` takes the same attributes.
+
+[See it in every language](/examples/language)
+
+<Aside>
+  If a text is wrong or sounds odd, please [open an issue](https://github.com/rapi-doc/RapiDoc/issues) or a pull request: each language is [one file](https://github.com/rapi-doc/RapiDoc/tree/master/packages/rapidoc/src/lang).
+</Aside>
+
+## What stays as it is
+
+- **Your spec**: titles, descriptions, tags and examples are shown as you wrote them. For an API in several languages, give RapiDoc a spec for each.
+- **Technical words**: HTTP methods, status codes, header names, schema types such as `string`, and names such as OAuth and cURL.
+- **Links**: `#overview` or `#tag--users` is the same in every language.
+
+## Replace single texts
+
+`labels` puts your own words over the texts of the language. It is a JSON object, by the names in [`en.json`](/assets/lang/en.json), which has every text in English:
+
+```html
+<rapi-doc
+  spec-url="/openapi.yaml"
+  language="de"
+  labels='{"overview": "Start", "try": "AUSPROBIEREN"}'
+></rapi-doc>
+```
+
+In JavaScript, set the property to an object:
+
+```javascript
+document.querySelector('rapi-doc').labels = { overview: 'Start' };
+```
+
+Some texts have a value in them, written as `{name}`. Keep it where the value should go: `"sendName": "{name} senden"`.
+
+Buttons and tabs show your text as you write it: `"try": "Try it"` is "Try it". Section headings, such as "Request", and the labels in the sidebar, such as "Overview", are put in capitals by CSS, whatever you write. To show them as written, add this to your page:
+
+```css
+rapi-doc::part(heading),
+rapi-doc::part(section-navbar-label) {
+  text-transform: none;
+}
+```
+
+## Add your own language
+
+For a language RapiDoc doesn't come with, give all the texts in `labels`. Those you leave out are in English. Download [`en.json`](/assets/lang/en.json), translate the values, and put the file next to your page. The same file is in the npm package, as `rapidoc/lang/en.json`. The comments in [`en.js`](https://github.com/rapi-doc/RapiDoc/blob/master/packages/rapidoc/src/lang/en.js), its source, say where the texts are used.
+
+Then load it:
+
+```html
+<rapi-doc id="docs"></rapi-doc>
+
+<script type="module">
+  const docs = document.getElementById('docs');
+  docs.labels = await (await fetch('/my-language.json')).json();
+  docs.setAttribute('spec-url', '/openapi.yaml'); // after the texts, so the page is never in English first
+</script>
+```
+
+## Change the language on the page
+
+Changing the attribute changes the texts at once. For a language menu of your own:
+
+```html
+<select onchange="document.querySelector('rapi-doc').language = this.value">
+  <option value="en">English</option>
+  <option value="de">Deutsch</option>
+  <option value="ja">日本語</option>
+</select>
+```
+
+Set `<html lang="de">` on your page too, so screen readers and search engines know its language. RapiDoc does not change your page.
+
+## Right to left
+
+With Arabic, the whole layout runs from right to left: the sidebar is on the right, and tables and forms start there. Paths, code, JSON and schema trees stay left to right.
+
+`page-direction` sets the direction yourself, whatever the language. For a right-to-left language of your own, put `"direction": "rtl"` in `labels`.
+
+## Where the texts come from
+
+English is part of `rapidoc-min.js`. Each other language is a small file, a language pack, which RapiDoc loads only when it is used: `lang/de.js`, from the folder `rapidoc-min.js` is in. RapiDoc waits for it, so readers don't see English first.
+
+- **From a CDN**, there is nothing to do.
+- **With npm and a bundler** such as Vite or webpack, the bundler takes care of the packs.
+- **If you host `rapidoc-min.js` yourself**, copy the `lang` folder of [the package's `dist`](https://unpkg.com/browse/rapidoc/dist/) next to it. Without the pack, RapiDoc is in English.
+
+A Content-Security-Policy has to allow the packs like the script itself: they come from the same place.
+
+The [integrations](/docs/integrations/) for web frameworks serve the pack of the language in their options, and no others. To let readers switch between languages there, load RapiDoc from the CDN (`assets: 'cdn'`).
+
+For pre-rendered pages, see [Pre-rendering](/docs/prerender/#another-language). For RapiDoc Portal, see [RapiDoc attributes](https://portal.rapidocui.com/docs/api-reference/rapidoc-attributes/#another-language).

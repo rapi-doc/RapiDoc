@@ -7,6 +7,7 @@ import { sanitizeHTML } from "../utils/sanitize.js";
 import { marked } from "marked";
 import { resolveServer } from "../utils/spec-parser.js";
 import { sectionGapClass } from "~/utils/render-style";
+import { fill } from "~/utils/language";
 
 export function setApiServer(serverUrl) {
   const serverObj = this.resolvedSpec?.servers.find((s) => s.url === serverUrl);
@@ -43,7 +44,7 @@ function onApiServerVarChange(e, serverObj) {
 function serverVarsTemplate() {
   return this.selectedServer && this.selectedServer.variables
     ? html`
-        <h3 class="rapidoc-heading label-heading table-title" part="heading heading-3">Server variables</h3>
+        <h3 class="rapidoc-heading label-heading table-title" part="heading heading-3">${this.texts.serverVariables}</h3>
         <div class="param-list-container">
           <ul class="param-list server-vars" part="param-list" role="list">
             ${Object.entries(this.selectedServer.variables).map(
@@ -102,16 +103,16 @@ export default function serverTemplate() {
   return html`<section
     id="servers"
     part="section-servers"
-    style="text-align:left; direction:ltr; margin-top:24px; margin-bottom:24px;"
+    style="margin-top:24px; margin-bottom:24px;"
     class="regular-font observe-me ${sectionGapClass(this.renderStyle)}"
   >
     <h2 part="section-servers-title heading heading-2" class="rapidoc-heading sub-title" style="display:flex; align-items:center; gap:8px;">
-      API Server
+      ${this.texts.apiServer}
       ${
         this.mockServer === "true"
-          ? html`<span class="mock-active" title="The in-browser mock answers requests to the API">
+          ? html`<span class="mock-active" title="${this.texts.mockingHint}">
               <span class="mock-pulse" aria-hidden="true"></span>
-              <span class="mock-label">MOCKING</span>
+              <span class="mock-label">${this.texts.mocking}</span>
             </span>`
           : ""
       }
@@ -141,7 +142,7 @@ export default function serverTemplate() {
                         : ""
                     }
                     <label for="srvr-opt-${i}">
-                      ${server.url} ${server.description ? html`- <span class="regular-font">${unsafeHTML(sanitizeHTML(marked.parseInline(server.description)))} </span>` : ""}
+                      <span class="spec-text">${server.url}</span> ${server.description ? html`- <span class="regular-font">${unsafeHTML(sanitizeHTML(marked.parseInline(server.description)))} </span>` : ""}
                     </label>
                   </div>
                 `,
@@ -149,7 +150,7 @@ export default function serverTemplate() {
             </div>`
       }
       <div class="table-title primary-text" part="label-selected-server">
-        SELECTED: ${this.selectedServer?.computedUrl || "none"}
+        ${fill(this.texts.selectedServer, { server: this.selectedServer?.computedUrl || this.texts.none })}
       </div>
     </div>
     <slot name="servers"></slot>

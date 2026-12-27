@@ -32,7 +32,7 @@ export default function downloadsTemplate() {
                   downloadResource(this.specUrl, "openapi-spec");
                 }}"
               >
-                Download OpenAPI spec
+                ${this.texts.downloadSpec}
               </button>
               ${
                 this.specUrl?.trim().toLowerCase().endsWith("json")
@@ -43,7 +43,7 @@ export default function downloadsTemplate() {
                         viewResource(this.specUrl);
                       }}"
                     >
-                      View OpenAPI spec (New Tab)
+                      ${this.texts.viewSpec}
                     </button>`
                   : ""
               }
@@ -55,12 +55,12 @@ export default function downloadsTemplate() {
           ? html`<button
               class="btn btn-outline download-btn"
               part="btn btn-outline btn-mcp-export"
-              title="Download an MCP server project (manifest, runtime and stdio server) as a zip"
+              title="${this.texts.exportMcpHint}"
               @click="${() => {
                 this.downloadMcpServer();
               }}"
             >
-              Export MCP Server
+              ${this.texts.exportMcp}
             </button>`
           : ""
       }

@@ -76,6 +76,12 @@ One reader for every function [options.js:readOptions]:
 - The spec options (`SPEC_OPTIONS`: `generateMissingTags`, `filterOperations`, `showUnusedTags`, `apiKeyName`, `apiKeyLocation`,
   `apiKeyValue`, `serverUrl`) are accepted wherever a spec is loaded, except by `renderSchema`.
 
+- The language options (`LANGUAGE_OPTIONS` [languages.js]: `language`, `labels`) are accepted by every function
+  that returns HTML, and by `getSpecNavigation` for the name of the tag "General". `labels` is an object or
+  its JSON text; text that is not JSON throws. Unlike `<rapi-doc>`, which loads one pack, this package has
+  them all [languages.js:textsFor]. `renderRapiDoc` writes both to the element, whose page then needs
+  `lang/<code>.js` beside `rapidoc-min.js`; plain HTML needs no pack.
+
 Defaults:
 
 - `renderRapiDoc` renders with `<rapi-doc>`'s own defaults (`layout` from `defaultLayoutOf`,

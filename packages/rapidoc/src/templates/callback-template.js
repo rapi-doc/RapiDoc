@@ -5,7 +5,7 @@ import { html } from "lit";
 
 export default function callbackTemplate(callbacks) {
   return html`
-    <h4 class="rapidoc-heading label-heading req-res-title" part="heading heading-4">Callbacks</h4>
+    <h4 class="rapidoc-heading label-heading req-res-title" part="heading heading-4">${this.texts.callbacks}</h4>
     ${Object.entries(callbacks).map(
       (kv) => html`
         <div class="tiny-title" style="padding: 12px; border:1px solid var(--border)">
@@ -25,6 +25,7 @@ export default function callbackTemplate(callbacks) {
                       </div>
                       <div class="expanded-req-resp-container">
                         <api-request
+                          .texts="${this.texts}"
                           .config="${this.config}"
                           class="${this.renderStyle}-mode callback"
                           style="width:100%;"
@@ -53,6 +54,7 @@ export default function callbackTemplate(callbacks) {
                         </api-request>
 
                         <api-response
+                          .texts="${this.texts}"
                           .config="${this.config}"
                           style="width:100%;"
                           class="${this.renderStyle}-mode"

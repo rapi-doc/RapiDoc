@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Copies one rapidoc release into the package: the bundle, its license file and integration.json.
+"""Copies one rapidoc release into the package: the bundle, its license file, language packs and integration.json.
 
     python scripts/sync_assets.py                 # from the monorepo's packages/rapidoc/dist
     python scripts/sync_assets.py --from DIR      # from another dist folder
     python scripts/sync_assets.py --npm           # from the npm registry, the version in RAPIDOC_VERSION
     python scripts/sync_assets.py --npm 12.2.0    # from the npm registry, another version
 
-The three files must come from the same release: integration.json carries the SRI hash of the bundle.
+They must all come from the same release: integration.json carries the SRI hash of the bundle.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import re
 import shutil
 import tarfile
 import urllib.request
@@ -30,6 +31,9 @@ def from_directory(source: Path) -> None:
         raise SystemExit(f"{source} has no {', '.join(missing)}; build rapidoc first (npm run build:rapidoc)")
     for name in FILES:
         shutil.copyfile(source / name, ASSETS / name)
+    # Releases before the language packs have no such folder
+    if (source / "lang").is_dir():
+        shutil.copytree(source / "lang", ASSETS / "lang")
 
 
 def from_npm(version: str) -> None:
@@ -41,6 +45,11 @@ def from_npm(version: str) -> None:
         if member is None:
             raise SystemExit(f"rapidoc {version} has no dist/{name}")
         (ASSETS / name).write_bytes(member.read())
+    for member in archive.getmembers():
+        pack = re.fullmatch(r"package/dist/(lang/[a-z]+\.js)", member.name)
+        if pack:
+            (ASSETS / "lang").mkdir(exist_ok=True)
+            (ASSETS / pack.group(1)).write_bytes(archive.extractfile(member).read())
 
 
 def main() -> None:
@@ -55,6 +64,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     ASSETS.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(ASSETS / "lang", ignore_errors=True)  # of another release
     if args.npm:
         from_npm(args.npm)
     else:

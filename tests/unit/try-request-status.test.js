@@ -9,6 +9,7 @@ import {
   requestStatusText,
 } from "../../packages/rapidoc/src/utils/request-status.js";
 import { apiCallTemplate } from "../../packages/rapidoc/src/templates/api-response-template.js";
+import { textsOf } from "~/utils/language";
 
 describe("Try request status wording", () => {
   it("formats durations", () => {
@@ -74,6 +75,7 @@ describe("Try request status wording", () => {
 
 describe("Try panel by request phase", () => {
   const base = {
+    texts: textsOf(),
     parameters: [],
     security: [],
     api_keys: [],

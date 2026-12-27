@@ -33,6 +33,7 @@
     <EmbeddedResource Include="assets/rapidoc-min.js" LogicalName="rapidoc/rapidoc-min.js" />
     <EmbeddedResource Include="assets/rapidoc-min.js.LICENSE.txt" LogicalName="rapidoc/rapidoc-min.js.LICENSE.txt" />
     <EmbeddedResource Include="assets/integration.json" LogicalName="rapidoc/integration.json" />
+    <EmbeddedResource Include="assets/lang/*.js" LogicalName="rapidoc/lang/%(Filename)%(Extension)" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <!-- The bundle's third-party notices also travel as a file of the package -->
     <None Include="assets/rapidoc-min.js.LICENSE.txt" Pack="true" PackagePath="/THIRD-PARTY-NOTICES.txt" />

@@ -21,7 +21,6 @@ export default css`
     font-size: var(--font-size-small);
     line-height: calc(var(--font-size-small) + 4px);
     word-break: break-word;
-    direction: ltr;
   }
 
   .param {
@@ -62,7 +61,7 @@ export default css`
   /* Room for the background-image arrow where the native select is still drawn */
   @supports not (appearance: base-select) {
     .param-input select {
-      padding-right: 2.25em;
+      padding-inline-end: 2.25em;
     }
   }
 
@@ -101,7 +100,7 @@ export default css`
   .param-name,
   .param-type {
     margin: 1px 0;
-    text-align: right;
+    text-align: end;
     line-height: 1.35;
   }
 
@@ -120,7 +119,7 @@ export default css`
 
   .param-deprecated-icon {
     stroke: var(--destructive);
-    margin-right: -6px;
+    margin-inline-end: -6px;
   }
 
   .param-type {

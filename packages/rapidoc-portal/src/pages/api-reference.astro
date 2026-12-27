@@ -41,6 +41,8 @@ const { preset: themePreset, usesPreset, attributes: themeAttributes } = rapidoc
 const navAttributes = {
   'show-method-in-nav-bar': api.rapidoc['show-method-in-nav-bar'] || 'as-colored-text',
   'use-path-in-nav-bar': api.rapidoc['use-path-in-nav-bar'] || 'false',
+  language: api.rapidoc.language,
+  labels: api.rapidoc.labels,
 };
 
 // The spec is loaded once per run (engine/api-routes.js) and throws when it cannot be: no page without its sidebar.
@@ -52,7 +54,6 @@ const sidebarNavHtml = redirectTo
       activeHref: withBase(currentPath),
       routingMode: 'tag-pages',
       includeSearch: true,
-      searchPlaceholder: 'Filter endpoints...',
       itemClassName: 'portal-sidebar-op-item',
       ...navAttributes,
     }).replace(/\s*\n\s*/g, ' ');

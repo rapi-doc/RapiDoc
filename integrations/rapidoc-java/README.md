@@ -44,6 +44,8 @@ rapidoc:
 
 These are the options of every RapiDoc integration, in Spring's naming. An empty string counts as a property that is not set.
 
+The starter serves the pack of a `language` in the options (`rapidoc.attributes.language=de`), so the page is in [German or another language](https://rapidocui.com/docs/rapidoc/customizing/language/); this needs a package that ships rapidoc 16.3 or later.
+
 Write attribute names in kebab-case in properties and YAML: Spring Boot lowercases map keys, so `renderStyle` would arrive as `renderstyle`. In code, camelCase works too.
 
 ### From code

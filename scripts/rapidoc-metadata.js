@@ -4,6 +4,7 @@
 //   custom-elements.json         Custom Elements Manifest (editors, framework tooling)
 //   rapidoc.d.ts, flow.d.ts, react.d.ts, vue.d.ts  TypeScript types (`rapidoc`, `rapidoc/flow`, `rapidoc/react`, `rapidoc/vue`)
 //   oauth-receiver.html          the page the `oauth-receiver` attribute points to
+//   lang/en.json                 every text by name, to translate and pass to `labels` (nothing loads it)
 //   integration.json             version, files, sizes and SRI hashes: what an integration needs to serve the bundle
 //
 // All of it comes from the declarations and doc comments of the elements in packages/rapidoc/src
@@ -15,6 +16,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { ELEMENTS, readApiManifest } from "./rapidoc-api.js";
+import ENGLISH from "../packages/rapidoc/src/lang/en.js";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rapidocDir = path.join(rootDir, "packages/rapidoc");
@@ -400,10 +402,24 @@ const FILE_ROLES = {
   },
 };
 
+/** The language packs of the build, which `<rapi-doc>` loads from the folder of rapidoc-min.js: `lang/de.js`, ... */
+function languageFiles(distDir) {
+  const dir = path.join(distDir, "lang");
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((name) => name.endsWith(".js"))
+    .sort()
+    .map((name) => [
+      `lang/${name}`,
+      { role: "language", contentType: "text/javascript; charset=utf-8" },
+    ]);
+}
+
 /** What an integration needs to serve this build: each file's role, type, size and SRI hash. */
 export function buildIntegrationManifest(distDir, pkg) {
   const files = {};
-  for (const [name, info] of Object.entries(FILE_ROLES)) {
+  for (const [name, info] of [...Object.entries(FILE_ROLES), ...languageFiles(distDir)]) {
     const file = path.join(distDir, name);
     if (!fs.existsSync(file)) continue;
     const content = fs.readFileSync(file);
@@ -429,7 +445,7 @@ export function writeRapidocMetadata(distDir = path.join(rapidocDir, "dist")) {
   const elements = readElementManifests();
   const manifest = byTag(elements, "rapi-doc").manifest;
   const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
-  fs.mkdirSync(distDir, { recursive: true });
+  fs.mkdirSync(path.join(distDir, "lang"), { recursive: true });
   const write = (name, content) => fs.writeFileSync(path.join(distDir, name), content);
   write("rapidoc-options.schema.json", json(buildOptionsSchema(manifest, pkg)));
   write("custom-elements.json", json(buildCustomElementsManifest(elements)));
@@ -438,6 +454,7 @@ export function writeRapidocMetadata(distDir = path.join(rapidocDir, "dist")) {
   write("react.d.ts", buildReactTypes());
   write("vue.d.ts", buildVueTypes());
   write("oauth-receiver.html", OAUTH_RECEIVER_HTML);
+  write("lang/en.json", json(ENGLISH));
   write("integration.json", json(buildIntegrationManifest(distDir, pkg)));
 }
 

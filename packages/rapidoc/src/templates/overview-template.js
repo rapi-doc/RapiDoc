@@ -41,7 +41,7 @@ export default function overviewTemplate() {
                 ${
                   this.resolvedSpec.info.contact?.email
                     ? html`<span
-                        >${this.resolvedSpec.info.contact.name || "Email"}:
+                        >${this.resolvedSpec.info.contact.name || this.texts.email}:
                         <a href="mailto:${this.resolvedSpec.info.contact.email}" part="anchor anchor-overview"
                           >${this.resolvedSpec.info.contact.email}</a
                         >
@@ -61,7 +61,7 @@ export default function overviewTemplate() {
                 ${
                   this.resolvedSpec.info.license
                     ? html`<span
-                        >License:
+                        >${this.texts.license}
                         ${
                           this.resolvedSpec.info.license.url
                             ? html`<a href="${safeUrl(this.resolvedSpec.info.license.url) || nothing}" rel="noopener noreferrer" part="anchor anchor-overview"
@@ -75,7 +75,7 @@ export default function overviewTemplate() {
                 ${
                   this.resolvedSpec.info.termsOfService
                     ? html`<span
-                        ><a href="${safeUrl(this.resolvedSpec.info.termsOfService) || nothing}" rel="noopener noreferrer" part="anchor anchor-overview">Terms of Service</a></span
+                        ><a href="${safeUrl(this.resolvedSpec.info.termsOfService) || nothing}" rel="noopener noreferrer" part="anchor anchor-overview">${this.texts.termsOfService}</a></span
                       >`
                     : ""
                 }

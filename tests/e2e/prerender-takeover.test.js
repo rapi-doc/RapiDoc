@@ -77,12 +77,12 @@ describe("Pre-rendered <rapi-doc> and the element that takes it over", () => {
     assertBundleIsCurrent(BUNDLE.pathname);
     ({ renderRapiDoc } = await import(PRERENDER.href));
     server = http.createServer((req, res) => {
-      const isScript = req.url === "/rapidoc-min.js";
+      const isScript = /^\/(rapidoc-min|lang\/[a-z]+)\.js$/.test(req.url);
       res.setHeader("Content-Type", isScript ? "text/javascript" : "text/html; charset=utf-8");
       const script = '<script type="module" src="/rapidoc-min.js"></script>';
       res.end(
         isScript
-          ? fs.readFileSync(BUNDLE)
+          ? fs.readFileSync(new URL(`.${req.url}`, BUNDLE))
           : `<!doctype html><style>body{margin:0;height:100vh}</style>${req.url === "/static" ? "" : script}${html}`,
       );
     });
@@ -114,6 +114,10 @@ describe("Pre-rendered <rapi-doc> and the element that takes it over", () => {
     ["06-examples.yaml", { allowTry: false, colorScheme: "light" }],
     ["08-oneof-polymorphism.yaml", { renderStyle: "tag" }],
     ["08-oneof-polymorphism.yaml", { renderStyle: "view" }],
+    ["02-datatypes.yaml", { language: "de" }],
+    ["04-request-response.yaml", { language: "ja", renderStyle: "tag" }],
+    ["05-auth.yaml", { language: "ar" }],
+    ["06-examples.yaml", { language: "ru", labels: { overview: "Начало" } }],
   ]) {
     it(`shows the same before and after: ${name} ${JSON.stringify(options)}`, async () => {
       // A server of its own: without one the element shows the page's address

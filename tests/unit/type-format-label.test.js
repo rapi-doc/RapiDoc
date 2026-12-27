@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { renderTemplateToString } from "../../packages/rapidoc-prerender/src/internal.js";
 import { typeLabel, schemaToAST, getTypeInfo } from "~/utils/schema-utils";
 import { inputParametersTemplate } from "~/templates/request-params-template";
+import { textsOf } from "~/utils/language";
 
 // One type label for parameters, schema trees and tables (#1009): a format that implies its type replaces it,
 // any other format leaves the type and is shown as a Format note.
@@ -88,6 +89,7 @@ describe("schema rows and parameters label a type the same way", () => {
 
   it("a parameter row shows the same label, and a Format line for other formats", () => {
     const doc = {
+      texts: textsOf(),
       allowTry: "true",
       fillRequestFieldsWithExample: "true",
       activeParameterSchemaTabs: {},

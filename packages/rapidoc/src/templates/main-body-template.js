@@ -21,6 +21,7 @@ import componentsTemplate from "~/templates/components-template";
 import downloadsTemplate from "~/templates/downloads-template";
 import "~/components/api-try-dialog";
 import { isExpandedStyle } from "~/utils/render-style";
+import { directionOf, fillHtml, specErrorText } from "~/utils/language";
 
 export default function mainBodyTemplate(isMini = false, pathsExpanded = false) {
   if (!this.resolvedSpec) {
@@ -28,13 +29,16 @@ export default function mainBodyTemplate(isMini = false, pathsExpanded = false) 
     // from script (a <rapi-flow> with its URL box, say) never shows it
     if (!this.specUrl && !this.loading) {
       return html`<p class="no-spec" part="no-spec" role="status">
-        No API spec to show. Set <code>spec-url</code>, or call <code>loadSpec()</code>.
+        ${fillHtml(this.texts.noSpec, {
+          attribute: html`<code>spec-url</code>`,
+          method: html`<code>loadSpec()</code>`,
+        })}
       </p>`;
     }
     return "";
   }
   if (this.resolvedSpec.specLoadError) {
-    return html` <div id="spec-not-found">${this.resolvedSpec.info.description}</div>`;
+    return html` <div id="spec-not-found">${specErrorText(this.resolvedSpec, this.texts)}</div>`;
   }
 
   if (this.resolvedSpec.isSpecLoading) {
@@ -57,7 +61,9 @@ export default function mainBodyTemplate(isMini = false, pathsExpanded = false) 
     ${
       this.tryStyle === "dialog" && tryAnywhere(this.allowTry) === "true"
         ? html`<api-try-dialog
+            dir="${directionOf(this)}"
             .config="${this.config}"
+            .texts="${this.texts}"
             fetch-credentials="${this.fetchCredentials}"
             fill-request-fields-with-example="${this.fillRequestFieldsWithExample}"
             @try-dialog-close="${(e) => this.onTryDialogClose(e)}"
@@ -69,7 +75,7 @@ export default function mainBodyTemplate(isMini = false, pathsExpanded = false) 
         : ""
     }
 
-    <div id="the-main-body" class="body ${this.showSideNav === "floating" ? "nav-floating" : ""} ${this.cssClasses}" dir="${this.pageDirection}">
+    <div id="the-main-body" class="body ${this.showSideNav === "floating" ? "nav-floating" : ""} ${this.cssClasses}" dir="${directionOf(this)}">
       <!-- Side Nav -->
       ${
         isExpandedStyle(this.renderStyle) &&
@@ -88,7 +94,7 @@ export default function mainBodyTemplate(isMini = false, pathsExpanded = false) 
               ? html`<div class="loader"></div>`
               : html` ${
                   this.loadFailed === true
-                    ? html`<div style="text-align: center;margin: 16px;">Unable to load the Spec</div>`
+                    ? html`<div style="text-align: center;margin: 16px;">${this.texts.specLoadFailed}</div>`
                     : html`
                         <div
                           class="operations-root"
@@ -139,6 +145,7 @@ function tryAuthDialogTemplate() {
   return html`<dialog
     id="try-auth-dialog"
     class="try-auth-dialog"
+    dir="${directionOf(this)}"
     part="try-auth-dialog"
     aria-labelledby="try-auth-title"
     @close="${() => this.onTryAuthClose()}"
@@ -147,15 +154,15 @@ function tryAuthDialogTemplate() {
     }}"
   >
     <div class="try-auth-head">
-      <h2 id="try-auth-title" class="try-auth-title">Authorize</h2>
-      <button type="button" class="try-auth-x" aria-label="Close" @click="${close}">×</button>
+      <h2 id="try-auth-title" class="try-auth-title">${this.texts.authorize}</h2>
+      <button type="button" class="try-auth-x" aria-label="${this.texts.close}" @click="${close}">×</button>
     </div>
     <p class="try-auth-note">
-      Applies to every operation on this page${this.persistAuth === "true" ? ", and is remembered in this browser" : ""}.
+      ${this.persistAuth === "true" ? this.texts.appliesToAllRemembered : this.texts.appliesToAll}
     </p>
     ${scheme ? html`<ul class="auth-list" role="list">${securitySchemeItemTemplate.call(this, scheme, "true", { inModal: true })}</ul>` : ""}
     <div class="try-auth-foot">
-      <button type="button" class="btn btn-primary" part="btn btn-primary" @click="${close}">Done</button>
+      <button type="button" class="btn btn-primary" part="btn btn-primary" @click="${close}">${this.texts.done}</button>
     </div>
   </dialog>`;
 }

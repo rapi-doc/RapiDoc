@@ -46,7 +46,7 @@ export function expandedEndpointBodyTemplate(
   }
 
   const codeSampleTabPanel = path.xCodeSamples
-    ? codeSamplesTemplate.call(this, path.xCodeSamples)
+    ? codeSamplesTemplate(path.xCodeSamples, this.texts)
     : "";
   return html`
     ${isContinuousStyle(this.renderStyle) && !isFirst ? html`<div class="divider" part="operation-divider"></div>` : ""}
@@ -78,7 +78,7 @@ export function expandedEndpointBodyTemplate(
             `
           : ""
       }
-      ${path.deprecated ? html`<div class="bold-text red-text">DEPRECATED</div>` : ""}
+      ${path.deprecated ? html`<div class="bold-text red-text">${this.texts.deprecatedOperation}</div>` : ""}
       ${html` ${
         path.xBadges && path.xBadges?.length > 0
           ? html`
@@ -103,16 +103,16 @@ export function expandedEndpointBodyTemplate(
                 part="section-operation-webhook"
                 style="color:var(--primary); font-weight:bold; font-size: var(--font-size-regular);"
               >
-                WEBHOOK
+                ${this.texts.webhook}
               </span>`
             : html`
                 <div
                   part="section-operation-webhook-method"
                   class="mono-font regular-font-size"
-                  style="text-align:left; direction:ltr; padding: 8px 0; color:var(--muted-foreground)"
+                  style="padding: 8px 0; color:var(--muted-foreground)"
                 >
                   <span part="label-operation-method" class="regular-font upper method-fg bold-text ${path.method}">${path.method}</span>
-                  <span style="overflow-wrap: break-word;" part="label-operation-path">${path.path}</span>
+                  <span class="spec-text" style="overflow-wrap: break-word;" part="label-operation-path">${path.path}</span>
                 </div>
               `
         }
@@ -138,6 +138,7 @@ export function expandedEndpointBodyTemplate(
       <div class="req-resp-container expanded-req-resp-container ${this.layout}-layout" part="section-req-resp-container">
         <div class="request-panel view-mode-request ${this.renderStyle}-mode ${this.layout}-layout" part="section-request-panel">
           <api-request
+            .texts="${this.texts}"
             .config="${this.config}"
             class="${this.renderStyle}-mode ${this.layout}-layout"
             style="width:100%;"
@@ -152,7 +153,7 @@ export function expandedEndpointBodyTemplate(
             server-url="${path.servers?.[0]?.computedUrl || path.servers?.[0]?.url || this.selectedServer?.computedUrl}"
             fill-request-fields-with-example="${this.fillRequestFieldsWithExample}"
             allow-try="${tryStateFor(this.allowTry, path)}"
-            try-disabled-reason="${tryReasonFor(this.allowTry, path)}"
+            try-disabled-reason="${tryReasonFor(this.allowTry, path, this.texts)}"
             show-curl-before-try="${this.showCurlBeforeTry}"
             accept="${accept}"
             render-style="${this.renderStyle}"
@@ -176,6 +177,7 @@ export function expandedEndpointBodyTemplate(
         </div>
 
         <api-response
+          .texts="${this.texts}"
           .config="${this.config}"
           class="response-panel ${this.renderStyle}-mode ${this.layout}-layout"
           style="width:100%;"

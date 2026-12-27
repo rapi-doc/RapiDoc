@@ -54,6 +54,28 @@ public class EndpointTests
     }
 
     [Fact]
+    public async Task ServesTheLanguagePackOfThePage()
+    {
+        // rapidoc releases before the language packs have none to serve
+        if (!RapiDocBundle.Has("lang/de.js")) return;
+        var client = await Start(app => app.MapRapiDoc(options => options.Attributes["language"] = "de"));
+
+        var pack = await client.GetAsync("/docs/lang/de.js");
+        Assert.Equal(HttpStatusCode.OK, pack.StatusCode);
+        Assert.Equal("text/javascript; charset=utf-8", pack.Content.Headers.ContentType?.ToString());
+        // Only the page's own language
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/docs/lang/fr.js")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ShowsThePageInALanguageWithoutAPack()
+    {
+        var client = await Start(app => app.MapRapiDoc(options => options.Attributes["language"] = "xx"));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/docs")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/docs/lang/xx.js")).StatusCode);
+    }
+
+    [Fact]
     public async Task AnswersHeadAndIfNoneMatch()
     {
         var client = await Start(app => app.MapRapiDoc());

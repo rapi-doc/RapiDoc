@@ -52,6 +52,8 @@ const rapidoc = api?.rapidoc || {};
         primary-color={portalConfig.theme.primary}
         data-portal-accent
         schema-style={rapidoc['schema-style']}
+        language={rapidoc.language}
+        labels={rapidoc.labels}
         oauth-receiver={withBase(OAUTH_RECEIVER_PATH)}
       />
       <script is:inline type="module" src={withBase('/assets/rapidoc-min.js')} />

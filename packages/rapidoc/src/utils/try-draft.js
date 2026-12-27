@@ -21,6 +21,7 @@ import {
   isBinaryFileField,
 } from "./schema-utils.js";
 import { startsWithExample } from "./request-utils.js";
+import { textsOf } from "./language.js";
 
 let nextRowId = 1;
 const newId = () => `r${nextRowId++}`;
@@ -277,6 +278,7 @@ export function bodyTypes(
           ).map((ex) => ({
             id: ex.exampleId,
             summary: ex.exampleSummary || ex.exampleId,
+            number: ex.exampleNumber || 0,
             value:
               typeof ex.exampleValue === "string" ? ex.exampleValue : String(ex.exampleValue ?? ""),
           }))
@@ -340,15 +342,15 @@ export function missingRequired(draft) {
  * Whether a JSON body parses; the message says where it breaks. Never blocks sending: the dialog
  * shows it under the editor.
  */
-export function checkJsonBody(text) {
+export function checkJsonBody(text, texts = textsOf()) {
   if (!String(text).trim()) return { ok: true, message: "" };
   try {
     JSON.parse(text);
-    return { ok: true, message: "Valid JSON" };
+    return { ok: true, message: texts.validJson };
   } catch (err) {
     return {
       ok: false,
-      message: String(err.message || "Invalid JSON").replace(/^JSON\.parse: /, ""),
+      message: String(err.message || texts.invalidJson).replace(/^JSON\.parse: /, ""),
     };
   }
 }
@@ -367,15 +369,18 @@ export function formatJsonBody(text) {
  * (the responses) and the auth headers. A header row of the person's own with the same name
  * (any case) replaces one.
  */
-export function automaticHeaders({ contentType = "", accept = "", apiKeys = [] } = {}) {
+export function automaticHeaders(
+  { contentType = "", accept = "", apiKeys = [] } = {},
+  texts = textsOf(),
+) {
   const auto = [];
   if (contentType && !contentType.includes("form-data")) {
-    auto.push({ name: "Content-Type", value: contentType, source: "Body" });
+    auto.push({ name: "Content-Type", value: contentType, source: texts.body });
   }
-  if (accept) auto.push({ name: "Accept", value: accept, source: "Responses" });
+  if (accept) auto.push({ name: "Accept", value: accept, source: texts.responses });
   for (const k of apiKeys) {
     if (k && k.in === "header" && k.finalKeyValue) {
-      auto.push({ name: k.name, value: k.finalKeyValue, source: "Auth", secret: true });
+      auto.push({ name: k.name, value: k.finalKeyValue, source: texts.auth, secret: true });
     }
   }
   return auto;
@@ -387,18 +392,14 @@ export function maskSecret(value = "") {
   return text.length <= 14 ? "•".repeat(Math.min(text.length, 8)) : `${text.slice(0, 12)}…`;
 }
 
-const OAUTH_FLOW_NAMES = {
-  authorizationCode: "authorization code",
-  clientCredentials: "client credentials",
-  implicit: "implicit",
-  password: "password",
-};
+// Each has a text of this name
+const OAUTH_FLOWS = ["authorizationCode", "clientCredentials", "implicit", "password"];
 
 /**
  * What kind of credential a security scheme takes, in a few words: "HTTP Bearer · JWT",
  * "API key · header X-API-Key", "OAuth 2 · authorization code", "HTTP Basic".
  */
-export function schemeTypeLabel(scheme) {
+export function schemeTypeLabel(scheme, texts = textsOf()) {
   if (!scheme) return "";
   const type = scheme.type || "";
   if (type === "http") {
@@ -409,12 +410,14 @@ export function schemeTypeLabel(scheme) {
     return `HTTP ${scheme.scheme || ""}`.trim();
   }
   if (type === "apiKey") {
-    return ["API key", [scheme.in, scheme.name].filter(Boolean).join(" ")]
+    return [texts.apiKey, [scheme.in, scheme.name].filter(Boolean).join(" ")]
       .filter(Boolean)
       .join(" · ");
   }
   if (type === "oauth2") {
-    const flows = Object.keys(scheme.flows || {}).map((f) => OAUTH_FLOW_NAMES[f] || f);
+    const flows = Object.keys(scheme.flows || {}).map((f) =>
+      OAUTH_FLOWS.includes(f) ? texts[f] : f,
+    );
     return `OAuth 2${flows.length ? ` · ${flows.join(", ")}` : ""}`;
   }
   if (type === "openIdConnect") return "OpenID Connect";

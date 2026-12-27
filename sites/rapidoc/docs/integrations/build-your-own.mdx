@@ -11,9 +11,9 @@ All integrations follow one contract, so they take the same options, serve the s
 ## What an integration does
 
 1. **Takes the standard options** (below), under the names its language prefers.
-2. **Serves the routes**: the docs page, the OAuth return page and, unless the bundle comes from a CDN, `rapidoc-min.js` with its license file.
+2. **Serves the routes**: the docs page, the OAuth return page and, unless the bundle comes from a CDN, `rapidoc-min.js` with its license file and, when `options` has a [`language`](/docs/rapidoc/customizing/language/), that language's pack (`lang/de.js`).
 3. **Finds the spec**: defaults `specUrl` to the framework's own OpenAPI endpoint, for example `/openapi.json` in FastAPI or `/v3/api-docs` with springdoc.
-4. **Ships one `rapidoc` release**: the bundle, its license file and `integration.json`, embedded in the integration's package.
+4. **Ships one `rapidoc` release**: the bundle, its license file, the `lang` folder and `integration.json`, embedded in the integration's package.
 
 ## Options
 
@@ -72,6 +72,7 @@ Every `rapidoc` release has these in `dist/`, next to the bundles:
 | `rapidoc-options.schema.json` | `rapidoc/options.schema.json` | JSON Schema of every attribute: validate configuration, or generate typed options in your language. |
 | `custom-elements.json` | `rapidoc/custom-elements.json` | [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest): attributes, events, slots and methods for editors and tooling. |
 | `rapidoc.d.ts`, `flow.d.ts`, `react.d.ts`, `vue.d.ts` | `rapidoc`, `rapidoc/flow`, `rapidoc/react`, `rapidoc/vue` | TypeScript types of the elements and their attributes. |
+| `lang/*.js` | `rapidoc/lang/de.js` | The language packs, which `rapidoc-min.js` loads from its own folder. |
 | `oauth-receiver.html` | | The OAuth return page, for serving next to `rapidoc-min.js`. |
 
 ## Checklist

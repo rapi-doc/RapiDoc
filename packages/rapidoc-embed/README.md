@@ -49,6 +49,8 @@ const response = await respond({ method, path, mount, ifNoneMatch }); // null: n
 
 An option that is `null` or an empty string counts as absent, so its default applies.
 
+With a [`language`](https://rapidocui.com/docs/rapidoc/customizing/language/) in `options`, such as `{ language: "de" }`, `embedRoutes` has one more file: that language's pack, `lang/de.js`. No other pack is served.
+
 ## Paths under a mount
 
 `uiPath` is what the integration's user writes: the path within the app, router or plugin the integration is registered in. `renderHostPage`, `renderOAuthReceiverPage` and `embedUrls` write the path they are given into the page, so they need the public path, the one the browser requests. `createResponder` joins the two: pass the prefix the framework took off the request as `mount`, and the pages get `mount` + `uiPath`.

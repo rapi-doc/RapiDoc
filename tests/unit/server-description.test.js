@@ -2,10 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderTemplateToString } from "../../packages/rapidoc-prerender/src/internal.js";
 import serverTemplate from "~/templates/server-template";
+import { textsOf } from "~/utils/language";
 
 // The API Server section for a spec whose server descriptions use markdown.
 function render(servers) {
   const doc = {
+    texts: textsOf(),
     renderStyle: "read",
     mockServer: "false",
     resolvedSpec: { servers },
@@ -47,6 +49,7 @@ describe("server descriptions", () => {
       variables: { region: { default: "eu" }, version: { default: "v1" } },
     };
     const doc = {
+      texts: textsOf(),
       renderStyle: "read",
       mockServer: "false",
       resolvedSpec: { servers: [server] },

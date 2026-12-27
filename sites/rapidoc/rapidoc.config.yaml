@@ -185,6 +185,7 @@ navigation:
           - { slug: rapidoc/theming/prebuilt-themes, label: "Built-in Themes" }
           - { slug: rapidoc/theming/css-parts, label: "Styling with CSS" }
           - { slug: rapidoc/customizing/slots, label: "Your Own Markup" }
+          - { slug: rapidoc/customizing/language, label: "Languages" }
       - label: "Authentication"
         items:
           - { slug: rapidoc/authentication, label: "Overview" }

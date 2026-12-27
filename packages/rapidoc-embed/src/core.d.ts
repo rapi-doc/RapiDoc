@@ -89,6 +89,9 @@ export declare const SCRIPT_FILE: string;
 export declare const LICENSE_FILE: string;
 export declare const OAUTH_RECEIVER_FILE: string;
 
+/** The language pack the page loads (`lang/pt.js` for the attribute `language: "pt-BR"`); undefined for English. */
+export declare function languageFile(options?: EmbedOptions): string | undefined;
+
 export declare function escapeHtml(value: unknown): string;
 export declare function inlineJson(spec: object | string): string;
 export declare function normalizePath(path?: string): string;

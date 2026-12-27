@@ -38,6 +38,12 @@ Spec pipeline:
   For `render-style="tag"`: `specPages` (its pages, in sidebar order), `pageOfLink`, `startPage` and
   `tagContext` (the names above a nested tag, and the descriptions its page shows for them, from the
   `ancestors` the parser puts on a tag).
+- `language.js`: `textsOf(pack, labels)` (every text the element shows: `labels` over the pack over English),
+  `languageCode`, `fill` and `fillHtml` (a text's `{name}`s, the second for values that are templates),
+  `countText`, `limitsText`, and the shown names of what the parser names (`tagTitle`, `componentTitle`,
+  `componentAbout`, `schemeTitle`, `specErrorText`). Headless; the texts are in [`../lang`](../lang/README.md).
+- `language-packs.js`: `LanguageController` (an element's `texts`, from its `language` and `labels`) and
+  `LANGUAGES`. Only the elements import it: each `import()` in it is a file of the build, `dist/lang/<code>.js`.
 - `render-style.js`: `RENDER_STYLES`, `isExpandedStyle`, `isContinuousStyle`, `isPagedStyle`, `defaultLayoutOf`, `sectionGapClass`.
 - `common-utils.js`: search (`advancedSearch`, `getMatchedPaths`), `debounce`, `sleep`,
   clipboard and download helpers, `rapidocApiKey`, `setOwn`/`assignOwn` (own-property writes for
@@ -61,7 +67,7 @@ Request, response, mock:
   `countStreamItems`, `itemsLabel`, `requestStatusText` (waiting, streaming, stopped),
   `networkErrorText` (a failed fetch: unreachable or CORS, which the browser can't tell apart).
 - `stream-utils.js`: OpenAPI 3.2 sequential media types (`itemSchema`): `streamKind`,
-  `streamItemLabel`, `serializeStreamItems` (items as SSE events, JSON Lines or JSON Text
+  `streamItemText` (the name of the text for an item), `serializeStreamItems` (items as SSE events, JSON Lines or JSON Text
   Sequences), `isStreamingResponse`, `readStreamText` (a fetch body as text as it arrives).
   Headless.
 - `response-utils.js`: `processFetchResponse` (decode a `Response`),
@@ -116,8 +122,13 @@ UI helpers:
   An operation goes under its tags of kind `nav` (or no kind); other kinds place it only when it
   has no navigation tag, and `badge` tags are added to its `xBadges`. Anchors are unchanged:
   `parent` groups add no tag prefix.
+- **Texts** (`[language.js:textsOf]`): what a function shows comes from the `texts` it is given, English
+  without them. Parsed specs hold no translated text: names the parser makes ("General", "Schemas") and its
+  errors stay English there, because ids and links are made from them, and are translated where they are shown.
+- **Language packs** (`[language-packs.js:LanguageController]`): until a pack is there the element keeps the
+  texts it has, and a spec is shown only after `loaded()`. A pack that can't be loaded gives English.
 - **Streams** (`[response-utils.js:prepareResponseDefinitions]`, `[response-utils.js:streamExamples]`):
-  a media type with `itemSchema` and no `schema` shows the item schema, with `streamItemLabel`
+  a media type with `itemSchema` and no `schema` shows the item schema, with `streamItemText`
   set, and its examples as the stream's text: an Example Object whose value is an array is a list
   of items, a string is used as sent, and without examples one item is generated. Request bodies
   (`request-body-template.js`) use the same examples. The mock

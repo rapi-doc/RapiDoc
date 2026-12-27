@@ -5,6 +5,7 @@ import { marked } from "marked";
 import { invalidCharsRegEx, rapidocApiKey, setOwn, sleep } from "./common-utils.js";
 import { OperationSlugger, toKebabCase, uniqueTagSlugs } from "./slugger.js";
 import { breakCircularRefs, createBrowserFetchPlugin, isUrlLike, pageUrl } from "./spec-loader.js";
+import { componentAbout, componentTitle, specErrorText, textsOf } from "./language.js";
 
 function toPascalCase(str) {
   return String(str || "")
@@ -138,33 +139,37 @@ export default async function ProcessSpec(
           description: "Invalid Spec Definition",
           version: "",
         },
+        specError: { text: "specInvalid" },
         tags: [],
         tagGroups: [],
       };
     }
   } catch (err) {
-    let errDescr;
+    let specError;
     console.info(
       "RapiDoc: %c There was an issue while loading/parsing the spec %o ",
       "color:orangered",
       err,
     );
     if (err.statusCode === 404 || err.status === 404) {
-      errDescr =
-        err.response?.url || err.url
-          ? `${err.response?.url || err.url} ┃ Not Found (${err.response?.status || err.status})`
-          : "Spec Not Found ┃ 404";
+      const url = err.response?.url || err.url;
+      specError = url
+        ? { text: "specUrlNotFound", values: { url, status: err.response?.status || err.status } }
+        : { text: "specNotFound" };
     } else {
-      errDescr = `Unable to load ${err.response?.url || err.url || (typeof specUrl === "string" ? specUrl : "")} ┃ ${err.response?.status || err.status || err.message}`;
+      const url = err.response?.url || err.url || (typeof specUrl === "string" ? specUrl : "");
+      const reason = err.response?.status || err.status || err.message;
+      specError = { text: "specLoadError", values: { url, reason } };
     }
     return {
       specLoadError: true,
       isSpecLoading: false,
       info: {
         title: "Error loading the spec",
-        description: errDescr,
+        description: specErrorText({ specError }, textsOf()),
         version: "",
       },
+      specError,
       tags: [],
       tagGroups: [],
     };
@@ -302,14 +307,16 @@ export default async function ProcessSpec(
       "color:orangered",
       err,
     );
+    const specError = { text: "specProcessError", values: { reason: err?.message || err } };
     return {
       specLoadError: true,
       isSpecLoading: false,
       info: {
         title: "Error processing the spec",
-        description: `Unable to process the spec ┃ ${err?.message || err}`,
+        description: specErrorText({ specError }, textsOf()),
         version: "",
       },
+      specError,
       tags: [],
       tagGroups: [],
     };
@@ -440,6 +447,7 @@ function getComponents(openApiSpec) {
     return [];
   }
   const components = [];
+  const texts = textsOf(); // English: links to components are made from their names
   for (const component in openApiSpec.components) {
     const subComponents = [];
     for (const sComponent in openApiSpec.components[component]) {
@@ -455,66 +463,11 @@ function getComponents(openApiSpec) {
       subComponents.push(scmp);
     }
 
-    let cmpDescription = component;
-    let cmpName = component;
-
-    switch (component) {
-      case "schemas":
-        cmpName = "Schemas";
-        cmpDescription =
-          "Schemas allows the definition of input and output data types. These types can be objects, but also primitives and arrays.";
-        break;
-      case "responses":
-        cmpName = "Responses";
-        cmpDescription =
-          "Describes responses from an API Operation, including design-time, static links to operations based on the response.";
-        break;
-      case "parameters":
-        cmpName = "Parameters";
-        cmpDescription =
-          "Describes operation parameters. A unique parameter is defined by a combination of a name and location.";
-        break;
-      case "examples":
-        cmpName = "Examples";
-        cmpDescription =
-          "List of Examples for operations, can be requests, responses and objects examples.";
-        break;
-      case "requestBodies":
-        cmpName = "Request Bodies";
-        cmpDescription = "Describes common request bodies that are used across the API operations.";
-        break;
-      case "headers":
-        cmpName = "Headers";
-        cmpDescription =
-          'Headers follows the structure of the Parameters but they are explicitly in "header"';
-        break;
-      case "securitySchemes":
-        cmpName = "Security Schemes";
-
-        cmpDescription =
-          "Defines a security scheme that can be used by the operations. Supported schemes are HTTP authentication, an API key (either as a header, a cookie parameter or as a query parameter), OAuth2's common flows(implicit, password, client credentials and authorization code) as defined in RFC6749, and OpenID Connect Discovery.";
-        break;
-      case "links":
-        cmpName = "Links";
-        cmpDescription =
-          "Links represent a possible design-time link for a response. The presence of a link does not guarantee the caller's ability to successfully invoke it, rather it provides a known relationship and traversal mechanism between responses and other operations.";
-        break;
-      case "callbacks":
-        cmpName = "Callbacks";
-
-        cmpDescription =
-          "A map of possible out-of band callbacks related to the parent operation. Each value in the map is a Path Item Object that describes a set of requests that may be initiated by the API provider and the expected responses. The key value used to identify the path item object is an expression, evaluated at runtime, that identifies a URL to use for the callback operation.";
-        break;
-      default:
-        cmpName = component;
-        cmpDescription = component;
-        break;
-    }
-
     const cmp = {
       show: true,
-      name: cmpName,
-      description: cmpDescription,
+      key: component,
+      name: componentTitle({ key: component, name: component }, texts),
+      description: componentAbout({ key: component, description: component }, texts),
       subComponents,
     };
     components.push(cmp);
@@ -738,7 +691,8 @@ function groupByTags(
     operationsToProcess.forEach(({ methodName, pathOrHookObj }) => {
       // If path.methods are tagged, else generate it from path
       const pathTags = pathOrHookObj.tags || [];
-      if (pathTags.length === 0) {
+      const isUntagged = pathTags.length === 0;
+      if (isUntagged) {
         pathTags.push(generatedTag(pathOrHookName));
       }
 
@@ -774,6 +728,8 @@ function groupByTags(
             elementId: `tag--${tagSlugs.get(tag)}`,
             name: tag,
             displayName: tagDisplayName(specTagsItem, tag),
+            // Its name is RapiDoc's own, not the spec's
+            isForUntagged: isUntagged && !tagFromPath && !specTagsItem,
             description: specTagsItem?.description || "",
             kind: specTagsItem?.kind,
             headers: specTagsItem?.description

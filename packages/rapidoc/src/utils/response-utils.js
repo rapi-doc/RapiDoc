@@ -5,7 +5,7 @@ import {
   mediaTypeExample,
   standardizeExample,
 } from "./schema-utils.js";
-import { serializeStreamItems, streamItemLabel } from "./stream-utils.js";
+import { serializeStreamItems, streamItemText } from "./stream-utils.js";
 
 /**
  * Examples of an OpenAPI 3.2 sequential media type (`itemSchema`), as the stream's text. An Example
@@ -230,7 +230,7 @@ export function prepareResponseDefinitions(responses, options = {}) {
           examples: respExamples,
           selectedExample: respExamples[0]?.exampleId || "",
           schemaTree,
-          streamItemLabel: isStream ? streamItemLabel(mimeResp) : "",
+          streamItemText: isStream ? streamItemText(mimeResp) : "",
         };
       }
     }

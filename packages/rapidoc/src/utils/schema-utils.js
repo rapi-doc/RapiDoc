@@ -1,4 +1,6 @@
 import { assignOwn, setOwn } from "./common-utils.js";
+import { LIMITS } from "../lang/en.js";
+import { fill, limitsText } from "./language.js";
 
 /**
  * Generates a deterministic sample string matching common regex patterns in OpenAPI schemas.
@@ -228,7 +230,7 @@ export function getTypeInfo(schema) {
   schema = collapseNullableUnion(schema);
   let dataType = "";
   let baseType = "";
-  let constrain = "";
+  const limits = [];
   // let examples;
 
   if (schema.$ref) {
@@ -307,6 +309,7 @@ export function getTypeInfo(schema) {
     ),
     description: schema.description || effectiveSchema.description || "",
     constrain: "",
+    limits,
     allowedValues: "",
     arrayType: "",
     html: "",
@@ -378,7 +381,9 @@ export function getTypeInfo(schema) {
         ? schema.exclusiveMinimum
         : effectiveSchema.exclusiveMinimum;
     if (minVal !== undefined || excMinVal !== undefined) {
-      constrain += minVal !== undefined ? `Min ${minVal}` : `More than ${excMinVal}`;
+      limits.push(
+        minVal !== undefined ? ["min", { value: minVal }] : ["moreThan", { value: excMinVal }],
+      );
     }
     const maxVal = schema.maximum !== undefined ? schema.maximum : effectiveSchema.maximum;
     const excMaxVal =
@@ -386,15 +391,14 @@ export function getTypeInfo(schema) {
         ? schema.exclusiveMaximum
         : effectiveSchema.exclusiveMaximum;
     if (maxVal !== undefined || excMaxVal !== undefined) {
-      constrain +=
-        maxVal !== undefined
-          ? `${constrain ? "┃" : ""}Max ${maxVal}`
-          : `${constrain ? "┃" : ""}Less than ${excMaxVal}`;
+      limits.push(
+        maxVal !== undefined ? ["max", { value: maxVal }] : ["lessThan", { value: excMaxVal }],
+      );
     }
     const multVal =
       schema.multipleOf !== undefined ? schema.multipleOf : effectiveSchema.multipleOf;
     if (multVal !== undefined) {
-      constrain += `${constrain ? "┃" : ""} multiple of ${multVal}`;
+      limits.push(["multipleOf", { value: multVal }]);
     }
   }
   // dataType shows the format or enum in place of 'string' (e.g. 'email', 'uri'), so check the declared type too
@@ -403,14 +407,15 @@ export function getTypeInfo(schema) {
     const minLen = schema.minLength !== undefined ? schema.minLength : effectiveSchema.minLength;
     const maxLen = schema.maxLength !== undefined ? schema.maxLength : effectiveSchema.maxLength;
     if (minLen !== undefined && maxLen !== undefined) {
-      constrain += `${constrain ? "┃" : ""}${minLen} to ${maxLen} chars`;
+      limits.push(["charRange", { min: minLen, max: maxLen }]);
     } else if (minLen !== undefined) {
-      constrain += `${constrain ? "┃" : ""}Min ${minLen} chars`;
+      limits.push(["minChars", { value: minLen }]);
     } else if (maxLen !== undefined) {
-      constrain += `${constrain ? "┃" : ""}Max ${maxLen} chars`;
+      limits.push(["maxChars", { value: maxLen }]);
     }
   }
-  info.constrain = constrain;
+  // In English; what shows them in another language uses `limits`
+  info.constrain = limitsText(limits, LIMITS);
   info.html = `${info.type}~|~${info.readOrWriteOnly}~|~${info.constrain}~|~${info.default}~|~${info.allowedValues}~|~${info.pattern}~|~${info.description}~|~${schema.title || ""}~|~${info.deprecated ? "deprecated" : ""}`;
   return info;
 }
@@ -1324,6 +1329,17 @@ function buildSampleObj(schema, config, level) {
   return obj;
 }
 
+const itemLimitLabel = (text) => `<span class="descr-label">${text}</span>`;
+
+/** The limits below in the page's language: they are part of a description, which is made in English */
+export function translateItemLimits(description, texts) {
+  if (!description?.includes('class="descr-label"')) return description;
+  return ["minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties"].reduce(
+    (text, name) => text.replaceAll(itemLimitLabel(LIMITS[name]), itemLimitLabel(texts[name])),
+    description,
+  );
+}
+
 function generateMarkdownForArrayAndObjectDescription(schema, level = 0) {
   let mainText = "";
   if (schema.title) {
@@ -1339,16 +1355,16 @@ function generateMarkdownForArrayAndObjectDescription(schema, level = 0) {
   const limits = [];
   if (schema.minItems) {
     limits.push(
-      `<span class="descr-label">Min Items:</span> <span class="descr-value">${schema.minItems}</span>`,
+      `${itemLimitLabel(LIMITS.minItems)} <span class="descr-value">${schema.minItems}</span>`,
     );
   }
   if (schema.maxItems) {
     limits.push(
-      `<span class="descr-label">Max Items:</span> <span class="descr-value">${schema.maxItems}</span>`,
+      `${itemLimitLabel(LIMITS.maxItems)} <span class="descr-value">${schema.maxItems}</span>`,
     );
   }
   if (schema.uniqueItems === true) {
-    limits.push(`<span class="descr-label">Must have unique items</span>`);
+    limits.push(itemLimitLabel(LIMITS.uniqueItems));
   }
 
   const parts = mainText ? [mainText.trim()] : [];
@@ -1360,10 +1376,10 @@ function generateMarkdownForArrayAndObjectDescription(schema, level = 0) {
   if (level > 0 && schema.items?.description) {
     let itemsMarkdown = "";
     if (schema.items.minProperties) {
-      itemsMarkdown = `<span class="descr-label">Min Properties:</span> <span class="descr-value">${schema.items.minProperties}</span>`;
+      itemsMarkdown = `${itemLimitLabel(LIMITS.minProperties)} <span class="descr-value">${schema.items.minProperties}</span>`;
     }
     if (schema.items.maxProperties) {
-      itemsMarkdown = `${itemsMarkdown} <span class="descr-label">Max Properties:</span> <span class="descr-value">${schema.items.maxProperties}</span>`;
+      itemsMarkdown = `${itemsMarkdown} ${itemLimitLabel(LIMITS.maxProperties)} <span class="descr-value">${schema.items.maxProperties}</span>`;
     }
     parts.push(`⮕ ${itemsMarkdown} [ ${schema.items.description} ]`);
   }
@@ -1683,6 +1699,7 @@ function createPrimitiveAST(schema, name, isRequired) {
     contentSchema: typeInfo.contentSchema || schema.contentSchema || null,
     pattern: typeInfo.pattern || schema.pattern || "",
     constraints: typeInfo.constrain || "",
+    limits: typeInfo.limits || [],
     defaultValue:
       typeInfo.default !== undefined && typeInfo.default !== "" ? String(typeInfo.default) : "",
     allowedValues: typeInfo.allowedValues || "",
@@ -2227,7 +2244,8 @@ export function generateExample(
           if (!samples[samplesKey]) {
             continue;
           }
-          const summary = samples[samplesKey]["::TITLE"] || `Example ${++i}`;
+          const title = samples[samplesKey]["::TITLE"];
+          const summary = title || `Example ${++i}`;
           const description = samples[samplesKey]["::DESCRIPTION"] || "";
           let exampleValue = "";
 
@@ -2244,6 +2262,8 @@ export function generateExample(
           finalExamples.push({
             exampleId: samplesKey,
             exampleSummary: summary,
+            // Set when the summary is not from the spec, for exampleLabel to say it in the page's language
+            exampleNumber: title ? 0 : i,
             exampleDescription: description,
             exampleType: mimeType,
             exampleFormat,
@@ -2299,7 +2319,12 @@ function getSerializeStyleForContentType(contentType) {
  * Text that names an example in an examples dropdown: its summary, or its key when it has none.
  * A long summary is shown whole; the dropdown wraps it, or cuts it where the browser's select can't wrap.
  */
-export function exampleLabel(example) {
+export function exampleLabel(example, texts) {
+  if (texts && example?.exampleNumber) {
+    return fill(texts.exampleNumber, { number: example.exampleNumber });
+  }
+  // The id of an example without a name in the spec
+  if (texts && !example?.exampleSummary && example?.exampleId === "Example") return texts.example;
   return example?.exampleSummary || example?.exampleId || "";
 }
 

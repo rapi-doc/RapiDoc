@@ -6,19 +6,20 @@ import { html } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { copyToClipboard, downloadResource, viewResource } from "~/utils/common-utils";
 import { requestStatusText, SLOW_AFTER_MS } from "~/utils/request-status";
+import { fill, fillHtml, schemeTitle, textsOf } from "~/utils/language";
 
 export function curlSyntaxTemplate(display = "flex") {
   return html`
     <div class="col m-markdown" style="flex:1; display:${display}; position:relative; max-width: 100%;">
       <button
         class="btn btn-sm btn-outline toolbar-btn"
-        style="position:absolute; top:12px; right:8px"
+        style="position:absolute; top:12px; inset-inline-end:8px"
         @click="${(e) => {
-          copyToClipboard(this.curlSyntax.trim().replace(/\\$/, ""), e);
+          copyToClipboard(this.curlSyntax.trim().replace(/\\$/, ""), e, this.texts);
         }}"
         part="btn btn-outline btn-copy"
       >
-        Copy
+        ${this.texts.copy}
       </button>
       <pre style="white-space:pre"><code class="language-shell">${this.curlSyntax.trim().replace(/\\$/, "")}</code></pre>
     </div>
@@ -42,18 +43,21 @@ export function apiResponseTabTemplate() {
     responseContent = html`<code class="language-${responseFormat}">${this.responseText}</code>`;
   }
   // The status line: waiting / streaming / stopped (requestPhase); "" once the response status says it all
-  const statusLine = requestStatusText({
-    phase: this.requestPhase,
-    // Live while open (each streamed chunk redraws too), the stored total after
-    elapsedMs:
-      this.loading && this.requestStartedAt
-        ? performance.now() - this.requestStartedAt
-        : this.requestElapsedMs,
-    url: this.requestTarget,
-    responseText: this.responseText,
-    contentType: this.responseContentType,
-    wasStreaming: this.stoppedWhileStreaming,
-  });
+  const statusLine = requestStatusText(
+    {
+      phase: this.requestPhase,
+      // Live while open (each streamed chunk redraws too), the stored total after
+      elapsedMs:
+        this.loading && this.requestStartedAt
+          ? performance.now() - this.requestStartedAt
+          : this.requestElapsedMs,
+      url: this.requestTarget,
+      responseText: this.responseText,
+      contentType: this.responseContentType,
+      wasStreaming: this.stoppedWhileStreaming,
+    },
+    this.texts,
+  );
   const slow = this.requestPhase === "waiting" && this.requestElapsedMs >= SLOW_AFTER_MS;
   // The response area stays in place from TRY to the response, empty while waiting
   // One row, one line: the spinner while open, the response status, then the status line
@@ -63,10 +67,10 @@ export function apiResponseTabTemplate() {
     >
       <div class="response-status">
         ${this.loading ? html`<span class="response-spinner ${slow ? "slow" : ""}" part="response-spinner" aria-hidden="true"></span>` : ""}
-        ${this.responseMessage === "" ? "" : html`<span class="response-message ${this.responseStatus}">Response Status: ${this.responseMessage}</span>`}
+        ${this.responseMessage === "" ? "" : html`<span class="response-message ${this.responseStatus}">${fillHtml(this.texts.responseStatusIs, { status: this.responseMessage })}</span>`}
         ${statusLine ? html`<span class="response-status-line" part="response-status-line">${this.responseMessage === "" ? "" : "· "}${statusLine}</span>` : ""}
       </div>
-      <button class="btn btn-outline" part="btn btn-outline btn-clear-response" @click="${this.clearResponseData}">CLEAR RESPONSE</button>
+      <button class="btn btn-outline" part="btn btn-outline btn-clear-response" @click="${this.clearResponseData}">${this.texts.clearResponse}</button>
     </div>
     <div part="tab-panel" class="tab-panel col">
       <div
@@ -84,10 +88,10 @@ export function apiResponseTabTemplate() {
         }}"
       >
         <button part="tab-btn" class="tab-btn ${this.activeResponseTab === "response" ? "active" : ""}" data-tab="response">
-          RESPONSE
+          ${this.texts.responseTab}
         </button>
         <button part="tab-btn" class="tab-btn ${this.activeResponseTab === "headers" ? "active" : ""}" data-tab="headers">
-          RESPONSE HEADERS
+          ${this.texts.responseHeadersTab}
         </button>
         ${
           this.showCurlBeforeTry === "true"
@@ -117,7 +121,7 @@ export function apiResponseTabTemplate() {
                 }}"
                 part="btn btn-outline"
               >
-                DOWNLOAD
+                ${this.texts.download}
               </button>
               ${
                 this.responseBlobType === "view" || this.responseBlobType === "image"
@@ -129,7 +133,7 @@ export function apiResponseTabTemplate() {
                       }}"
                       part="btn btn-outline"
                     >
-                      VIEW (NEW TAB)
+                      ${this.texts.viewInNewTab}
                     </button>`
                   : ""
               }
@@ -142,11 +146,11 @@ export function apiResponseTabTemplate() {
               <button
                 class="btn btn-sm btn-outline toolbar-btn"
                 @click="${(e) => {
-                  copyToClipboard(this.responseText, e);
+                  copyToClipboard(this.responseText, e, this.texts);
                 }}"
                 part="btn btn-outline btn-copy"
               >
-                Copy
+                ${this.texts.copy}
               </button>
               <pre style="white-space:pre; min-height:50px; height:var(--resp-area-height); resize:vertical; overflow:auto">
 ${responseContent}</pre>
@@ -160,11 +164,11 @@ ${responseContent}</pre>
         <button
           class="btn btn-sm btn-outline toolbar-btn"
           @click="${(e) => {
-            copyToClipboard(this.responseHeaders, e);
+            copyToClipboard(this.responseHeaders, e, this.texts);
           }}"
           part="btn btn-outline btn-copy"
         >
-          Copy
+          ${this.texts.copy}
         </button>
         <pre style="white-space:pre"><code class="language-css">${this.responseHeaders}</code></pre>
       </div>
@@ -177,18 +181,27 @@ const REASON_DETAIL_MAX = 40;
 
 /**
  * The TRY DISABLED reason on two lines, to balance the API Server / Authentication pair beside it:
- * "Try is off for" / "operations tagged pending-implementation" (split after the first " for ").
+ * "Try is off for" / "operations tagged pending-implementation". The operations are where the text has
+ * `{operations}`, which in some languages is first, or in the middle (three lines).
  * A detail longer than one line (a long path, many include terms) becomes "this operation"; the
  * button's tooltip keeps the whole reason.
  */
-export function reasonLines(reason) {
-  const at = reason.indexOf(" for ");
-  if (at < 0) return reason;
-  const detail = reason.slice(at + 5);
-  if (detail.length > REASON_DETAIL_MAX) {
-    return html`<span>Try is off for</span><span>this operation</span>`;
+export function reasonLines(reason, texts = textsOf()) {
+  const lines = (text, detail) =>
+    text
+      .split("{operations}")
+      .flatMap((part, i) => (i > 0 ? [detail, part] : [part]))
+      .filter((line) => line.trim())
+      .map((line) => html`<span>${line.trim()}</span>`);
+  for (const text of [texts.tryOffFor, texts.tryOnlyFor]) {
+    const [before, after = ""] = text.split("{operations}");
+    if (!reason.startsWith(before) || !reason.endsWith(after)) continue;
+    const detail = reason.slice(before.length, reason.length - after.length);
+    return detail.length > REASON_DETAIL_MAX
+      ? lines(texts.tryOffFor, texts.thisOperation)
+      : lines(text, detail);
   }
-  return html`<span>${reason.slice(0, at + 4)}</span><span>${detail}</span>`;
+  return reason;
 }
 
 /**
@@ -208,20 +221,20 @@ function tryDialogActionsTemplate() {
           type="button"
           class="try-last-result ${tone}"
           part="try-last-result"
-          title="Reopens the Try dialog with this response"
+          title="${this.texts.reopenTryDialog}"
           @click="${this.openTryDialog}"
         >
-          Last: <strong>${last.status ? `${last.status} ${last.statusText || ""}` : last.statusText}</strong>${last.ms ? ` · ${last.ms} ms` : ""}
+          ${this.texts.lastResponse} <strong>${last.status ? `${last.status} ${last.statusText || ""}` : last.statusText}</strong>${last.ms ? ` · ${last.ms} ms` : ""}
         </button>`
       : ""
   }<button
       class="btn btn-primary"
       part="btn btn-try"
       aria-haspopup="dialog"
-      title="${this.mockServer === "true" ? "Opens the Try dialog; the in-browser mock answers" : "Opens the Try dialog for this operation"}"
+      title="${this.mockServer === "true" ? this.texts.openTryDialogMock : this.texts.openTryDialog}"
       @click="${this.openTryDialog}"
     >
-      ${this.mockServer === "true" ? "TRY (Mock) ↗" : "TRY ↗"}
+      ${this.mockServer === "true" ? this.texts.tryMock : this.texts.try} ↗
     </button>`;
 }
 
@@ -230,15 +243,22 @@ export function apiCallTemplate() {
   if (this.security?.length > 0 && !this.security.every((s) => !s || Object.keys(s).length === 0)) {
     if (this.api_keys.length > 0) {
       authHtml = html`<span class="blue-text">
-        ${this.api_keys.length === 1 ? `${this.api_keys[0]?.typeDisplay} in ${this.api_keys[0].in}` : `${this.api_keys.length} API keys applied`}
+        ${
+          this.api_keys.length === 1
+            ? fill(this.texts.schemeIn, {
+                scheme: schemeTitle(this.api_keys[0], this.texts),
+                place: this.api_keys[0].in,
+              })
+            : fill(this.texts.keysAppliedToTry, { count: this.api_keys.length })
+        }
       </span>`;
     } else if (this.security.some((s) => !s || Object.keys(s).length === 0)) {
-      authHtml = html`Optional (None Applied)`;
+      authHtml = html`${this.texts.authOptional} ${this.texts.noneApplied}`;
     } else {
-      authHtml = html`Required <span class="red-text">(None Applied)</span>`;
+      authHtml = html`${this.texts.authRequired} <span class="red-text">${this.texts.noneApplied}</span>`;
     }
   } else {
-    authHtml = html`Not Required`;
+    authHtml = html`${this.texts.authNotRequired}`;
   }
 
   return html`<div class="try-bar" part="wrap-request-btn">
@@ -246,11 +266,11 @@ export function apiCallTemplate() {
         <dl class="try-info" part="try-info">
           ${
             this.serverUrl
-              ? html`<dt>API Server</dt>
+              ? html`<dt>${this.texts.apiServer}</dt>
                   <dd class="try-server-url">${this.serverUrl}</dd>`
               : ""
           }
-          <dt>Authentication</dt>
+          <dt>${this.texts.authentication}</dt>
           <dd>${authHtml}</dd>
         </dl>
         <div class="try-actions">
@@ -259,15 +279,15 @@ export function apiCallTemplate() {
             this.allowTry === "disabled"
               ? html`${
                   this.tryDisabledReason
-                    ? html`<span class="try-disabled-reason" part="try-disabled-reason">${reasonLines(this.tryDisabledReason)}</span>`
+                    ? html`<span class="try-disabled-reason" part="try-disabled-reason">${reasonLines(this.tryDisabledReason, this.texts)}</span>`
                     : ""
                 }<button
                   class="btn btn-primary"
                   part="btn btn-try btn-try-disabled"
                   disabled
-                  title="${this.tryDisabledReason || "Try is turned off for this operation"}"
+                  title="${this.tryDisabledReason || this.texts.tryOff}"
                 >
-                  TRY DISABLED
+                  ${this.texts.tryDisabled}
                 </button>`
               : this.tryStyle === "dialog"
                 ? tryDialogActionsTemplate.call(this)
@@ -281,9 +301,9 @@ export function apiCallTemplate() {
                           part="btn btn-outline btn-fill btn-fill-example"
                           ?disabled="${this.loading}"
                           @click="${this.onFillRequestData}"
-                          title="Fills the request fields with their examples"
+                          title="${this.texts.fillExampleHint}"
                         >
-                          FILL EXAMPLE
+                          ${this.texts.fillExample}
                         </button>`
                     : ""
                 }
@@ -293,7 +313,7 @@ export function apiCallTemplate() {
                     ?disabled="${this.loading || !this.hasValueToClear}"
                     @click="${this.onClearRequestData}"
                   >
-                    CLEAR
+                    ${this.texts.clear}
                   </button>`
               : ""
           }
@@ -302,10 +322,10 @@ export function apiCallTemplate() {
               ? html`<button
                   class="btn btn-outline"
                   part="btn btn-outline btn-stop"
-                  title="${this.streaming ? "Stops reading the streamed response; what arrived stays" : "Cancels the request"}"
+                  title="${this.streaming ? this.texts.stopHint : this.texts.cancelHint}"
                   @click="${this.onStopRequestClick}"
                 >
-                  ${this.streaming ? "STOP" : "CANCEL"}
+                  ${this.streaming ? this.texts.stop : this.texts.cancel}
                 </button>`
               : ""
           }
@@ -314,10 +334,10 @@ export function apiCallTemplate() {
             part="btn btn-try"
             ?disabled="${this.loading}"
             aria-busy="${this.loading}"
-            title="${this.mockServer === "true" ? "The in-browser mock answers this request; it does not reach the server" : ""}"
+            title="${this.mockServer === "true" ? this.texts.tryMockHint : ""}"
             @click="${this.onTryClick}"
           >
-            ${this.loading ? "TRYING..." : this.mockServer === "true" ? "TRY (Mock)" : "TRY"}
+            ${this.loading ? this.texts.trying : this.mockServer === "true" ? this.texts.tryMock : this.texts.try}
           </button>
               `
           }

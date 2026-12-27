@@ -65,6 +65,8 @@ import {
   visibleTags,
 } from "~/utils/spec-navigation";
 import { AutoColorSchemeController } from "~/utils/auto-color-scheme";
+import { fill, textsOf } from "~/utils/language";
+import { LanguageController } from "~/utils/language-packs";
 
 const paramsConverter = {
   fromAttribute: (attr) => {
@@ -307,6 +309,37 @@ export default class RapiDoc extends LitElement {
   @property({ type: String, attribute: "filter-operations" })
   filterOperations = "";
 
+  // Language
+  /**
+   * The language of RapiDoc's own texts: headings, buttons, labels and messages. What the spec says
+   * stays as written, and so do names such as HTTP methods and schema types. For a language other than
+   * English, RapiDoc loads its texts from <code>lang/</code> next to <code>rapidoc-min.js</code>, so
+   * host that folder too when you serve the file yourself. A region is ignored (<span class="mono
+   * yellow">pt-BR</span> is <span class="mono yellow">pt</span>). An unknown language, or one that
+   * can't be loaded, gives English. RapiDoc does not guess: without this attribute it is English,
+   * whatever the page or the browser uses.
+   * @summary Language of headings, buttons and messages
+   * @group Language
+   * @allowedNote (a region is ignored: pt-BR is pt)
+   * @example /examples/language
+   */
+  @property({ type: String })
+  language: "en" | "ar" | "de" | "es" | "fr" | "ja" | "pt" | "ru" | "zh" | (string & {}) = "en";
+
+  /**
+   * Your own words for some of RapiDoc's texts, as a JSON object: <code>labels='{"overview":
+   * "Start"}'</code>, or a JavaScript object in the <code>labels</code> property. They go over the texts
+   * of <code>language</code>; the rest stays as it is. The names of the texts are in <a
+   * href="https://rapidocui.com/assets/lang/en.json" target="_blank" rel="noopener">en.json</a>. With all of them, RapiDoc is in a language it doesn't
+   * come with.
+   * @summary Replace single texts
+   * @group Language
+   * @default (empty)
+   * @example /examples/language
+   */
+  @property({ type: Object, converter: paramsConverter })
+  labels: any;
+
   // Layout & Scrolling
   /**
    * Controls the overall documentation presentation layout. Four distinct modes are supported:
@@ -373,12 +406,14 @@ export default class RapiDoc extends LitElement {
   layout: "row" | "column" = "row";
 
   /**
-   * Text direction of the page.
+   * Text direction of the page. Without it, the direction of <code>language</code>: right to left for
+   * Arabic, left to right for the others.
    * @group Layout & Scrolling
+   * @default (of the language)
    * @hidden
    */
   @property({ type: String, attribute: "page-direction" })
-  pageDirection: "ltr" | "rtl" = "ltr";
+  pageDirection: "ltr" | "rtl" | "" = "";
 
   /**
    * <span class="yellow-dim">Allowed: </span>A number of pixels (e.g. 96).<br/> With
@@ -961,6 +996,10 @@ export default class RapiDoc extends LitElement {
   _autoColorScheme = new AutoColorSchemeController(this);
 
   // Internal state, reactive so a change re-renders
+  // Every text, in `language` and with `labels` (see utils/language-packs.js)
+  @state() texts = textsOf();
+  _language = new LanguageController(this);
+
   @state() loading = false;
   @state() focusedElementId = "";
 
@@ -1659,7 +1698,7 @@ export default class RapiDoc extends LitElement {
         // reported below
       }
       if (!specObj || typeof specObj !== "object") {
-        this.specFileError = `${specFile.name} is not a JSON or YAML file`;
+        this.specFileError = fill(this.texts.notJsonOrYaml, { file: specFile.name });
         return;
       }
       this.specFileError = "";
@@ -1842,12 +1881,14 @@ export default class RapiDoc extends LitElement {
         this.showUnusedTags === "true",
         this._lastLoadedSpecAddress,
       );
+      await this._language.loaded();
       if (token !== this._specLoadSeq) {
         return; // a newer load started while this one was parsing
       }
       this.loading = false;
       this.afterSpecParsedAndValidated(spec, token);
     } catch (err) {
+      await this._language.loaded();
       if (token !== this._specLoadSeq) {
         return;
       }

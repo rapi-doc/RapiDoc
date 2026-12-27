@@ -10,6 +10,14 @@
 /** A value of a `"true"` / `"false"` attribute of `<rapi-doc>`. */
 export type BooleanLike = boolean | "true" | "false";
 
+/** The texts of the HTML: the same options as `<rapi-doc>`'s attributes of these names. */
+export interface LanguageOptions {
+  /** The language of RapiDoc's own texts (default `"en"`). What the spec says is not translated. */
+  language?: "en" | "de" | "es" | "fr" | "ja" | "pt" | "ru" | "zh" | (string & {});
+  /** Texts of your own, by name: `{ overview: "Start" }`, or the same as JSON text. */
+  labels?: Record<string, string> | string;
+}
+
 /** How a spec is read: the same options as `<rapi-doc>`'s attributes of these names. */
 export interface SpecOptions {
   /** Give operations without a tag one named after their path's first segment, after any `api` or version (default `false`: they go under "General"). A string such as `"rest, 3"` lists more parts to skip. */
@@ -24,7 +32,7 @@ export interface SpecOptions {
   showUnusedTags?: BooleanLike;
 }
 
-export interface RenderRapiDocOptions extends SpecOptions {
+export interface RenderRapiDocOptions extends SpecOptions, LanguageOptions {
   /** A file path, a URL, JSON or YAML text, or a spec object. */
   spec: string | object;
   /** Where the element loads the spec from in the browser: needed to take over when `spec` is a file path or text. */
@@ -67,7 +75,7 @@ export interface RenderRapiDocOptions extends SpecOptions {
   [attribute: string]: unknown;
 }
 
-export interface RenderEndpointOptions extends SpecOptions {
+export interface RenderEndpointOptions extends SpecOptions, LanguageOptions {
   spec: string | object;
   /** The operation's path, matched exactly. */
   path: string;
@@ -85,7 +93,7 @@ export interface RenderEndpointOptions extends SpecOptions {
   schemaStyle?: "table" | "tree";
 }
 
-export interface RenderSchemaOptions {
+export interface RenderSchemaOptions extends LanguageOptions {
   /** A JSON Schema object, or a name under `components.schemas` of `spec`. */
   schema: object | string;
   spec?: string | object;
@@ -147,7 +155,7 @@ export interface SpecNavigation {
 }
 
 /** The sidebar's own options. */
-export interface NavBarOptions {
+export interface NavBarOptions extends LanguageOptions {
   /** The prefix of every link, e.g. `/apis/orders`; a closing slash is ignored. */
   basePath?: string;
   /** The current URL or anchor: the matching item is marked active. */
@@ -182,17 +190,19 @@ export function renderEndpoint(options: RenderEndpointOptions): Promise<string>;
 export function renderSchema(options: RenderSchemaOptions): Promise<string>;
 export function getSpecNavigation(
   specInput: string | object,
-  options?: SpecOptions,
+  options?: SpecOptions & LanguageOptions,
 ): Promise<SpecNavigation>;
 export function getNavBarHtml(
   specInput: string | object,
   options?: GetNavBarHtmlOptions,
 ): Promise<string>;
 /** The sidebar's filter box alone. */
-export function getNavFilterHtml(options?: {
-  searchPlaceholder?: string;
-  inputClassName?: string;
-}): string;
+export function getNavFilterHtml(
+  options?: LanguageOptions & {
+    searchPlaceholder?: string;
+    inputClassName?: string;
+  },
+): string;
 /** In the browser: ties a sidebar from `getNavBarHtml` to a `<rapi-doc>`. Returns a function that undoes it. */
 export function bindNavBar(
   sidebar: HTMLElement | string,

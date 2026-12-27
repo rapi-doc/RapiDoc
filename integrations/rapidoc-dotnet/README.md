@@ -52,6 +52,8 @@ app.MapRapiDoc("/reference", options =>
 
 These are the options of every RapiDoc integration, in .NET naming. An empty string counts as an option that is not set.
 
+The app serves the pack of a `language` in the options (`options.Attributes["language"] = "de"`), so the page is in [German or another language](https://rapidocui.com/docs/rapidoc/customizing/language/); this needs a package that ships rapidoc 16.3 or later.
+
 ## Notes
 
 - `MapRapiDoc` returns an endpoint convention builder for all of its endpoints, so `app.MapRapiDoc().RequireAuthorization()` protects the reference, and `app.MapGroup("/internal").MapRapiDoc()` serves it at `/internal/docs`.

@@ -63,6 +63,7 @@ function schemaViewTemplate(data) {
   return this.schemaStyle === "table"
     ? html`
         <schema-table
+          .texts="${this.texts}"
           .data="${data}"
           schema-expand-level="${this.schemaExpandLevel}"
           schema-description-expanded="${this.schemaDescriptionExpanded}"
@@ -73,6 +74,7 @@ function schemaViewTemplate(data) {
       `
     : html`
         <schema-tree
+          .texts="${this.texts}"
           .data="${data}"
           schema-expand-level="${this.schemaExpandLevel}"
           schema-description-expanded="${this.schemaDescriptionExpanded}"
@@ -112,13 +114,13 @@ export function formDataParamAsObjectTemplate(
   if (this.staticView) {
     return this.staticView.tabs(
       this,
-      this.staticView.examples(formdataPartExample),
+      this.staticView.examples(formdataPartExample, this.texts),
       schemaViewTemplate.call(this, formdataPartSchema),
     );
   }
 
   return html`
-    <div part="tab-panel" class="tab-panel row" style="min-height:220px; border-left: 6px solid var(--border); align-items: stretch;">
+    <div part="tab-panel" class="tab-panel row" style="min-height:220px; border-inline-start: 6px solid var(--border); align-items: stretch;">
       <div style="width:24px; background:var(--border)">
         <div
           class="row"
@@ -153,13 +155,13 @@ export function formDataParamAsObjectTemplate(
             }
           }}"
         >
-          ${schemaTabButtons(this.config?.defaultSchemaTab, this.activeSchemaTab, { cls: "v-tab-btn", part: false })}
+          ${schemaTabButtons(this.config?.defaultSchemaTab, this.activeSchemaTab, this.texts, { cls: "v-tab-btn", part: false })}
         </div>
       </div>
       ${html` <div
         class="tab-content col"
         data-tab="example"
-        style="display:${this.activeSchemaTab === "example" ? "block" : "none"}; padding-left:5px; width:100%"
+        style="display:${this.activeSchemaTab === "example" ? "block" : "none"}; padding-inline-start:5px; width:100%"
       >
         <textarea
           class="textarea"
@@ -181,7 +183,7 @@ export function formDataParamAsObjectTemplate(
       ${html` <div
         class="tab-content col"
         data-tab="schema"
-        style="display:${this.activeSchemaTab !== "example" ? "block" : "none"}; padding-left:5px; width:100%;"
+        style="display:${this.activeSchemaTab !== "example" ? "block" : "none"}; padding-inline-start:5px; width:100%;"
       >
         ${schemaViewTemplate.call(this, formdataPartSchema)}
       </div>`}
@@ -244,11 +246,11 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
         html` <li
           class="param ${fieldSchema.deprecated ? "deprecated" : ""}"
           part="param"
-          title="${fieldSchema.deprecated ? "Deprecated" : ""}"
+          title="${fieldSchema.deprecated ? this.texts.deprecated : ""}"
         >
           <div class="param-label" part="param-label">
             <div class="param-name ${fieldSchema.deprecated ? "deprecated" : ""}" part="param-name">
-              ${fieldName}${required.includes(fieldName) ? html`<span class="param-required" title="Required">*</span>` : ""}
+              ${fieldName}${required.includes(fieldName) ? html`<span class="param-required" title="${this.texts.required}">*</span>` : ""}
             </div>
             <div class="param-type" part="param-type">
               ${
@@ -283,8 +285,8 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                                     />
                                     <button
                                       class="file-input-remove-btn"
-                                      aria-label="Remove file"
-                                      title="Remove"
+                                      aria-label="${this.texts.removeFile}"
+                                      title="${this.texts.remove}"
                                       @click="${() => this.onRemoveFileInput(fieldName, key)}"
                                     >
                                       &#x2715;
@@ -297,7 +299,7 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                                 part="btn btn-fill"
                                 @click="${() => this.onAddFileInput(fieldName)}"
                               >
-                                ADD
+                                ${this.texts.addFile}
                               </button>
                             </div>
                           `
@@ -311,7 +313,7 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                               data-param-serialize-explode="${ifDefined(urlEncoding.explode)}"
                               data-example="${Array.isArray(fieldExamples) ? fieldExamples.join("~|~") : fieldExamples}"
                               data-array="true"
-                              placeholder="add-multiple &#x21a9;"
+                              placeholder="${this.texts.addMultiple}"
                               data-start="${startList.join("~|~")}"
                               .value="${guard([startList.join("~|~")], () => startList)}"
                             >
@@ -378,6 +380,7 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                     example.exampleList.map((x) =>
                       renderExample.call(this, x, paramSchema.type, fieldName),
                     ),
+                  this.texts,
                 )
               : ""
           }
@@ -470,7 +473,7 @@ export default function requestBodyTemplate() {
     requestBodyTypes.length === 1
       ? ""
       : html`
-          <select class="select-sm" aria-label="request body media type" @change="${(e) => this.onMimeTypeChange(e)}">
+          <select class="select-sm" aria-label="${this.texts.requestBodyMediaType}" @change="${(e) => this.onMimeTypeChange(e)}">
             ${requestBodyTypes.map(
               (reqBody) => html`
                 <option value="${reqBody.mimeType}" ?selected="${reqBody.mimeType === this.selectedRequestBodyType}">
@@ -516,7 +519,7 @@ export default function requestBodyTemplate() {
             reqBodyExamples.length > 0 ? reqBodyExamples[0].exampleId : "";
         }
         reqBodyExampleHtml = this.staticView
-          ? this.staticView.examples(reqBodyExamples)
+          ? this.staticView.examples(reqBodyExamples, this.texts)
           : html`
           ${reqBodyExampleHtml}
           <div class="example-panel">
@@ -526,14 +529,19 @@ export default function requestBodyTemplate() {
                 : html`
                     <select
                       class="select-sm example-select"
-                      aria-label="request body examples"
-                      title="${exampleLabel(reqBodyExamples.find((v) => v.exampleId === this.selectedRequestBodyExample))}"
+                      aria-label="${this.texts.requestBodyExamples}"
+                      title="${exampleLabel(
+                        reqBodyExamples.find(
+                          (v) => v.exampleId === this.selectedRequestBodyExample,
+                        ),
+                        this.texts,
+                      )}"
                       @change="${(e) => this.onSelectExample(e)}"
                     >
                       ${reqBodyExamples.map(
                         (v) =>
-                          html`<option value="${v.exampleId}" title="${exampleLabel(v)}" ?selected=${v.exampleId === this.selectedRequestBodyExample}>
-                            ${exampleLabel(v)}
+                          html`<option value="${v.exampleId}" title="${exampleLabel(v, this.texts)}" ?selected=${v.exampleId === this.selectedRequestBodyExample}>
+                            ${exampleLabel(v, this.texts)}
                           </option>`,
                       )}
                     </select>
@@ -639,6 +647,7 @@ export default function requestBodyTemplate() {
         reqBodySchemaHtml = html`
           ${reqBodySchemaHtml}
           <schema-table
+            .texts="${this.texts}"
             class="${reqBody.mimeType.substring(reqBody.mimeType.indexOf("/") + 1)}"
             style="display: ${this.selectedRequestBodyType === reqBody.mimeType ? "block" : "none"};"
             .data="${schemaAsObj}"
@@ -655,6 +664,7 @@ export default function requestBodyTemplate() {
         reqBodySchemaHtml = html`
           ${reqBodySchemaHtml}
           <schema-tree
+            .texts="${this.texts}"
             class="${reqBody.mimeType.substring(reqBody.mimeType.indexOf("/") + 1)}"
             style="display: ${this.selectedRequestBodyType === reqBody.mimeType ? "block" : "none"};"
             .data="${schemaAsObj}"
@@ -675,8 +685,8 @@ export default function requestBodyTemplate() {
     <div class="request-body-container" data-selected-request-body-type="${ifDefined(this.selectedRequestBodyType)}">
       <div class="table-title top-gap row" style="justify-content:space-between; align-items:center;">
         <h5 class="rapidoc-heading label-heading" part="heading heading-5">
-          Request body ${this.request_body.required ? html`<span class="mono-font" style="color:var(--destructive)">*</span>` : ""}
-          <span style="font-weight:normal; margin-left:5px; text-transform:none"> ${this.selectedRequestBodyType}</span>
+          ${this.texts.requestBody} ${this.request_body.required ? html`<span class="mono-font" style="color:var(--destructive)">*</span>` : ""}
+          <span style="font-weight:normal; margin-inline-start:5px; text-transform:none"> ${this.selectedRequestBodyType}</span>
         </h5>
         ${reqBodyTypeSelectorHtml}
       </div>
@@ -704,7 +714,7 @@ export default function requestBodyTemplate() {
                   }
                 }}"
               >
-                ${schemaTabButtons(this.config?.defaultSchemaTab, this.activeSchemaTab)}
+                ${schemaTabButtons(this.config?.defaultSchemaTab, this.activeSchemaTab, this.texts)}
               </div>
               ${html`<div
                 part="tab-content"

@@ -104,6 +104,18 @@ rapidoc:
 
 Other navigation attributes, such as `nav-item-spacing` or `nav-bg-color`, have no effect: change the sidebar's look with [your own CSS](/docs/configuration/theme/#your-own-css).
 
+## Another language
+
+`language` shows the reference pages, their sidebar and the operations in your guides in Arabic (`ar`), German (`de`), Spanish (`es`), French (`fr`), Japanese (`ja`), Portuguese (`pt`), Russian (`ru`) or Chinese (`zh`):
+
+```yaml title="rapidoc.config.yaml"
+rapidoc:
+  language: de
+  labels: '{"overview": "Start"}'   # your own words for single texts, as JSON
+```
+
+Your spec's own texts stay as they are, and so do the Portal's: its search, menus and page buttons are in English. See [Languages](https://rapidocui.com/docs/rapidoc/customizing/language/) in RapiDoc's docs.
+
 ## Choosing and ordering operations
 
 These attributes apply to the reference pages, the sidebar, the pages per tag and the search. Set them for every API, or [for one](#for-one-api):

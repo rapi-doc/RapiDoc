@@ -87,7 +87,10 @@ public final class RapiDocResponder {
 		// Checks the options now rather than on the first request
 		RapiDocContract.toAttributes(this.options);
 		for (RapiDocContract.Route route : RapiDocContract.embedRoutes(this.options)) {
-			this.routes.put(route.path(), route);
+			// A language RapiDoc has no pack for: the page shows English and does not ask for it
+			if (route.file() == null || !route.file().startsWith("lang/") || bundle.has(route.file())) {
+				this.routes.put(route.path(), route);
+			}
 		}
 	}
 

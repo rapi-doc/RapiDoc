@@ -64,7 +64,7 @@ export function assertBundleIsCurrent(bundlePath) {
 
 /**
  * Creates and starts a lightweight test HTTP server serving:
- * - /rapidoc-min.js
+ * - /rapidoc-min.js and its language packs, /lang/*.js
  * - /test-harness.html
  * - /specs/*.yaml
  * - Mock REST endpoints
@@ -101,6 +101,14 @@ export async function createTestServer() {
       }
       res.writeHead(500);
       return res.end("Bundle not found at " + bundlePath);
+    }
+
+    if (/^\/lang\/[a-z]+\.js$/.test(url)) {
+      const pack = path.join(path.dirname(bundlePath), url);
+      res.writeHead(fs.existsSync(pack) ? 200 : 404, {
+        "Content-Type": "application/javascript; charset=utf-8",
+      });
+      return res.end(fs.existsSync(pack) ? fs.readFileSync(pack) : "");
     }
 
     // Serve test harness HTML

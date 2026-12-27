@@ -21,6 +21,7 @@ import "~/components/schema-tree";
 import "~/components/tag-input";
 import { schemaTabButtons } from "~/templates/schema-tabs-template";
 import { isExpandedStyle } from "~/utils/render-style";
+import { limitsText } from "~/utils/language";
 
 /** Whether the request fields take input: Try is on and happens inline, not in the Try dialog */
 export function tryInputsOn(ctx) {
@@ -45,7 +46,7 @@ export function valueListTemplate(label, items) {
  * whether there is one constraint or several. Limits (range, multiple of, length) and allowed values wrap
  * as value lists, hanging under their first value.
  */
-export function constraintListTemplate(paramSchema, allowedItems, exampleItems) {
+export function constraintListTemplate(paramSchema, allowedItems, exampleItems, texts) {
   const valueItems = (items) =>
     html`<ul class="value-list-items" part="value-list-items" role="list">
       ${items.map((item) => html`<li>${item}</li>`)}
@@ -54,22 +55,17 @@ export function constraintListTemplate(paramSchema, allowedItems, exampleItems) 
     html`<dt class="param-constraint-label" part="param-constraint-label">${label}</dt>
       <dd>${value}</dd>`;
   return html`<dl class="param-constraint" part="param-constraint">
-    ${paramSchema.default ? row("Default:", paramSchema.default) : ""} ${paramSchema.pattern ? row("Pattern:", paramSchema.pattern) : ""}
-    ${paramSchema.formatNote ? row("Format:", paramSchema.formatNote) : ""}
+    ${paramSchema.default ? row(texts.defaultValue, paramSchema.default) : ""} ${paramSchema.pattern ? row(texts.pattern, paramSchema.pattern) : ""}
+    ${paramSchema.formatNote ? row(texts.format, paramSchema.formatNote) : ""}
     ${
-      paramSchema.constrain
+      paramSchema.limits.length > 0
         ? row(
-            "Limits:",
-            valueItems(
-              paramSchema.constrain
-                .split("┃")
-                .map((v) => v.trim())
-                .filter(Boolean),
-            ),
+            texts.limits,
+            valueItems(paramSchema.limits.map((limit) => limitsText([limit], texts))),
           )
         : ""
     }
-    ${allowedItems ? row("Allowed:", valueItems(allowedItems)) : ""} ${exampleItems ? row("Examples:", valueItems(exampleItems)) : ""}
+    ${allowedItems ? row(texts.allowed, valueItems(allowedItems)) : ""} ${exampleItems ? row(texts.exampleValues, valueItems(exampleItems)) : ""}
   </dl>`;
 }
 
@@ -145,7 +141,7 @@ export function renderExample(example, paramType, paramName) {
 
 export function renderShortFormatExamples(examples, paramType, paramName) {
   return valueListTemplate(
-    "Examples:",
+    this.texts.exampleValues,
     examples.map((x) => renderExample.call(this, x, paramType, paramName)),
   );
 }
@@ -166,7 +162,7 @@ export function exampleListTemplate(paramName, paramType, exampleList = []) {
   return html` ${
     exampleList.length > 0
       ? anyExampleWithSummaryOrDescription(exampleList)
-        ? html`<span class="param-constraint-label">Examples: </span>
+        ? html`<span class="param-constraint-label">${this.texts.exampleValues} </span>
             ${renderLongFormatExamples.call(this, exampleList, paramType, paramName)}`
         : renderShortFormatExamples.call(this, exampleList, paramType, paramName)
       : ""
@@ -188,13 +184,13 @@ export function inputParametersTemplate(paramType) {
   }
   let title = "";
   if (paramType === "path") {
-    title = "Path parameters";
+    title = this.texts.pathParameters;
   } else if (paramType === "query") {
-    title = "Query-string parameters";
+    title = this.texts.queryParameters;
   } else if (paramType === "header") {
-    title = "Request headers";
+    title = this.texts.requestHeaders;
   } else if (paramType === "cookie") {
-    title = "Cookies";
+    title = this.texts.cookies;
   }
 
   const paramItems = [];
@@ -272,7 +268,7 @@ export function inputParametersTemplate(paramType) {
       example.exampleList,
     );
     paramItems.push(html`
-      <li class="param ${param.deprecated ? "deprecated" : ""}" part="param" title="${param.deprecated ? "Deprecated" : ""}">
+      <li class="param ${param.deprecated ? "deprecated" : ""}" part="param" title="${param.deprecated ? this.texts.deprecated : ""}">
         <div class="param-label" part="param-label">
           <div class="param-name ${param.deprecated ? "deprecated" : ""}" part="param-name">
             ${
@@ -282,7 +278,7 @@ export function inputParametersTemplate(paramType) {
                   </svg>`
                 : ""
             }
-            ${param.name}${param.required ? html`<span class="param-required" title="Required">*</span>` : ""}
+            ${param.name}${param.required ? html`<span class="param-required" title="${this.texts.required}">*</span>` : ""}
           </div>
           <div class="param-type" part="param-type">
             ${
@@ -312,7 +308,7 @@ export function inputParametersTemplate(paramType) {
                         data-param-allow-reserved="${paramAllowReserved}"
                         data-x-fill-example="${param["x-fill-example"] || "yes"}"
                         data-array="true"
-                        placeholder="add-multiple &#x21a9;"
+                        placeholder="${this.texts.addMultiple}"
                         .value="${
                           param["x-fill-example"] === "no"
                             ? EMPTY_ARRAY
@@ -348,7 +344,7 @@ export function inputParametersTemplate(paramType) {
                               }
                             }}"
                           >
-                            ${schemaTabButtons(this.config?.defaultSchemaTab, paramActiveTab)}
+                            ${schemaTabButtons(this.config?.defaultSchemaTab, paramActiveTab, this.texts)}
                           </div>
 
                           ${html`<div
@@ -357,7 +353,7 @@ export function inputParametersTemplate(paramType) {
                             data-tab="example"
                             style="display:${
                               paramActiveTab === "example" ? "block" : "none"
-                            }; padding-left:5px; width:100%"
+                            }; padding-inline-start:5px; width:100%"
                           >
                             <textarea
                               id="textarea-request-param-${param.name}"
@@ -399,9 +395,10 @@ export function inputParametersTemplate(paramType) {
                             data-tab="schema"
                             style="display:${
                               paramActiveTab !== "example" ? "block" : "none"
-                            }; padding-left:5px; width:100%;"
+                            }; padding-inline-start:5px; width:100%;"
                           >
                             <schema-tree
+                              .texts="${this.texts}"
                               class="json"
                               style="display: block"
                               .data="${schemaAsObj}"
@@ -470,6 +467,7 @@ export function inputParametersTemplate(paramType) {
                   example.exampleList.map((x) =>
                     renderExample.call(this, x, paramSchema.type, param.name),
                   ),
+                this.texts,
               )
             : ""
         }

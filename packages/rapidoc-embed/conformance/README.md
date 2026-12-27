@@ -58,20 +58,30 @@ replaces prefix and `uiPath` in the pages.
 
 ## Routes
 
-| Route                                 | Served when           | Content                                                                                     |
-| :------------------------------------ | :-------------------- | :------------------------------------------------------------------------------------------ |
-| `{uiPath}` (and `{uiPath}/`)          | always                | the host page                                                                               |
-| `{uiPath}/oauth-receiver.html`        | always                | the OAuth return page. Same origin as the host page, also when the bundle comes from a CDN. |
-| `{uiPath}/rapidoc-min.js`             | `assets` is `bundled` | the file from rapidoc's `dist/`                                                             |
-| `{uiPath}/rapidoc-min.js.LICENSE.txt` | `assets` is `bundled` | the third-party notices of the bundle, which must travel with it                            |
+| Route                                 | Served when                                               | Content                                                                                     |
+| :------------------------------------ | :-------------------------------------------------------- | :------------------------------------------------------------------------------------------ |
+| `{uiPath}` (and `{uiPath}/`)          | always                                                    | the host page                                                                               |
+| `{uiPath}/oauth-receiver.html`        | always                                                    | the OAuth return page. Same origin as the host page, also when the bundle comes from a CDN. |
+| `{uiPath}/rapidoc-min.js`             | `assets` is `bundled`                                     | the file from rapidoc's `dist/`                                                             |
+| `{uiPath}/rapidoc-min.js.LICENSE.txt` | `assets` is `bundled`                                     | the third-party notices of the bundle, which must travel with it                            |
+| `{uiPath}/lang/<code>.js`             | `assets` is `bundled` and the page has another `language` | the language pack, from rapidoc's `dist/lang/`                                              |
 
 `{uiPath}` is the path within the mount; the route table of a fixture is for an integration at the top of
-its app. Content types are in the `routes-*` fixtures. Take the bundle, its license file and `integration.json`
-from one `rapidoc` release and embed them in the integration's package; `integration.json` gives the
-version, the CDN base URL and each file's size and SRI hash.
+its app. Content types are in the `routes-*` fixtures.
 
-**Caching.** The pages change with the options, so send them with `cache-control: no-cache`. The two
-bundle files keep their URL from one RapiDoc release to the next, so send them with `cache-control: no-cache`
+**The language pack.** `<rapi-doc>` loads the texts of its `language` attribute from `lang/<code>.js`, in the
+folder the bundle is in. `<code>` is the attribute in `options` in lower case, up to the first `-` or `_`
+(`pt-BR` is `pt`). There is no such route for English (`en`), nor when the code is not two or three letters
+`a` to `z`. Leave the route out too when the `rapidoc` release in the package has no such file: RapiDoc then
+shows English and does not ask for it. Only the page's own language is served, so a page that changes the
+attribute with a script needs its packs from elsewhere (`cdn`, or `scriptUrl`).
+
+Take the bundle, its license file, the `lang` folder and `integration.json` from one `rapidoc` release and
+embed them in the integration's package; `integration.json` gives the version, the CDN base URL and each
+file's size and SRI hash.
+
+**Caching.** The pages change with the options, so send them with `cache-control: no-cache`. The
+bundle's files keep their URL from one RapiDoc release to the next, so send them with `cache-control: no-cache`
 too and an `ETag` (the file's `integrity` from `integration.json`, in double quotes), and answer `304` when
 the request's `If-None-Match` names that tag. `If-None-Match` may hold a list separated by commas, and a tag
 may be weak (`W/"..."`): compare without the `W/`. The browser then asks on every visit and downloads the

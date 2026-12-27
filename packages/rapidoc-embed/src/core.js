@@ -19,6 +19,16 @@ export const SCRIPT_FILE = "rapidoc-min.js";
 export const LICENSE_FILE = "rapidoc-min.js.LICENSE.txt";
 export const OAUTH_RECEIVER_FILE = "oauth-receiver.html";
 
+/**
+ * The language pack <rapi-doc> loads for its `language` attribute, from the folder of the bundle:
+ * `lang/pt.js` for `pt-BR`. undefined for English, which is in the bundle, and for what is not a language.
+ */
+export function languageFile(options = {}) {
+  const language = String(options.options?.language ?? "");
+  const code = language.trim().toLowerCase().split(/[-_]/)[0];
+  return /^[a-z]{2,3}$/.test(code) && code !== "en" ? `lang/${code}.js` : undefined;
+}
+
 const BASE_STYLE = "html,body{height:100%;margin:0}rapi-doc{height:100vh;width:100%}";
 
 const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
@@ -195,7 +205,8 @@ const HTML_TYPE = "text/html; charset=utf-8";
 
 /**
  * The routes an integration serves. `page` and `oauth-receiver` are rendered (renderHostPage,
- * renderOAuthReceiverPage); `file` is a file of rapidoc's dist/, served only when assets are "bundled".
+ * renderOAuthReceiverPage); `file` is a file of rapidoc's dist/, served only when assets are "bundled". The
+ * language pack is one more file, when the page is in another language than English.
  */
 export function embedRoutes(options = {}) {
   const path = normalizePath(uiPathOf(options));
@@ -219,6 +230,15 @@ export function embedRoutes(options = {}) {
         contentType: "text/plain; charset=utf-8",
       },
     );
+    const language = languageFile(options);
+    if (language) {
+      routes.push({
+        path: `${path}/${language}`,
+        kind: "file",
+        file: language,
+        contentType: "text/javascript; charset=utf-8",
+      });
+    }
   }
   return routes;
 }

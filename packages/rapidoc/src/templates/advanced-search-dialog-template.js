@@ -2,20 +2,21 @@
  * Renders the modal search dialog for full-text search across paths, operation summaries, descriptions, and tags.
  */
 import { html } from "lit";
+import { directionOf } from "~/utils/language";
 export default function advancedSearchDialogTemplate() {
-  return html`<dialog id="advanced-search-dialog" class="dialog-box">
+  return html`<dialog id="advanced-search-dialog" class="dialog-box" dir="${directionOf(this)}">
     <header class="dialog-box-header">
-      <span class="dialog-box-title">Search</span>
+      <span class="dialog-box-title">${this.texts.search}</span>
       <button type="button" @click="${(e) => this.onAdvancedSearchClose(e)}">&times;</button>
     </header>
     <div class="dialog-box-content">
       <div class="advanced-search-options">
         <input
           id="input-advanced-search-dialog"
-          style="width:100%; padding-right:20px;"
+          style="width:100%; padding-inline-end:20px;"
           type="text"
           part="textbox textbox-search-dialog"
-          placeholder="search text..."
+          placeholder="${this.texts.searchText}"
           spellcheck="false"
           @keyup="${(e) => this.onAdvancedSearch(e, 400)}"
         />
@@ -28,7 +29,7 @@ export default function advancedSearchDialogTemplate() {
               checked
               @change="${(e) => this.onAdvancedSearch(e, 0)}"
             />
-            API Path
+            ${this.texts.searchInPath}
           </label>
           <label class="search-option-label" for="search-api-descr">
             <input
@@ -38,7 +39,7 @@ export default function advancedSearchDialogTemplate() {
               checked
               @change="${(e) => this.onAdvancedSearch(e, 0)}"
             />
-            API Description
+            ${this.texts.searchInDescription}
           </label>
           <label class="search-option-label" for="search-api-params">
             <input
@@ -47,7 +48,7 @@ export default function advancedSearchDialogTemplate() {
               id="search-api-params"
               @change="${(e) => this.onAdvancedSearch(e, 0)}"
             />
-            API Parameters
+            ${this.texts.searchInParameters}
           </label>
           <label class="search-option-label" for="search-api-request-body">
             <input
@@ -56,7 +57,7 @@ export default function advancedSearchDialogTemplate() {
               id="search-api-request-body"
               @change="${(e) => this.onAdvancedSearch(e, 0)}"
             />
-            Request Body Parameters
+            ${this.texts.searchInRequestBody}
           </label>
           <label class="search-option-label" for="search-api-resp-descr">
             <input
@@ -65,7 +66,7 @@ export default function advancedSearchDialogTemplate() {
               id="search-api-resp-descr"
               @change="${(e) => this.onAdvancedSearch(e, 0)}"
             />
-            Response Description
+            ${this.texts.searchInResponse}
           </label>
         </div>
       </div>
@@ -84,7 +85,7 @@ export default function advancedSearchDialogTemplate() {
             }}"
           >
             <span class="upper bold-text method-fg ${path.method}">${path.method}</span>
-            <span>${path.path}</span>
+            <span class="spec-text">${path.path}</span>
             <span class="regular-font gray-text">${path.summary}</span>
           </div>
         `,

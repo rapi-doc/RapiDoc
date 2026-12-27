@@ -36,6 +36,8 @@ export async function rapidoc(fastify, options = {}) {
             ifNoneMatch: request.headers["if-none-match"],
             nonce: typeof nonce === "function" ? nonce(request, reply) : nonce,
           });
+          // A language RapiDoc has no pack for: the route is the contract's, the file is not there
+          if (!response) return reply.callNotFound();
           reply.code(response.status).headers(response.headers);
           return reply.send(response.body ?? "");
         },

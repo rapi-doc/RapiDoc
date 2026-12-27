@@ -77,21 +77,22 @@ const detailsTemplate = (label, content, isOpen) =>
 const staticView = {
   tabs(element, example, schema) {
     const isSchemaFirst = element.config?.defaultSchemaTab === "schema";
+    const { exampleTab, schemaTab } = element.texts;
     const parts = [
-      detailsTemplate("EXAMPLE", example, !isSchemaFirst),
-      detailsTemplate("SCHEMA", schema, isSchemaFirst),
+      detailsTemplate(exampleTab, example, !isSchemaFirst),
+      detailsTemplate(schemaTab, schema, isSchemaFirst),
     ];
     return html`<div part="tab-panel" class="tab-panel col">${isSchemaFirst ? parts.reverse() : parts}</div>`;
   },
-  examples(examples = []) {
-    if (examples.length === 0) return html`<pre class="example-panel">No example provided</pre>`;
+  examples(examples = [], texts) {
+    if (examples.length === 0) return html`<pre class="example-panel">${texts.noExample}</pre>`;
     return examples.map(
       ({ exampleValue, exampleFormat, exampleDescription, ...example }) => html`
-        ${examples.length > 1 ? html`<div class="static-example-label">${exampleLabel(example)}</div>` : ""}
+        ${examples.length > 1 ? html`<div class="static-example-label">${exampleLabel(example, texts)}</div>` : ""}
         ${exampleDescription ? html`<div class="m-markdown-small">${markdown(exampleDescription)}</div>` : ""}
         ${
           exampleFormat === "json"
-            ? html`<json-tree class="example-panel" .data="${exampleValue}"></json-tree>`
+            ? html`<json-tree class="example-panel" .data="${exampleValue}" .texts="${texts}"></json-tree>`
             : html`<pre class="example-panel">${typeof exampleValue === "string" ? exampleValue : JSON.stringify(exampleValue, null, 2)}</pre>`
         }`,
     );
@@ -134,7 +135,7 @@ function staticResponse(element) {
         ${Object.entries(element.mimeResponsesForEachStatus[status] || {}).map(
           ([type, details]) =>
             html`<div class="static-media-type">${type}</div>
-              ${staticView.tabs(element, staticView.examples(details.examples), element.mimeSchemaTemplate(details))}`,
+              ${staticView.tabs(element, staticView.examples(details.examples, element.texts), element.mimeSchemaTemplate(details))}`,
         )}`,
         index === 0,
       ),
@@ -142,15 +143,15 @@ function staticResponse(element) {
   </div>`;
 }
 
-function titleTemplate({ callback }, side) {
+function titleTemplate({ callback, texts }, side) {
   const isRequest = side === "request";
   if (callback === "true") {
     return html`<h6 class="rapidoc-heading label-heading tiny-title" part="section-${side}-title heading heading-6">
-      ${isRequest ? "Callback request" : "Callback response"}
+      ${isRequest ? texts.callbackRequest : texts.callbackResponse}
     </h6>`;
   }
   return html`<h4 class="rapidoc-heading label-heading req-res-title" part="section-${side}-title heading heading-4">
-    ${isRequest ? "Request" : "Response"}
+    ${isRequest ? texts.request : texts.response}
   </h4>`;
 }
 

@@ -27,6 +27,7 @@ RapiDoc is a fast, responsive, and customizable Web Component that renders beaut
 - **Branding & Theming:**
   - Dark and Light themes out of the box.
   - Easily customizable brand colors, typography, logos, and header styling.
+- **Languages:** English, Arabic (right to left), German, French, Spanish, Portuguese, Russian, Chinese and Japanese (`language="de"`), or your own words for any text (`labels`). See [Languages](https://rapidocui.com/docs/rapidoc/customizing/language/).
 - **Customizable Layouts:**
   - Four rendering styles: `read` (one long page), `view` (collapsible operations), `focused` (one operation at a time) and `tag` (one tag at a time, with all its operations).
   - Inject custom content using web component slots (`fixed-header`, `overview`, `servers`, `auth`).

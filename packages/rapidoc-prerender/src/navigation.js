@@ -11,7 +11,9 @@
 import { resolveSpecInput } from "./render.js";
 import { SPEC_OPTIONS, isTrue, pick, readOptions } from "./options.js";
 import { escapeHtml } from "./serializer.js";
+import { LANGUAGE_OPTIONS, textsFor } from "./languages.js";
 import { OperationSlugger, tagSlugOf, toKebabCase } from "../../rapidoc/src/utils/slugger.js";
+import { fill, tagTitle } from "../../rapidoc/src/utils/language.js";
 import { bindNavBar } from "../../rapidoc/src/utils/bind-navbar.js";
 import {
   navigationSections,
@@ -59,17 +61,21 @@ function toNavigationOperation(op) {
  *
  * @param {string|Object} specInput - File path, URL, JSON or YAML text, or object
  * @param {Object} [options] - The spec options (`filterOperations`,
- *   `showUnusedTags`, `generateMissingTags`, ...), as on <rapi-doc>
+ *   `showUnusedTags`, `generateMissingTags`, ...), as on <rapi-doc>, and `language` and `labels` for the
+ *   `displayName` of the tag "General"
  * @returns {Promise<{ title: string, version: string, description: string, tagGroups: Array, tags: Array, remainingTags: Array }>}
  */
 export async function getSpecNavigation(specInput, options) {
-  const o = readOptions("getSpecNavigation", options, { attributes: SPEC_OPTIONS });
-  const resolvedSpec = await resolveSpecInput(specInput, o);
+  const o = readOptions("getSpecNavigation", options, {
+    attributes: [...SPEC_OPTIONS, ...LANGUAGE_OPTIONS],
+  });
+  const texts = textsFor(o);
+  const resolvedSpec = await resolveSpecInput(specInput, pick(o, SPEC_OPTIONS));
   const slugger = new OperationSlugger();
 
   const toNavigationTag = (t) => ({
     name: t.name || t.displayName || "",
-    displayName: t.displayName || t.name || "",
+    displayName: tagTitle(t, texts),
     slug: tagSlugOf(t),
     description: t.description || "",
     elementId: t.elementId || slugger.slugTag(t.name),
@@ -192,16 +198,16 @@ function renderOperation(op, ctx) {
       data-title="${escapeHtml(navItemTitle(ctx.usePathInNavBar ? path : op.summary || op.shortSummary || `${method.toUpperCase()} ${path}`, op.xBadges))}"
     >
 ${methodHtml}
-      <span class="nav-bar-path-label">${label}</span>${badgeDotHtml(op.xBadges)}
+      <span class="nav-bar-path-label">${label}</span>${badgeDotHtml(op.xBadges, ctx.texts)}
     </a>`;
 }
 
 /** An item's badge dot, as <rapi-doc>'s sidebar draws it */
-function badgeDotHtml(xBadges) {
+function badgeDotHtml(xBadges, texts) {
   const dot = navBadgeDot(xBadges);
   if (!dot) return "";
-  const labels = escapeHtml(dot.labels.join(", "));
-  return `\n      <span class="nav-badge-dot" part="nav-badge-dot" role="img" aria-label="Badges: ${labels}" style="background:${escapeHtml(dot.color)}"></span>`;
+  const label = escapeHtml(fill(texts.badges, { badges: dot.labels.join(", ") }));
+  return `\n      <span class="nav-badge-dot" part="nav-badge-dot" role="img" aria-label="${label}" style="background:${escapeHtml(dot.color)}"></span>`;
 }
 
 /**
@@ -210,7 +216,7 @@ function badgeDotHtml(xBadges) {
 function renderTag(tag, ctx) {
   const tagSlug = tagSlugOf(tag);
   const elementId = tag.elementId || ctx.slugger.slugTag(tag.name);
-  const title = tag.displayName || tag.name || "";
+  const title = tagTitle(tag, ctx.texts);
   const isExpanded = tag.expanded !== false;
   const pathsHtml = visibleOperations(tag)
     .map((op) => renderOperation(op, ctx))
@@ -254,7 +260,7 @@ function renderTag(tag, ctx) {
         <button
           type="button"
           class="nav-bar-tag-icon"
-          aria-label="Expand or collapse ${escapeHtml(title)}"
+          aria-label="${escapeHtml(fill(ctx.texts.expandOrCollapse, { name: title }))}"
           aria-expanded="${isExpanded ? "true" : "false"}"
           data-action="expand-collapse-tag"
         ></button>
@@ -290,15 +296,19 @@ function renderGroup(group, groupTagsHtml, ctx) {
  * Renders standard RapiDoc navigation filter/search header HTML.
  *
  * @param {Object} [options]
- * @param {string} [options.searchPlaceholder='Filter...']
+ * @param {string} [options.searchPlaceholder] - Default: "Filter...", in the language
  * @param {string} [options.inputClassName='']
+ * @param {string} [options.language='en'] - As `language` of <rapi-doc>
+ * @param {object|string} [options.labels] - As `labels` of <rapi-doc>
  * @returns {string}
  */
 export function getNavFilterHtml(options) {
   const o = readOptions("getNavFilterHtml", options, {
     own: ["searchPlaceholder", "inputClassName"],
+    attributes: LANGUAGE_OPTIONS,
   });
-  const placeholder = o.searchPlaceholder || "Filter...";
+  const texts = textsFor(o);
+  const placeholder = o.searchPlaceholder || texts.navFilter;
   const extraClass = o.inputClassName ? ` ${o.inputClassName}` : "";
   return `
       <div class="nav-bar-header" part="section-navbar-header">
@@ -310,7 +320,7 @@ export function getNavFilterHtml(options) {
               class="nav-bar-search-input portal-filter-input${extraClass}"
               type="text"
               placeholder="${escapeHtml(placeholder)}"
-              aria-label="Filter endpoints"
+              aria-label="${escapeHtml(texts.navFilterEndpoints)}"
               spellcheck="false"
             />
             <svg class="nav-bar-search-icon" viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M232.49,215.51,185,168a92.12,92.12,0,1,0-17,17l47.53,47.54a12,12,0,0,0,17-17ZM44,112a68,68,0,1,1,68,68A68.07,68.07,0,0,1,44,112Z"/></svg>
@@ -350,7 +360,7 @@ const NAV_OWN_OPTIONS = [
   "routingMode",
 ];
 /** Options of the sidebar that are attributes of <rapi-doc>. */
-const NAV_ATTRIBUTE_OPTIONS = ["showMethodInNavBar", "usePathInNavBar"];
+const NAV_ATTRIBUTE_OPTIONS = ["showMethodInNavBar", "usePathInNavBar", ...LANGUAGE_OPTIONS];
 
 /**
  * The sidebar's HTML for a spec: the options of `renderNavBarHtml` below, plus the spec options
@@ -378,9 +388,9 @@ export async function getNavBarHtml(specInput, options) {
  * @param {string} [options.basePath=''] - Base URL prefix for all links (e.g. '/apis/shipments'); a closing slash is ignored
  * @param {string} [options.activeHref=''] - Currently active path or anchor
  * @param {boolean} [options.includeSearch=true] - Render filter/search input header
- * @param {string} [options.searchPlaceholder='Filter...'] - Search placeholder
+ * @param {string} [options.searchPlaceholder] - Default: "Filter...", in the language
  * @param {string} [options.backToDocsHref=''] - Optional back-link to documentation
- * @param {string} [options.backToDocsLabel='Documentation'] - Label for back-link
+ * @param {string} [options.backToDocsLabel] - Label for back-link; default: "Documentation", in the language
  * @param {string} [options.itemClassName=''] - Additional CSS class for endpoint link items
  * @param {boolean} [options.includeOverview=true] - Include overview/info link
  * @param {'3-char'|'full'} [options.methodBadgeFormat='3-char'] - Badge format (with `as-colored-block`)
@@ -390,6 +400,8 @@ export async function getNavBarHtml(specInput, options) {
  *   `use-path-in-nav-bar` of <rapi-doc>
  * @param {'single-page'|'tag-pages'} [options.routingMode='single-page'] - `tag-pages`: links go to a page per tag
  *   (`<basePath>/<tag slug>#<operation>`)
+ * @param {string} [options.language='en'] - As `language` of <rapi-doc>
+ * @param {object|string} [options.labels] - As `labels` of <rapi-doc>
  * @returns {string} Standard RapiDoc navigation HTML
  */
 export function renderNavBarHtml(resolvedSpec = {}, options) {
@@ -397,13 +409,14 @@ export function renderNavBarHtml(resolvedSpec = {}, options) {
     own: NAV_OWN_OPTIONS,
     attributes: NAV_ATTRIBUTE_OPTIONS,
   });
+  const texts = textsFor(o);
   const {
     basePath = "",
     activeHref = "",
     includeSearch = true,
-    searchPlaceholder = "Filter...",
+    searchPlaceholder,
     backToDocsHref = "",
-    backToDocsLabel = "Documentation",
+    backToDocsLabel = texts.documentation,
     itemClassName = "",
     includeOverview = true,
     methodBadgeFormat = "3-char",
@@ -430,11 +443,12 @@ export function renderNavBarHtml(resolvedSpec = {}, options) {
     usePathInNavBar,
     links: operationLinks(resolvedSpec, { basePath: cleanBase, routingMode }),
     slugger,
+    texts,
   };
 
   let overviewHtml = "";
   if (includeOverview && resolvedSpec.info) {
-    const overviewTitle = resolvedSpec.info.title || "Overview";
+    const overviewTitle = resolvedSpec.info.title || texts.overview;
     const href = `${cleanBase}#overview`;
     const isActive = Boolean(
       activeHref &&
@@ -444,7 +458,7 @@ export function renderNavBarHtml(resolvedSpec = {}, options) {
         activeHref.endsWith("#overview")),
     );
     overviewHtml = `
-      <div class="nav-bar-section-label" part="section-navbar-label">Overview</div>
+      <div class="nav-bar-section-label" part="section-navbar-label">${escapeHtml(texts.overview)}</div>
       <a
         href="${escapeHtml(href)}"
         class="nav-bar-info ${isActive ? "active" : ""}"${isActive ? ' aria-current="true"' : ""}
@@ -466,13 +480,15 @@ export function renderNavBarHtml(resolvedSpec = {}, options) {
     .join("");
 
   // Dedicated in-place filter input header (without redundant SEARCH modal button)
-  const searchHeaderHtml = includeSearch ? getNavFilterHtml({ searchPlaceholder }) : "";
+  const searchHeaderHtml = includeSearch
+    ? getNavFilterHtml({ searchPlaceholder, ...pick(o, LANGUAGE_OPTIONS) })
+    : "";
 
   const backLinkHtml = backToDocsHref
     ? `
       <div class="portal-sidebar-footer-link">
         <a href="${escapeHtml(backToDocsHref)}" class="nav-bar-path">
-          <span class="nav-bar-path-label">&larr; ${escapeHtml(backToDocsLabel)}</span>
+          <span class="nav-bar-path-label">${texts.direction === "rtl" ? "&rarr;" : "&larr;"} ${escapeHtml(backToDocsLabel)}</span>
         </a>
       </div>`
     : "";

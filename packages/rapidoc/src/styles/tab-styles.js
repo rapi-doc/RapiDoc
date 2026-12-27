@@ -79,7 +79,7 @@ export default css`
   }
   @supports not (appearance: base-select) {
     select.select-sm {
-      padding-right: 2em;
+      padding-inline-end: 2em;
     }
   }
 
@@ -99,7 +99,7 @@ export default css`
     & .toolbar-btn {
       position: absolute;
       top: 12px;
-      right: 8px;
+      inset-inline-end: 8px;
     }
   }
 `;

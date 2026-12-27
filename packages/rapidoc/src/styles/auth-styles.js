@@ -26,7 +26,6 @@ export default css`
     background: color-mix(in srgb, var(--card) 80%, transparent);
     font-size: var(--font-size-small);
     line-height: 1.5;
-    direction: ltr;
   }
 
   .auth-scheme {
@@ -209,7 +208,7 @@ export default css`
     }
   }
   .value-list-items.security-chips > li:not(:last-child)::after {
-    content: 'OR';
+    content: attr(data-or);
     margin-inline: 0.625em;
     font-size: var(--font-size-xs);
     letter-spacing: 0.04em;
@@ -341,7 +340,7 @@ export default css`
     font-weight: 600;
   }
   .try-auth-x {
-    margin-left: auto;
+    margin-inline-start: auto;
     border: none;
     background: transparent;
     color: var(--muted-foreground);

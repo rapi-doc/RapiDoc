@@ -7,6 +7,7 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { sanitizeHTML } from "../utils/sanitize.js";
 import { marked } from "marked";
 import Slugger from "github-slugger";
+import { tagTitle } from "~/utils/language";
 
 /** Gives a tag description's headings the ids the sidebar links to (info-description-headings-in-navbar) */
 function headingRenderer(tagElementId) {
@@ -25,7 +26,7 @@ function headingRenderer(tagElementId) {
 export default function tagHeaderTemplate(tag, titleId) {
   return html`
     <h2 id="${titleId || nothing}" class="rapidoc-heading title tag" part="section-tag-title label-tag-title heading heading-2">
-      ${tag.displayName || tag.name}
+      ${tagTitle(tag, this.texts)}
     </h2>
     <slot name="${tag.elementId}"></slot>
     ${

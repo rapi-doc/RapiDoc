@@ -13,18 +13,19 @@ import {
   syncNavItemTitle,
 } from "~/utils/common-utils";
 import { navigationSections } from "~/utils/spec-navigation";
+import { componentTitle, fill, tagTitle } from "~/utils/language";
 
 /** The dot of a sidebar item whose operation shows a badge: the first badge's color, every label */
-function navBadgeDotTemplate(xBadges) {
+function navBadgeDotTemplate(xBadges, texts) {
   const dot = navBadgeDot(xBadges);
   if (!dot) return "";
-  const labels = dot.labels.join(", ");
+  const badges = dot.labels.join(", ");
   // The row's title shows the badges: the row's children take no pointer events
   return html`<span
     class="nav-badge-dot"
     part="nav-badge-dot"
     role="img"
-    aria-label="Badges: ${labels}"
+    aria-label="${fill(texts.badges, { badges })}"
     style="background:${dot.color}"
   ></span>`;
 }
@@ -171,7 +172,7 @@ export default function navbarTemplate() {
       id="nav-bar-btn"
       part="btn-navbar"
       type="button"
-      aria-label="Menu"
+      aria-label="${this.texts.menu}"
       aria-controls="nav-bar"
       aria-expanded="false"
       @click="${this.onOpenNavBarToggle}"
@@ -186,7 +187,7 @@ export default function navbarTemplate() {
       id="nav-bar"
       class="nav-bar ${this.renderStyle} overflow-${this.navItemOverflow || "ellipsis"}"
       part="section-navbar"
-      aria-label="API reference"
+      aria-label="${this.texts.apiReference}"
       @pointerover="${syncNavItemTitle}"
       @keydown="${(e) => {
         if (e.key === "Escape" && e.currentTarget.classList.contains("floating-nav")) {
@@ -218,11 +219,11 @@ export default function navbarTemplate() {
                             <div class="nav-bar-search-input-wrapper">
                               <input
                                 id="nav-bar-search"
-                                aria-label="Filter operations"
+                                aria-label="${this.texts.filterOperations}"
                                 part="textbox textbox-nav-filter"
                                 class="nav-bar-search-input"
                                 type="text"
-                                placeholder="Filter"
+                                placeholder="${this.texts.filter}"
                                 @change="${this.onSearchChange}"
                                 spellcheck="false"
                               />
@@ -235,7 +236,7 @@ export default function navbarTemplate() {
                                     class="btn btn-outline btn-clear-filter"
                                     part="btn btn-outline btn-clear-filter"
                                   >
-                                    CLEAR
+                                    ${this.texts.clear}
                                   </button>`
                                 : ""
                             }
@@ -251,7 +252,7 @@ export default function navbarTemplate() {
                               part="btn btn-fill btn-search"
                               @click="${this.onShowAdvancedSearchClicked}"
                             >
-                              SEARCH
+                              ${this.texts.navSearch}
                             </button>
                           `
                     }
@@ -286,7 +287,7 @@ export default function navbarTemplate() {
             </a>`;
           };
           return html`
-            <div class="nav-bar-section-label" part="section-navbar-label">Overview</div>
+            <div class="nav-bar-section-label" part="section-navbar-label">${this.texts.overview}</div>
             ${
               showOverviewItem
                 ? infoItem(
@@ -295,7 +296,7 @@ export default function navbarTemplate() {
                     "nav-bar-info",
                     "section-navbar-item section-navbar-overview",
                     "overview",
-                    this.resolvedSpec.info?.title?.trim() || "Overview",
+                    this.resolvedSpec.info?.title?.trim() || this.texts.overview,
                   )
                 : ""
             }
@@ -325,7 +326,7 @@ export default function navbarTemplate() {
                     "nav-bar-info",
                     "section-navbar-item section-navbar-servers",
                     "servers",
-                    "API Servers",
+                    this.texts.apiServers,
                   )
                 : ""
             }
@@ -337,7 +338,7 @@ export default function navbarTemplate() {
                     "nav-bar-info",
                     "section-navbar-item section-navbar-auth",
                     "auth",
-                    "Authentication",
+                    this.texts.authentication,
                   )
                 : ""
             }
@@ -359,7 +360,7 @@ export default function navbarTemplate() {
                   data-action="navigate"
                   data-content-id="${tag.elementId}"
                 >
-                  <span class="nav-bar-tag-title">${tag.displayName || tag.name}</span>
+                  <span class="nav-bar-tag-title">${tagTitle(tag, this.texts)}</span>
                 </a>
               </div>`;
             }
@@ -378,12 +379,12 @@ export default function navbarTemplate() {
                   data-action="navigate"
                   data-content-id="${tag.elementId}"
                   data-first-path-id="${firstPathId}"
-                  >${tag.displayName || tag.name}</a
+                  >${tagTitle(tag, this.texts)}</a
                 >
                 <button
                   type="button"
                   class="nav-bar-tag-icon"
-                  aria-label="Expand or collapse ${tag.displayName || tag.name}"
+                  aria-label="${fill(this.texts.expandOrCollapse, { name: tagTitle(tag, this.texts) })}"
                   aria-expanded="${tag.expanded ? "true" : "false"}"
                   data-action="expand-collapse-tag"
                 ></button>
@@ -428,10 +429,10 @@ export default function navbarTemplate() {
                       ${this.showMethodInNavBar === "as-colored-block" ? p.method.substring(0, 3).toUpperCase() : p.method.toUpperCase()}
                     </span>`}
                     <span class="nav-bar-path-label">
-                      ${p.isWebhook ? html`<span class="nav-bar-webhook">WEBHOOK</span>` : ""}
+                      ${p.isWebhook ? html`<span class="nav-bar-webhook">${this.texts.webhook}</span>` : ""}
                       ${this.usePathInNavBar === "true" ? html`<span class="mono-font">${p.path}</span>` : p.summary || p.shortSummary}
                     </span>
-                    ${navBadgeDotTemplate(p.xBadges)}
+                    ${navBadgeDotTemplate(p.xBadges, this.texts)}
                   </a>`;
                 })}
               </div>
@@ -461,7 +462,7 @@ export default function navbarTemplate() {
         ${
           this.resolvedSpec.components && this.showComponents === "true"
             ? html` <div id="link-components" class="nav-bar-section-label components" part="section-navbar-label">
-                  Components
+                  ${this.texts.components}
                 </div>
                 ${this.resolvedSpec.components.map((component) =>
                   component.subComponents.length
@@ -474,7 +475,7 @@ export default function navbarTemplate() {
                           data-content-id="cmp--${component.name.toLowerCase()}"
                           id="link-cmp--${component.name.toLowerCase()}"
                         >
-                          <span class="nav-bar-tag-title">${component.name}</span>
+                          <span class="nav-bar-tag-title">${componentTitle(component, this.texts)}</span>
                         </a>
                         <div class="nav-bar-paths-under-tag">
                           ${component.subComponents
