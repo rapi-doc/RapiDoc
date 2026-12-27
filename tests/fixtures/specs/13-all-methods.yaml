@@ -1,0 +1,132 @@
+openapi: 3.2.0
+info:
+  title: All Methods Test API
+  version: 1.0.0
+  description: |
+    One operation for each HTTP method of OpenAPI 3.2, with **markdown** in the descriptions.
+
+    1. Compare the colors of the methods, in a light and in a dark scheme.
+    2. Start with [the product](#get-product), or go to [the tag](#tag--products).
+
+    > `QUERY` is new in OpenAPI 3.2: a search with a request body.
+servers:
+  - url: https://api.example.test/v1
+tags:
+  - name: products
+    summary: Products
+    description: |
+      A product of the shop. What each method does:
+
+      | Method | Changes the product | Has a request body |
+      | :--- | :--- | :--- |
+      | `GET`, `HEAD`, `OPTIONS`, `TRACE` | No | No |
+      | `QUERY` | No | Yes |
+      | `POST`, `PUT`, `PATCH` | Yes | Yes |
+      | `DELETE` | Yes | No |
+paths:
+  /products/{productId}:
+    parameters:
+      - name: productId
+        in: path
+        required: true
+        description: The product's **ID**, such as `prd_7`
+        schema: { type: string }
+        example: prd_7
+    get:
+      tags: [products]
+      operationId: get-product
+      summary: Get a product
+      description: |
+        Returns *one* product. To find several, [search](#query-product).
+
+        ```bash
+        curl https://api.example.test/v1/products/prd_7
+        ```
+      responses:
+        "200": { $ref: "#/components/responses/Product" }
+    put:
+      tags: [products]
+      operationId: replace-product
+      summary: Replace a product
+      description: |
+        Replaces **every** field:
+
+        - a field that is left out is removed
+        - to keep the others, [change the product](#change-product) instead
+      requestBody: { $ref: "#/components/requestBodies/Product" }
+      responses:
+        "200": { $ref: "#/components/responses/Product" }
+    post:
+      tags: [products]
+      operationId: copy-product
+      summary: Copy a product
+      description: Makes a **copy**, with an ID of its own.
+      requestBody: { $ref: "#/components/requestBodies/Product" }
+      responses:
+        "201": { $ref: "#/components/responses/Product" }
+    delete:
+      tags: [products]
+      operationId: remove-product
+      summary: Remove a product
+      description: |
+        Removes the product.
+
+        > This can't be undone.
+      responses:
+        "204": { description: "Removed. The response has *no* body." }
+    options:
+      tags: [products]
+      operationId: product-options
+      summary: List the allowed methods
+      description: They are in the `Allow` header.
+      responses:
+        "204": { description: The allowed methods }
+    head:
+      tags: [products]
+      operationId: check-product
+      summary: Check a product
+      description: Like [`GET`](#get-product), without the body.
+      responses:
+        "200": { description: The product exists }
+    patch:
+      tags: [products]
+      operationId: change-product
+      summary: Change a product
+      description: Changes only the fields that are sent. ~~`PUT` does this too.~~
+      requestBody: { $ref: "#/components/requestBodies/Product" }
+      responses:
+        "200": { $ref: "#/components/responses/Product" }
+    trace:
+      tags: [products]
+      operationId: trace-product
+      summary: Trace a request
+      description: Returns the request as the server got it.
+      responses:
+        "200": { description: The request }
+    query:
+      tags: [products]
+      operationId: query-product
+      summary: Search in a product
+      description: Searches in the product's `name` and **reviews**.
+      requestBody: { $ref: "#/components/requestBodies/Product" }
+      responses:
+        "200": { $ref: "#/components/responses/Product" }
+components:
+  requestBodies:
+    Product:
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Product" }
+  responses:
+    Product:
+      description: The product
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Product" }
+  schemas:
+    Product:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: The name on the **shelf**, example: Bread }
+        price: { type: number, description: "In euros, such as `2.5`", example: 2.5 }

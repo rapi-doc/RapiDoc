@@ -232,6 +232,35 @@ test("theme-validation", async (t) => {
     assert.equal(set["--primary-text-light"], readableAccent("#2563eb", "light"));
   });
 
+  await t.test("every method is readable on every theme's background, dark and light", () => {
+    const methods = "get post put delete patch head options trace query".split(" ");
+    const [dark, light, systemLight] = methods.reduce(
+      (schemes, method) => {
+        const values = [
+          ...themeTokens.cssText.matchAll(new RegExp(`--method-${method}: (#\\w{6});`, "g")),
+        ];
+        assert.equal(values.length, 3, `${method}: dark, light and system-light`);
+        values.forEach((match, i) => (schemes[i][method] = match[1]));
+        return schemes;
+      },
+      [{}, {}, {}],
+    );
+    assert.deepEqual(systemLight, light);
+    for (const theme of Object.values(THEMES)) {
+      for (const [colors, css, base] of [
+        [dark, theme.dark, "#1f1f23"],
+        [light, theme.light, "#ffffff"],
+      ]) {
+        // A theme without a background of its own has the default one
+        const background = /--background:\s*(#[0-9a-f]{6});/.exec(css)?.[1] || base;
+        for (const [method, color] of Object.entries(colors)) {
+          const ratio = contrastRatio(color, background);
+          assert.ok(ratio >= 4.5, `${method} ${color} on ${background}: ${ratio}`);
+        }
+      }
+    }
+  });
+
   await t.test("color-scheme system under a light OS uses the light --code-bg", () => {
     const codeBg = [...themeTokens.cssText.matchAll(/--code-bg:\s*(color-mix\([^;]+\));/g)].map(
       (m) => m[1],

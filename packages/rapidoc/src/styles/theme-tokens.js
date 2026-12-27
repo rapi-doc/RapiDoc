@@ -523,16 +523,17 @@ export default css`
     --input: oklch(from var(--border) calc(l + 0.05) c h);
     --input-background: color-mix(in srgb, var(--background) 80%, #000000);
 
-    /* HTTP Method Badges (Dark Mode: High Vibrancy) */
-    --method-get: #5c98f9ff;
+    /* HTTP Method Badges (Dark Mode: High Vibrancy). Each is 4.5:1 or more as text on
+       every theme's dark background */
+    --method-get: #6ba2fa;
     --method-post: #68cc97;
     --method-put: #f59e0b;
-    --method-delete: #f75252ff;
+    --method-delete: #f98080; /* as --red */
     --method-patch: #a78bfa; /* violet-400: 4.5:1 or more as text on the dark background */
     --method-head: #eab308;
     --method-options: #06b6d4;
-    --method-trace: #ec4899;
-    --method-query: #818cf8;
+    --method-trace: #f472b6;
+    --method-query: #8f99f9;
     --method-default: #64748b;
     --method-badge-fg: #000000;
 
@@ -606,10 +607,10 @@ export default css`
        the tinted card surface, keep WCAG AA contrast (4.5:1). */
     --method-get: #2563eb;
     --method-post: #047857;
-    --method-put: #c2410c;
-    --method-delete: #b91c1c;
+    --method-put: #a16207;
+    --method-delete: #c81e1e;
     --method-patch: #7c3aed;
-    --method-head: #b45309;
+    --method-head: #854d0e;
     --method-options: #0e7490;
     --method-trace: #be185d;
     --method-query: #4f46e5;
@@ -666,10 +667,10 @@ export default css`
 
       --method-get: #2563eb;
       --method-post: #047857;
-      --method-put: #c2410c;
-      --method-delete: #b91c1c;
+      --method-put: #a16207;
+      --method-delete: #c81e1e;
       --method-patch: #7c3aed;
-      --method-head: #b45309;
+      --method-head: #854d0e;
       --method-options: #0e7490;
       --method-trace: #be185d;
       --method-query: #4f46e5;

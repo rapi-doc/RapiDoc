@@ -519,10 +519,12 @@ const { portalConfig = {} } = Astro.props;
     letter-spacing: 0.04em;
   }
 
-  .portal-search-badge.method-get { background: rgba(92, 152, 249, 0.15); color: #5c98f9; }
-  .portal-search-badge.method-post { background: rgba(104, 204, 151, 0.15); color: #68cc97; }
-  .portal-search-badge.method-put { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
-  .portal-search-badge.method-delete { background: rgba(247, 82, 82, 0.15); color: #f75252; }
+  /* The method colors of <rapi-doc>, on a faint tint of themselves */
+  .portal-search-badge.method-get { color: light-dark(#2563eb, #6ba2fa); }
+  .portal-search-badge.method-post { color: light-dark(#047857, #68cc97); }
+  .portal-search-badge.method-put { color: light-dark(#a16207, #f59e0b); }
+  .portal-search-badge.method-delete { color: light-dark(#c81e1e, #f98080); }
+  .portal-search-badge[class*='method-'] { background: color-mix(in srgb, currentColor 8%, transparent); }
   .portal-search-badge.badge-doc { background: rgba(168, 85, 247, 0.15); color: #c084fc; }
   .portal-search-badge.badge-page { background: rgba(45, 212, 191, 0.15); color: #2dd4bf; }
   .portal-search-modal-filters[hidden],
