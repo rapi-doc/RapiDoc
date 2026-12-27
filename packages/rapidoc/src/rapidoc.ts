@@ -1951,7 +1951,7 @@ export default class RapiDoc extends LitElement {
     if (readerPlace?.hasScrolled && this.renderStyle !== "focused") {
       // Shows the page and marks it as the current one, without a scroll to its start
       const start = this.renderStyle === "tag" ? startPage(pagesOf(this))?.id : readerPlace.id;
-      const shownId = elementId || this.gotoPath || start;
+      const shownId = this.resolveOperationAlias(elementId || this.gotoPath || start);
       if (this.renderStyle === "view") {
         this.expandAndGotoOperation(shownId, false);
         this.dispatchNavActiveChange(shownId);
@@ -2027,7 +2027,7 @@ export default class RapiDoc extends LitElement {
       return;
     }
     // Expand full operation and tag
-    const tmpElementId = elementId.replace(/^#/, "");
+    const tmpElementId = this.resolveOperationAlias(elementId.replace(/^#/, ""));
     const link = resolveLink(this.resolvedSpec, tmpElementId);
     let isExpandingNeeded = !["overview", "servers", "auth"].includes(link?.type);
     if (link?.type === "tag" || link?.type === "operation") {

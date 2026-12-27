@@ -66,4 +66,40 @@ describe("E2E: Sections, Navigation & Client Routing", () => {
     const hash = await page.evaluate(() => window.location.hash);
     assert.ok(hash.startsWith("#"), `Hash should start with #, got: ${hash}`);
   });
+
+  // A page opened with a link to an operation by its ID, or its method and path, also encoded (#939)
+  for (const hash of ["#list-users", "#get-users", "#get-/users", "#get-%2Fusers"]) {
+    it(`view style: a page opened with ${hash} shows the operation open`, async () => {
+      const linked = await browser.newPage({ viewport: { width: 1200, height: 400 } });
+      const query = new URLSearchParams({
+        spec: "/specs/01-sections.yaml",
+        "render-style": "view",
+        "update-route": "true",
+      });
+      await linked.goto(`${baseUrl}/test-harness.html?${query}${hash}`);
+      await linked.waitForFunction(
+        () =>
+          document
+            .getElementById("thedoc")
+            ?.shadowRoot?.getElementById("list-users")
+            ?.classList.contains("expanded"),
+        null,
+        { timeout: 5000 },
+      );
+      // It scrolls there, and the address gets the operation's ID
+      await linked.waitForFunction(() => window.location.hash === "#list-users", null, {
+        timeout: 5000,
+      });
+      await linked.waitForFunction(
+        () => {
+          const root = document.getElementById("thedoc").shadowRoot;
+          const { top } = root.getElementById("list-users").getBoundingClientRect();
+          return Math.abs(top) < 2; // at the top of the page
+        },
+        null,
+        { timeout: 5000 },
+      );
+      await linked.close();
+    });
+  }
 });
