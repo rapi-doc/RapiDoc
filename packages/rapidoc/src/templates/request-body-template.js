@@ -34,6 +34,7 @@ import {
   examplesBesideConstraints,
   renderExample,
   tryInputsOn,
+  useAllowedValue,
 } from "~/templates/request-params-template";
 import { multipartPartContentType, startsWithExample } from "~/utils/request-utils";
 import { schemaTabButtons } from "~/templates/schema-tabs-template";
@@ -351,21 +352,11 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                             part="anchor anchor-param-constraint"
                             class="value-link"
                             ?disabled="${!tryInputsOn(this)}"
-                            data-type="${paramSchema.type === "array" ? paramSchema.type : "string"}"
                             data-enum="${v.trim()}"
                             @click="${(e) => {
-                              const inputEl = e.target
-                                .closest(".param-list")
-                                .querySelector(`[data-pname="${CSS.escape(fieldName)}"]`);
-                              if (inputEl) {
-                                if (e.target.dataset.type === "array") {
-                                  inputEl.value = [e.target.dataset.enum];
-                                } else {
-                                  inputEl.value = e.target.dataset.enum;
-                                }
-                                const requestPanelEl = this.getRequestPanel(e);
-                                this.liveCURLSyntaxUpdate(requestPanelEl);
-                              }
+                              useAllowedValue(e.target, fieldName);
+                              const requestPanelEl = this.getRequestPanel(e);
+                              this.liveCURLSyntaxUpdate(requestPanelEl);
                             }}"
                           >${v}</button>`,
                       ),

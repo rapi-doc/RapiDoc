@@ -86,6 +86,24 @@ export function examplesBesideConstraints(description, hasConstraint, exampleLis
   );
 }
 
+/**
+ * A click on an allowed value: added to a list, unless it is already there; the value of any other
+ * field. An example, in contrast, is a whole value, so it always replaces what is in the field.
+ */
+export function useAllowedValue(buttonEl, fieldName) {
+  const inputEl = buttonEl
+    .closest(".param-list")
+    .querySelector(`[data-pname="${CSS.escape(fieldName)}"]`);
+  if (!inputEl) return;
+  const allowed = buttonEl.dataset.enum;
+  if (inputEl.dataset.array !== "true") {
+    inputEl.value = allowed;
+    return;
+  }
+  const current = [inputEl.value].flat().filter((v) => String(v ?? "").trim() !== "");
+  if (!current.some((v) => String(v) === allowed)) inputEl.value = [...current, allowed];
+}
+
 export function renderExample(example, paramType, paramName) {
   return html`
     ${paramType === "array" ? "[" : ""}
@@ -444,20 +462,8 @@ export function inputParametersTemplate(paramType) {
                           part="anchor anchor-param-constraint"
                           class="value-link"
                           ?disabled="${!tryInputsOn(this)}"
-                          data-type="${paramSchema.type === "array" ? paramSchema.type : "string"}"
                           data-enum="${v.trim()}"
-                          @click="${(e) => {
-                            const inputEl = e.target
-                              .closest(".param-list")
-                              .querySelector(`[data-pname="${CSS.escape(param.name)}"]`);
-                            if (inputEl) {
-                              if (e.target.dataset.type === "array") {
-                                inputEl.value = [e.target.dataset.enum];
-                              } else {
-                                inputEl.value = e.target.dataset.enum;
-                              }
-                            }
-                          }}"
+                          @click="${(e) => useAllowedValue(e.target, param.name)}"
                         >${v}</button>`,
                     ),
                 inlineExamples &&
