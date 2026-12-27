@@ -108,7 +108,7 @@ export default css`
   }
 
   /* A long code sample: its first 15 lines, faded out at the end, until its "Show more" is open */
-  .tab-content pre:has(+ .show-more:not([open])) {
+  .code-samples-container pre:has(+ .show-more:not([open])) {
     --line: calc(1.5 * var(--font-size-mono)); /* the line-height in microlighter-styles.js */
     max-height: calc(12px + 15 * var(--line)); /* 12px: the padding above the first line */
     overflow-y: hidden; /* long lines still scroll sideways */
@@ -143,6 +143,46 @@ export default css`
     &:not([open]) .less,
     &[open] .more {
       display: none;
+    }
+  }
+
+  /* An example taller than --resp-area-height is cut there. Only CSS knows if it is, also after folding a
+     part of it, with a scroll-state query. A browser without them shows the whole example and no button. */
+  .cut-short > .show-more {
+    display: none;
+  }
+  @supports (container-type: scroll-state) {
+    .cut-short:has(> .show-more:not([open])) {
+      container-type: scroll-state;
+      max-height: var(--resp-area-height);
+      overflow-y: hidden;
+    }
+    .cut-short > .show-more {
+      display: block;
+
+      &:not([open]) {
+        position: sticky;
+        bottom: 0;
+        background: var(--background);
+
+        & summary {
+          display: none;
+        }
+        /* fades out the lines above the button */
+        & summary::before {
+          content: '';
+          position: absolute;
+          inset: -3em 0 100%;
+          background: linear-gradient(to bottom, transparent, var(--background));
+          pointer-events: none;
+        }
+      }
+    }
+    /* y, not bottom: the search of the browser can scroll to the end, and the button must stay */
+    @container scroll-state(scrollable: y) {
+      .cut-short > .show-more:not([open]) summary {
+        display: block;
+      }
     }
   }
 `;

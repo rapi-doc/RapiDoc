@@ -38,6 +38,9 @@ Default exports are section templates; named exports are helpers used by other t
   scheme's title, description and inputs, for the Authentication section and the Authorize modal.
   Its SET / UPDATE reads the inputs of the scheme element it is in, so the two copies don't mix;
   only the section's copy has the `security-scheme-<id>` id.
+- `showMoreButton`, `cutShortTemplate` (`show-more-template.js`): "Show more" under a long code sample
+  (cut by its number of lines) and a long response example (cut by CSS at `--resp-area-height`, only in
+  browsers with scroll-state queries). The state is a `<details>` in the DOM, reset with `keyed()`.
 - `schemaTabButtons` (`schema-tabs-template.js`): the EXAMPLE / SCHEMA buttons of request bodies,
   responses (`<api-response>`) and object parameters, the `default-schema-tab` tab first; the
   order follows that setting, never the selected tab.

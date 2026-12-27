@@ -7,6 +7,7 @@ import { prepareResponseDefinitions } from "../utils/response-utils.js";
 import { exampleLabel } from "~/utils/schema-utils";
 import { textsOf } from "~/utils/language";
 import { schemaTabButtons } from "~/templates/schema-tabs-template";
+import { cutShortTemplate } from "~/templates/show-more-template";
 import FontStyles from "~/styles/font-styles";
 import FlexStyles from "~/styles/flex-styles";
 import ParamListStyles from "~/styles/param-list-styles";
@@ -439,13 +440,17 @@ export default class ApiResponse extends LitElement {
                           </div>`
                         : ""
                     }
-                    <json-tree
+                    ${cutShortTemplate(
+                      mimeRespDetails.examples[0],
+                      html`<json-tree
                       .texts="${this.texts}"
                       render-style="${this.renderStyle}"
                       .data="${mimeRespDetails.examples[0].exampleValue}"
                       class="example-panel"
                       exportparts="btn:btn, btn-outline:btn-outline, btn-copy:btn-copy"
-                    ></json-tree>`
+                    ></json-tree>`,
+                      this.texts,
+                    )}`
                 : html`
                     ${
                       mimeRespDetails.examples[0].exampleSummary &&
@@ -460,7 +465,7 @@ export default class ApiResponse extends LitElement {
                           </div>`
                         : ""
                     }
-                    <pre class="example-panel">${mimeRespDetails.examples[0].exampleValue}</pre>
+                    ${cutShortTemplate(mimeRespDetails.examples[0], html`<pre class="example-panel">${mimeRespDetails.examples[0].exampleValue}</pre>`, this.texts)}
                   `
             }`
           : html`
@@ -497,7 +502,8 @@ export default class ApiResponse extends LitElement {
                             </div>`
                           : ""
                       }
-                      ${
+                      ${cutShortTemplate(
+                        v,
                         v.exampleFormat === "json"
                           ? html`<json-tree
                       .texts="${this.texts}"
@@ -505,8 +511,9 @@ export default class ApiResponse extends LitElement {
                               .data="${v.exampleValue}"
                               exportparts="btn:btn, btn-outline:btn-outline, btn-copy:btn-copy"
                             ></json-tree>`
-                          : html`<pre>${v.exampleValue}</pre>`
-                      }
+                          : html`<pre>${v.exampleValue}</pre>`,
+                        this.texts,
+                      )}
                     </div>
                   `,
                 )}
