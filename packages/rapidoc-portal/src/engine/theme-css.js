@@ -40,9 +40,10 @@ export function declaredVariables(files = []) {
 
 // RapiDoc's elements, each in the part of the page the portal draws it in. :where() keeps the rules as light as
 // the portal's other defaults, so a plain `rapi-doc` selector in theme.css wins.
+// An API with a RapiDoc theme of its own (`apis[].rapidoc.theme`) keeps that theme's surfaces.
 const RAPIDOC_ELEMENTS =
-  ":where(.portal-api-main rapi-doc, .portal-api-operation rapi-doc-mini, .portal-workflow rapi-flow)";
-const API_SIDEBAR = ":where(#portal-api-sidebar)";
+  ":where(.portal-api-main rapi-doc:not([data-portal-preset]), .portal-api-operation rapi-doc-mini, .portal-workflow rapi-flow)";
+const API_SIDEBAR = ":where(#portal-api-sidebar:not(.portal-api-preset))";
 
 /**
  * Passes the colors a portal sets itself on to RapiDoc's own variables, so its API reference and the

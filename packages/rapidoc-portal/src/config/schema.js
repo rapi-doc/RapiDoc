@@ -395,6 +395,12 @@ export const ApiVersionSchema = z.union([
     }),
 ]);
 
+/** `rapidoc:`, for every API and for one */
+const RapidocAttributesSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.boolean()]),
+);
+
 export const ApiSchema = z
   .strictObject({
     id: z
@@ -432,6 +438,9 @@ export const ApiSchema = z
       .describe(
         "Write the content of each API page into its HTML, for search engines and tools that run no JavaScript. Default auto: up to 1.5 MB of operations per page, with less detail over it. true: everything, whatever the size. false: nothing.",
       ),
+    rapidoc: RapidocAttributesSchema.optional().describe(
+      "<rapi-doc> attributes for this API only. They are added to those of the top-level rapidoc, and win over them.",
+    ),
   })
   .superRefine(exactlyOne(["spec", "versions"], "An API"));
 
@@ -645,8 +654,6 @@ export const AccessSchema = z.strictObject({
     .describe("Checked top to bottom; the first rule whose path matches decides."),
 });
 
-const rapidocValue = z.union([z.string(), z.number(), z.boolean()]);
-
 const lintSeverity = z.enum(["error", "warn", "off"]);
 const lintRules = z
   .record(z.string(), lintSeverity)
@@ -679,10 +686,9 @@ export const RapidocConfigSchema = z.strictObject({
     .describe("Arazzo workflow files, drawn by the workflow tag and exported as MCP tools."),
   docs: DocsSchema.optional(),
   footer: z.union([FooterSchema, z.literal(false)]).optional(),
-  rapidoc: z
-    .record(z.string(), rapidocValue)
-    .optional()
-    .describe("<rapi-doc> attributes for the API reference pages."),
+  rapidoc: RapidocAttributesSchema.optional().describe(
+    "<rapi-doc> attributes for the API reference pages. An API can have its own (apis[].rapidoc).",
+  ),
   search: z.boolean().optional().describe("Full-text search (default true)."),
   llms: z
     .union([

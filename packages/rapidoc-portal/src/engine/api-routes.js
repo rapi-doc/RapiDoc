@@ -34,7 +34,7 @@ const loadedSpecs = new Map();
  *
  * @param {object} api
  * @param {object} version
- * @param {object} [rapidoc] - The config's `rapidoc:`, whose filter and sort attributes also apply here
+ * @param {object} [rapidoc] - The API's `rapidoc` (normalizer.js), whose filter and tag attributes also apply here
  */
 export function loadVersionSpec(api, version, rapidoc) {
   const location = version.fullPath || version.spec;
@@ -73,12 +73,12 @@ export async function tagSlugsOf(spec) {
  * props carry `specError`, so only that page shows the error.
  *
  * @param {object[]} apis - Normalized `apis` (normalizer.js)
- * @param {{ deferSpecErrors?: boolean, rapidoc?: object }} [options] - `rapidoc`: the config's `rapidoc:`
+ * @param {{ deferSpecErrors?: boolean }} [options]
  * @returns {Promise<Array<{params: {apiRoute: string}, props: object}>>} Props: api, version, versionTags
  *   (tag slugs per version, in `api.versions` order), activeTagSlug, currentPath, or redirectTo; with
  *   `deferSpecErrors`, also specError.
  */
-export async function apiReferencePaths(apis = [], { deferSpecErrors = false, rapidoc } = {}) {
+export async function apiReferencePaths(apis = [], { deferSpecErrors = false } = {}) {
   const paths = [];
   const route = (urlPath) => urlPath.slice(`${API_PATH}/`.length);
 
@@ -87,7 +87,7 @@ export async function apiReferencePaths(apis = [], { deferSpecErrors = false, ra
     const specErrors = [];
     for (const version of api.versions) {
       try {
-        versionTags.push(await tagSlugsOf(await loadVersionSpec(api, version, rapidoc)));
+        versionTags.push(await tagSlugsOf(await loadVersionSpec(api, version, api.rapidoc)));
         specErrors.push(undefined);
       } catch (err) {
         if (!deferSpecErrors) throw err;

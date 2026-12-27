@@ -320,6 +320,7 @@ ${apis.map((api) => `  - id: ${api.id}\n    spec: "${api.spec}"\n`).join("")}# S
 # workflows:
 #   - file: "./workflows/checkout.arazzo.yaml"
 
+# For every API. One API can have its own, over these: a \`rapidoc:\` under it in \`apis\`.
 rapidoc:
   # A RapiDoc theme for the API reference, with its own surfaces as well as its accent:
   # theme: amber   # ember | carbon | cobalt | jade | indigo | amber

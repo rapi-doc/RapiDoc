@@ -151,7 +151,12 @@ function normalizeWorkflow(entry, index, baseDir, apiIds, problems) {
   };
 }
 
-function normalizeApi(api, index, baseDir, problems) {
+/** `rapidoc:` as `<rapi-doc>` attributes, which are strings */
+const attributesOf = (rapidoc = {}) =>
+  Object.fromEntries(Object.entries(rapidoc).map(([key, value]) => [key, String(value)]));
+
+/** `rapidoc`: the attributes of this API's pages, the portal's with the API's own over them */
+function normalizeApi(api, index, baseDir, problems, rapidoc) {
   const versioned = Boolean(api.versions);
   const where = `apis[${index}]`;
   const versions = (api.versions || [api.spec]).map((entry, i) =>
@@ -184,6 +189,7 @@ function normalizeApi(api, index, baseDir, problems) {
     category: api.category || "General",
     splitByTag: api.splitByTag ?? "auto",
     prerender: api.prerender ?? "auto",
+    rapidoc: { ...attributesOf(rapidoc), ...attributesOf(api.rapidoc) },
     versioned,
     versions: versions.map(({ info, ...v }) => v), // oxlint-disable-line no-unused-vars
   };
@@ -366,14 +372,18 @@ export function checkReferences(raw) {
   if ((raw.navigation || []).filter((t) => t.catalog).length > 1)
     problems.push("navigation: only one tab can have `catalog: true`");
 
-  for (const key of Object.keys(raw.rapidoc || {})) {
-    if (key in MANAGED_RAPIDOC_ATTRIBUTES) {
-      const instead = MANAGED_RAPIDOC_ATTRIBUTES[key];
-      problems.push(`rapidoc.${key}: set by the portal${instead ? `; use ${instead}` : ""}`);
-    } else if (key in REMOVED_RAPIDOC_ATTRIBUTES) {
-      problems.push(`rapidoc.${key}: removed in RapiDoc 16; ${REMOVED_RAPIDOC_ATTRIBUTES[key]}`);
+  const checkAttributes = (attributes, where) => {
+    for (const key of Object.keys(attributes || {})) {
+      if (key in MANAGED_RAPIDOC_ATTRIBUTES) {
+        const instead = MANAGED_RAPIDOC_ATTRIBUTES[key];
+        problems.push(`${where}.${key}: set by the portal${instead ? `; use ${instead}` : ""}`);
+      } else if (key in REMOVED_RAPIDOC_ATTRIBUTES) {
+        problems.push(`${where}.${key}: removed in RapiDoc 16; ${REMOVED_RAPIDOC_ATTRIBUTES[key]}`);
+      }
     }
-  }
+  };
+  checkAttributes(raw.rapidoc, "rapidoc");
+  (raw.apis || []).forEach((api, i) => checkAttributes(api.rapidoc, `apis[${i}].rapidoc`));
 
   if (raw.site.image && !isExternal(raw.site.image) && !raw.site.url) {
     problems.push("site.image: needs site.url; link previews need a full URL to the image");
@@ -466,7 +476,9 @@ function normalizeLlms(llms, site) {
  */
 export function normalizeConfig(raw, baseDir = process.cwd(), fileName = "rapidoc.config.yaml") {
   const problems = [];
-  const apis = (raw.apis || []).map((api, i) => normalizeApi(api, i, baseDir, problems));
+  const apis = (raw.apis || []).map((api, i) =>
+    normalizeApi(api, i, baseDir, problems, raw.rapidoc),
+  );
   const apiById = new Map(apis.map((a) => [a.id, a]));
   const workflows = (raw.workflows || []).map((w, i) =>
     normalizeWorkflow(w, i, baseDir, new Set(apiById.keys()), problems),
@@ -571,9 +583,7 @@ export function normalizeConfig(raw, baseDir = process.cwd(), fileName = "rapido
     catalog: { path: CATALOG_PATH, label: catalogTab?.label || "API Catalog" },
     docs,
     footer: raw.footer === false ? false : { branding: true, ...raw.footer },
-    rapidoc: Object.fromEntries(
-      Object.entries(raw.rapidoc || {}).map(([key, value]) => [key, String(value)]),
-    ),
+    rapidoc: attributesOf(raw.rapidoc),
     search: raw.search !== false,
     llms: normalizeLlms(raw.llms, raw.site),
     redirects: [

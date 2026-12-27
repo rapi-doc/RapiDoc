@@ -20,7 +20,7 @@ const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
  *
  * @param {object} api - A normalized entry of `apis:`
  * @param {object} version - One of its versions
- * @param {object} rapidoc - The config's `rapidoc:`
+ * @param {object} rapidoc - The API's `rapidoc` (normalizer.js)
  */
 function reasonForWholeSpec(api, version, rapidoc) {
   if (api.splitByTag === false) return "splitByTag is false";
@@ -71,7 +71,7 @@ function report(api, version, text) {
  *
  * @param {object} api - A normalized entry of `apis:`
  * @param {object} version - One of its versions
- * @param {object} [rapidoc] - The config's `rapidoc:`
+ * @param {object} [rapidoc] - The API's `rapidoc` (normalizer.js)
  * @param {string} [tagSlug] - The page's tag; "" for the overview
  */
 export function pageSpecOf(api, version, rapidoc = {}, tagSlug = "") {

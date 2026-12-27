@@ -76,7 +76,7 @@ export function checkApiSpec(api) {
  * and as slow as a page with the whole API. Advice, not a warning: nothing is wrong with the spec.
  *
  * @param {{id: string, fullPath?: string, isRemote?: boolean}} api
- * @param {object} [rapidoc] - The config's `rapidoc:`
+ * @param {object} [rapidoc] - The API's `rapidoc` (normalizer.js)
  * @returns {string} "" when there is nothing to say
  */
 export function untaggedNote(api, rapidoc = {}) {
@@ -96,7 +96,7 @@ export function untaggedNote(api, rapidoc = {}) {
     const largest = Math.max(...generated.map((tag) => tag.paths.length));
     const generate =
       largest <= untagged.length / 2
-        ? ", or set `generate-missing-tags: true` under `rapidoc:` to group them by path"
+        ? ", or set `generate-missing-tags: true` under this API's `rapidoc:` to group them by path"
         : "";
     return `${api.id}: ${untagged.length} operations have no tag, so they share one long page. Add tags to them${generate}.`;
   } catch {
@@ -168,6 +168,7 @@ const apiVersions = (config) =>
     api.versions.map((version) => ({
       ...version,
       id: api.versioned ? `${api.id} ${version.version}` : api.id,
+      rapidoc: api.rapidoc,
     })),
   );
 
@@ -176,7 +177,7 @@ export function reportSpecWarnings(config) {
   for (const warning of checkPortalSpecs(config))
     console.warn(`[rapidoc-portal] Warning: ${warning}`);
   for (const version of apiVersions(config)) {
-    const note = untaggedNote(version, config.rapidoc);
+    const note = untaggedNote(version, version.rapidoc);
     if (note) console.log(`[rapidoc-portal] Note: ${note}`);
   }
 }

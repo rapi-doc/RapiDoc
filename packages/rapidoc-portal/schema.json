@@ -925,6 +925,20 @@
                 "type": "boolean"
               }
             ]
+          },
+          "rapidoc": {
+            "description": "<rapi-doc> attributes for this API only. They are added to those of the top-level rapidoc, and win over them.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            }
           }
         },
         "required": [
@@ -1177,7 +1191,7 @@
       ]
     },
     "rapidoc": {
-      "description": "<rapi-doc> attributes for the API reference pages.",
+      "description": "<rapi-doc> attributes for the API reference pages. An API can have its own (apis[].rapidoc).",
       "type": "object",
       "propertyNames": {
         "type": "string"

@@ -35,7 +35,7 @@ if (!api) {
 
 const specUrl = withBase(apiVersion?.specUrl);
 const filterOperations = operationFilter(method, path);
-const rapidoc = portalConfig.rapidoc || {};
+const rapidoc = api?.rapidoc || {};
 ---
 
 {
