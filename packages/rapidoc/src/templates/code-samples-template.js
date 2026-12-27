@@ -2,12 +2,26 @@
  * Renders multi-language code snippets and custom x-codeSamples / x-code-samples tab panels.
  */
 import { html } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 
 import { copyToClipboard } from "~/utils/common-utils";
 import { scheduleHighlight } from "~/utils/highlighter";
 
+// A sample longer than this shows its first 15 lines (tab-styles.js) and "Show more". The difference is on
+// purpose: a button that hides only a line or two is not worth it.
+const LONG_SAMPLE_LINES = 20;
+
+const isLong = (source) =>
+  String(source ?? "")
+    .trimEnd()
+    .split("\n").length > LONG_SAMPLE_LINES;
+
 export default function codeSamplesTemplate(xCodeSamples, texts) {
-  return html` <div class="code-samples-container">
+  // The open tab and "Show more" are only in the DOM, which focused mode uses again for the next operation:
+  // keyed() gives each operation its own, so it starts with its first tab, cut short.
+  return keyed(
+    xCodeSamples,
+    html` <div class="code-samples-container">
     <h4 class="rapidoc-heading label-heading table-title top-gap" part="heading heading-4">${texts.codeSamples}</h4>
     <div
       part="tab-panel"
@@ -45,8 +59,17 @@ export default function codeSamplesTemplate(xCodeSamples, texts) {
               ${texts.copy}
             </button>
             <pre><code class="language-${v.lang?.toLowerCase()}">${v.source}</code></pre>
+            ${
+              // <details> rather than a script: it also works in pre-rendered HTML without the element
+              isLong(v.source)
+                ? html`<details class="show-more">
+                    <summary><span class="more">${texts.showMore}</span><span class="less">${texts.showLess}</span></summary>
+                  </details>`
+                : ""
+            }
           </div>`,
       )}
     </div>
-  </div>`;
+  </div>`,
+  );
 }

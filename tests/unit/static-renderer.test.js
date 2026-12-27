@@ -976,12 +976,13 @@ describe("Light DOM scoping of :host selectors (getBundledCss, getNavCss)", () =
       "the default preset's light selector keeps its attribute after :not()",
     );
     assert.ok(!bundled.includes(":not([theme][color-scheme"), "no attribute swallowed into :not()");
-    assert.ok(!bundled.includes("]))"), "no stray closing parenthesis");
+    const strayParentheses = (css) => css.split("(").length - css.split(")").length;
+    assert.equal(strayParentheses(bundled), 0, "no stray closing parenthesis");
     assert.ok(bundled.includes(".api-docs:not([nav-item-overflow]) :is(.nav-bar-tag-group-title"));
 
     const nav = getNavCss(".api-nav");
     assert.ok(nav.includes(".api-nav:not([nav-item-overflow]) :is(.nav-bar-tag-group-title"));
-    assert.ok(!nav.includes("]))"), "no stray closing parenthesis in the nav css");
+    assert.equal(strayParentheses(nav), 0, "no stray closing parenthesis in the nav css");
   });
 
   it("escapes theme and colorScheme in the endpoint and schema containers", async () => {

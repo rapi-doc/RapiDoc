@@ -102,4 +102,43 @@ export default css`
       inset-inline-end: 8px;
     }
   }
+
+  /* A long code sample: its first 15 lines, faded out at the end, until its "Show more" is open */
+  .tab-content pre:has(+ .show-more:not([open])) {
+    --line: calc(1.5 * var(--font-size-mono)); /* the line-height in microlighter-styles.js */
+    max-height: calc(12px + 15 * var(--line)); /* 12px: the padding above the first line */
+    overflow-y: hidden; /* long lines still scroll sideways */
+    mask-image: linear-gradient(to bottom, black calc(100% - 3 * var(--line)), transparent);
+  }
+  .code-samples-container .tab-content {
+    isolation: isolate;
+
+    & .toolbar-btn {
+      z-index: 1; /* a mask puts the <pre> over the Copy button */
+      /* on the right in every language: code starts on the left */
+      inset-inline-end: auto;
+      right: 8px;
+    }
+  }
+  .show-more {
+    & summary {
+      width: fit-content;
+      padding: 6px 0;
+      color: var(--primary);
+      font-size: var(--font-size-small);
+      cursor: pointer;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+    &:not([open]) .less,
+    &[open] .more {
+      display: none;
+    }
+  }
 `;

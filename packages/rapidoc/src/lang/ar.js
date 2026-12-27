@@ -74,6 +74,8 @@ export default {
   deprecatedOperation: "مهملة",
   webhookOperation: "Webhook",
   codeSamples: "أمثلة برمجية",
+  showMore: "عرض المزيد",
+  showLess: "عرض أقل",
   callbacks: "الاستدعاءات الراجعة",
   request: "الطلب",
   response: "الاستجابة",

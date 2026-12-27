@@ -83,6 +83,8 @@ export default {
   deprecatedOperation: "非推奨",
   webhookOperation: "Webhook",
   codeSamples: "コードサンプル",
+  showMore: "もっと見る",
+  showLess: "折りたたむ",
   callbacks: "コールバック",
 
   request: "リクエスト",

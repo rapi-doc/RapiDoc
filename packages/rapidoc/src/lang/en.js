@@ -117,6 +117,8 @@ export default {
   deprecatedOperation: "DEPRECATED",
   webhookOperation: "Webhook",
   codeSamples: "Code samples",
+  showMore: "Show more",
+  showLess: "Show less",
   callbacks: "Callbacks",
 
   // Request and response

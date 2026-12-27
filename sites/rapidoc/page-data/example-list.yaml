@@ -227,7 +227,7 @@ examples:
 
   - Code Samples:
       href: /examples/code-samples
-      description: Display multi-language code snippets on operations using the OpenAPI x-code-samples vendor extension.
+      description: Display multi-language code snippets on operations using the OpenAPI x-code-samples vendor extension. Long ones are shortened, with "Show more".
       category: Console & Interactive
 
   - Add Your Examples:

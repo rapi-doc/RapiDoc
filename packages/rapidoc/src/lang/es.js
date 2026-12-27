@@ -83,6 +83,8 @@ export default {
   deprecatedOperation: "OBSOLETO",
   webhookOperation: "Webhook",
   codeSamples: "Ejemplos de código",
+  showMore: "Mostrar más",
+  showLess: "Mostrar menos",
   callbacks: "Callbacks",
 
   request: "Solicitud",

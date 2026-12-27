@@ -81,6 +81,8 @@ export default {
   deprecatedOperation: "已弃用",
   webhookOperation: "Webhook",
   codeSamples: "代码示例",
+  showMore: "展开更多",
+  showLess: "收起",
   callbacks: "回调",
 
   request: "请求",
