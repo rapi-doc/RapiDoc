@@ -23,7 +23,7 @@ export default function codeSamplesTemplate(xCodeSamples, texts) {
   return keyed(
     xCodeSamples,
     html` <div class="code-samples-container">
-    <h4 class="rapidoc-heading label-heading table-title top-gap" part="heading heading-4">${texts.codeSamples}</h4>
+    <h4 class="rapidoc-heading label-heading table-title" part="heading heading-4">${texts.codeSamples}</h4>
     <div
       part="tab-panel"
       class="tab-panel col"

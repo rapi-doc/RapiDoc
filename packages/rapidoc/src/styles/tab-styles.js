@@ -103,6 +103,10 @@ export default css`
     }
   }
 
+  .code-samples-container {
+    margin-top: 24px;
+  }
+
   /* A long code sample: its first 15 lines, faded out at the end, until its "Show more" is open */
   .code-samples-container pre:has(+ .show-more:not([open])) {
     --line: calc(1.5 * var(--font-size-mono)); /* the line-height in microlighter-styles.js */
