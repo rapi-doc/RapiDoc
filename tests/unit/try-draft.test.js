@@ -179,6 +179,54 @@ describe("try-draft", () => {
       assert.equal(draft.bodyText, "");
     });
 
+    it("leaves form fields empty without it, and a field or parameter with x-fill-example: no", () => {
+      const form = {
+        parameters: [
+          { name: "a", in: "query", example: "A", schema: { type: "string" } },
+          {
+            name: "b",
+            in: "query",
+            example: "B",
+            schema: { type: "string" },
+            "x-fill-example": "no",
+          },
+        ],
+        requestBody: {
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  text: { type: "string", example: "T" },
+                  list: { type: "array", items: { type: "string" }, example: ["L"] },
+                  off: {
+                    type: "array",
+                    items: { type: "string" },
+                    example: ["L"],
+                    "x-fill-example": "no",
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+      const valuesOf = (options) => {
+        const draft = createDraft(form, options);
+        return [...draft.query, ...draft.bodyTypes[0].fields]
+          .filter((row) => row.spec)
+          .map((row) => [row.name, row.value, row.enabled]);
+      };
+      assert.deepEqual(valuesOf({}), [
+        ["a", "A", true],
+        ["b", "", false],
+        ["text", "T", true],
+        ["list", '["L"]', true],
+        ["off", "", false],
+      ]);
+      assert.ok(valuesOf({ fillExamples: false }).every(([, value, on]) => value === "" && !on));
+    });
+
     it("lists empty required fields, path parameters first", () => {
       assert.deepEqual(missingRequired(createDraft(op)), ["id", "X-Trace"]);
     });

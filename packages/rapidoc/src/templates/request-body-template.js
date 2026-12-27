@@ -35,7 +35,7 @@ import {
   renderExample,
   tryInputsOn,
 } from "~/templates/request-params-template";
-import { multipartPartContentType } from "~/utils/request-utils";
+import { multipartPartContentType, startsWithExample } from "~/utils/request-utils";
 import { schemaTabButtons } from "~/templates/schema-tabs-template";
 
 /**
@@ -166,7 +166,7 @@ export function formDataParamAsObjectTemplate(
           data-param-serialize-style="${ifDefined(urlEncoding.style)}"
           data-param-serialize-explode="${ifDefined(urlEncoding.explode)}"
           data-example="${formdataPartExample[0]?.exampleValue || ""}"
-          .value="${live(this.fillRequestFieldsWithExample === "true" ? formdataPartExample[0]?.exampleValue || "" : "")}"
+          .value="${live(startsWithExample(fieldSchema, this.fillRequestFieldsWithExample === "true") ? formdataPartExample[0]?.exampleValue || "" : "")}"
           spellcheck="false"
         ></textarea>
       </div>`}
@@ -192,6 +192,10 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
         continue;
       }
       const fieldExamples = fieldSchema.examples || fieldSchema.example || "";
+      const fillExample = startsWithExample(
+        fieldSchema,
+        this.fillRequestFieldsWithExample === "true",
+      );
       const fieldType = fieldSchema.type;
       // multipart parts are sent with this Content-Type (application/json for objects); empty means text/plain
       const partContentType = mimeType.includes("form-data")
@@ -290,7 +294,7 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                               data-array="true"
                               placeholder="add-multiple &#x21a9;"
                               .value="${
-                                Array.isArray(fieldExamples)
+                                fillExample && Array.isArray(fieldExamples)
                                   ? Array.isArray(fieldExamples[0])
                                     ? fieldExamples[0]
                                     : fieldExamples
@@ -313,7 +317,7 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                                 ${
                                   tryInputsOn(this)
                                     ? html`<input
-                                        .value="${this.fillRequestFieldsWithExample === "true" ? example.exampleVal : ""}"
+                                        .value="${fillExample ? example.exampleVal : ""}"
                                         spellcheck="false"
                                         type="${isBinaryFileField(fieldSchema) ? "file" : fieldSchema.format === "password" ? "password" : "text"}"
                                         part="textbox textbox-param"

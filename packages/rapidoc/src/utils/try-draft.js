@@ -20,6 +20,7 @@ import {
   getMergedRequired,
   isBinaryFileField,
 } from "./schema-utils.js";
+import { startsWithExample } from "./request-utils.js";
 
 let nextRowId = 1;
 const newId = () => `r${nextRowId++}`;
@@ -165,7 +166,7 @@ export function paramRow(param, { fillExamples = true } = {}) {
   const isObject = types.includes("object");
   const options = enumOptions(schema);
   let value = isArray ? [] : "";
-  if (fillExamples && info) {
+  if (info && startsWithExample(param, fillExamples)) {
     const example = exampleOf(param, info, mimeTypeElem);
     const fallback = info.default !== undefined && info.default !== "" ? info.default : "";
     const chosen = example !== undefined && example !== "" ? example : fallback;
@@ -218,14 +219,16 @@ export function bodyKind(mimeType = "") {
   return "binary";
 }
 
-function formRows(schema, mimeType) {
+function formRows(schema, mimeType, fillExamples) {
   const props = getMergedProperties(schema);
   const required = getMergedRequired(schema) || [];
   return Object.entries(props).map(([name, propSchema]) => {
     const info = getTypeInfo(propSchema) || {};
     const isFile = mimeType.includes("form-data") && isBinaryFileField(propSchema);
     const types = String(info.type || "").split("┃");
-    const example = propSchema.example ?? propSchema.examples?.[0] ?? propSchema.default;
+    const example = startsWithExample(propSchema, fillExamples)
+      ? (propSchema.example ?? propSchema.examples?.[0] ?? propSchema.default)
+      : undefined;
     return {
       id: newId(),
       name,
@@ -251,7 +254,10 @@ function formRows(schema, mimeType) {
 }
 
 /** The operation's media types with their examples, and the form rows of form bodies */
-export function bodyTypes(requestBody, { readOnly = false, writeOnly = true } = {}) {
+export function bodyTypes(
+  requestBody,
+  { readOnly = false, writeOnly = true, fillExamples = true } = {},
+) {
   const content = requestBody?.content || {};
   return Object.keys(content).map((mimeType) => {
     const media = content[mimeType] || {};
@@ -279,21 +285,22 @@ export function bodyTypes(requestBody, { readOnly = false, writeOnly = true } = 
       mimeType,
       kind,
       examples,
-      fields: kind === "form" ? withTrailingBlank(formRows(schema, mimeType)) : [],
+      fields: kind === "form" ? withTrailingBlank(formRows(schema, mimeType, fillExamples)) : [],
       encoding: media.encoding || {},
     };
   });
 }
 
 /**
- * A new draft for an operation: its parameters as rows (examples filled in when fillExamples), the
+ * A new draft for an operation: its parameters and form fields as rows (examples filled in when
+ * fillExamples, except where the spec has `x-fill-example: no`), the
  * first media type and its first example as the body.
  */
 export function createDraft(op, { fillExamples = true, webhook = false } = {}) {
   const params = (op.parameters || []).filter((p) => p && p.name);
   const rows = (where) =>
     params.filter((p) => p.in === where).map((p) => paramRow(p, { fillExamples }));
-  const types = bodyTypes(op.requestBody, { readOnly: webhook, writeOnly: !webhook });
+  const types = bodyTypes(op.requestBody, { readOnly: webhook, writeOnly: !webhook, fillExamples });
   const first = types[0];
   return {
     pathParams: rows("path"),

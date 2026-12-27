@@ -64,7 +64,7 @@ Extensions:
         - yes
         - no
       description: |
-        Specifies whether a parameter's example value should be automatically populated in the interactive console input. To configure this behavior globally for all parameters, see <span class="mono yellow">fill-request-fields-with-example</span>.
+        On a parameter, or on a property of a form body (<span class="mono">multipart/form-data</span> or <span class="mono">application/x-www-form-urlencoded</span>): <span class="mono">no</span> leaves its input empty in Try, instead of filled with the example. To turn this off everywhere, use <span class="mono yellow">fill-request-fields-with-example</span>.
     - name: x-example-show-value
       allowed:
         - "true"
