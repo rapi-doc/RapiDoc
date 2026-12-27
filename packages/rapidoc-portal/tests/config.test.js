@@ -323,6 +323,47 @@ describe("rapidoc.config.yaml (v2)", () => {
     ]);
   });
 
+  it("gives each API the portal's rapidoc attributes with its own over them", () => {
+    const { apis, rapidoc } = resolveConfig(
+      {
+        site: { title: "Acme" },
+        apis: [
+          { id: "orders", spec: "https://example.com/orders.yaml" },
+          {
+            id: "billing",
+            spec: "https://example.com/billing.yaml",
+            rapidoc: { "allow-try": true, "generate-missing-tags": true },
+          },
+        ],
+        rapidoc: { "allow-try": false, "schema-style": "tree" },
+      },
+      "/tmp",
+    );
+    assert.deepEqual(rapidoc, { "allow-try": "false", "schema-style": "tree" });
+    assert.deepEqual(apis[0].rapidoc, rapidoc);
+    assert.deepEqual(apis[1].rapidoc, {
+      "allow-try": "true",
+      "schema-style": "tree",
+      "generate-missing-tags": "true",
+    });
+    assert.deepEqual(
+      problemsOf({
+        site: { title: "Acme" },
+        apis: [
+          {
+            id: "orders",
+            spec: "https://example.com/orders.yaml",
+            rapidoc: { "show-header": false, "sort-tags": true },
+          },
+        ],
+      }).map((problem) => problem.split(";")[0]),
+      [
+        "apis[0].rapidoc.show-header: set by the portal",
+        "apis[0].rapidoc.sort-tags: removed in RapiDoc 16",
+      ],
+    );
+  });
+
   it("says what to use instead of an attribute that RapiDoc 16 removed", () => {
     const rapidoc = {
       "sort-tags": true,

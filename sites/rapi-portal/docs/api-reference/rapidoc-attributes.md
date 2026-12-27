@@ -17,6 +17,32 @@ rapidoc:
 
 Values are strings, numbers or booleans. Every attribute is described in the [RapiDoc API reference](https://rapidocui.com/api). `theme` picks one of RapiDoc's built-in themes for the reference pages (see [API reference colors](/docs/configuration/theme/#api-reference-colors)).
 
+## For one API
+
+An API can have a `rapidoc:` of its own. Give it only what is different: everything else comes from the portal's `rapidoc:`.
+
+```yaml title="rapidoc.config.yaml"
+rapidoc:                          # for every API
+  allow-try: false
+  schema-style: tree
+
+apis:
+  - id: orders
+    spec: ./specs/orders.yaml     # uses the portal's
+  - id: billing
+    spec: ./specs/billing.yaml
+    rapidoc:
+      allow-try: true             # only billing
+```
+
+For each attribute, the first of these that has it is used:
+
+1. the API's own `rapidoc:`
+2. the portal's `rapidoc:`
+3. the default, below
+
+An API's own attributes apply to all its versions, and to its operations embedded in guides. Workflows can use several APIs, so they follow the portal's.
+
 ## Portal defaults
 
 Without a `rapidoc:` key, the portal uses:
@@ -32,7 +58,7 @@ Without a `rapidoc:` key, the portal uses:
 | `show-method-in-nav-bar` | `as-colored-text` |
 | `use-path-in-nav-bar` | `false` |
 
-Your `rapidoc:` values replace these.
+Your `rapidoc:` values, for the portal or for one API, replace these.
 
 ## One tag at a time
 
@@ -80,7 +106,7 @@ Other navigation attributes, such as `nav-item-spacing` or `nav-bg-color`, have 
 
 ## Choosing and ordering operations
 
-These attributes apply to the reference pages, the sidebar, the pages per tag and the search, for every API:
+These attributes apply to the reference pages, the sidebar, the pages per tag and the search. Set them for every API, or [for one](#for-one-api):
 
 | Attribute | Effect |
 | :--- | :--- |
@@ -92,7 +118,7 @@ A filter only chooses what is shown: the published spec file still has every ope
 
 ## Attributes the portal sets itself
 
-Some attributes are part of the portal's layout, so setting them under `rapidoc:` is an error. The message names the key to use instead:
+Some attributes are part of the portal's layout, so setting them under `rapidoc:`, for the portal or for one API, is an error. The message names the key to use instead:
 
 | Attribute | Use instead |
 | :--- | :--- |

@@ -117,6 +117,7 @@ apis:
     category: Core # catalog group (default General)
     splitByTag: auto # each tag's page has only its part of the spec: auto (specs over 1 MB), true or false
     prerender: auto # each page's content in its HTML: auto (up to 1.5 MB of operations), true (all) or false (none)
+    # rapidoc: { allow-try: false }    # <rapi-doc> attributes for this API only, over the `rapidoc:` below
     # title, description               # default: info.title / info.description of the spec
 
 workflows:
@@ -145,7 +146,7 @@ footer: # or false
   copyright: © 2026 Petstore, Inc.
   branding: true # "Powered by RapiDoc"
 
-rapidoc: # <rapi-doc> attributes for the API reference pages
+rapidoc: # <rapi-doc> attributes for the reference pages of every API
   render-style: tag
   schema-style: tree
   show-method-in-nav-bar: as-colored-block # also in the API sidebar: as-colored-text (default) | as-colored-block | as-plain-text | false

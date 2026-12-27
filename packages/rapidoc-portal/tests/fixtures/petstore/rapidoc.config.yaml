@@ -140,6 +140,8 @@ apis:
     spec: ./specs/billing.yaml
     title: Billing API
     category: Shop
+    rapidoc:
+      schema-style: table # over the portal's, below
 footer:
   cta:
     title: Ready to bring a pet home?

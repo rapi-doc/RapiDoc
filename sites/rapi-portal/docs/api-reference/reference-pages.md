@@ -93,7 +93,7 @@ The page loads the whole spec, whatever `splitByTag` says, when:
 - `show-components` or `mcp` is on, since they need the whole API;
 - the tag has more than half of the spec.
 
-With `splitByTag: true`, `rapidoc build` and `rapidoc dev` say why a spec is not split. A spec without tags has one page with all its operations: add tags, or set [`generate-missing-tags`](/docs/api-reference/rapidoc-attributes/).
+With `splitByTag: true`, `rapidoc build` and `rapidoc dev` say why a spec is not split. A spec without tags has one page with all its operations: add tags, or set [`generate-missing-tags`](/docs/api-reference/rapidoc-attributes/#choosing-and-ordering-operations) [for that API](/docs/api-reference/rapidoc-attributes/#for-one-api).
 
 ## Linking to an operation
 

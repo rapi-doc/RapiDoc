@@ -18,7 +18,6 @@ export async function getStaticPaths() {
   // A spec that cannot be loaded stops a build; in `rapidoc dev` only that API's page shows the error.
   const paths = await apiReferencePaths(portalConfig.apis, {
     deferSpecErrors: import.meta.env.DEV,
-    rapidoc: portalConfig.rapidoc,
   });
   return paths.map((page) => ({ ...page, props: { ...page.props, portalConfig } }));
 }
@@ -35,17 +34,17 @@ const versionChoices = api.versions.map((v, i) => ({ ...v, tags: versionTags[i] 
 // A RapiDoc preset under `rapidoc.theme` keeps its own accent and surfaces; otherwise the portal's accent over
 // the portal's background and text colors (components/rapidoc-theme.js, and the rapi-doc:not([data-portal-preset])
 // rule below).
-const { preset: themePreset, usesPreset, attributes: themeAttributes } = rapidocThemeAttributes(portalConfig.rapidoc, portalConfig.theme.primary);
+const { preset: themePreset, usesPreset, attributes: themeAttributes } = rapidocThemeAttributes(api.rapidoc, portalConfig.theme.primary);
 
 // RapiDoc's own navigation is hidden (show-side-nav=false); the sidebar is @rapidoc/prerender's, so the navigation
 // attributes of `rapidoc:` are passed to it.
 const navAttributes = {
-  'show-method-in-nav-bar': portalConfig.rapidoc['show-method-in-nav-bar'] || 'as-colored-text',
-  'use-path-in-nav-bar': portalConfig.rapidoc['use-path-in-nav-bar'] || 'false',
+  'show-method-in-nav-bar': api.rapidoc['show-method-in-nav-bar'] || 'as-colored-text',
+  'use-path-in-nav-bar': api.rapidoc['use-path-in-nav-bar'] || 'false',
 };
 
 // The spec is loaded once per run (engine/api-routes.js) and throws when it cannot be: no page without its sidebar.
-const spec = redirectTo ? undefined : await loadVersionSpec(api, version, portalConfig.rapidoc);
+const spec = redirectTo ? undefined : await loadVersionSpec(api, version, api.rapidoc);
 const sidebarNavHtml = redirectTo
   ? ''
   : renderNavBarHtml(spec, {
@@ -59,12 +58,12 @@ const sidebarNavHtml = redirectTo
     }).replace(/\s*\n\s*/g, ' ');
 
 // Only this page's part of a large spec; "" when <rapi-doc> loads the whole one from spec-url.
-const pageSpec = redirectTo ? '' : pageSpecOf(api, version, portalConfig.rapidoc, activeTagSlug);
+const pageSpec = redirectTo ? '' : pageSpecOf(api, version, api.rapidoc, activeTagSlug);
 
 const navCss = getNavCss('.portal-sidebar');
 const themeTokensCss = getThemeTokensCss(themePreset);
 
-// <rapi-doc> attributes: portal defaults, then the `rapidoc:` config, then what this layout requires
+// <rapi-doc> attributes: portal defaults, then the API's `rapidoc` (the portal's with its own over them), then what this layout requires
 // (navigation lives in the portal sidebar, the page scrolls, colors follow the portal theme).
 const rapidocAttributes = {
   'render-style': 'tag',
@@ -73,7 +72,7 @@ const rapidocAttributes = {
   'allow-try': 'true',
   'allow-authentication': 'true',
   'allow-server-selection': 'false',
-  ...portalConfig.rapidoc,
+  ...api.rapidoc,
   ...navAttributes,
   ...themeAttributes,
   'spec-url': specUrl,

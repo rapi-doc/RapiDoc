@@ -453,6 +453,10 @@ describe("RapiDoc Portal build engine", () => {
         read("apis/petstore").includes('oauth-receiver="/oauth-receiver.html"'),
         "API pages too",
       );
+      // rapidoc: of the portal, and an API's own over it
+      assert.match(read("apis/petstore"), /<rapi-doc[^>]* schema-style="tree"/);
+      assert.match(read("apis/billing"), /<rapi-doc[^>]* schema-style="table"/);
+      assert.match(read("apis/billing"), /<rapi-doc[^>]* scale="lg"/);
       assert.ok(orderAPet.includes('filter-operations="POST /store/order"'));
       assert.equal(
         orderAPet.match(/paths-expanded="false"/g)?.length,

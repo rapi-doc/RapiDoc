@@ -123,7 +123,7 @@ export function extractDocSections(
  * left out.
  *
  * @param {object} api - API configuration entry
- * @param {object} [rapidoc] - The config's `rapidoc:`, whose filter and sort attributes also apply here
+ * @param {object} [rapidoc] - The API's `rapidoc` (normalizer.js), whose filter and tag attributes also apply here
  * @returns {Array<object>} List of API search records
  */
 export function indexOpenApiSpec(api, rapidoc) {
@@ -253,7 +253,7 @@ export function buildSearchIndex(config, projectDir, docFiles = []) {
               title: `${api.title} · ${version.label}`,
             }
           : api;
-      records.push(...indexOpenApiSpec(target, config.rapidoc));
+      records.push(...indexOpenApiSpec(target, api.rapidoc));
     }
   }
 

@@ -31,7 +31,7 @@ const SPEC = {
   },
 };
 
-async function portalOf(rapidoc, fn) {
+async function portalOf(rapidoc, fn, ownRapidoc) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-spec-options-"));
   try {
     fs.mkdirSync(path.join(dir, "docs"));
@@ -40,28 +40,57 @@ async function portalOf(rapidoc, fn) {
       path.join(dir, "rapidoc.config.yaml"),
       JSON.stringify({
         site: { title: "S" },
-        apis: [{ id: "shop", spec: "./shop.json" }],
+        apis: [
+          { id: "shop", spec: "./shop.json", ...(ownRapidoc && { rapidoc: ownRapidoc }) },
+          { id: "other", spec: "./shop.json" },
+        ],
         rapidoc,
       }),
     );
     const { config } = await loadConfig(dir);
     const [api] = config.apis;
-    const pages = (await apiReferencePaths(config.apis, { rapidoc: config.rapidoc })).map(
+    const allPages = (await apiReferencePaths(config.apis)).map(
       (p) => `/apis/${p.params.apiRoute}`,
     );
-    const sidebar = renderNavBarHtml(await loadVersionSpec(api, api.versions[0], config.rapidoc), {
+    const ofShop = (urls) => urls.filter((url) => /^\/apis\/shop\b/.test(url));
+    const pages = ofShop(allPages);
+    const otherPages = allPages.filter((url) => !pages.includes(url));
+    const sidebar = renderNavBarHtml(await loadVersionSpec(api, api.versions[0], api.rapidoc), {
       basePath: api.path,
       routingMode: "tag-pages",
     });
     const links = [...sidebar.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-    const search = buildSearchIndex(config, dir).records.map((r) => r.url);
-    return await fn({ pages, links, search });
+    const search = ofShop(buildSearchIndex(config, dir).records.map((r) => r.url));
+    return await fn({ pages, links, search, otherPages });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
 describe("rapidoc: attributes that choose operations", () => {
+  it("of one API: only its pages, sidebar and search, over the portal's", async () => {
+    await portalOf(
+      { "filter-operations": "!tag:Users" },
+      ({ pages, links, search, otherPages }) => {
+        assert.ok(pages.includes("/apis/shop/ping"), "its own attribute");
+        assert.ok(!pages.includes("/apis/shop/users"), "the portal's applies too");
+        assert.ok(links.includes("/apis/shop/ping#ping"));
+        assert.ok(search.includes("/apis/shop/ping#ping"));
+        assert.ok(otherPages.includes("/apis/other/general"), "another API has the portal's alone");
+        assert.ok(!otherPages.includes("/apis/other/users"));
+      },
+      { "generate-missing-tags": true },
+    );
+    await portalOf(
+      { "generate-missing-tags": true },
+      ({ pages, otherPages }) => {
+        assert.ok(pages.includes("/apis/shop/general"), "its own value wins");
+        assert.ok(otherPages.includes("/apis/other/ping"));
+      },
+      { "generate-missing-tags": false },
+    );
+  });
+
   it("without any: operations of two tags have a link of their own in each, and one search result", async () => {
     await portalOf({}, ({ pages, links, search }) => {
       assert.deepEqual(pages, [
