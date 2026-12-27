@@ -132,6 +132,26 @@ describe("Schema Modernization & Accessibility (schema-tree & schema-table)", ()
     });
   });
 
+  describe("required fields", () => {
+    const properties = {
+      text: { type: "string" },
+      list: { type: "array", items: { type: "string" } },
+      anything: { type: "array" },
+      object: { type: "object", properties: { id: { type: "string" } } },
+      objects: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } },
+      either: { oneOf: [{ type: "string" }, { type: "object", properties: {} }] },
+    };
+    const names = Object.keys(properties);
+
+    for (const [name, element] of Object.entries({ "schema-table": table, "schema-tree": tree })) {
+      it(`has the star right after the name in every kind of row: ${name}`, () => {
+        const ast = schemaToAST({ type: "object", required: names, properties });
+        const text = renderToString(element.renderAST(ast)).replace(/<[^>]*>/g, "");
+        for (const field of names) assert.match(text, new RegExp(`${field}\\*`));
+      });
+    }
+  });
+
   describe("description click: expands only rows with more to show", () => {
     let saved;
     before(() => {

@@ -49,7 +49,7 @@ describe("Nullable Schemas Visualization (schema-tree & schema-table)", () => {
         "tags",
       );
       const html = renderToString(tree.renderAST(ast));
-      assert.ok(html.includes("null┃[string]"), "Should contain null┃[string]");
+      assert.ok(html.includes("[string]┃null"), "null comes last, as in string┃null");
       assert.ok(html.includes('class="tr primitive nullable"'), "Row should have nullable class");
     });
 
@@ -57,7 +57,7 @@ describe("Nullable Schemas Visualization (schema-tree & schema-table)", () => {
       const ast = schemaToAST({ type: "array", items: { type: "string" } }, 0, "tags");
       const html = renderToString(tree.renderAST(ast));
       assert.ok(html.includes("[string]"), "Should contain [string]");
-      assert.ok(!html.includes("null┃"), "Should not contain null┃ marker");
+      assert.ok(!html.includes("null"), "Should not contain a null marker");
       assert.ok(!html.includes("nullable"), "Row should not have nullable class");
     });
 
@@ -118,7 +118,7 @@ describe("Nullable Schemas Visualization (schema-tree & schema-table)", () => {
     it("should render null marker on nullable empty array", () => {
       const ast = schemaToAST({ type: "array", nullable: true }, 0, "emptyArr");
       const html = renderToString(tree.renderAST(ast));
-      assert.ok(html.includes("null┃[ ]"), "Should contain null┃[ ]");
+      assert.ok(html.includes("[ ]┃null"), "Should contain [ ]┃null");
       assert.ok(html.includes("nullable"), "Row should have nullable class");
     });
 
@@ -149,7 +149,7 @@ describe("Nullable Schemas Visualization (schema-tree & schema-table)", () => {
       );
       const html1 = renderToString(tree.renderAST(itemsNullable));
       assert.ok(html1.includes("[string┃null]"), "Item type should indicate nullability");
-      assert.ok(!html1.includes("null┃["), "Array itself should not have null prefix");
+      assert.ok(!html1.includes("]┃null"), "Array itself should not be marked as nullable");
 
       // 2. Both array and items nullable
       const bothNullable = schemaToAST(
@@ -159,7 +159,7 @@ describe("Nullable Schemas Visualization (schema-tree & schema-table)", () => {
       );
       const html2 = renderToString(tree.renderAST(bothNullable));
       assert.ok(
-        html2.includes("null┃[string┃null]"),
+        html2.includes("[string┃null]┃null"),
         "Both array and item null markers should be present",
       );
     });

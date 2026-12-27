@@ -157,7 +157,9 @@ export default class SchemaTree extends SchemaBaseElement {
     const isExpanded = this.startsExpanded(node, schemaLevel);
     const readWriteBadge = this.getReadWriteBadge(node);
     const readWriteTip = this.getReadWriteTip(node);
+    // First where the value goes on over several lines, last where it is on one, as in string┃null
     const nullMarker = node.nullable ? "null┃" : "";
+    const nullSuffix = node.nullable ? "┃null" : "";
     const nullClass = node.nullable ? "nullable" : "";
     const deprecatedIcon = this.renderDeprecatedIcon(node);
 
@@ -185,7 +187,7 @@ export default class SchemaTree extends SchemaBaseElement {
           <div class="tr ${isExpanded ? "expanded" : "collapsed"} array ${nullClass}" title="${node.deprecated ? "Deprecated" : nothing}">
             <div class="td key ${node.deprecated ? "deprecated" : ""}" style="min-width:${minFieldColWidth}px">
               ${deprecatedIcon}${node.name ? html`<span class="key-label" title="${fieldTitle}">${node.name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}${readWriteBadge}:</span>` : ""}
-              <span class="open-bracket array">${nullMarker}[ ]</span>
+              <span class="open-bracket array">[ ]${nullSuffix}</span>
             </div>
             ${this.renderDescrCell(node.description)}
           </div>
@@ -208,7 +210,7 @@ export default class SchemaTree extends SchemaBaseElement {
           <div class="tr primitive ${nullClass}" title="${node.deprecated || items.deprecated ? "Deprecated" : nothing}">
             <div class="td key ${node.deprecated || items.deprecated ? "deprecated" : ""}" style="min-width:${minFieldColWidth}px">
               ${deprecatedIcon}${node.name ? html`<span class="key-label" title="${fieldTitle}">${node.name}${node.required ? html`<span style="color:var(--destructive)">*</span>` : ""}:</span>` : ""}
-              <span class="${dataTypeCss}" title="${readWriteTip || nothing}">${nullMarker}[${itemType}]${readWriteBadge}</span>
+              <span class="${dataTypeCss}" title="${readWriteTip || nothing}">[${itemType}]${nullSuffix}${readWriteBadge}</span>
             </div>
             ${this.renderDescrCell(node.description || items.description, items)}
           </div>

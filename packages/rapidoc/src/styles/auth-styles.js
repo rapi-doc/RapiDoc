@@ -22,7 +22,7 @@ export default css`
     list-style: none;
     border: 1px solid var(--border);
     border-radius: min(var(--radius), 0.5rem);
-    /* Card surface, same as .param-list */
+    /* Card surface: --card, partly transparent so a background gradient shows through */
     background: color-mix(in srgb, var(--card) 80%, transparent);
     font-size: var(--font-size-small);
     line-height: 1.5;
