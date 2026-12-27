@@ -125,6 +125,20 @@ doc.addEventListener('nav-active-change', (e) => {
 
 RapiDoc updates the URL with `history.replaceState` (and `pushState` when `render-style="tag"` changes tag), which doesn't fire `hashchange`, so listen for `nav-active-change` rather than `hashchange`.
 
+### In a query parameter
+
+To keep the operation in a query parameter instead of the hash, as in `/docs?operation=get-user-by-id`, pass it to `goto-path`:
+
+```javascript
+const doc = document.querySelector('rapi-doc');
+const operation = new URLSearchParams(location.search).get('operation');
+if (operation) doc.setAttribute('goto-path', operation);
+```
+
+The value is an operation's ID or its method and path. `URLSearchParams` decodes it, so `?operation=get-%2Fusers%2F%7BuserId%7D` works too; `goto-path` itself expects a decoded value.
+
+Set `update-route="false"` as well, so RapiDoc doesn't add a hash to the address. `goto-path` is used once, when the spec has loaded: to go to another operation later, call [`scrollToPath`](#navigating-from-javascript). For Vue Router, see [Vue and Nuxt](/docs/integrations/front-end/#open-an-operation-from-the-address).
+
 ## Navigating from JavaScript
 
 ```javascript

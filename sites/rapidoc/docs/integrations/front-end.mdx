@@ -115,6 +115,31 @@ onMounted(() => import('rapidoc'));
 </template>
 ```
 
+### Open an operation from the address
+
+With Vue Router, pass a query parameter such as `?operation=get-/pet/findByStatus` to `goto-path`. In Nuxt, leave out the `vue-router` import:
+
+```vue title="ApiDocs.vue"
+<script setup>
+import { onMounted } from 'vue';
+import { useRoute } from 'vue-router';
+
+const route = useRoute();
+onMounted(() => import('rapidoc'));
+</script>
+
+<template>
+  <rapi-doc
+    spec-url="https://rapidocui.com/specs/petstore.yaml"
+    update-route="false"
+    :goto-path="route.query.operation"
+    style="height: 100vh"
+  ></rapi-doc>
+</template>
+```
+
+Vue Router decodes the parameter, so `?operation=get-%2Fpet%2FfindByStatus` works too. [Links & Navigation](/docs/rapidoc/customizing/linking/#in-a-single-page-app) shows how to update the address as the reader moves through the page.
+
 ## Angular
 
 Add `CUSTOM_ELEMENTS_SCHEMA` to the component (or its module) and import RapiDoc:
