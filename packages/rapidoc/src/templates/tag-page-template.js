@@ -165,10 +165,34 @@ function tagListItemTemplate(host, { label, description, tag, children }, isExpa
   </li>`;
 }
 
-/** At the end of the first page (show-tag-list): every tag, at its own level of the hierarchy */
+/** In place of the list of tags: "80 tags · 644 operations · 12 webhooks" */
+function tagCountTemplate(host, tags) {
+  // An operation in several tags is one operation
+  const operations = new Map();
+  for (const op of tags.flatMap(visibleOperations)) {
+    operations.set(`${op.isWebhook ? "webhook " : ""}${op.method} ${op.path}`, op);
+  }
+  const webhooks = [...operations.values()].filter((op) => op.isWebhook).length;
+  const counts = [
+    [tags.length, "tag"],
+    [operations.size - webhooks, "operation"],
+    [webhooks, "webhook"],
+  ];
+  const text = counts
+    .filter(([count]) => count > 0)
+    .map(([count, name]) => `${count} ${name}${count === 1 ? "" : "s"}`)
+    .join(" · ");
+  return html`<section class="regular-font ${sectionGapClass(host.renderStyle)}" part="section-tag-list">
+    <p class="tag-operations-count">${text}</p>
+  </section>`;
+}
+
+/** At the end of the first page (show-tag-list): every tag, at its own level of the hierarchy, or a count */
 export function tagListTemplate(pages) {
   if (this.showTagList === "false" || this.showInfo !== "true") return "";
-  if (pages.filter((page) => page.tag).length < 2) return "";
+  const tags = pages.filter((page) => page.tag).map((page) => page.tag);
+  if (tags.length < 2) return "";
+  if (this.showTagList === "count") return tagCountTemplate(this, tags);
   const tree = tagTree(this.resolvedSpec);
   // The button for whole descriptions is there only when one has more to show, and not in plain HTML
   // (@rapidoc/prerender), where no element answers a click

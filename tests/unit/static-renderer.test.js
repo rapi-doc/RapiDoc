@@ -1287,6 +1287,28 @@ describe('renderRapiDoc with renderStyle "tag"', () => {
     assert.equal(await hasToggle("Short.", "- a\n- b"), false, "plain HTML has nothing to click");
   });
 
+  it("counts tags, operations and webhooks in place of the list (showTagList)", async () => {
+    const op = (...tags) => ({ tags, responses: {} });
+    const spec = {
+      openapi: "3.1.0",
+      info: { title: "T", version: "1" },
+      paths: { "/a": { get: op("One"), post: op("One", "Two") } },
+      webhooks: { "a-made": { post: op("Two") } },
+    };
+    for (const renderStyle of ["tag", "focused"]) {
+      const count = await render({ spec, renderStyle, showTagList: "count" });
+      // The operation in both tags counts once
+      assert.match(
+        count,
+        /class="tag-operations-count">(<!--.*?-->)*2 tags · 2 operations · 1 webhook/,
+      );
+      assert.doesNotMatch(count, /class="tag-list-row/);
+    }
+    for (const showTagList of ["list", "true", true]) {
+      assert.match(await render({ spec, showTagList }), /class="tag-list-row/, String(showTagList));
+    }
+  });
+
   it("has the same tag list, operations summary and top link in focused mode", async () => {
     const focused = { renderStyle: "focused" };
     assert.match(await render(focused), /part="section-tag-list"/);

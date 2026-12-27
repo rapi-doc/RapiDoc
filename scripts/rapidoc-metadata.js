@@ -121,8 +121,10 @@ export function buildOptionsSchema(manifest, pkg) {
       if (attribute.open) property.examples = [true, false];
       else property.enum = [true, false, "true", "false"];
     } else if (attribute.kind === "enum" && !attribute.open) {
-      property.type = "string";
-      property.enum = attribute.values;
+      // "true" and "false" among the values can be given as booleans, as for a boolean attribute
+      const booleans = [true, false].filter((value) => attribute.values.includes(String(value)));
+      property.type = booleans.length > 0 ? ["boolean", "string"] : "string";
+      property.enum = [...booleans, ...attribute.values];
     } else if (attribute.kind === "enum") {
       property.type = "string";
       property.examples = attribute.values;

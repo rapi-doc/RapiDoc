@@ -5,8 +5,8 @@ info:
   description: |-
     A small online shop whose tags are nested three levels deep with OpenAPI 3.2's `parent`.
 
-    Open **Options** to compare the render styles. In `tag` and `focused` style, `show-tag-list` shows
-    or hides the list of tags on this page, and `show-tag-operations` sets what is below a tag's description.
+    Open **Options** to compare the render styles. In `tag` and `focused` style, `show-tag-list` sets
+    what this page shows about the tags, and `show-tag-operations` sets what is below a tag's description.
 
     Some links to try: [place an order](#create-order), or start with the [products](#tag--products).
 servers:

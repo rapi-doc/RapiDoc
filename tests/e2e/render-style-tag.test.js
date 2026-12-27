@@ -248,6 +248,11 @@ describe('E2E: render-style="tag"', () => {
 
     await load({ "show-tag-list": "false" });
     assert.equal(await list.count(), 0, "show-tag-list");
+    await load({ "show-tag-list": "count" });
+    assert.equal((await list.innerText()).trim(), "4 tags · 7 operations");
+    assert.equal(await list.locator("a, h2").count(), 0, "one line in place of the list");
+    await load({ "show-tag-list": "true" });
+    assert.equal(await list.locator(".tag-list-row").count(), 6, "true is the same as list");
     await load({ "show-info": "false", "goto-path": "servers" });
     await waitForPage("servers");
     assert.equal(await list.count(), 0, "only with the overview");

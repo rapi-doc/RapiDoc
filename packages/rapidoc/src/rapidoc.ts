@@ -340,15 +340,20 @@ export default class RapiDoc extends LitElement {
 
   /**
    * With <span class="mono yellow">render-style="tag"</span> or <span class="mono
-   * yellow">"focused"</span>: list the tags at the end of the first page, each with a link, its number
-   * of operations and one line of its description. When a description has more, an icon beside its
-   * title switches to the whole descriptions. Nested tags are shown with every level. An API with
-   * one tag, or without the overview (<span class="mono yellow">show-info="false"</span>), has no list.
-   * @summary List the tags at the end of the first page
+   * yellow">"focused"</span>: what the first page shows about the tags, at its end.
+   * <span class="mono yellow">"list"</span>: each tag with a link, its number of operations and one
+   * line of its description. When a description has more, an icon beside the title switches to the
+   * whole descriptions. Nested tags are shown with every level.
+   * <span class="mono yellow">"count"</span>: one line, such as "80 tags · 644 operations", for an API
+   * whose list would be very long. <span class="mono yellow">"false"</span>: nothing.
+   * <span class="mono yellow">"true"</span> is the old name of <span class="mono yellow">"list"</span>.
+   * An API with one tag, or without the overview
+   * (<span class="mono yellow">show-info="false"</span>), shows none of them.
+   * @summary What the first page shows about the tags: a list, a count or nothing
    * @group Layout & Scrolling
    */
   @property({ type: String, attribute: "show-tag-list" })
-  showTagList: "true" | "false" = "true";
+  showTagList: "list" | "count" | "false" | "true" = "list";
 
   /**
    * Controls the multi-column orientation of request parameters and response panels on desktop

@@ -159,7 +159,7 @@ parts:
         description: 'A tag''s description in <rapi-doc-mini> with show-tags="true", indented to line up with the method badges.'
       - name: "section-tag-list"
         target: "<section>"
-        description: 'With render-style="tag" or "focused", the list of tags at the end of the first page.'
+        description: 'With render-style="tag" or "focused", the list or the number of tags at the end of the first page (show-tag-list).'
       - name: "section-tag-list-title"
         target: "<h2>"
         description: 'With render-style="tag" or "focused", the heading of the list of tags.'
