@@ -639,7 +639,7 @@ variables:
         description: "Corner radius of buttons, inputs, badges; cards and dialogs use min(var(--radius), 0.5rem) (shadcn/ui token)."
       - name: "--resp-area-height"
         default: "400px"
-        description: "Height of the Try response box (it can be dragged taller), and the most height of image responses and of a response example before "Show more" (in browsers with scroll-state container queries, such as Chrome and Edge). Replaces the removed response-area-height attribute."
+        description: "Height of the Try response box (it can be dragged taller), and the most height of image responses and of a response example before 'Show more' (in browsers with scroll-state container queries, such as Chrome and Edge). Replaces the removed response-area-height attribute."
       - name: "--endpoint-body-left-border-width"
         default: "5px"
         description: "Width of the method-colored stripe on the left of each operation in view mode (render-style view, and rapi-doc-mini), from 1px to 5px: a length outside that range is clamped, and a value that is not a length uses 5px."
