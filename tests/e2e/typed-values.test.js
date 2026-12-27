@@ -3,6 +3,25 @@ import assert from "node:assert/strict";
 import { createTestServer, launchTestBrowser, loadHarness } from "../helpers/test-harness.js";
 
 const body = { type: "object", properties: { n: { type: "string" } } };
+// Two operations with the same example, and two with the same form
+const json = { "application/json": { schema: body, example: { n: "A" } } };
+const form = {
+  "multipart/form-data": {
+    schema: {
+      type: "object",
+      properties: {
+        text: { type: "string", example: "T" },
+        off: { type: "string", example: "T", "x-fill-example": "no" },
+        list: { type: "array", items: { type: "string" }, example: ["L"] },
+        object: { type: "object", properties: { a: { type: "string", example: "O" } } },
+        file: { type: "string", format: "binary" },
+      },
+    },
+  },
+};
+const operation = (operationId, content) => ({
+  post: { operationId, requestBody: { content }, responses: { 200: { description: "OK" } } },
+});
 const SPEC = {
   openapi: "3.1.0",
   info: { title: "Typed values", version: "1" },
@@ -20,6 +39,10 @@ const SPEC = {
     },
   },
   paths: {
+    "/json-1": operation("json-1", json),
+    "/json-2": operation("json-2", json),
+    "/form-1": operation("form-1", form),
+    "/form-2": operation("form-2", form),
     "/one": {
       post: {
         operationId: "one",
@@ -161,6 +184,74 @@ describe("E2E: Fields a person has typed in", () => {
       await editor().fill("typed");
       await pick("request body media type", "application/json");
       assert.deepEqual(JSON.parse(await editor().inputValue()), { n: "A" });
+    });
+  });
+
+  // Focused mode shows every operation in the same <api-request>, with the same inputs
+  describe("request body of the next operation, in focused mode", () => {
+    const field = (name) => page.locator(`api-request [data-pname="${name}"]`);
+    const valuesOf = async (...names) => {
+      const values = await Promise.all(names.map((n) => field(n).evaluate((el) => `${el.value}`)));
+      return values.map((value) => value.replace(/\s/g, ""));
+    };
+    const editor = () => page.locator("api-request textarea.request-body-param-user-input");
+    const open = async (id) => {
+      await page.evaluate(
+        (elementId) => document.getElementById("thedoc").scrollToPath(elementId),
+        id,
+      );
+      await page.locator(`api-request[path="/${id}"]`).waitFor();
+      await settle();
+    };
+    const focused = async (fill) => {
+      await page.evaluate((value) => {
+        const doc = document.getElementById("thedoc");
+        doc.setAttribute("fill-request-fields-with-example", value);
+        doc.setAttribute("render-style", "focused");
+      }, fill);
+      await settle();
+    };
+    const typeInForm = async () => {
+      for (const name of ["text", "off", "object"]) await field(name).fill("typed");
+      await field("list").evaluate((el) => (el.value = ["typed"]));
+      await field("file").setInputFiles({
+        name: "a.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("a"),
+      });
+    };
+
+    for (const fill of ["true", "false"]) {
+      it(`starts with its own values, with examples ${fill === "true" ? "on" : "off"}`, async () => {
+        await focused(fill);
+        await open("json-1");
+        await editor().fill("typed");
+        await open("json-2");
+        assert.equal(
+          (await editor().inputValue()).replace(/\s/g, ""),
+          fill === "true" ? '{"n":"A"}' : "",
+        );
+
+        await open("form-1");
+        await typeInForm();
+        await open("form-2");
+        assert.deepEqual(
+          await valuesOf("text", "off", "list", "object", "file"),
+          fill === "true" ? ["T", "", "L", '{"a":"O"}', ""] : ["", "", "", "", ""],
+        );
+      });
+    }
+
+    it("keeps what was typed and chosen while the operation stays", async () => {
+      await focused("true");
+      await open("form-1");
+      await typeInForm();
+      for (const tab of ["schema", "example"]) {
+        await page.locator(`api-request button[data-tab="${tab}"]`).first().click();
+        await settle();
+      }
+      assert.deepEqual(await valuesOf("text", "off", "list", "object"), Array(4).fill("typed"));
+      assert.equal(await field("file").evaluate((el) => el.files.length), 1);
     });
   });
 });
