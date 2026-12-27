@@ -479,6 +479,13 @@ export function standardizeExample(ex) {
   return ex ? { Example: { value: ex } } : undefined;
 }
 
+/** A media type's `example` as an examples map; the example is the value itself, whatever it holds */
+export function mediaTypeExample(example) {
+  return example === undefined || example === null || example === ""
+    ? undefined
+    : { Example: { value: example } };
+}
+
 /**
  *  Normalize example object in the following format (List of object which is used to render example links and fill the input boxes)
  *  [{
@@ -2126,7 +2133,11 @@ function formatExampleContent(rawVal, mimeType = "", outputType = "json") {
   return { content, format };
 }
 
-/* Create Example object */
+/**
+ * The examples to show for a schema or media type: the `examples` map (as standardizeExample makes
+ * it); else `example`, which is the example itself, as in the spec, and is never unpacked; else the
+ * schema's own example or generated values.
+ */
 export function generateExample(
   schema,
   mimeType = "",
@@ -2158,18 +2169,13 @@ export function generateExample(
     }
   }
   // 2. Process single example (when examples is absent or empty)
-  else if (
-    example !== null &&
-    example !== undefined &&
-    (typeof example !== "object" || Object.keys(example).length > 0)
-  ) {
-    const rawVal = example?.value !== undefined ? example.value : example;
-    const { content, format } = formatExampleContent(rawVal, mimeType, outputType);
+  else if (example !== null && example !== undefined && example !== "") {
+    const { content, format } = formatExampleContent(example, mimeType, outputType);
 
     finalExamples.push({
       exampleId: "Example",
-      exampleSummary: example?.summary || "",
-      exampleDescription: example?.description || "",
+      exampleSummary: "",
+      exampleDescription: "",
       exampleType: mimeType,
       exampleValue: content,
       exampleFormat: format,

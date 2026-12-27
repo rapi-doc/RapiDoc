@@ -263,7 +263,7 @@ export function bodyTypes(requestBody, { readOnly = false, writeOnly = true } = 
             schema,
             mimeType,
             standardizeExample(media.examples),
-            standardizeExample(media.example),
+            media.example,
             readOnly,
             writeOnly,
             "text",

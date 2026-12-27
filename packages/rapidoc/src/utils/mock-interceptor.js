@@ -1,4 +1,4 @@
-import { generateExample, standardizeExample } from "./schema-utils.js";
+import { generateExample, mediaTypeExample, standardizeExample } from "./schema-utils.js";
 import { serializeStreamItems, streamKind } from "./stream-utils.js";
 import { parseStatusCodes, pickStatusCode } from "./status-codes.js";
 
@@ -16,7 +16,7 @@ const MOCK_STREAM_INTERVAL = 300;
 export function mockStreamChunks(contentType, mediaObj) {
   const chunkOf = (item) => `${serializeStreamItems([item], contentType)}\n`;
   const examples =
-    standardizeExample(mediaObj.examples) || standardizeExample(mediaObj.example) || {};
+    standardizeExample(mediaObj.examples) || mediaTypeExample(mediaObj.example) || {};
   const first = Object.values(examples)[0]?.value;
   if (Array.isArray(first) && first.length > 0) {
     return first.map(chunkOf);
@@ -27,6 +27,9 @@ export function mockStreamChunks(contentType, mediaObj) {
       .split(separator)
       .filter((part) => part.trim())
       .map((part) => `${part}${streamKind(contentType) === "sse" ? "\n\n" : "\n"}`);
+  }
+  if (first && typeof first === "object" && !Array.isArray(first)) {
+    return [chunkOf(first)];
   }
   const generated = generateExample(
     mediaObj.itemSchema,

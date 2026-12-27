@@ -29,22 +29,18 @@ describe("generateExample", () => {
     assert.strictEqual(result[0].exampleFormat, "json");
   });
 
-  it('should use single "example" with { value: ... } wrapper', () => {
-    const singleExample = { value: { id: 202, title: "Document" }, summary: "Doc Example" };
-    const result = generateExample(
-      undefined,
-      "application/json",
-      null,
-      singleExample,
-      true,
-      true,
-      "json",
-      false,
-    );
-
-    assert.strictEqual(result.length, 1);
-    assert.deepStrictEqual(result[0].exampleValue, { id: 202, title: "Document" });
-    assert.strictEqual(result[0].exampleSummary, "Doc Example");
+  it("uses the example as it is, whatever it holds", () => {
+    for (const example of [{ value: 5, unit: "kg" }, { a: { value: 1 } }, [], {}, 0, false]) {
+      const result = generateExample(
+        { type: "object", properties: { generated: { type: "string" } } },
+        "application/json",
+        null,
+        example,
+      );
+      assert.equal(result.length, 1);
+      assert.deepEqual(result[0].exampleValue, example);
+      assert.equal(result[0].exampleFormat, "json");
+    }
   });
 
   it('should process multiple "examples" map correctly', () => {
