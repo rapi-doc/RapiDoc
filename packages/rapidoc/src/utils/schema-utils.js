@@ -861,7 +861,7 @@ function xmlArrayItems(arr, level) {
         return `\n${indent}<${tag}></${tag}>`;
       }
       if (typeof item === "object") {
-        return `\n${indent}<${tag}>${json2xml(item, level + 1)}\n${indent}</${tag}>`;
+        return `\n${indent}<${tag}${xmlAttrs(item)}>${json2xml(item, level + 1)}\n${indent}</${tag}>`;
       }
       return `\n${indent}<${tag}>${item.toString()}</${tag}>`;
     })
@@ -1152,7 +1152,7 @@ function buildSampleObj(schema, config, level) {
           const partialAttrs = partialVal["::XML_ATTRS"];
           assignOwn(mergedObj, partialVal);
           if (mergedAttrs || partialAttrs) {
-            mergedObj["::XML_ATTRS"] = { ...(mergedAttrs || {}), ...(partialAttrs || {}) };
+            mergedObj["::XML_ATTRS"] = { ...mergedAttrs, ...partialAttrs };
           }
         }
       } else if (v.type === "array" || v.items) {
@@ -1283,7 +1283,11 @@ function buildSampleObj(schema, config, level) {
               ? propSample["example-0"]
               : propSample;
           for (const exampleKey in obj) {
-            if (obj[exampleKey] && typeof obj[exampleKey] === "object" && !Array.isArray(obj[exampleKey])) {
+            if (
+              obj[exampleKey] &&
+              typeof obj[exampleKey] === "object" &&
+              !Array.isArray(obj[exampleKey])
+            ) {
               if (!obj[exampleKey]["::XML_ATTRS"]) {
                 obj[exampleKey]["::XML_ATTRS"] = {};
               }
