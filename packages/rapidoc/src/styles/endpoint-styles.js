@@ -285,11 +285,13 @@ export default css`
     list-style: none;
     font-size: var(--font-size-small);
   }
+  /* The limit is on the item: on the chip alone, the item would keep the width of the whole name */
   .tag-chips > li {
-    max-width: 100%;
+    max-width: min(100%, 28em);
   }
   .tag-chips > .tag-chips-group {
     flex-basis: 100%;
+    max-width: 100%;
   }
   .tag-chips-group > .tag-chips {
     margin-top: 8px;
@@ -306,7 +308,7 @@ export default css`
     align-items: baseline;
     gap: 8px;
     box-sizing: border-box;
-    max-width: min(100%, 28em);
+    max-width: 100%;
     padding: 4px 10px;
     border: 1px solid var(--border);
     border-radius: 999px;

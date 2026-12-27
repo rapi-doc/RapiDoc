@@ -1254,6 +1254,22 @@ describe('renderRapiDoc with renderStyle "tag"', () => {
     const chips = await render({ focusedElementId: "tag--orders", showTagOperations: "chips" });
     assert.equal(chips.match(/<a class="tag-chip"/g).length, 3);
     assert.doesNotMatch(chips, /class="tag-operations-(list|count)"/);
+    // Without a summary: the path, not the description
+    const responses = {};
+    const paths = {
+      "/a": { get: { responses }, post: { description: "Some text", responses } },
+      "/b": { get: { summary: "Read b", responses } },
+    };
+    const markup = await render({
+      spec: { openapi: "3.1.0", info: { title: "T", version: "1" }, paths },
+      focusedElementId: "tag--general",
+      showTagOperations: "chips",
+    });
+    const names = [...markup.matchAll(/class="tag-chip-name">(?:<!--.*?-->)*([^<]*)/g)];
+    assert.deepEqual(
+      names.map((match) => match[1]),
+      ["/a", "/a", "Read b"],
+    );
     const none = await render({ focusedElementId: "tag--orders", showTagOperations: false });
     assert.doesNotMatch(none, /part="section-tag-operations"/);
   });

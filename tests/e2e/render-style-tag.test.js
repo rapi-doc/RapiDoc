@@ -550,6 +550,33 @@ describe('E2E: render-style="tag"', () => {
     assert.equal((await shown()).summary, "");
   });
 
+  it("keeps the same gap between chips when a long name is cut", async () => {
+    await page.setViewportSize({ width: 1400, height: 800 });
+    await load({ "show-tag-operations": "chips" });
+    await page.evaluate(async () => {
+      const get = (summary) => ({ get: { tags: ["a"], summary, responses: {} } });
+      const long =
+        "A summary that is much too long for one chip, whatever the width of the page is";
+      const paths = { "/1": get(long), "/2": get("Short"), "/3": get(long), "/4": get("Short") };
+      const info = { title: "T", version: "1" };
+      const doc = document.getElementById("thedoc");
+      await doc.loadSpec({ openapi: "3.1.0", info, tags: [{ name: "a" }, { name: "b" }], paths });
+      await doc.scrollToPath("tag--a");
+    });
+    const chips = page.locator('rapi-doc a[part="tag-chip"]');
+    await chips.nth(3).waitFor({ timeout: 3000 });
+    const boxes = await chips.evaluateAll((els) =>
+      els
+        .map((el) => el.getBoundingClientRect())
+        .map(({ left, right, top }) => ({ left, right, top })),
+    );
+    const gaps = boxes
+      .slice(1)
+      .map((box, i) => (box.top === boxes[i].top ? Math.round(box.left - boxes[i].right) : 8));
+    assert.equal(boxes[0].top, boxes[1].top, "a cut chip has another beside it");
+    assert.deepEqual(gaps, [8, 8, 8]);
+  });
+
   it("starts on the first tag without the overview, and leaves the address alone with update-route=false", async () => {
     await load({ "show-info": "false", "update-route": "false" });
     await waitForPage("tag--orders");
