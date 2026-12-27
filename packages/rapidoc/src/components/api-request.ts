@@ -509,6 +509,10 @@ export default class ApiRequest extends LitElement {
   }
 
   async updated(changedProperties) {
+    // Another operation in the same element
+    if (["method", "path", "request_body"].some((name) => changedProperties?.has(name))) {
+      this.resetBodyFields();
+    }
     if (this.showCurlBeforeTry === "true") {
       if (
         !changedProperties ||
@@ -541,6 +545,28 @@ export default class ApiRequest extends LitElement {
     this.clearResponseData();
   }
 
+  /**
+   * Puts every field of the request body back to its starting text (`data-start`: the example, or
+   * blank when examples are off). Called when this element gets another operation.
+   *
+   * Why: focused mode reuses one <api-request>, with the same inputs, for every operation. Lit
+   * compares a new value with the last value *it* wrote, not with what is in the input. When two
+   * operations start with the same text, Lit sees no change and leaves what the reader typed for the
+   * previous operation, and Try would send it to this one.
+   *
+   * - The inputs are set here, not through the template, because the template can't: see above.
+   * - Not `live()`: it compares with the input itself, but on every render of the body, so switching
+   *   between the EXAMPLE and SCHEMA tabs would erase what the reader has typed.
+   * - A file input is always set to "": that is how a chosen file is removed, and browsers throw on
+   *   any other text.
+   */
+  resetBodyFields() {
+    this.shadowRoot.querySelectorAll("[data-start], input[type='file']").forEach((el: any) => {
+      const start = el.type === "file" ? "" : el.dataset.start;
+      el.value = el.tagName === "TAG-INPUT" ? start.split("~|~").filter(Boolean) : start;
+    });
+  }
+
   // Request-Body Event Handlers
   async onSelectExample(e) {
     const requestPanelEl = this.getRequestPanel(e);
@@ -555,8 +581,9 @@ export default class ApiRequest extends LitElement {
     await this.showSelectedExample();
   }
 
-  // Puts the selected example in the body's editor. Done directly: Lit skips a value it has already
-  // written, so it would leave the text a person has typed since.
+  // Puts the selected example in the body's editor. Set here because Lit skips a value it has already
+  // written: with the same text in two examples, it would leave what the reader has typed since (more
+  // in resetBodyFields).
   async showSelectedExample() {
     await this.updateComplete;
     const editorEl = this.shadowRoot.querySelector(".request-body-param-user-input");

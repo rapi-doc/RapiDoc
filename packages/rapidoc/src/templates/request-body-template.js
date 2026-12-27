@@ -9,6 +9,7 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { ifDefined } from "lit/directives/if-defined.js";
+import { guard } from "lit/directives/guard.js";
 import { sanitizeHTML } from "../utils/sanitize.js";
 import { marked } from "marked";
 import { streamExamples } from "../utils/response-utils.js";
@@ -102,6 +103,11 @@ export function formDataParamAsObjectTemplate(
     "text",
     false,
   );
+  // Also in data-start, for resetBodyFields (api-request.ts). No live() on this field: switching between
+  // its EXAMPLE and SCHEMA tabs renders the body again, and would erase what the reader has typed
+  const startText = startsWithExample(fieldSchema, this.fillRequestFieldsWithExample === "true")
+    ? formdataPartExample[0]?.exampleValue || ""
+    : "";
 
   if (this.staticView) {
     return this.staticView.tabs(
@@ -167,7 +173,8 @@ export function formDataParamAsObjectTemplate(
           data-param-serialize-style="${ifDefined(urlEncoding.style)}"
           data-param-serialize-explode="${ifDefined(urlEncoding.explode)}"
           data-example="${formdataPartExample[0]?.exampleValue || ""}"
-          .value="${live(startsWithExample(fieldSchema, this.fillRequestFieldsWithExample === "true") ? formdataPartExample[0]?.exampleValue || "" : "")}"
+          data-start="${startText}"
+          .value="${startText}"
           spellcheck="false"
         ></textarea>
       </div>`}
@@ -217,6 +224,17 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
           paramSchema.allowedValues ||
           paramSchema.pattern ||
           paramSchema.formatNote);
+      // What the field holds until the reader types in it. Also written to data-start, so that
+      // resetBodyFields (api-request.ts, which says why) can put it back for the next operation
+      const startText = fillExample ? example.exampleVal : "";
+      // Lit writes an array on every render, even an unchanged one. The guard() on the list writes it only
+      // when its text changes, so switching between EXAMPLE and SCHEMA doesn't erase the reader's items
+      const startList =
+        fillExample && Array.isArray(fieldExamples)
+          ? Array.isArray(fieldExamples[0])
+            ? fieldExamples[0]
+            : fieldExamples
+          : EMPTY_ARRAY;
       const inlineExamples = examplesBesideConstraints(
         fieldSchema.description,
         hasConstraint,
@@ -294,13 +312,8 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                               data-example="${Array.isArray(fieldExamples) ? fieldExamples.join("~|~") : fieldExamples}"
                               data-array="true"
                               placeholder="add-multiple &#x21a9;"
-                              .value="${
-                                fillExample && Array.isArray(fieldExamples)
-                                  ? Array.isArray(fieldExamples[0])
-                                    ? fieldExamples[0]
-                                    : fieldExamples
-                                  : EMPTY_ARRAY
-                              }"
+                              data-start="${startList.join("~|~")}"
+                              .value="${guard([startList.join("~|~")], () => startList)}"
                             >
                             </tag-input>
                           `
@@ -318,7 +331,8 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
                                 ${
                                   tryInputsOn(this)
                                     ? html`<input
-                                        .value="${fillExample ? example.exampleVal : ""}"
+                                        data-start="${startText}"
+                                        .value="${startText}"
                                         spellcheck="false"
                                         type="${isBinaryFileField(fieldSchema) ? "file" : fieldSchema.format === "password" ? "password" : "text"}"
                                         part="textbox textbox-param"
@@ -412,6 +426,9 @@ export function formDataTemplate(schema, mimeType, exampleValue = "", encoding =
     ${schema.description ? html`<span class="m-markdown-small"> ${unsafeHTML(sanitizeHTML(marked(schema.description)))} </span>` : ""}
   `;
 }
+
+const exampleText = (v) =>
+  v.exampleFormat === "text" ? v.exampleValue : JSON.stringify(v.exampleValue, null, 2);
 
 export default function requestBodyTemplate() {
   if (!this.request_body) {
@@ -543,17 +560,12 @@ export default function requestBodyTemplate() {
                       part="textarea textarea-param"
                       spellcheck="false"
                       data-ptype="${reqBody.mimeType}"
-                      data-example="${v.exampleFormat === "text" ? v.exampleValue : JSON.stringify(v.exampleValue, null, 2)}"
+                      data-example="${exampleText(v)}"
                       data-example-format="${v.exampleFormat}"
                       style="width:100%; resize:vertical;"
                       ?readonly="${this.tryStyle === "dialog"}"
-                      .value="${
-                        this.fillRequestFieldsWithExample === "true"
-                          ? v.exampleFormat === "text"
-                            ? v.exampleValue
-                            : JSON.stringify(v.exampleValue, null, 2)
-                          : ""
-                      }"
+                      data-start="${this.fillRequestFieldsWithExample === "true" ? exampleText(v) : ""}"
+                      .value="${this.fillRequestFieldsWithExample === "true" ? exampleText(v) : ""}"
                       @input=${(e) => {
                         const requestPanelEl = this.getRequestPanel(e);
                         this.liveCURLSyntaxUpdate(requestPanelEl);

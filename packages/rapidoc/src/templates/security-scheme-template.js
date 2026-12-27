@@ -112,8 +112,15 @@ export function applyApiKey(
 }
 
 /**
- * Empties the key inputs in an element. Done directly: Lit skips a value it has already written, so
- * it leaves the text a person has typed since.
+ * Empties the key inputs in an element, for CLEAR ALL API KEYS and REMOVE.
+ *
+ * Why: clearing the stored key is not enough to empty its input. Lit compares a new value with the
+ * last value *it* wrote, not with what is in the input. Text that was typed but not set, and Basic
+ * credentials (never stored on the scheme), are blank before and after for Lit, so it changes nothing
+ * and the text stays on screen.
+ *
+ * Not `live()`: it compares with the input itself, but on every render, so any update of the page
+ * would erase a key someone is still typing.
  */
 function emptyKeyInputs(rootEl) {
   rootEl

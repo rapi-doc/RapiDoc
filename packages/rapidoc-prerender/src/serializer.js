@@ -50,9 +50,12 @@ const RAW_MARKUP_DIRECTIVES = new Set(["unsafeHTML", "unsafeSVG"]);
 const KEYED = keyed(null, null)._$litDirective$;
 const REPEAT = repeat([], () => "")._$litDirective$;
 
-/** The value of a property binding: `live(value)` is its value. */
-const unwrapLive = (value) =>
-  typeof value?._$litDirective$ === "function" ? value.values?.[0] : value;
+/** The value of a property binding: `live(value)` is its value, `guard(deps, fn)` what fn returns. */
+const unwrapDirective = (value) => {
+  if (typeof value?._$litDirective$ !== "function") return value;
+  const [first, fn] = value.values || [];
+  return typeof fn === "function" ? fn() : first;
+};
 
 const ENTITIES = {
   "&amp;": "&",
@@ -284,13 +287,13 @@ function serializeValue(result, options, inAttribute) {
         // 2. Property bindings: e.g. .config="..." or .config=...
         const propMatch = str.match(/\.([\w.-]+)=(["']?)$/);
         if (propMatch) {
-          if (open) open.properties[propMatch[1]] = unwrapLive(val);
+          if (open) open.properties[propMatch[1]] = unwrapDirective(val);
           str = str.slice(0, propMatch.index).trimEnd();
           if (propMatch[2]) {
             skipNextLeadingQuote = true;
           }
           // A checked box or option is part of what the page shows
-          out += propMatch[1] === "checked" && unwrapLive(val) ? `${str} checked` : str;
+          out += propMatch[1] === "checked" && unwrapDirective(val) ? `${str} checked` : str;
           continue;
         }
 
