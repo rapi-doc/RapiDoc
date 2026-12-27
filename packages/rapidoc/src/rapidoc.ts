@@ -343,8 +343,8 @@ export default class RapiDoc extends LitElement {
   /**
    * With <span class="mono yellow">render-style="tag"</span> or <span class="mono
    * yellow">"focused"</span>: what the first page shows about the tags, at its end.
-   * <span class="mono yellow">"list"</span>: each tag with a link, its number of operations and one
-   * line of its description. When a description has more, an icon beside the title switches to the
+   * <span class="mono yellow">"list"</span>: one line for each tag, with a link, its description and
+   * its number of operations. When a tag has more to show, an icon beside the title switches to the
    * whole descriptions. Nested tags are shown with every level.
    * <span class="mono yellow">"count"</span>: one line, such as "80 tags · 644 operations", for an API
    * whose list would be very long. <span class="mono yellow">"chips"</span>: each tag as a small chip with
@@ -967,7 +967,7 @@ export default class RapiDoc extends LitElement {
   /** The tag list of the first page shows whole descriptions, not one line of each */
   @state() tagListExpanded = false;
 
-  /** A row of the tag list is too narrow for its line of text, so there is more to show */
+  /** A row of the tag list is too narrow for its name and description, so there is more to show */
   @state() isTagListCut = false;
   // try-style="dialog": the scheme the Authorize modal over the Try dialog sets up, while it is open
   @state() tryAuthSchemeId = "";
@@ -1405,10 +1405,15 @@ export default class RapiDoc extends LitElement {
     this._tagListObserver?.disconnect();
     if (!listEl) return;
     this._tagListObserver ??= new ResizeObserver(() => {
-      const rows = [...(this._tagListEl?.querySelectorAll(".tag-list-description") || [])];
       // Whole descriptions are not cut: what was measured before still holds
       if (this.tagListExpanded && this.isTagListCut) return;
-      this.isTagListCut = rows.some((row) => row.scrollHeight > row.clientHeight + 1);
+      const texts = [
+        ...(this._tagListEl?.querySelectorAll(".tag-list-name, .tag-list-description") || []),
+      ];
+      // A long name can leave its description no width
+      this.isTagListCut = texts.some(
+        (el) => el.textContent.trim() && (el.clientWidth === 0 || el.scrollWidth > el.clientWidth),
+      );
     });
     this._tagListObserver.observe(listEl);
   }

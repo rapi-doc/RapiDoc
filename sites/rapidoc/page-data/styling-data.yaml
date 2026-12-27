@@ -165,7 +165,7 @@ parts:
         description: 'With render-style="tag" or "focused", the heading of the list of tags.'
       - name: "tag-list-toggle"
         target: "<button>"
-        description: 'With render-style="tag" or "focused", the icon button beside the title of the list of tags that shows its descriptions in full, or one line of each. It is there only when a description has more to show.'
+        description: 'With render-style="tag" or "focused", the icon button beside the title of the list of tags that shows its descriptions in full, or one line for each tag. It is there only when a tag has more to show.'
       - name: "section-tag-operations"
         target: "<p>, <ul>"
         description: 'With render-style="tag" or "focused", the number of operations, or the list or chips that link to them, below a tag''s description (show-tag-operations).'

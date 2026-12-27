@@ -163,15 +163,15 @@ function isMoreThanRow(description) {
   return firstParagraph(description).trim() === ""; // no text: only an image
 }
 
-/** One tag of the list with those below it. A parent without a page of its own is text, not a link. */
+/** One tag of the list with those below it, on one line until the list is expanded. A parent without a page of its own is text, not a link. */
 function tagListItemTemplate(host, { label, description, tag, children }, isExpanded) {
   // In full, a description can have links, tables and lists: it is below the row, not in its link
   const isOpen = isExpanded && Boolean(description);
   const count = visibleOperations(tag).length;
-  const row = html`<span class="tag-list-name">${label}</span>
-    ${count > 0 ? html`<span class="tag-list-count">${count} ${count === 1 ? "operation" : "operations"}</span>` : ""}
-    ${isOpen ? "" : html`<span class="tag-list-description">${unsafeHTML(firstParagraph(description))}</span>`}`;
-  const rowClass = `tag-list-row ${tag ? "" : "tag-list-parent"} ${isOpen ? "open" : ""}`;
+  const row = html`<span class="tag-list-name" title="${isExpanded ? nothing : label}">${label}</span>
+    ${isOpen ? "" : html`<span class="tag-list-description">${unsafeHTML(firstParagraph(description))}</span>`}
+    ${count > 0 ? html`<span class="tag-list-count">${count} ${count === 1 ? "operation" : "operations"}</span>` : ""}`;
+  const rowClass = `tag-list-row ${isOpen ? "open" : ""}`;
   return html`<li>
     ${
       tag
@@ -219,7 +219,7 @@ function tagChipTemplate(host, { label, tag, children }) {
             <span class="tag-chip-name">${label}</span>
             ${count > 0 ? html`<span class="tag-chip-count">${count}</span>` : ""}
           </a>`
-        : html`<span class="tag-chips-parent">${label}</span>`
+        : html`<span class="tag-chip tag-shape" part="tag-chip"><span class="tag-chip-name">${label}</span></span>`
     }
     ${children.length > 0 ? html`<ul class="tag-chips" role="list">${children.map((child) => tagChipTemplate(host, child))}</ul>` : ""}
   </li>`;
@@ -264,7 +264,7 @@ export function tagListTemplate(pages) {
           : ""
       }
     </div>
-    <ul class="tag-operations-list tag-list" role="list">
+    <ul class="tag-operations-list tag-list ${isExpanded ? "" : "one-line"}" role="list">
       ${tree.map((node) => tagListItemTemplate(this, node, isExpanded))}
     </ul>
   </section>`;
