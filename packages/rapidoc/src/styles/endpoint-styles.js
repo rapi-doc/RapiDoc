@@ -209,8 +209,13 @@ export default css`
     list-style: none;
     border-inline-start: 1px solid var(--border);
   }
-  .tag-list-parent .tag-list-name {
-    color: var(--muted-foreground);
+  /* The line of the tags below the one under the pointer stands out, like in schemas */
+  :is(.tag-list-row, .tag-list-markdown):hover ~ .tag-list-children,
+  .tag-chips-group > .tag-chip:hover + .tag-chips {
+    border-inline-start-color: var(--muted-foreground);
+  }
+  a.tag-list-row:hover .tag-list-name {
+    color: var(--primary-text);
   }
   .tag-list-name {
     flex: 1;
@@ -223,16 +228,33 @@ export default css`
     white-space: nowrap;
   }
   .tag-list-description {
-    flex-basis: 100%;
     color: var(--muted-foreground);
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
   }
-  @container (max-width: 767px) {
-    .tag-list-description {
-      -webkit-line-clamp: 2;
+  /* Not expanded: the description goes on after the name, and gives way to it */
+  .tag-list.one-line {
+    & .tag-list-row {
+      flex-wrap: nowrap;
+      column-gap: 0;
+      padding-block: 6px;
+      border-bottom-color: color-mix(in srgb, var(--border) 45%, transparent);
+    }
+    & .tag-list-name,
+    & .tag-list-description {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .tag-list-name {
+      flex: 0 1 auto;
+    }
+    & .tag-list-description {
+      flex: 1 1 0;
+      margin-inline-start: 10px;
+    }
+    & .tag-list-count {
+      margin-inline-start: auto;
+      padding-inline-start: 16px;
     }
   }
   .tag-operations-list .tag-list-row.open {
@@ -328,15 +350,6 @@ export default css`
     flex: 1;
     min-width: 0;
   }
-  .tag-chips-parent {
-    font-size: var(--font-size-regular);
-    font-weight: 600;
-    color: var(--foreground);
-    overflow-wrap: anywhere;
-  }
-  .tag-chips-group .tag-chips-group > .tag-chips-parent {
-    font-size: var(--font-size-small);
-  }
   .tag-chip {
     display: flex;
     align-items: baseline;
@@ -350,7 +363,7 @@ export default css`
   .tag-chips-group > .tag-chip {
     width: fit-content;
   }
-  .tag-chip:hover {
+  a.tag-chip:hover {
     text-decoration: none;
     background: var(--code-bg);
   }

@@ -218,12 +218,48 @@ describe('E2E: render-style="tag"', () => {
     );
     assert.deepEqual(rows, [
       "1 - Store Everything about the store.",
-      "2 #tag--orders Orders 3 operations Orders of the store. See ship.",
+      "2 #tag--orders Orders Orders of the store. See ship. 3 operations",
       "2 - Returns What comes back.",
-      "3 #tag--refunds Refunds 1 operation Money back.",
+      "3 #tag--refunds Refunds Money back. 1 operation",
       "3 #tag--exchanges Exchanges 1 operation",
-      "1 #tag--shipping Shipping 2 operations Parcels.",
+      "1 #tag--shipping Shipping Parcels. 2 operations",
     ]);
+
+    // One line per tag: the description goes on after the name, which looks the same on every tag
+    const layout = await list.locator(".tag-list-row").evaluateAll((els) =>
+      els.map((el) => {
+        const [name, text] = [".tag-list-name", ".tag-list-description"].map((part) =>
+          el.querySelector(part),
+        );
+        const [a, b] = [name.getBoundingClientRect(), text.getBoundingClientRect()];
+        return {
+          color: getComputedStyle(name).color,
+          gap: text.textContent ? Math.round(b.left - a.right) : 10,
+          oneLine: !text.textContent || Math.abs(a.top - b.top) < 2,
+        };
+      }),
+    );
+    for (const row of layout) assert.deepEqual(row, { ...layout[0], gap: 10, oneLine: true });
+
+    // Pointing at a parent makes the line of its own children stand out, and no other
+    const lines = () =>
+      list
+        .locator(".tag-list-children")
+        .evaluateAll((els) => els.map((el) => getComputedStyle(el).borderInlineStartColor));
+    const [store, returns] = await lines();
+    assert.equal(store, returns);
+    await list.locator('.tag-list-row:has-text("Returns")').hover();
+    const hovered = await lines();
+    assert.equal(hovered[0], store);
+    assert.notEqual(hovered[1], returns);
+    // A tag with a page of its own also gets the primary color, as the link it is
+    const colorOf = (label) =>
+      list
+        .locator(`.tag-list-name:text-is("${label}")`)
+        .evaluate((el) => getComputedStyle(el).color);
+    assert.equal(await colorOf("Returns"), await colorOf("Orders"));
+    await list.locator('.tag-list-row:has-text("Orders")').hover();
+    assert.notEqual(await colorOf("Returns"), await colorOf("Orders"));
 
     // Multiline: whole descriptions with their links, outside the row's own link; like on schemas
     const toggle = list.locator("button");
@@ -252,7 +288,7 @@ describe('E2E: render-style="tag"', () => {
     assert.equal((await list.innerText()).trim(), "4 tags · 7 operations");
     assert.equal(await list.locator("a, h2").count(), 0, "one line in place of the list");
     await load({ "show-tag-list": "chips" });
-    const chips = await list.locator("li > a, li > .tag-chips-parent").evaluateAll((els) =>
+    const chips = await list.locator("li > .tag-chip").evaluateAll((els) =>
       els.map((el) => {
         let depth = 0;
         for (let up = el.closest("ul"); up; up = up.parentElement.closest("ul")) depth += 1;
@@ -267,6 +303,20 @@ describe('E2E: render-style="tag"', () => {
       "3 #tag--exchanges Exchanges 1",
       "1 #tag--shipping Shipping 2",
     ]);
+    const looks = await list
+      .locator("li > .tag-chip")
+      .evaluateAll((els) =>
+        els.map((el) => [getComputedStyle(el).border, getComputedStyle(el).fontWeight].join(" ")),
+      );
+    assert.equal(new Set(looks).size, 1, "with or without operations");
+    const chipLines = () =>
+      list
+        .locator(".tag-chips .tag-chips")
+        .evaluateAll((els) => els.map((el) => getComputedStyle(el).borderInlineStartColor));
+    const [storeLine, returnsLine] = await chipLines();
+    await list.locator('.tag-chip:has-text("Returns")').hover();
+    assert.equal((await chipLines())[0], storeLine);
+    assert.notEqual((await chipLines())[1], returnsLine);
     const [refunds, exchanges] = await list
       .locator('a[href="#tag--refunds"], a[href="#tag--exchanges"]')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
@@ -295,8 +345,8 @@ describe('E2E: render-style="tag"', () => {
         const info = { title: "T", version: "1" };
         await document.getElementById("thedoc").loadSpec({ openapi: "3.1.0", info, tags, paths });
       }, descriptions);
-    // About 130 characters: one line at this width, more than two on a phone
-    await loadTags("Short.", "Some thirteen characters. ".repeat(5));
+    // One line at this width, and too long for a phone
+    await loadTags("Short.", "Some thirteen characters. ".repeat(3));
     await page.waitForTimeout(300);
     assert.equal(await toggle.count(), 0, "it fits");
     await page.setViewportSize({ width: 390, height: 800 });
@@ -308,6 +358,27 @@ describe('E2E: render-style="tag"', () => {
     await toggle.click();
     await page.setViewportSize({ width: 1400, height: 800 });
     await toggle.waitFor({ state: "detached", timeout: 3000 });
+
+    // A long name is cut too, with the whole one in its tooltip, and is whole when expanded
+    const longName = "a-tag-with-a-very-long-name-that-does-not-fit-on-one-line".repeat(3);
+    await page.evaluate(async (name) => {
+      const paths = {
+        "/a": { get: { tags: [name], responses: {} } },
+        "/b": { get: { tags: ["b"], responses: {} } },
+      };
+      const spec = { openapi: "3.1.0", info: { title: "T", version: "1" }, paths };
+      await document
+        .getElementById("thedoc")
+        .loadSpec({ ...spec, tags: [{ name }, { name: "b" }] });
+    }, longName);
+    await toggle.waitFor({ timeout: 3000 });
+    const name = page.locator("rapi-doc .tag-list-name").first();
+    const isCut = () => name.evaluate((el) => el.scrollWidth > el.clientWidth);
+    assert.equal(await isCut(), true);
+    assert.equal(await name.getAttribute("title"), longName);
+    await toggle.click();
+    await page.waitForTimeout(200);
+    assert.equal(await isCut(), false);
     assertNoPageErrors(page);
   });
 
