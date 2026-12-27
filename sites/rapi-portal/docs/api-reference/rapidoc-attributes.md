@@ -56,8 +56,8 @@ Two attributes change what the pages of `tag` and `focused` list:
 
 | Attribute | Effect |
 | :--- | :--- |
-| `show-tag-operations` | Below a tag's description: `count` (default) for the number of operations, `list` for a link to each, or `false`. |
-| `show-tag-list` | At the end of the API's first page: `list` (default) for a list of the tags, `count` for one line such as "80 tags · 644 operations", or `false`. |
+| `show-tag-operations` | Below a tag's description: `count` (default) for the number of operations, `list` for a link to each, `chips` for the same links as small chips side by side, or `false`. |
+| `show-tag-list` | At the end of the API's first page: `list` (default) for a list of the tags, `count` for one line such as "80 tags · 644 operations", `chips` for each tag as a small chip with its number of operations, or `false`. |
 
 ## The API sidebar
 

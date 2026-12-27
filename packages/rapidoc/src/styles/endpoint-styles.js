@@ -276,6 +276,61 @@ export default css`
   .tag-list-description:empty {
     display: none;
   }
+  .tag-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-small);
+  }
+  .tag-chips > li {
+    max-width: 100%;
+  }
+  .tag-chips > .tag-chips-group {
+    flex-basis: 100%;
+  }
+  .tag-chips-group > .tag-chips {
+    margin-top: 8px;
+    margin-inline-start: 8px;
+    padding-inline-start: 12px;
+    border-inline-start: 1px solid var(--border);
+  }
+  .tag-chips-parent {
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+  .tag-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    box-sizing: border-box;
+    max-width: min(100%, 28em);
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--foreground);
+    text-decoration: none;
+    vertical-align: top;
+  }
+  .tag-chip:hover {
+    background: var(--code-bg);
+  }
+  .tag-chip:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .tag-chip-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tag-chip-count {
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
   .tag-pagination {
     display: flex;
     margin-top: 24px;

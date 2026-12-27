@@ -251,6 +251,28 @@ describe('E2E: render-style="tag"', () => {
     await load({ "show-tag-list": "count" });
     assert.equal((await list.innerText()).trim(), "4 tags · 7 operations");
     assert.equal(await list.locator("a, h2").count(), 0, "one line in place of the list");
+    await load({ "show-tag-list": "chips" });
+    const chips = await list.locator("li > a, li > .tag-chips-parent").evaluateAll((els) =>
+      els.map((el) => {
+        let depth = 0;
+        for (let up = el.closest("ul"); up; up = up.parentElement.closest("ul")) depth += 1;
+        return `${depth} ${el.getAttribute("href") || "-"} ${el.innerText.replace(/\s+/g, " ").trim()}`;
+      }),
+    );
+    assert.deepEqual(chips, [
+      "1 - Store",
+      "2 #tag--orders Orders 3",
+      "2 - Returns",
+      "3 #tag--refunds Refunds 1",
+      "3 #tag--exchanges Exchanges 1",
+      "1 #tag--shipping Shipping 2",
+    ]);
+    const [refunds, exchanges] = await list
+      .locator('a[href="#tag--refunds"], a[href="#tag--exchanges"]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    assert.equal(refunds, exchanges, "side by side");
+    await list.locator('a[href="#tag--refunds"]').click();
+    await waitForPage("tag--refunds");
     await load({ "show-tag-list": "true" });
     assert.equal(await list.locator(".tag-list-row").count(), 6, "true is the same as list");
     await load({ "show-info": "false", "goto-path": "servers" });
@@ -502,7 +524,7 @@ describe('E2E: render-style="tag"', () => {
     }
   });
 
-  it("shows a list, a count or nothing above the operations (show-tag-operations)", async () => {
+  it("shows a list, chips, a count or nothing above the operations (show-tag-operations)", async () => {
     await load({ "show-tag-operations": "list", "goto-path": "tag--orders" });
     await waitForPage("tag--orders");
     assert.match(
@@ -510,6 +532,17 @@ describe('E2E: render-style="tag"', () => {
       /^GET \/orders List orders POST \/orders Create an order/,
     );
     await page.locator('rapi-doc [part="section-tag-operations"] a[href="#get-order"]').click();
+    await page.waitForFunction(() => location.hash === "#get-order", null, { timeout: 3000 });
+
+    await load({ "show-tag-operations": "chips", "goto-path": "tag--orders" });
+    await waitForPage("tag--orders");
+    const chips = page.locator('rapi-doc [part="section-tag-operations"] a');
+    assert.deepEqual(
+      (await chips.allInnerTexts()).slice(0, 2).map((text) => text.replace(/\s+/g, " ").trim()),
+      ["GET List orders", "POST Create an order"],
+    );
+    assert.equal(await chips.first().getAttribute("title"), "List orders\nGET /orders");
+    await chips.nth(2).click();
     await page.waitForFunction(() => location.hash === "#get-order", null, { timeout: 3000 });
 
     await load({ "show-tag-operations": "false", "goto-path": "tag--orders" });

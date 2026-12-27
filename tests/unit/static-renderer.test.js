@@ -1251,6 +1251,9 @@ describe('renderRapiDoc with renderStyle "tag"', () => {
     const list = await render({ focusedElementId: "tag--orders", showTagOperations: "list" });
     assert.match(list, /class="tag-operations-list"/);
     assert.match(list, /expanded-req-resp-container column-layout/);
+    const chips = await render({ focusedElementId: "tag--orders", showTagOperations: "chips" });
+    assert.equal(chips.match(/<a class="tag-chip"/g).length, 3);
+    assert.doesNotMatch(chips, /class="tag-operations-(list|count)"/);
     const none = await render({ focusedElementId: "tag--orders", showTagOperations: false });
     assert.doesNotMatch(none, /part="section-tag-operations"/);
   });
@@ -1304,6 +1307,10 @@ describe('renderRapiDoc with renderStyle "tag"', () => {
       );
       assert.doesNotMatch(count, /class="tag-list-row/);
     }
+    const chips = await render({ spec, showTagList: "chips" });
+    assert.match(chips, /aria-label="One 2 operations"/);
+    assert.match(chips, /aria-label="Two 2 operations"/);
+    assert.doesNotMatch(chips, /class="tag-list-row/);
     for (const showTagList of ["list", "true", true]) {
       assert.match(await render({ spec, showTagList }), /class="tag-list-row/, String(showTagList));
     }

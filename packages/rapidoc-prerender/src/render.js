@@ -541,8 +541,8 @@ const RENDER_OWN_OPTIONS = [
  * @param {boolean} [options.includeStyles=true] - Inline the element's CSS in the output
  * @param {boolean} [options.inlineSpec=true] - Inline an object `spec` for the element (DSD)
  * @param {string} [options.focusedElementId] - What focused mode shows first, or the tag (or an operation in it) of tag mode
- * @param {'count'|'list'|'false'} [options.showTagOperations='count'] - Below a tag's description in tag and focused mode
- * @param {'list'|'count'|boolean|string} [options.showTagList='list'] - The tags at the end of the first page in tag and focused mode
+ * @param {'count'|'list'|'chips'|'false'} [options.showTagOperations='count'] - Below a tag's description in tag and focused mode
+ * @param {'list'|'count'|'chips'|boolean|string} [options.showTagList='list'] - The tags at the end of the first page in tag and focused mode
  * @returns {Promise<string>} HTML
  */
 export async function renderRapiDoc(options) {
