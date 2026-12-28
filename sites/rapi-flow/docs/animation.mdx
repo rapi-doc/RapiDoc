@@ -151,7 +151,7 @@ The controls are three chips on the diagram's first box, the workflow's inputs, 
 
 Where a path stops, the dot becomes **END**: a pill on the top edge of the box it stopped at, the outputs when the workflow finishes, or the step that ended it early. It is green after a pass and red after a failure, and it stays for two seconds before a loop or the next path of a tour clears the diagram, so each path of a tour has its own START and END. The step's own chip, such as ✕ 500, stays in its corner. A path can also stop although the workflow would go on. After a goto back to a step, when the path would go round again, END is orange, the retry color, on the step it went back to, and the caption says "Loops back to *step*". Before a goto into another workflow, the last step has → GOTO in its place, and the caption names the workflow.
 
-A row above the diagram says what is playing:
+A row above the diagram says what is playing. With `show-view-picker="true"`, the Minimal / Compact / Expanded picker is at the end of this row, not in the header:
 
 | In the row | What it shows |
 | :--- | :--- |

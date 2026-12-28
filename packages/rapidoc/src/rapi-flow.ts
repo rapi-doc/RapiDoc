@@ -2736,8 +2736,9 @@ export default class RapiFlow extends LitElement {
   }
 
   /**
-   * The animation's label and caption, over the diagram. Its controls are on the diagram's first
-   * box: START, the speed and pause (the animator draws them).
+   * The animation's label and caption, over the diagram, with the view picker at the end of the
+   * row (it is in the header without an animation). Its controls are on the diagram's first box:
+   * START, the speed and pause (the animator draws them).
    */
   private renderAnimation() {
     if (!this.animateValue) return nothing;
@@ -2755,6 +2756,7 @@ export default class RapiFlow extends LitElement {
               ><span class="flow-anim-text"></span><span class="flow-anim-count"></span
             ></span>`
       }
+      ${this.renderViewPicker()}
     </div>`;
   }
 
@@ -3639,8 +3641,9 @@ export default class RapiFlow extends LitElement {
     const info = this.showInfo !== "false";
     const picker = ids.length > 1 && this.workflowPicker !== "none";
     const mcpButton = this.mcp === "true" && this.mcpWorkflowCount > 0;
-    const header =
-      info || picker || mcpButton || this.showViewPicker === "true" || this.openedFrom.length > 0;
+    // With an animation, the view picker is in its row, beside the caption
+    const viewPickerInHeader = this.showViewPicker === "true" && !this.animateValue;
+    const header = info || picker || mcpButton || viewPickerInHeader || this.openedFrom.length > 0;
     return html`
       ${
         graph
@@ -3695,7 +3698,7 @@ export default class RapiFlow extends LitElement {
                         </button>`
                       : nothing
                   }
-                  ${this.renderViewPicker()}
+                  ${viewPickerInHeader ? this.renderViewPicker() : nothing}
                 </div>
               </div>
               ${info && graph.summary ? html`<h2 class="flow-title" part="heading heading-2 workflow-title">${graph.summary}</h2>` : nothing}

@@ -144,8 +144,19 @@ describe("E2E: <rapi-flow> animation", () => {
         picker: [...root.querySelectorAll('[part~="view-picker"] button')].map(
           (b) => b.textContent,
         ),
+        // With an animation the picker is in its row, at the end, level with the caption
+        pickerRow: root.querySelector('[part~="view-picker"]').parentElement.getAttribute("part"),
+        level:
+          Math.abs(
+            root.querySelector('[part~="view-picker"]').getBoundingClientRect().top +
+              root.querySelector('[part~="view-picker"]').getBoundingClientRect().height / 2 -
+              (root.querySelector('[part~="animation-label"]').getBoundingClientRect().top +
+                root.querySelector('[part~="animation-label"]').getBoundingClientRect().height / 2),
+          ) < 2,
       };
     });
+    assert.equal(svg.pickerRow, "animation");
+    assert.ok(svg.level, "the picker and the Simulated label are on one line");
     assert.match(svg.cls, /rf-minimal/);
     assert.equal(svg.rows, 0);
     assert.ok(svg.inside, "the chip sits inside the box");
@@ -170,6 +181,19 @@ describe("E2E: <rapi-flow> animation", () => {
       url: false,
       sources: false,
     });
+    // Without an animation the picker is in the header
+    await open("view=minimal&picker=true");
+    assert.equal(
+      await page.evaluate(() =>
+        document
+          .getElementById("flow")
+          .shadowRoot.querySelector('[part~="view-picker"]')
+          .closest('[part~="workflow-header"]')
+          ? "header"
+          : "elsewhere",
+      ),
+      "header",
+    );
     await open("view=minimal&picker=true&panel=true");
     assert.deepEqual(await page.evaluate(parts), {
       picker: true,

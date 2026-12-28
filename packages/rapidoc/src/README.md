@@ -60,7 +60,8 @@ other member is internal; templates call internal members freely through `this`.
   first source's), merge every element's credentials, set the per-operation mock status codes on
   each element whose `mock-server` is on for the steps of its source only (put back afterwards),
   and mark a step mocked when its source's element mocks it), `view` (`expanded`, the default, `compact` or `minimal`;
-  the header's Minimal / Compact / Expanded picker sets it), `show-view-picker` (`"true"` shows that
+  the Minimal / Compact / Expanded picker sets it: in the header, or with `animate` at the end of
+  the animation's row), `show-view-picker` (`"true"` shows that
   picker; hidden by default), `show-source-panel` (`"true"` shows the source panel, the Arazzo
   URL and the API sources, part `source-panel`; hidden by default, but the URL box of
   `allow-arazzo-url-load` shows either way), `theme`, `color-scheme`; method `load`; events `after-load` (`detail: { doc,
