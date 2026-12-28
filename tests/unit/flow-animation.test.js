@@ -17,8 +17,9 @@ import {
   segmentMs,
   segmentsOf,
 } from "../../packages/rapidoc/src/utils/flow-animation/timing.js";
-import { chipOf } from "../../packages/rapidoc/src/utils/flow-animation/chip.js";
+import { chipOf, endChip } from "../../packages/rapidoc/src/utils/flow-animation/chip.js";
 import { renderArazzoWorkflow } from "../../packages/rapidoc/src/utils/arazzo/index.js";
+import { renderFlowDiagram } from "../../packages/rapidoc/src/utils/arazzo/svg.js";
 import {
   findRecordedRun,
   readRunReport,
@@ -584,8 +585,8 @@ describe("flow animation: the animated SVG (renderFlowDiagram's animate)", () =>
       svg,
       /<circle class="rf-anim-dot"[^>]*animation:rf-anim-dot [\d.]+s linear infinite/,
     );
-    // A ring for each box the path passes through: the three steps and the outputs
-    assert.equal(svg.match(/class="rf-anim-ring"/g).length, 4);
+    // A ring for each box the path passes through: the inputs, the three steps and the outputs
+    assert.equal(svg.match(/class="rf-anim-ring"/g).length, 5);
     assert.match(svg, /prefers-reduced-motion:reduce/);
     assert.doesNotMatch(svg, /<script/);
   });
@@ -614,10 +615,88 @@ describe("flow animation: the animated SVG (renderFlowDiagram's animate)", () =>
     const chips = [...svg.matchAll(/rf-chip-(\w+)">.*?<text[^>]*>([^<]*)</g)].map(
       (m) => `${m[1]} ${m[2]}`,
     );
-    assert.deepEqual(chips.slice(0, 2), ["running RUN", "passed ✓ 200"]);
+    assert.deepEqual(chips.slice(0, 4), [
+      "running START",
+      "passed ✓ START",
+      "running RUN",
+      "passed ✓ 200",
+    ]);
     for (const chip of ["retry ↻ 503", "running RUN ×2", "retry ↻ 503 ×2", "failed ✕ 503 ×3"])
       assert.ok(chips.includes(chip), chip);
     assert.doesNotMatch(svg, /rf-anim-badge/);
+  });
+
+  it("shows START on the first box, and END where the dot stops: on the top edge of that box", () => {
+    const chipsOf = (svg) =>
+      [
+        ...svg.matchAll(
+          /rf-chip-(\w+)( rf-anim-end)?"><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)".*?<text[^>]*>([^<]*)</g,
+        ),
+      ].map((m) => ({
+        chip: `${m[1]} ${m[6]}`,
+        end: Boolean(m[2]),
+        centre: [Number(m[3]) + Number(m[5]) / 2, Number(m[4]) + 10],
+      }));
+    const topOf = (svg, cls) => {
+      const m = svg.match(
+        new RegExp(
+          `class="rf-node [^"]*${cls}[^>]*>(?:<title>[^<]*</title>)?<rect x="([\\d.]+)" y="([\\d.]+)" width="([\\d.]+)"`,
+        ),
+      );
+      return [Number(m[1]) + Number(m[3]) / 2, Number(m[2])];
+    };
+    // A pass ends on the outputs box
+    const happy = svgOf("happy");
+    const passed = chipsOf(happy);
+    assert.deepEqual(
+      passed.filter((c) => /START|END/.test(c.chip)).map((c) => c.chip),
+      ["running START", "passed ✓ START", "passed END"],
+    );
+    assert.deepEqual(passed.find((c) => c.end).centre, topOf(happy, "rf-outputs"));
+    // A failure ends on the step that failed: END on its top edge, its result still in the corner
+    const broken = svgOf("checkInventory:inStock; placeOrder:503");
+    const failed = chipsOf(broken);
+    const end = failed.find((c) => c.end);
+    assert.equal(end.chip, "failed END");
+    assert.deepEqual(end.centre, topOf(broken, 'rf-step" data-step-id="placeOrder"'));
+    const result = failed.find((c) => c.chip === "failed ✕ 503 ×3");
+    const running = failed.find((c) => c.chip === "running RUN ×3");
+    assert.equal(result.centre[1], running.centre[1]);
+    // A path cut short because the workflow goes on: END in the retry color on the step a goto
+    // went back to, GOTO where it leaves for another workflow
+    assert.deepEqual(endChip({ kind: "end", outcome: "loop", loopsBackTo: "a" }), {
+      state: "retry",
+      text: "END",
+    });
+    assert.deepEqual(endChip({ kind: "end", outcome: "passed", workflow: "other" }), {
+      state: "retry",
+      text: "→ GOTO",
+    });
+    // adoptPet's pickAnother goes back to findAvailable: an orange END on that step's top edge
+    const tour = renderArazzoWorkflow(arazzo, {
+      workflowId: "adoptPet",
+      sources,
+      view: "compact",
+      animate: "tour",
+    }).svg;
+    const back = chipsOf(tour).find((c) => c.chip === "retry END");
+    assert.ok(back?.end, "a tour's goto back ends with END in the retry color");
+    assert.deepEqual(back.centre, topOf(tour, 'rf-step" data-step-id="findAvailable"'));
+    // The dot is hidden while END shows: END is what it became
+    assert.match(broken, /@keyframes rf-anim-dot\{.*opacity:0\}\}/);
+  });
+
+  it("draws a first box for START when the workflow has no inputs, only with animate", () => {
+    const doc = arazzoOf([
+      { workflowId: "w", steps: [{ stepId: "a", operationId: "getPetById" }] },
+    ]);
+    const graph = buildFlowGraph(doc, "w");
+    const svgWith = (options) => renderFlowDiagram(graph, { showSources: false, ...options }).svg;
+    assert.doesNotMatch(svgWith({}), /rf-inputs/);
+    assert.match(svgWith({ animate: "happy" }), /rf-io rf-inputs.*?>No inputs</);
+    assert.match(svgWith({ animate: "happy" }), /data-line="inputs:seq"/);
+    assert.match(svgWith({ startBox: true }), /rf-io rf-inputs/);
+    assert.doesNotMatch(svgWith({ animate: "happy", startBox: false }), /rf-inputs/);
   });
 
   it("dims the lines while it plays and lights each once travelled", () => {
@@ -846,6 +925,11 @@ describe("flow animation: what the element and the animated SVG share", () => {
     assert.deepEqual(rest({ kind: "end", outcome: "passed" }, false), { box: "b", fades: false });
     assert.deepEqual(rest({ kind: "end", outcome: "failed" }), { box: "b", fades: true });
     assert.deepEqual(rest({ kind: "end", outcome: "loop" }), { box: "b", fades: false });
+    // A goto back: on the step it went back to, where the dot has just arrived
+    assert.deepEqual(rest({ kind: "end", outcome: "loop", loopsBackTo: "a" }), {
+      box: "a",
+      fades: false,
+    });
   });
 
   it("gives each kind of segment its duration, a line by its length", () => {
@@ -853,6 +937,9 @@ describe("flow animation: what the element and the animated SVG share", () => {
     assert.equal(segmentMs({ kind: "line" }, 500), 2000);
     assert.equal(segmentMs({ kind: "line" }, 10), segmentMs({ kind: "line" }));
     assert.ok(segmentMs({ kind: "variant" }) < segmentMs({ kind: "end" }));
+    // START is brief; the end is held long enough to read END before a loop clears it
+    assert.ok(segmentMs({ kind: "start" }) < segmentMs({ kind: "step" }));
+    assert.ok(segmentMs({ kind: "end" }) >= 2000);
   });
 
   it("plays the SVG twice as fast with animateSpeed 2", () => {

@@ -7,7 +7,10 @@
 export const STEP_MS = 1000;
 const LINE_MS_PER_100PX = 400;
 const MIN_LINE_MS = 250;
-const END_MS = 1200;
+/** The first box shows START as the path sets off */
+const START_MS = 600;
+/** The end is held, END on the box it stopped at, before a loop or the next variant clears it */
+const END_MS = 2000;
 /** The pause before each variant of a tour, with the boxes cleared and its caption shown */
 const VARIANT_MS = 700;
 /** Retries after the first that ran out, and their lines, play this many times faster */
@@ -24,15 +27,19 @@ const lineMs = (length) => Math.max(MIN_LINE_MS, (length / 100) * LINE_MS_PER_10
 export function segmentMs(seg, lineLength = 0) {
   if (seg.kind === "step") return STEP_MS;
   if (seg.kind === "line") return lineMs(lineLength);
+  if (seg.kind === "start") return START_MS;
   return seg.kind === "variant" ? VARIANT_MS : END_MS;
 }
 
 /**
- * Where the dot rests while an end segment plays: on the outputs when the path passed and the
- * diagram has them, else on the last step that ran; it fades out there when the path failed.
+ * Where the dot rests while an end segment plays (in `<rapi-flow>` and the animated SVG it
+ * becomes END or GOTO there): on the step a loop went back to; on the outputs when the path
+ * passed and the diagram has them; else on the last step that ran, fading out when it failed.
  * @returns {{ box: string, fades: boolean }} `box` is a step id or "outputs" ("" when no step ran)
  */
 export function endRest(seg, segments, hasOutputs = true) {
+  // A goto back to a step it has run in this state: the dot has just travelled there
+  if (seg.loopsBackTo) return { box: seg.loopsBackTo, fades: false };
   if (seg.outcome === "passed" && hasOutputs) return { box: "outputs", fades: false };
   let box = "";
   for (let i = segments.indexOf(seg); i >= 0 && !box; i--)
@@ -41,8 +48,9 @@ export function endRest(seg, segments, hasOutputs = true) {
 }
 
 /**
- * The segments one pass plays: each variant's moves in turn, a tour's variants each led by a
- * `variant` segment; `fast` marks a retry after the first, and the line into it.
+ * The segments one pass plays: each variant's moves in turn, led by a `start` segment (START on
+ * the first box), a tour's variants each led by a `variant` segment before it; `fast` marks a
+ * retry after the first, and the line into it.
  */
 export function segmentsOf(path) {
   const variants = path?.variants || [];
@@ -52,6 +60,7 @@ export function segmentsOf(path) {
         ? [{ kind: "variant", index, count: variants.length, label, caption }]
         : [];
     return lead.concat(
+      { kind: "start", variant: index },
       moves.map((m, i) => {
         const next = moves[i + 1];
         const fast = m.kind === "step" ? m.retry > 1 : m.kind === "line" && next?.retry > 1;

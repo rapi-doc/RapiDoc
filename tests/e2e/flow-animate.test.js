@@ -8,7 +8,8 @@ import { createTestServer, launchTestBrowser } from "../helpers/test-harness.js"
 
 /**
  * Runs in the page: the steps marked running, in order (with the attempt from the chip's RUN), and
- * every chip shown, until the animation ends or `ms` passes, then the boxes' final marks.
+ * every chip the steps showed, until the animation ends or `ms` passes, then the boxes' final
+ * marks. START, the speed, pause and END have their own test: they, and the first box, are left out.
  */
 async function record(ms) {
   const flow = document.getElementById("flow");
@@ -18,13 +19,15 @@ async function record(ms) {
   const t0 = performance.now();
   await new Promise((done) => {
     const tick = () => {
-      const run = root.querySelector(".rf-anim-running");
-      const times = root.querySelector(".rf-chip-running text")?.textContent.match(/×\d+/);
+      const run = root.querySelector(".rf-step.rf-anim-running");
+      const times = root
+        .querySelector(".rf-anim-chips .rf-chip-running text")
+        ?.textContent.match(/×\d+/);
       if (run) {
         const s = run.dataset.stepId + (times ? ` ${times[0]}` : "");
         if (seen.at(-1) !== s) seen.push(s);
       }
-      for (const chip of root.querySelectorAll(".rf-anim-chip"))
+      for (const chip of root.querySelectorAll(".rf-anim-chips .rf-anim-chip"))
         chips.add(`${chip.classList[1].slice(8)} ${chip.textContent}`);
       if (flow.animator.state === "ended" || performance.now() - t0 > ms) done();
       else requestAnimationFrame(tick);
@@ -32,7 +35,7 @@ async function record(ms) {
     tick();
   });
   const marked = (cls) =>
-    [...root.querySelectorAll(`.${cls}`)].map((n) => n.dataset.stepId || "outputs");
+    [...root.querySelectorAll(`.${cls}:not(.rf-inputs)`)].map((n) => n.dataset.stepId || "outputs");
   return {
     seen,
     chips: [...chips],
@@ -411,19 +414,46 @@ describe("E2E: <rapi-flow> animation", () => {
     assert.deepEqual(held, { state: "paused", same: true });
   });
 
-  it("shows the control, and none with animate-controls=false", async () => {
+  it("has START, the speed and pause on the first box as its controls, and only a START label with animate-controls=false", async () => {
     await open("animate=happy&start=manual");
-    const labels = () =>
-      page.evaluate(() =>
-        [
-          ...document
-            .getElementById("flow")
-            .shadowRoot.querySelectorAll('[part~="animation"] button:not([hidden])'),
-        ].map((b) => b.getAttribute("aria-label")),
-      );
-    assert.deepEqual(await labels(), ["Play animation", "Replay", "Speed 1×, change"]);
+    const controls = () =>
+      page.evaluate(() => {
+        const root = document.getElementById("flow").shadowRoot;
+        return {
+          // The workflow has no inputs: the first box is drawn for START
+          firstBox: root.querySelector(".rf-io.rf-inputs .rf-io-title")?.textContent,
+          start: [...root.querySelectorAll(".rf-anim-start .rf-anim-chip")].map(
+            (g) => `${g.textContent}|${g.getAttribute("role")}|${g.getAttribute("aria-label")}`,
+          ),
+          buttons: root.querySelectorAll('[part~="animation"] button').length,
+        };
+      });
+    assert.deepEqual(await controls(), {
+      firstBox: "No inputs",
+      start: ["▶ START|button|Play animation from the start", "1×|button|Speed 1×, change"],
+      buttons: 0,
+    });
+    // Pause shows once it plays, left of the others, which stay where they are
+    const playing = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const root = flow.shadowRoot;
+      const xOf = (sel) => root.querySelector(`${sel} rect`).getBBox().x;
+      const before = [xOf(".rf-anim-start-btn"), xOf(".rf-anim-speed-btn")];
+      flow.playAnimation();
+      const pause = root.querySelector(".rf-anim-pause-btn");
+      return {
+        pause: `${pause.textContent}|${pause.getAttribute("aria-label")}`,
+        leftmost: xOf(".rf-anim-pause-btn") < xOf(".rf-anim-speed-btn"),
+        unmoved: before[0] === xOf(".rf-anim-start-btn") && before[1] === xOf(".rf-anim-speed-btn"),
+      };
+    });
+    assert.deepEqual(playing, { pause: "❚❚|Pause animation", leftmost: true, unmoved: true });
     await open("animate=happy&start=manual&controls=false");
-    assert.deepEqual(await labels(), []);
+    assert.deepEqual(await controls(), {
+      firstBox: "No inputs",
+      start: ["START|null|null"],
+      buttons: 0,
+    });
     const label = await page.evaluate(
       () =>
         document.getElementById("flow").shadowRoot.querySelector('[part~="animation-label"]')
@@ -433,20 +463,96 @@ describe("E2E: <rapi-flow> animation", () => {
     assert.equal(label, "Simulated: no requests are sent");
   });
 
-  it("cycles the speed with its button, keeping the dot where it is", async () => {
+  it("starts from START, ticks it, and turns the dot into END where the path stops", async () => {
+    await open("animate=happy&speed=4&start=manual");
+    const passed = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const root = flow.shadowRoot;
+      const start = () => root.querySelector(".rf-anim-start-btn");
+      const seen = [`${start().classList[1]} ${start().textContent}`];
+      start().dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      await new Promise((done) => {
+        const tick = () => {
+          const s = `${start().classList[1]} ${start().textContent}`;
+          if (seen.at(-1) !== s) seen.push(s);
+          if (flow.animator.state === "ended") done();
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      const end = root.querySelector(".rf-anim-end");
+      const outputs = root.querySelector(".rf-io.rf-outputs > rect").getBBox();
+      const at = end.querySelector("rect").getBBox();
+      return {
+        seen,
+        firstBox: root.querySelector(".rf-io.rf-inputs").classList.contains("rf-anim-passed"),
+        end: `${end.classList[1]} ${end.textContent}`,
+        // Centred on the top edge of the outputs box, where the dot rested; the dot is hidden
+        onTopEdge:
+          Math.round(at.x + at.width / 2) === Math.round(outputs.x + outputs.width / 2) &&
+          Math.round(at.y + at.height / 2) === Math.round(outputs.y),
+        dot: root.querySelector(".rf-anim-dot").style.display,
+      };
+    });
+    assert.deepEqual(passed, {
+      seen: ["rf-chip-idle ▶ START", "rf-chip-running ▶ START", "rf-chip-passed ✓ START"],
+      firstBox: true,
+      end: "rf-chip-passed END",
+      onTopEdge: true,
+      dot: "none",
+    });
+    // A failure ends on the step that failed: END on its top edge, its result still in the corner
+    await open("animate=read:500&speed=4");
+    await page.waitForFunction(() => document.getElementById("flow").animator.state === "ended");
+    const failed = await page.evaluate(() => {
+      const root = document.getElementById("flow").shadowRoot;
+      const box = root.querySelector('.rf-step[data-step-id="read"] > rect').getBBox();
+      const end = root.querySelector(".rf-anim-end");
+      const at = end.querySelector("rect").getBBox();
+      const result = root.querySelector(".rf-anim-chips .rf-chip-failed");
+      const r = result.querySelector("rect").getBBox();
+      const seen = {
+        end: `${end.classList[1]} ${end.textContent}`,
+        onTopEdge:
+          Math.round(at.x + at.width / 2) === Math.round(box.x + box.width / 2) &&
+          Math.round(at.y + at.height / 2) === Math.round(box.y),
+        result: result.textContent,
+        resultInCorner: Math.round(r.x + r.width) === Math.round(box.x + box.width - 10),
+      };
+      // START again plays from the top: the boxes clear and END goes
+      root
+        .querySelector(".rf-anim-start-btn")
+        .dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      return {
+        ...seen,
+        replayed: document.getElementById("flow").animator.state,
+        endGone: !root.querySelector(".rf-anim-end"),
+      };
+    });
+    assert.deepEqual(failed, {
+      end: "rf-chip-failed END",
+      onTopEdge: true,
+      result: "✕ 500",
+      resultInCorner: true,
+      replayed: "playing",
+      endGone: true,
+    });
+  });
+
+  it("cycles the speed with its chip, keeping the dot where it is", async () => {
     await open("animate=happy&speed=1&loop=infinite");
     await page.waitForTimeout(300);
     const r = await page.evaluate(async () => {
       const flow = document.getElementById("flow");
-      const button = flow.shadowRoot.querySelector('[part~="animation-speed"]');
+      const chip = () => flow.shadowRoot.querySelector('[part~="animation-speed"]');
       const seen = [];
       for (let i = 0; i < 3; i++) {
         flow.pauseAnimation();
         const at = [flow.animator.index, flow.animator.elapsed];
-        button.click();
+        chip().dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
         await flow.updateComplete;
         seen.push({
-          text: button.textContent.trim(),
+          text: chip().textContent.trim(),
           speed: flow.animator.speed,
           same: flow.animator.index === at[0] && flow.animator.elapsed === at[1],
         });
@@ -484,12 +590,23 @@ describe("E2E: <rapi-flow> animation", () => {
       return {
         state: flow.animator.state,
         marks: root.querySelectorAll(".rf-anim-running, .rf-anim-passed, .rf-anim-failed").length,
-        dot: !!root.querySelector(".rf-anim-dot"),
-        chips: root.querySelectorAll(".rf-anim-chip").length,
+        dot: root.querySelector(".rf-anim-dot")?.style.display !== "none",
+        chips: root.querySelectorAll(".rf-anim-chips .rf-anim-chip").length,
         dimmed: !!root.querySelector(".rf-anim-on, .rf-anim-lit"),
+        // START is back as it was before it played: it is how the animation is played again
+        start: root.querySelector(".rf-anim-start-btn")?.textContent,
+        startIdle: root.querySelector(".rf-anim-start-btn")?.classList.contains("rf-chip-idle"),
       };
     });
-    assert.deepEqual(r, { state: "idle", marks: 0, dot: false, chips: 0, dimmed: false });
+    assert.deepEqual(r, {
+      state: "idle",
+      marks: 0,
+      dot: false,
+      chips: 0,
+      dimmed: false,
+      start: "▶ START",
+      startIdle: true,
+    });
     // Nor when the element leaves the screen and comes back (animate-start is "visible")
     const back = await page.evaluate(async () => {
       const flow = document.getElementById("flow");
@@ -508,7 +625,7 @@ describe("E2E: <rapi-flow> animation", () => {
     assert.deepEqual(back, { held: ["offscreen"], state: "idle", played: "playing" });
   });
 
-  it("pauses when a step is selected, Play resumes it, and it carries on when the view switches", async () => {
+  it("pauses when a step is selected, the pause chip resumes it, and it carries on when the view switches", async () => {
     await open("animate=happy&speed=1&loop=infinite");
     await page.waitForTimeout(300);
     const r = await page.evaluate(async () => {
@@ -530,9 +647,10 @@ describe("E2E: <rapi-flow> animation", () => {
         selected: getComputedStyle(svg0.querySelector('[data-step-id="check"] > rect')).stroke,
         text: getComputedStyle(flow).color,
       };
-      const play = flow.shadowRoot.querySelector('[part~="animation-play"]');
-      const playLabel = play.getAttribute("aria-label");
-      play.click();
+      // The pause chip now offers to go on: it clears the selection and plays
+      const resume = flow.shadowRoot.querySelector('[part~="animation-pause"]');
+      const resumeLabel = `${resume.textContent}|${resume.getAttribute("aria-label")}`;
+      resume.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
       await flow.updateComplete;
       await wait(800);
       const resumed = a.state === "playing" && a.index !== at && !flow.selectedStepId;
@@ -545,15 +663,15 @@ describe("E2E: <rapi-flow> animation", () => {
       return {
         paused,
         fadedAndNeutral,
-        playLabel,
+        resumeLabel,
         resumed,
         redrawn: newSvg !== svg,
         dotInNewDiagram: !!newSvg.querySelector(".rf-anim-dot"),
         advanced: a.index !== before,
       };
     });
-    const { fadedAndNeutral, playLabel, ...rest } = r;
-    assert.equal(playLabel, "Play animation");
+    const { fadedAndNeutral, resumeLabel, ...rest } = r;
+    assert.equal(resumeLabel, "▶|Resume animation");
     assert.equal(fadedAndNeutral.faded, true);
     assert.equal(fadedAndNeutral.dot, "0.4");
     assert.equal(fadedAndNeutral.chips, "0.4");
@@ -566,6 +684,25 @@ describe("E2E: <rapi-flow> animation", () => {
       dotInNewDiagram: true,
       advanced: true,
     });
+  });
+
+  it("pauses and resumes with the pause chip, and a click on a box that selects nothing does neither", async () => {
+    await open("animate=happy&speed=1&loop=infinite");
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      const click = (sel) =>
+        flow.shadowRoot
+          .querySelector(sel)
+          .dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      const states = [];
+      for (const sel of [".rf-outputs > rect", ".rf-anim-pause-btn", ".rf-anim-pause-btn"]) {
+        click(sel);
+        states.push(flow.animator.state);
+      }
+      return { states, selected: flow.selectedStepId };
+    });
+    assert.deepEqual(r, { states: ["playing", "paused", "playing"], selected: "" });
   });
 
   it("leaves a recorded run's marks alone", async () => {

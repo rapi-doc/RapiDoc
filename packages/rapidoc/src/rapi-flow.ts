@@ -51,20 +51,7 @@ const openapiSources = (doc): any[] =>
     (s) => s?.name && s?.url && (!s.type || s.type === "openapi"),
   );
 
-/** The icons of the animation's control: play, pause and replay */
-const PLAY_ICON = html`<svg class="flow-anim-icon" viewBox="0 0 24 24" aria-hidden="true">
-  <path class="flow-anim-fill" d="M7 4.5v15l12-7.5z" />
-</svg>`;
-const PAUSE_ICON = html`<svg class="flow-anim-icon" viewBox="0 0 24 24" aria-hidden="true">
-  <rect class="flow-anim-fill" x="6" y="4.5" width="4" height="15" rx="1" />
-  <rect class="flow-anim-fill" x="14" y="4.5" width="4" height="15" rx="1" />
-</svg>`;
-const REPLAY_ICON = html`<svg class="flow-anim-icon" viewBox="0 0 24 24" aria-hidden="true">
-  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-  <path d="M3 3v5h5" />
-</svg>`;
-
-/** The speeds the speed button goes through, in turn */
+/** The speeds the speed chip goes through, in turn */
 const SPEEDS = [1, 1.5, 0.5];
 
 /** The report's file in the list's header: an outlined page with a folded corner. */
@@ -355,7 +342,8 @@ export default class RapiFlow extends LitElement {
   /**
    * When the animation starts: <span class="mono yellow">visible</span> when the element scrolls
    * into view, <span class="mono yellow">load</span> at once, <span class="mono
-   * yellow">manual</span> only from <span class="mono yellow">playAnimation()</span> or the play control.
+   * yellow">manual</span> only from <span class="mono yellow">playAnimation()</span> or START on the
+   * first box.
    * @group Animation
    */
   @property({ type: String, attribute: "animate-start" })
@@ -376,9 +364,10 @@ export default class RapiFlow extends LitElement {
   @property({ type: String, attribute: "animate-speed" })
   animateSpeed = "1";
   /**
-   * Shows the play, pause, replay and speed control over the diagram. With <span class="mono
-   * yellow">false</span>, an animation that plays for more than 5 seconds needs a way to pause it
-   * on the page (WCAG 2.2.2): call <span class="mono yellow">pauseAnimation()</span>.
+   * Makes START, on the diagram's first box, a button that plays the animation from the start,
+   * with the speed and pause beside it. With <span class="mono yellow">false</span>, an animation
+   * that plays for more than 5 seconds needs a way to pause it on the page (WCAG 2.2.2): call
+   * <span class="mono yellow">pauseAnimation()</span>.
    * @group Animation
    */
   @property({ type: String, attribute: "animate-controls" })
@@ -390,8 +379,6 @@ export default class RapiFlow extends LitElement {
   @state() private loading = false;
   @state() private loadError = "";
   @state() private selectedStepId = "";
-  /** The animation's state, for its control: idle, playing, paused or ended */
-  @state() private animState = "idle";
   /** `animate` asks for a path there is nothing to make from: `report` with no recorded run */
   @state() private animEmpty = false;
   /** The animation path being played, as JSON: a rebuilt path that is the same keeps playing */
@@ -399,7 +386,8 @@ export default class RapiFlow extends LitElement {
   /** A live run stopped the animation: it starts again only when asked (Play, a new path) */
   private animStoppedByRun = false;
   private animator = new FlowAnimator(this, {
-    onChange: () => (this.animState = this.animator.state),
+    // Its state shows on the diagram, which the animator draws itself: nothing to render
+    onChange: () => {},
     reveal: (box: Element) => this.scrollToCenter(box.getBoundingClientRect()),
     onVisible: () => {
       if (this.animateStart !== "visible" || this.animator.state !== "idle") return;
@@ -1018,32 +1006,6 @@ export default class RapiFlow extends LitElement {
         margin-left: 0.6rem;
         font-variant-numeric: tabular-nums;
         opacity: 0.75;
-      }
-      .flow-anim-controls {
-        display: flex;
-        gap: 0.375rem;
-      }
-      .flow-anim-btn {
-        min-width: 2rem;
-        height: 2rem;
-        padding: 0 0.5rem;
-      }
-      .flow-anim-speed {
-        min-width: 3rem;
-        font-variant-numeric: tabular-nums;
-      }
-      .flow-anim-icon {
-        width: 1rem;
-        height: 1rem;
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-      .flow-anim-icon .flow-anim-fill {
-        fill: currentColor;
-        stroke: none;
       }
       .flow-anim-pointer {
         position: fixed;
@@ -2386,7 +2348,23 @@ export default class RapiFlow extends LitElement {
 
   private onDiagramEvent(e: Event) {
     if (e instanceof KeyboardEvent && e.key !== "Enter" && e.key !== " ") return;
-    const el = (e.target as Element)?.closest?.(".rf-jump, .rf-clickable");
+    const target = e.target as Element;
+    // The animation's controls, on the first box: START plays from the start, pause holds it or
+    // goes on, the speed cycles
+    const control = target?.closest?.(".rf-anim-btn");
+    if (control) {
+      e.preventDefault();
+      if (control.classList.contains("rf-anim-start-btn")) this.replayAnimation();
+      else if (control.classList.contains("rf-anim-pause-btn")) {
+        if (this.animator.state === "playing") this.pauseAnimation();
+        else this.playAnimation();
+      } else {
+        const next = SPEEDS[(SPEEDS.indexOf(this.animSpeed) + 1) % SPEEDS.length];
+        this.animateSpeed = String(next);
+      }
+      return;
+    }
+    const el = target?.closest?.(".rf-jump, .rf-clickable");
     if (!el) return;
     e.preventDefault();
     // A step name in the outputs box or a value line: bring that step into view, then select it
@@ -2694,7 +2672,8 @@ export default class RapiFlow extends LitElement {
     const loop = this.animateLoopValue.toLowerCase();
     a.loop = loop === "infinite" ? Infinity : Math.max(1, parseInt(loop, 10) || 1);
     a.speed = this.animSpeed;
-    // Selecting a step pauses it, as the pause button does: Play clears the selection and goes on
+    a.controls = this.animateControls !== "false";
+    // Selecting a step pauses it, as the pause chip does: playing clears the selection and goes on
     if (changed.has("selectedStepId") && this.selectedStepId) a.pause();
     const inputs = ["animate", "doc", "workflowId", "sources", "report"];
     if (inputs.some((k) => changed.has(k))) {
@@ -2756,12 +2735,12 @@ export default class RapiFlow extends LitElement {
     return speed > 0 ? speed : 1;
   }
 
-  /** The animation's control and caption, over the diagram. */
+  /**
+   * The animation's label and caption, over the diagram. Its controls are on the diagram's first
+   * box: START, the speed and pause (the animator draws them).
+   */
   private renderAnimation() {
     if (!this.animateValue) return nothing;
-    const state = this.animState;
-    const playing = state === "playing";
-    const speed = this.animSpeed;
     return html`<div class="flow-anim" part="animation">
       <span
         class="flow-anim-label"
@@ -2775,44 +2754,6 @@ export default class RapiFlow extends LitElement {
           : html`<span class="flow-anim-caption" part="animation-caption" aria-live="off"
               ><span class="flow-anim-text"></span><span class="flow-anim-count"></span
             ></span>`
-      }
-      ${
-        this.animateControls === "false" || this.animEmpty
-          ? nothing
-          : html`<span class="flow-anim-controls">
-              <button
-                type="button"
-                class="btn btn-outline flow-anim-btn"
-                part="btn btn-outline animation-play"
-                aria-label=${playing ? "Pause animation" : "Play animation"}
-                title=${playing ? "Pause" : "Play"}
-                @click=${() => (playing ? this.pauseAnimation() : this.playAnimation())}
-              >
-                ${playing ? PAUSE_ICON : PLAY_ICON}
-              </button>
-              <button
-                type="button"
-                class="btn btn-outline flow-anim-btn"
-                part="btn btn-outline animation-replay"
-                aria-label="Replay"
-                title="Replay"
-                @click=${() => this.replayAnimation()}
-              >
-                ${REPLAY_ICON}
-              </button>
-              <button
-                type="button"
-                class="btn btn-outline flow-anim-btn flow-anim-speed"
-                part="btn btn-outline animation-speed"
-                aria-label=${`Speed ${speed}×, change`}
-                title="Speed"
-                @click=${() => {
-                  this.animateSpeed = String(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]);
-                }}
-              >
-                ${speed}×
-              </button>
-            </span>`
       }
     </div>`;
   }
@@ -3687,6 +3628,8 @@ export default class RapiFlow extends LitElement {
       minScale: 0.85,
       // In the source panel above, with the URL
       showSources: false,
+      // The animation's START is on the first box, so a workflow with no inputs gets one too
+      startBox: Boolean(this.animateValue) && !this.animEmpty,
     });
     // Only problems a reader can't miss; the graph's authoring warnings are left to tooling
     const shown = this.problems.filter(

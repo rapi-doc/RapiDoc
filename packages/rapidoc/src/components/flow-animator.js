@@ -2,7 +2,10 @@
  * The playback engine of `<rapi-flow>`'s animation: plays an animation path (utils/flow-animation)
  * on the rendered diagram. A dot travels the diagram's lines, step boxes take the animation's own
  * classes (`rf-anim-running`, `rf-anim-passed`, `rf-anim-failed`) and a status chip (chip.js),
- * never the run-state classes of a live run or a report. While it plays, the svg has `rf-anim-on`,
+ * never the run-state classes of a live run or a report. The first box has START, which is the
+ * play control (`.rf-anim-start-btn`), with the speed (`.rf-anim-speed-btn`) and, once it has
+ * started, pause (`.rf-anim-pause-btn`) beside it: the element handles their clicks. Where a path
+ * stops, the dot becomes END (`.rf-anim-end`). While it plays, the svg has `rf-anim-on`,
  * which dims the lines, and each line the dot has travelled has `rf-anim-lit`; while it is paused,
  * `rf-anim-paused`, which fades the dot and the chips. The caption names the variant playing (its
  * short label, the whole caption as its tooltip, a tour's position apart). It knows the
@@ -14,7 +17,17 @@
  */
 
 import { FAST, endNote, endRest, segmentMs, segmentsOf } from "../utils/flow-animation/timing.js";
-import { chipMarkup, chipOf } from "../utils/flow-animation/chip.js";
+import {
+  CHIP_GAP,
+  chipMarkup,
+  chipOf,
+  chipWidth,
+  endChip,
+  startChip,
+} from "../utils/flow-animation/chip.js";
+
+// The speed chip's width, in characters: "1.5×"
+const SPEED_CHARS = 4;
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -47,6 +60,12 @@ export class FlowAnimator {
     this.variant = null;
     this.loop = 1;
     this.speed = 1;
+    /** START is the play control, with the speed and pause beside it (animate-controls) */
+    this.controls = true;
+    /** START on the first box: idle (not set off), running, done */
+    this.startPhase = "idle";
+    /** END or GOTO: `{ box, move }` once a path has stopped, until the boxes clear */
+    this.end = null;
     /** Why playback is held although playing: "offscreen", "hidden" */
     this.held = new Set();
     this.marks = new Map();
@@ -135,11 +154,13 @@ export class FlowAnimator {
 
   /** Puts the dot and the box classes back on a redrawn diagram. Call after each render. */
   sync() {
-    if (this.state === "idle") return;
+    // Without a path there is nothing to show; with one, START shows before it plays too
+    if (!this.playable) return;
     // A new svg gets the marks in attach(); the same one may have lost them to the redraw
     const svg = this.svg;
     this.attach();
     if (svg === this.svg) this.applyMarks();
+    if (this.state === "idle") return;
     // The caption's elements may be new too (the workflow picker moved)
     const seg = this.segments[this.index];
     this.caption(this.variant, seg?.kind === "end" && seg.started ? endNote(seg) : "");
@@ -170,6 +191,8 @@ export class FlowAnimator {
     this.marks.clear();
     this.chips.clear();
     this.lit = [];
+    this.startPhase = "idle";
+    this.end = null;
     // One variant (not a tour): its label shows all along
     const only = this.path?.variants.length === 1 ? this.path.variants[0] : null;
     this.variant = only && { index: 0, count: 1, label: only.label, caption: only.caption };
@@ -232,7 +255,9 @@ export class FlowAnimator {
   }
 
   clearLayer() {
-    this.svg?.querySelectorAll(".rf-anim-dot, .rf-anim-chips").forEach((n) => n.remove());
+    this.svg
+      ?.querySelectorAll(".rf-anim-dot, .rf-anim-chips, .rf-anim-start, .rf-anim-end-at")
+      .forEach((n) => n.remove());
     this.svg?.classList.remove("rf-anim-on", "rf-anim-paused");
     this.svg?.querySelectorAll(".rf-anim-lit").forEach((n) => n.classList.remove("rf-anim-lit"));
     this.host.renderRoot
@@ -241,6 +266,8 @@ export class FlowAnimator {
     this.svg = null;
     this.chips.clear();
     this.lit = [];
+    this.startPhase = "idle";
+    this.end = null;
     this.variant = null;
     this.caption(null);
     this.pointer(null);
@@ -248,8 +275,8 @@ export class FlowAnimator {
 
   box(stepId) {
     if (!this.svg) return null;
-    return stepId === "outputs"
-      ? this.svg.querySelector(".rf-io.rf-outputs")
+    return stepId === "outputs" || stepId === "inputs"
+      ? this.svg.querySelector(`.rf-io.rf-${stepId}`)
       : this.svg.querySelector(`.rf-step[data-step-id="${CSS.escape(stepId)}"]`);
   }
 
@@ -262,8 +289,8 @@ export class FlowAnimator {
   applyMarks() {
     if (!this.svg) return;
     this.svg.querySelectorAll(".rf-node").forEach((n) => {
-      const id =
-        n.getAttribute("data-step-id") || (n.classList.contains("rf-outputs") ? "outputs" : "");
+      const io = ["inputs", "outputs"].find((key) => n.classList.contains(`rf-${key}`));
+      const id = n.getAttribute("data-step-id") || io || "";
       const mark = this.marks.get(id);
       for (const c of ANIM_CLASSES) n.classList.toggle(c, c === `rf-anim-${mark}`);
     });
@@ -280,13 +307,99 @@ export class FlowAnimator {
     group.setAttribute("class", "rf-anim-chips");
     group.setAttribute("aria-hidden", "true");
     let markup = "";
-    for (const [stepId, { state, text }] of this.chips) {
+    const corner = (stepId) => {
       const r = this.boxRect(stepId);
-      if (r) markup += chipMarkup({ x: r.x, y: r.y, w: r.width }, state, text);
+      return r && { x: r.x, y: r.y, w: r.width };
+    };
+    for (const [stepId, { state, text }] of this.chips) {
+      const box = corner(stepId);
+      if (box) markup += chipMarkup(box, state, text);
     }
     group.innerHTML = markup;
     if (this.dot) this.dot.before(group);
     else this.svg.append(group);
+    this.drawStart(corner("inputs"));
+    this.drawEnd(this.end && corner(this.end.box));
+  }
+
+  /**
+   * END (or GOTO), which the dot becomes where a path stops: centred on the top edge of the box, where the
+   * dot rested. Drawn once per end, so it appears once (it pops in).
+   */
+  drawEnd(box) {
+    let group = this.svg.querySelector(".rf-anim-end-at");
+    if (!box) return group?.remove();
+    const { state, text } = endChip(this.end.move);
+    const key = JSON.stringify([box, state, text]);
+    if (group?.dataset.key === key) return;
+    if (!group) {
+      group = document.createElementNS(SVG_NS, "g");
+      group.setAttribute("class", "rf-anim-end-at");
+      group.setAttribute("aria-hidden", "true");
+      this.svg.append(group);
+    }
+    group.dataset.key = key;
+    group.innerHTML = chipMarkup(box, state, text, {
+      at: { x: box.x + box.w / 2, y: box.y },
+      cls: "rf-anim-end",
+    });
+  }
+
+  /**
+   * START on the first box, and with `controls` the speed beside it and, once it has started,
+   * pause: buttons the element listens to. From the left: pause, speed, START, so pause comes and
+   * goes without moving the others. Their group is redrawn only when it changes, and a focused
+   * one keeps the focus.
+   */
+  drawStart(box) {
+    let group = this.svg.querySelector(".rf-anim-start");
+    if (!box) return group?.remove();
+    const start = startChip(this.startPhase, this.controls);
+    const speed = `${this.speed}×`;
+    // Pause shows once there is something to pause or go on with
+    const pausable = this.state === "playing" || this.state === "paused";
+    const key = JSON.stringify([box, start, this.controls, speed, this.state]);
+    if (group?.dataset.key === key) return;
+    const button = (name, label) =>
+      `part="animation-${name}" role="button" tabindex="0" aria-label="${label}"`;
+    const speedAt = chipWidth(start.text) + CHIP_GAP;
+    const pauseAt = speedAt + chipWidth("x".repeat(SPEED_CHARS)) + CHIP_GAP;
+    const markup = this.controls
+      ? chipMarkup(box, start.state, start.text, {
+          spin: false,
+          cls: "rf-anim-btn rf-anim-start-btn",
+          attrs: button("play", "Play animation from the start"),
+        }) +
+        chipMarkup(box, "idle", speed, {
+          shift: speedAt,
+          chars: SPEED_CHARS,
+          cls: "rf-anim-btn rf-anim-speed-btn",
+          attrs: button("speed", `Speed ${speed}, change`),
+        }) +
+        (pausable
+          ? chipMarkup(box, "idle", this.state === "playing" ? "❚❚" : "▶", {
+              shift: pauseAt,
+              chars: 2,
+              cls: "rf-anim-btn rf-anim-pause-btn",
+              attrs: button(
+                "pause",
+                this.state === "playing" ? "Pause animation" : "Resume animation",
+              ),
+            })
+          : "")
+      : chipMarkup(box, start.state, start.text, { spin: false });
+    // The focused control, by its class: pause comes and goes, so not by its place
+    const active = this.host.renderRoot.activeElement;
+    const focused = active?.parentNode === group ? active.classList[3] : "";
+    if (!group) {
+      group = document.createElementNS(SVG_NS, "g");
+      group.setAttribute("class", "rf-anim-start");
+      if (this.dot) this.dot.before(group);
+      else this.svg.append(group);
+    }
+    group.dataset.key = key;
+    group.innerHTML = markup;
+    if (focused) (group.querySelector(`.${focused}`) || group.firstElementChild)?.focus();
   }
 
   mark(stepId, state) {
@@ -314,19 +427,28 @@ export class FlowAnimator {
       this.variant = { index, count, label, caption };
       this.caption(this.variant);
       this.hooks.onVariant?.({ ...this.variant });
+    } else if (seg.kind === "start") {
+      this.startPhase = "running";
+      this.mark("inputs", "running");
     } else if (seg.kind === "step") {
       this.chips.set(seg.stepId, { state: "running", text: chipOf(seg, this.segments).running });
       this.mark(seg.stepId, "running");
       this.hooks.onStep?.(seg);
     } else if (seg.kind === "end") {
+      const box = this.endRest(seg).box;
+      if (box) this.end = { box, move: seg };
       if (seg.outcome === "passed") this.mark("outputs", "passed");
+      else this.applyMarks();
       const note = endNote(seg);
       if (note) this.caption(this.variant, note);
     }
   }
 
   finish(seg) {
-    if (seg.kind === "step") {
+    if (seg.kind === "start") {
+      this.startPhase = "done";
+      this.mark("inputs", "passed");
+    } else if (seg.kind === "step") {
       const { state, text } = chipOf(seg, this.segments);
       this.chips.set(seg.stepId, { state, text });
       this.mark(seg.stepId, seg.outcome);
@@ -352,7 +474,8 @@ export class FlowAnimator {
     } else if (seg.kind === "line") {
       const path = this.lineOf(seg);
       if (path) point = path.getPointAtLength(t * path.getTotalLength());
-    } else if (seg.kind === "end") {
+    } else if (seg.kind === "end" && !this.end) {
+      // No box to put END on (no step ran, and the diagram has no outputs): the dot rests
       const rest = this.endRest(seg);
       const r = this.boxRect(rest.box);
       if (r) point = { x: r.x + r.width / 2, y: r.y };
@@ -375,7 +498,7 @@ export class FlowAnimator {
   /** The step the reader should be able to see: the one playing, or the one the dot goes to. */
   focusStep() {
     const seg = this.segments[this.index];
-    if (!seg || seg.kind === "variant") return "";
+    if (!seg || seg.kind === "variant" || seg.kind === "start") return "";
     if (seg.kind === "step") return seg.stepId;
     if (seg.kind === "line") return seg.to;
     return this.endRest(seg).box;

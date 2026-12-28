@@ -702,6 +702,8 @@ function headerWidth(step) {
  *   scrolls. 0 lets it shrink to any size.
  * @param {boolean} [options.showSources=true] list the document's API sources in the first box;
  *   `false` leaves them out (`<rapi-flow>` shows them in its source panel instead)
+ * @param {boolean} [options.startBox] draw the first box also when the workflow has no inputs
+ *   (titled "No inputs"), for the animation's START chip; on by default with `animate`
  * @param {string} [options.animate] animates the diagram with CSS keyframes, looping, as
  *   `<rapi-flow animate>` plays it: `happy`, `tour`, `report` or a scenario (see
  *   utils/flow-animation). The SVG needs the flow CSS and theme tokens, as without it.
@@ -741,6 +743,9 @@ export function renderFlowDiagram(graph, options = {}) {
     nodes.push({ key: "inputs", kind: "io", title: "API sources", rows });
   } else if (graph.inputs.length) {
     nodes.push({ key: "inputs", kind: "io", title: "Inputs", rows: inputRows(graph) });
+  } else if (options.startBox ?? options.animate) {
+    // An animation starts from the first box (its START chip), so there is always one
+    nodes.push({ key: "inputs", kind: "io", title: "No inputs", rows: [] });
   }
   const stepIds = new Set(graph.steps.map((s) => s.stepId));
   for (const step of graph.steps) {

@@ -3,7 +3,8 @@
  * adds, so a diagram animates on its own (in an <img>, a README) with no script. It plays what the
  * playback engine of `<rapi-flow>` plays, at the same pace (timing.js), looping: a dot travels the
  * lines, a ring on each box shows it running, passed or failed, a status chip (chip.js) shows
- * RUN and then the result, lines are dimmed until the dot has travelled them, and a line under the
+ * RUN and then the result, START on the first box, the dot becomes END where the path stops, lines are
+ * dimmed until the dot has travelled them, and a line under the
  * diagram shows a tour's captions. With prefers-reduced-motion, nothing moves and the diagram
  * shows as it is.
  *
@@ -11,7 +12,7 @@
  * made of straight segments, so its length is known without a browser.
  */
 import { FAST, endNote, endRest, segmentMs, segmentsOf } from "./timing.js";
-import { CHIP_CSS, chipMarkup, chipOf } from "./chip.js";
+import { CHIP_CSS, chipMarkup, chipOf, endChip, startChip } from "./chip.js";
 
 const CAPTION_H = 30;
 const COLORS = { running: "var(--primary)", passed: "var(--green)", failed: "var(--destructive)" };
@@ -94,6 +95,16 @@ export function animationLayer(path, geo, options = {}) {
       at(seg.start, null, 0);
       at(end, null, 0);
       captions.push({ text: `${seg.index + 1}/${seg.count} ${seg.caption}`, from: seg.start });
+    } else if (seg.kind === "start") {
+      // START on the first box as the path sets off, then ticked for as long as the path shows
+      setState("inputs", seg.start, "running");
+      setState("inputs", end, "passed");
+      at(seg.start, null, 0);
+      at(end, null, 0);
+      const setOff = startChip("running");
+      const onItsWay = startChip("done");
+      chips.push({ key: "inputs", ...setOff, spin: false, from: seg.start, to: end });
+      chips.push({ key: "inputs", ...onItsWay, from: end, to: clearAfter(end) });
     } else if (seg.kind === "step") {
       setState(seg.stepId, seg.start, "running");
       setState(seg.stepId, end, seg.outcome);
@@ -131,8 +142,22 @@ export function animationLayer(path, geo, options = {}) {
       const rest = endRest(seg, segments, Boolean(geo.boxes.outputs));
       if (rest.box === "outputs") setState("outputs", seg.start, "passed");
       const p = topOf(rest.box);
-      at(seg.start, p, 1);
-      at(end, p, rest.fades ? 0 : 1);
+      // The dot becomes END (or GOTO) where it stopped, on the top edge of the box
+      const ends = Boolean(p);
+      at(seg.start, p, 0);
+      at(end, p, 0);
+      if (ends) {
+        const mark = endChip(seg);
+        const until = clearAfter(seg.start);
+        chips.push({
+          key: rest.box,
+          ...mark,
+          from: seg.start,
+          to: until,
+          at: p,
+          cls: "rf-anim-end",
+        });
+      }
       const note = endNote(seg);
       if (note) {
         const variant = segments.find((s) => s.kind === "variant" && s.index === seg.variant);
@@ -178,7 +203,7 @@ export function animationLayer(path, geo, options = {}) {
       `@keyframes ${name}{0%{opacity:0}${pct(chip.from)}{opacity:1}${pct(chip.to)}{opacity:0}}`,
     );
     parts.push(
-      `<g opacity="0" style="${animation(name, "step-end")}">${chipMarkup(b, chip.state, chip.text)}</g>`,
+      `<g opacity="0" style="${animation(name, "step-end")}">${chipMarkup(b, chip.state, chip.text, { spin: chip.spin, cls: chip.cls, at: chip.at && { x: chip.at[0], y: chip.at[1] } })}</g>`,
     );
   }
   // Lines: dimmed while it plays, each lit once the dot has travelled it. They are the diagram's
