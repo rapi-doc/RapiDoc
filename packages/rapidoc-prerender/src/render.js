@@ -53,7 +53,7 @@ import { defaultLayoutOf } from "../../rapidoc/src/utils/render-style.js";
 import { tagTitle } from "../../rapidoc/src/utils/language.js";
 import { visibleOperations } from "../../rapidoc/src/utils/spec-navigation.js";
 import { DEFAULT_THEME, applyCustomTheme } from "../../rapidoc/src/styles/theme-tokens.js";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "../../rapidoc/src/utils/yaml.js";
 import { html } from "lit";
 import { createRenderer, getPrerenderCss, hidden, MAX_WORK, PageTooLarge } from "./components.js";
 import { escapeHtml } from "./serializer.js";
@@ -70,7 +70,7 @@ function parseSpecText(text, label) {
     parsed = JSON.parse(text);
   } catch {
     try {
-      parsed = parseYaml(text, { maxAliasCount: -1, merge: true });
+      parsed = parseYaml(text);
     } catch (err) {
       throw new Error(
         `Cannot load the OpenAPI spec ${label}: it is not valid JSON or YAML (${err.message})`,

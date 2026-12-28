@@ -41,7 +41,6 @@ export default defineConfig({
         "@scalar/openapi-parser",
         "marked",
         "js-yaml",
-        "yaml",
         "github-slugger",
         /^microlighter/,
       ],

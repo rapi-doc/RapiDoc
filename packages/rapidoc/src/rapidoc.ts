@@ -1,7 +1,7 @@
 import { LitElement, noChange } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { fixRenderedAnchorLinks } from "~/utils/markdown-utils";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./utils/yaml.js";
 import { marked } from "marked";
 import Slugger from "github-slugger";
 import { scheduleHighlight } from "~/utils/highlighter";
@@ -1693,7 +1693,7 @@ export default class RapiDoc extends LitElement {
       let specObj;
       try {
         // The YAML reader also reads JSON
-        specObj = parseYaml(reader.result as string, { maxAliasCount: -1, merge: true });
+        specObj = parseYaml(reader.result as string);
       } catch {
         // reported below
       }

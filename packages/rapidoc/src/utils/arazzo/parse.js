@@ -1,7 +1,7 @@
 /**
  * Arazzo document parsing and structural validation.
  */
-import { parseYaml } from "./yaml.js";
+import { parseYaml } from "../yaml.js";
 import { expressionProblems } from "./expressions.js";
 import { ruleProblems } from "./rules.js";
 import { resolveComponentRef } from "./components.js";

@@ -12,6 +12,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   // node.js.LICENSE.txt: notices of the npm packages bundled in
   plugins: [thirdPartyLicenses({ owner: `${pkg.name} ${pkg.version}`, files: fontLicenses })],
+  // as in vite.config.mjs
+  resolve: { alias: { yaml: resolve(__dirname, "../rapidoc/src/utils/yaml-shim.js") } },
   build: {
     ssr: true,
     emptyOutDir: false,

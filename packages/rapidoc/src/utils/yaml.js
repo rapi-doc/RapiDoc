@@ -1,9 +1,8 @@
 /**
- * The YAML reader for Arazzo documents, on js-yaml: YAML 1.2 core values (no dates, `yes`/`no` are
- * strings) plus merge keys (`<<`). It is half the size of the `yaml` package, which matters for
- * `rapidoc/flow` (`<rapi-flow>`): that bundle reads no OpenAPI spec itself, so this is its only YAML
- * code. OpenAPI specs are read with `yaml` (spec-loader.js, spec-parser.js), which their parser,
- * @scalar/openapi-parser, bundles anyway: a second YAML library there would only add size.
+ * The YAML reader of every element, for OpenAPI specs and Arazzo documents, on js-yaml: YAML 1.2 core
+ * values (no dates, `yes`/`no` are strings) plus merge keys (`<<`). js-yaml is half the size of the `yaml`
+ * package and reads a large spec several times faster. The specs' parser, @scalar/openapi-parser, imports
+ * `yaml` itself; the builds give it this reader in its place (yaml-shim.js), so a bundle has one YAML library.
  *
  * It is forgiving where real specs are sloppy, as a reader of other people's files has to be:
  * - a tag it does not know (`!Ref`, `!!binary`) leaves the value as written, a plain string, list or map;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { parse as parseWithYaml } from "yaml";
-import { parseYaml } from "../../packages/rapidoc/src/utils/arazzo/yaml.js";
+import { parseYaml } from "../../packages/rapidoc/src/utils/yaml.js";
 import { parseDocument } from "../../packages/rapidoc/src/utils/arazzo/parse.js";
 
 /** Every YAML file under a folder */
@@ -16,7 +16,7 @@ const yamlFiles = (dir) =>
         .filter((file) => !/node_modules|[\\/]dist[\\/]/.test(file))
     : [];
 
-describe("the YAML reader of Arazzo documents (js-yaml)", () => {
+describe("the YAML reader of specs and Arazzo documents (js-yaml)", () => {
   it("reads YAML 1.2 core values, with merge keys and no dates", () => {
     assert.deepEqual(
       parseYaml(

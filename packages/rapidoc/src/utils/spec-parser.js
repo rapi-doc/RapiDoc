@@ -1,6 +1,6 @@
 import { dereference, load, upgrade } from "@scalar/openapi-parser";
 import { operationFacts, operationRank, parseOperationFilter } from "./filter-operations.js";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./yaml.js";
 import { marked } from "marked";
 import { invalidCharsRegEx, rapidocApiKey, setOwn, sleep } from "./common-utils.js";
 import { OperationSlugger, toKebabCase, uniqueTagSlugs } from "./slugger.js";
@@ -86,7 +86,7 @@ export default async function ProcessSpec(
         inputSpec = JSON.parse(specUrl);
       } catch {
         try {
-          inputSpec = parseYaml(specUrl, { maxAliasCount: -1, merge: true });
+          inputSpec = parseYaml(specUrl);
         } catch {
           inputSpec = specUrl;
         }

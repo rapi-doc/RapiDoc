@@ -53,8 +53,7 @@
     "js-yaml": "^5.6.1",
     "lit": "^3.3.3",
     "marked": "^18.4.4",
-    "microlighter": "^2.2.0",
-    "yaml": "^2.9.1"
+    "microlighter": "^2.2.0"
   },
   "devDependencies": {
     "@lit-labs/rollup-plugin-minify-html-literals": "^0.2.0",

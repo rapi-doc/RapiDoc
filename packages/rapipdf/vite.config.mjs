@@ -29,6 +29,8 @@ export default defineConfig(({ mode }) => {
       // <bundle>.LICENSE.txt: notices of the npm packages bundled in, which minification strips.
       thirdPartyLicenses({ owner: `${pkg.name} ${pkg.version}`, files: fontLicenses }),
     ],
+    // @scalar/openapi-parser imports `yaml`; it gets RapiDoc's js-yaml reader, so a bundle has one YAML library
+    resolve: { alias: { yaml: resolve(__dirname, "../rapidoc/src/utils/yaml-shim.js") } },
     build: {
       sourcemap: isDev,
       minify: !isDev,
