@@ -40,13 +40,21 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
 - `animationLayer(path, geo, { idPrefix?, speed? }) -> { markup, extraHeight }` [keyframes.js]:
   the keyframes layer `renderFlowDiagram` puts last in its SVG, from the diagram's geometry
   (`geo`: boxes, next-step arrows and action lines as points), and the room the captions need.
-- chip.js: the status chip both the playback engine and the animated SVG show on a step:
-  `chipOf(seg, segments)` (RUN, then ✓ / ✕ / ↻ with the status and, after the first attempt, ×n;
-  ↻ when the next step move is the same step), `chipMarkup(box, state, text)` (its SVG, at the
-  box's top right) and `CHIP_CSS` (its look, from the theme tokens).
+- chip.js: the chips both the playback engine and the animated SVG show at a box's top right:
+  `chipOf(seg, segments)` (a step's: RUN, then ✓ / ✕ / ↻ with the status and, after the first
+  attempt, ×n; ↻ when the next step move is the same step), `startChip(phase, control)` (START on
+  the first box: idle, running, then ✓ START; ▶ START as `<rapi-flow>`'s play control, one width
+  in every phase), `endChip(move)` (what the dot becomes where a path stops: END, passed or failed,
+  END in the retry color after a goto back that would go round again, → GOTO before a goto into
+  another workflow),
+  `chipMarkup(box, state, text, { shift, at, chars, spin, cls, attrs })` (its SVG; `shift` puts
+  it left of another chip, `chipWidth` and `CHIP_GAP` say how far; `at` centres it on a point,
+  for END; `chars` fixes its width) and `CHIP_CSS` (its look, from the theme tokens; `.rf-anim-btn` for a chip that is a
+  control).
 - timing.js: `segmentMs(seg, lineLength)` (each segment's duration, a line's by its length; `FAST`
-  speeds up later retries), `segmentsOf(path)` (the variants' moves in turn, each tour variant led
-  by a `variant` segment), `endRest(seg, segments, hasOutputs)` (where the dot rests at an end, and
+  speeds up later retries; an end is held for 2 s, so END can be read before a loop clears it),
+  `segmentsOf(path)` (the variants' moves in turn, each led by a `start` segment, START on the
+  first box, and each tour variant by a `variant` segment before that), `endRest(seg, segments, hasOutputs)` (where the dot rests at an end, and
   whether it fades) and `endNote(move)`.
 
 ## Invariants
@@ -83,6 +91,10 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   earlier one (status codes aside) is dropped. Captions use `describeAction` of `../arazzo/svg.js`.
 - `report` plays only what the run did: the steps of a called workflow (`step › sub`) are left
   out, the calling step is one box; a run that passed ends at the outputs.
+- START and END are the animation's, not the diagram's: a `start` segment is added by
+  `segmentsOf`, not by the walker, and END is drawn when the end move starts, in place of the dot: centred
+  on the top edge of the box `endRest` gives. START needs the first box, which `svg.js` draws for an animation also when the workflow
+  has no inputs (`startBox`).
 - The animated SVG has no script and loops forever; under `prefers-reduced-motion: reduce` its
   layer stays hidden. It moves the dot with `transform` keyframes along the lines' corner points
   (their rounded corners aside), and uses the same theme tokens as the diagram (`--primary`,

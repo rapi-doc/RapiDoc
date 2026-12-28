@@ -99,7 +99,9 @@ package) stays out of it.
   `report` or a scenario, with `animateSpeed` and `animateOptions`: `responses`, `graphOf`, `run`)
   adds a CSS keyframes layer that plays the animation path of `../flow-animation/`, looping, with
   no script (`renderArazzoWorkflow` passes `animate`, `animateSpeed` and `run` on, and the
-  documented responses of `sources`);
+  documented responses of `sources`); `startBox` draws the first box (`rf-inputs`) also when the
+  workflow has no inputs and no sources are listed, titled "No inputs", for the animation's START
+  chip: on by default with `animate`, and `<rapi-flow>` sets it while its `animate` is on;
   `legend` names the kinds of lines drawn (`seq`, `success`, `failure`, `retry`). Neither
   `<rapi-flow>` nor the portal shows a legend: the colors (next step and goto on success green, goto
   on failure red, retry orange) and the line labels say it;

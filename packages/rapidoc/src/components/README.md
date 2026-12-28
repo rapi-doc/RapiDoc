@@ -48,14 +48,22 @@ The `before-try`, `after-try`, `request-aborted`, `try-dialog-open`, `try-dialog
   `<rapi-flow>`'s `animate`. Plays an animation path (`../utils/flow-animation/`) on the element's
   rendered diagram with one `requestAnimationFrame` loop, reading line and box positions every
   frame, so a redrawn diagram (selection, view switch) needs only `sync()`. Owns the `rf-anim-*`
-  box classes, the overlay dot and the status chips (`.rf-anim-chips`, from
-  `../utils/flow-animation/chip.js`) in the svg, `rf-anim-on` on the svg while it plays (lines
+  box classes (on the inputs and outputs boxes too), the overlay dot and the status chips
+  (`.rf-anim-chips`, from `../utils/flow-animation/chip.js`) in the svg; END (or GOTO), which
+  the dot becomes where a path stops (`.rf-anim-end-at`: the dot is hidden and END is drawn once, centred
+  on the top edge of the box, where the dot rested); START on the first box (`.rf-anim-start`,
+  drawn whenever it has a path, idle included, and redrawn only when it changes, so a focused
+  chip keeps the focus): with `controls`, START is a button (`.rf-anim-start-btn`, part
+  `animation-play`) with the speed (`.rf-anim-speed-btn`, part `animation-speed`) and, while
+  playing or paused, pause (`.rf-anim-pause-btn`, part `animation-pause`) to its left, whose
+  clicks and keys the element handles on the diagram (`.rf-anim-btn`), the engine only draws them; `rf-anim-on` on the svg while it plays (lines
   dimmed) and `rf-anim-lit` on each line travelled, the caption text and the edge pointer; never
   the run-state classes. Holds playback off-screen (IntersectionObserver), while the tab is
   hidden, and for whatever reason the element passes to `hold()` (a selected step pauses it
   instead: the element calls `pause()`, and its `playAnimation()` clears the selection). `rf-anim-paused`
   on the svg while paused fades the dot and the chips. Plays a path's variants in turn, clearing
-  the boxes before each; the caption shows its label, its position in a tour and, as
+  the boxes before each; the caption (left of the first box, under the Simulated label; with
+  `info` "under", the label alone under the box) shows its label, its position in a tour and, as
   its tooltip, the whole caption;
   tells the element through its hooks (`onStep`, `onVariant`, `onEnd`), which fires the events
   (`animate-step`, `animate-path`, `after-animate`; a variant is what the events call a path).

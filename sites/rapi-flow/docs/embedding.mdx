@@ -35,7 +35,7 @@ Each attribute in the example takes away part of the interactive element. The so
 | `view="minimal"` | Smaller boxes, with each step's name, method and path, so more of the workflow fits the column. `compact` and `expanded` show more of each step. |
 | `color-scheme="auto"` | Follows the page's light or dark theme (the default is `dark`). |
 
-When the post has its own heading for the workflow, `show-info="false"` hides the workflow's title and description too. With `workflow-picker="none"` as well, nothing is left above the diagram but the animation's control. To hide only the description, use CSS (`workflow-title` is the part of the title):
+When the post has its own heading for the workflow, `show-info="false"` hides the workflow's title and description too. With `workflow-picker="none"` as well, nothing is left above the diagram: the animation's **Simulated** label and caption are beside its first box. To hide only the description, use CSS (`workflow-title` is the part of the title):
 
 ```css
 rapi-flow::part(workflow-description) {
@@ -53,7 +53,7 @@ Clicking a step still shows its details: its operation, parameters, success crit
 
 ## Telling the story with animation
 
-With `animate`, the workflow plays through its diagram: a dot travels the lines, and each step's box lights up with its result. Nothing is sent, so it works without a server, a mock or credentials, and it starts when the diagram scrolls into view, which suits a long post. The play, replay and speed buttons above the diagram let the reader pause it.
+With `animate`, the workflow plays through its diagram: a dot travels the lines, and each step's box lights up with its result. Nothing is sent, so it works without a server, a mock or credentials, and it starts when the diagram scrolls into view, which suits a long post. The reader plays it again with START on the diagram's first box, and pauses it with the chip beside it.
 
 | `animate` | For a post that |
 | :--- | :--- |

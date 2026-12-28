@@ -60,7 +60,8 @@ other member is internal; templates call internal members freely through `this`.
   first source's), merge every element's credentials, set the per-operation mock status codes on
   each element whose `mock-server` is on for the steps of its source only (put back afterwards),
   and mark a step mocked when its source's element mocks it), `view` (`expanded`, the default, `compact` or `minimal`;
-  the header's Minimal / Compact / Expanded picker sets it), `show-view-picker` (`"true"` shows that
+  the Minimal / Compact / Expanded picker sets it: three icons beside the diagram's top
+  right corner), `show-view-picker` (`"true"` shows that
   picker; hidden by default), `show-source-panel` (`"true"` shows the source panel, the Arazzo
   URL and the API sources, part `source-panel`; hidden by default, but the URL box of
   `allow-arazzo-url-load` shows either way), `theme`, `color-scheme`; method `load`; events `after-load` (`detail: { doc,
@@ -74,7 +75,10 @@ other member is internal; templates call internal members freely through `this`.
   and `animate-controls` (all inert while `animate` is empty) and methods `playAnimation`, `pauseAnimation`,
   `replayAnimation`: the path from `[utils/flow-animation/walker.js:buildAnimationPath]`, drawn by
   `[components/flow-animator.js:FlowAnimator]` on its own layer (`rf-anim-*` classes, an overlay
-  dot), never touching the run-state classes; it sends nothing, never scrolls the page, holds
+  dot), never touching the run-state classes; its controls are on the diagram: START on the first
+  box plays from the start (`replayAnimation`), and the chips beside it cycle the speed and
+  pause or resume, so the diagram gets a first box also when the workflow has no inputs
+  (`startBox`); where a path stops the dot becomes END; it sends nothing, never scrolls the page, holds
   while off-screen, while the tab is hidden or a step is selected, and stops for a real run; it
   fires `animate-step`, `animate-path` (each path of a tour starts) and `after-animate`. Live runs
   (`allow-try`, default on) fire `before-step`, `after-step` and `after-workflow`; `workflow-picker`
