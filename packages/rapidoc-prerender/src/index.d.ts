@@ -70,7 +70,7 @@ export interface RenderRapiDocOptions extends SpecOptions, LanguageOptions {
   /** With `renderStyle: "tag"` or `"focused"`, what is shown below a tag's description. Default `"count"`. */
   showTagOperations?: "count" | "list" | "chips" | "false" | false;
   /** With `renderStyle: "tag"` or `"focused"`, what the first page shows about the tags. Default `"list"`; `true` is its old name. */
-  showTagList?: "list" | "count" | "chips" | BooleanLike;
+  showTagList?: "list" | "count" | "chips" | "auto" | BooleanLike;
   /** Any other attribute of `<rapi-doc>`, in camelCase or kebab-case: written to the element (DSD output). */
   [attribute: string]: unknown;
 }

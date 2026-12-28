@@ -288,41 +288,88 @@ describe('E2E: render-style="tag"', () => {
     assert.equal((await list.innerText()).trim(), "4 tags · 7 operations");
     assert.equal(await list.locator("a, h2").count(), 0, "one line in place of the list");
     await load({ "show-tag-list": "chips" });
-    const chips = await list.locator("li > .tag-chip").evaluateAll((els) =>
-      els.map((el) => {
-        let depth = 0;
-        for (let up = el.closest("ul"); up; up = up.parentElement.closest("ul")) depth += 1;
-        return `${depth} ${el.getAttribute("href") || "-"} ${el.innerText.replace(/\s+/g, " ").trim()}`;
-      }),
+    // Nested tags: a card for each tag of the first level, and every tag below it as a chip in it
+    const cards = await list.locator(".tag-card").evaluateAll((els) =>
+      els.map((el) => ({
+        title: el.querySelector(".tag-card-title").innerText.replace(/\s+/g, " ").trim(),
+        href: el.querySelector(".tag-card-title a")?.getAttribute("href") || null,
+        chips: [...el.querySelectorAll(".tag-chip")].map(
+          (chip) => `${chip.getAttribute("href")} ${chip.innerText.replace(/\s+/g, " ").trim()}`,
+        ),
+      })),
     );
-    assert.deepEqual(chips, [
-      "1 - Store",
-      "2 #tag--orders Orders 3",
-      "2 - Returns",
-      "3 #tag--refunds Refunds 1",
-      "3 #tag--exchanges Exchanges 1",
-      "1 #tag--shipping Shipping 2",
+    assert.deepEqual(cards, [
+      {
+        title: "Store",
+        href: null,
+        chips: [
+          "#tag--orders Orders 3",
+          "#tag--refunds Returns / Refunds 1",
+          "#tag--exchanges Returns / Exchanges 1",
+        ],
+      },
+      { title: "Shipping 2", href: "#tag--shipping", chips: [] },
     ]);
-    const looks = await list
-      .locator("li > .tag-chip")
-      .evaluateAll((els) =>
-        els.map((el) => [getComputedStyle(el).border, getComputedStyle(el).fontWeight].join(" ")),
-      );
-    assert.equal(new Set(looks).size, 1, "with or without operations");
-    const chipLines = () =>
-      list
-        .locator(".tag-chips .tag-chips")
-        .evaluateAll((els) => els.map((el) => getComputedStyle(el).borderInlineStartColor));
-    const [storeLine, returnsLine] = await chipLines();
-    await list.locator('.tag-chip:has-text("Returns")').hover();
-    assert.equal((await chipLines())[0], storeLine);
-    assert.notEqual((await chipLines())[1], returnsLine);
-    const [refunds, exchanges] = await list
-      .locator('a[href="#tag--refunds"], a[href="#tag--exchanges"]')
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
-    assert.equal(refunds, exchanges, "side by side");
-    const orders = await list.locator('a[href="#tag--orders"]').boundingBox();
-    assert.ok(orders.width < 200, `alone before a group, not stretched: ${orders.width}px`);
+    assert.equal(
+      await list.locator('a[href="#tag--refunds"]').getAttribute("aria-label"),
+      "Returns / Refunds 1 operation",
+    );
+    // The name of a card is a link, marked with a dotted line, only when the tag has a page
+    const underline = await list
+      .locator(".tag-card-title a")
+      .evaluate((el) => getComputedStyle(el).textDecorationStyle);
+    assert.equal(underline, "dotted");
+    // A long name: the chip stays one line and inside its card, the parents cut before the name
+    await page.evaluate(async () => {
+      const get = (tag) => ({ get: { tags: [tag], responses: {} } });
+      const parent = "Enterprise organization administration and identity management";
+      const child = "Self-hosted runner groups for an organization";
+      const tags = [{ name: "Short" }, { name: parent }, { name: child, parent }];
+      tags.push({ name: "Repository access to a runner group", parent: child });
+      await document.getElementById("thedoc").loadSpec({
+        openapi: "3.2.0",
+        info: { title: "T", version: "1" },
+        tags,
+        paths: Object.fromEntries(tags.map(({ name }, i) => [`/p${i}`, get(name)])),
+      });
+    });
+    const longCard = list.locator(".tag-card:has(.tag-chip)");
+    await longCard.locator(".tag-chip").nth(1).waitFor();
+    const long = await longCard.evaluate((card) => {
+      const { right } = card.getBoundingClientRect();
+      const chips = [...card.querySelectorAll(".tag-chip")];
+      const isCut = (el) => el.scrollWidth > el.clientWidth;
+      return {
+        heights: [...new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().height)))],
+        inside: chips.every((chip) => chip.getBoundingClientRect().right <= right),
+        parentsCut: isCut(chips[1].querySelector(".tag-chip-parents")),
+        title: chips[1].getAttribute("title"),
+      };
+    });
+    assert.equal(long.heights.length, 1, `one line each: ${long.heights}`);
+    assert.ok(long.heights[0] < 30, `one line: ${long.heights[0]}px`);
+    assert.ok(long.inside, "inside the card");
+    assert.ok(long.parentsCut, "the parents are cut first");
+    assert.equal(
+      long.title,
+      "Self-hosted runner groups for an organization / Repository access to a runner group",
+    );
+    // auto: the list for a few tags or nested ones, chips for many (the test below loads 31)
+    await load({ "show-tag-list": "auto" });
+    assert.equal(await list.locator(".tag-list-row").count(), 6, "auto: a list for 4 tags");
+    await page.evaluate(async () => {
+      const get = (tag) => ({ get: { tags: [tag], responses: {} } });
+      const names = Array.from({ length: 20 }, (_, i) => `t${i}`);
+      await document.getElementById("thedoc").loadSpec({
+        openapi: "3.2.0",
+        info: { title: "T", version: "1" },
+        tags: names.map((name, i) => ({ name, ...(i > 0 ? { parent: "t0" } : {}) })),
+        paths: Object.fromEntries(names.map((name) => [`/${name}`, get(name)])),
+      });
+    });
+    assert.equal(await list.locator(".tag-list-row").count(), 20, "auto: a list for nested tags");
+    assert.equal(await list.locator(".tag-chip").count(), 0);
+    await load({ "show-tag-list": "chips" });
     await list.locator('a[href="#tag--refunds"]').click();
     await waitForPage("tag--refunds");
     await load({ "show-tag-list": "true" });
@@ -625,7 +672,7 @@ describe('E2E: render-style="tag"', () => {
 
   it("fills the width with chips: rows of tags, and equal columns of operations", async () => {
     await page.setViewportSize({ width: 1400, height: 800 });
-    await load({ "show-tag-operations": "chips", "show-tag-list": "chips" });
+    await load({ "show-tag-operations": "chips", "show-tag-list": "auto" });
     await page.evaluate(async () => {
       const names = Array.from({ length: 30 }, (_, i) => `tag-${"x".repeat(i % 7)}${i}`);
       const long = "A summary that needs much more room than one column has, for an organization";

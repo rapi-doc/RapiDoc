@@ -210,22 +210,52 @@ function tagCountTemplate(host, tags) {
   </section>`;
 }
 
+/** A list has more to read per tag; from this many tags on, `show-tag-list="auto"` shows chips */
+const AUTO_CHIPS_FROM = 16;
+
+/** Every tag of the tree that has a page, in order and on one level, each with the names of its parents */
+function flatTags(nodes, parents = []) {
+  return nodes.flatMap((node) => [
+    ...(node.tag ? [{ ...node, parents }] : []),
+    ...flatTags(node.children, [...parents, node.label]),
+  ]);
+}
+
 /**
- * One tag as a chip with its number of operations. A tag with others below it has a line of its own, and
- * theirs under it. A parent without a page of its own is text, not a link.
+ * One tag as a chip with its number of operations, on one line. A nested tag has its parents' names in
+ * front ("Sales / Orders"); when the chip is too long, they are cut first, then the name. The whole name is
+ * in the title.
  */
-function tagChipTemplate(host, { label, tag, children }) {
+function tagChipTemplate(host, { label, tag, parents }) {
   const count = visibleOperations(tag).length;
-  return html`<li class="${children.length > 0 ? "tag-chips-group" : ""}">
-    ${
-      tag
-        ? html`<a class="tag-chip tag-shape" part="tag-chip" href="${hrefOf(host, tag.elementId)}" data-section-id="${tag.elementId}" title="${label}" aria-label="${count > 0 ? `${label} ${countText(host.texts, "operation", count)}` : label}">
-            <span class="tag-chip-name">${label}</span>
-            ${count > 0 ? html`<span class="tag-chip-count">${count}</span>` : ""}
-          </a>`
-        : html`<span class="tag-chip tag-shape" part="tag-chip"><span class="tag-chip-name">${label}</span></span>`
-    }
-    ${children.length > 0 ? html`<ul class="tag-chips" role="list">${children.map((child) => tagChipTemplate(host, child))}</ul>` : ""}
+  const name = [...parents, label].join(" / ");
+  return html`<li>
+    <a class="tag-chip tag-shape" part="tag-chip" href="${hrefOf(host, tag.elementId)}" data-section-id="${tag.elementId}" title="${name}" aria-label="${count > 0 ? `${name} ${countText(host.texts, "operation", count)}` : name}">
+      <span class="tag-chip-name">${parents.length > 0 ? html`<span class="tag-chip-parents">${parents.join(" / ")}</span><span class="tag-chip-separator">${" / "}</span>` : ""}<span class="tag-chip-label">${label}</span></span>
+      ${count > 0 ? html`<span class="tag-chip-count">${count}</span>` : ""}
+    </a>
+  </li>`;
+}
+
+/**
+ * Nested tags as chips: a card for each tag of the first level, with its name, the first line of its
+ * description and every tag below it as a chip. The name is a link when the tag has a page of its own.
+ */
+function tagCardTemplate(host, node) {
+  const count = visibleOperations(node.tag).length;
+  const description = firstParagraph(node.description);
+  const chips = flatTags(node.children);
+  return html`<li class="tag-card" part="tag-card">
+    <div class="tag-card-title" part="tag-card-title">
+      ${
+        node.tag
+          ? html`<a href="${hrefOf(host, node.tag.elementId)}" data-section-id="${node.tag.elementId}">${node.label}</a>`
+          : node.label
+      }
+      ${count > 0 ? html`<span class="tag-chip-count">${count}</span>` : ""}
+    </div>
+    ${description ? html`<p class="tag-card-description">${unsafeHTML(description)}</p>` : ""}
+    ${chips.length > 0 ? html`<ul class="tag-chips" role="list">${chips.map((chip) => tagChipTemplate(host, chip))}</ul>` : ""}
   </li>`;
 }
 
@@ -236,10 +266,19 @@ export function tagListTemplate(pages) {
   if (tags.length < 2) return "";
   if (this.showTagList === "count") return tagCountTemplate(this, tags);
   const tree = tagTree(this.resolvedSpec, this.texts);
-  if (this.showTagList === "chips") {
+  // auto: chips for many tags, but the list whenever tags are nested, since only it shows the levels
+  const isNested = tree.some((node) => node.children.length > 0);
+  const asChips =
+    this.showTagList === "chips" ||
+    (this.showTagList === "auto" && !isNested && tags.length >= AUTO_CHIPS_FROM);
+  if (asChips) {
     return html`<section class="regular-font ${sectionGapClass(this.renderStyle)}" part="section-tag-list">
       <h2 class="rapidoc-heading sub-title" part="section-tag-list-title heading heading-2">${this.texts.tags}</h2>
-      <ul class="tag-chips" role="list">${tree.map((node) => tagChipTemplate(this, node))}</ul>
+      ${
+        isNested
+          ? html`<ul class="tag-cards" role="list">${tree.map((node) => tagCardTemplate(this, node))}</ul>`
+          : html`<ul class="tag-chips" role="list">${flatTags(tree).map((node) => tagChipTemplate(this, node))}</ul>`
+      }
     </section>`;
   }
   // The button for whole descriptions is there only when one has more to show, and not in plain HTML
