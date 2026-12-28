@@ -7,25 +7,29 @@
 import { benchmarkData } from '../page-data/performance-benchmarks';
 
 const rows = benchmarkData.benchmarks.map((b) => ({
-  spec: `${b.name} (${b.format})`,
+  spec: b.name,
+  format: b.format,
   size: b.fileSize,
   operations: Number(b.operations).toLocaleString('en-US'),
   focused: b.focusedModeTime,
-  tag: b.tagModeTime || 'no tags',
+  tag: b.tagModeTime,
   view: b.viewModeTime,
   read: b.readModeTime,
 }));
 ---
 
-<table>
+<table class="render-times">
   <thead>
     <tr>
-      <th>Spec</th>
-      <th>Size</th>
-      <th>Operations</th>
+      <th rowspan="2">Spec</th>
+      <th rowspan="2">Size</th>
+      <th rowspan="2">Operations</th>
+      <th colspan="4" class="render-times-group"><code>render-style</code> *</th>
+    </tr>
+    <tr>
       <th><code>focused</code></th>
-      <th><code>tag</code></th>
       <th><code>view</code></th>
+      <th><code>tag</code></th>
       <th><code>read</code></th>
     </tr>
   </thead>
@@ -33,15 +37,58 @@ const rows = benchmarkData.benchmarks.map((b) => ({
     {
       rows.map((row) => (
         <tr>
-          <td>{row.spec}</td>
+          <td>
+            {row.spec}
+            <span class="render-times-format">{row.format}</span>
+          </td>
           <td>{row.size}</td>
           <td>{row.operations}</td>
           <td>{row.focused}</td>
-          <td>{row.tag}</td>
           <td>{row.view}</td>
+          <td>{row.tag}</td>
           <td>{row.read}</td>
         </tr>
       ))
     }
   </tbody>
 </table>
+
+<p class="render-times-footnote">
+  * Load and render: the time from adding <code>&lt;rapi-doc&gt;</code> to the page until its first view is drawn and ready
+  to use. It covers fetching the spec, parsing it, resolving its <code>$ref</code>s and rendering. The spec comes from the
+  same machine, so there is no network delay, and RapiDoc's own script is already loaded. Measured in headless Chrome with
+  schemas collapsed (<code>schema-expand-level="1"</code>). <code>tag</code> opens on one tag of typical size (13 or 14
+  operations); the Stripe spec has no tags, so they are made from its paths with <code>generate-missing-tags</code>.
+</p>
+
+<style>
+  /* A number never parts from its unit, and a mode's name stays whole; only the spec's name wraps */
+  .render-times th,
+  .render-times td {
+    white-space: nowrap;
+    padding-inline: 0.6rem;
+  }
+  .render-times th:first-child,
+  .render-times td:first-child {
+    padding-inline-start: 0;
+  }
+  .render-times td:first-child {
+    white-space: normal;
+  }
+  .render-times th.render-times-group {
+    text-align: center;
+  }
+  .render-times th[rowspan] {
+    vertical-align: bottom;
+  }
+  .render-times-footnote {
+    font-size: 0.85em;
+    opacity: 0.8;
+  }
+  .render-times-format {
+    display: block;
+    font-size: 0.85em;
+    opacity: 0.75;
+    white-space: nowrap;
+  }
+</style>

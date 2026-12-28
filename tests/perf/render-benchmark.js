@@ -66,8 +66,10 @@ const TEST_SPECS = [
     name: "Stripe (Deep Schemas)",
     file: "stripe-deep-schema.yaml",
     size: "7.00 MB",
-    // No tags, so nothing to show one at a time
-    thresholds: { focused: 950, view: 950, read: 12000 },
+    // The spec has no tags: tag mode is measured with tags made from the paths (generate-missing-tags)
+    tag: "tag--charges",
+    generateTags: true,
+    thresholds: { focused: 950, tag: 950, view: 950, read: 12000 },
   },
   {
     id: "github",
@@ -139,7 +141,7 @@ function createStaticServer() {
       return count;
     }
 
-    window.benchmarkRender = function(specUrl, renderMode, tag) {
+    window.benchmarkRender = function(specUrl, renderMode, tag, generateTags) {
       return new Promise((resolve) => {
         const container = document.getElementById('container');
         container.innerHTML = '';
@@ -149,6 +151,7 @@ function createStaticServer() {
         el.setAttribute('spec-url', specUrl);
         el.setAttribute('render-style', renderMode);
         if (renderMode === 'tag') el.setAttribute('goto-path', tag);
+        if (renderMode === 'tag' && generateTags) el.setAttribute('generate-missing-tags', 'true');
         // The last measurement leaves its section in the address
         history.replaceState(null, '', location.pathname);
         el.setAttribute('schema-style', 'table');
@@ -234,10 +237,11 @@ async function run() {
 
         // Run in-browser benchmark with safety timeout
         const result = await Promise.race([
-          page.evaluate(({ url, m, t }) => window.benchmarkRender(url, m, t), {
+          page.evaluate(({ url, m, t, g }) => window.benchmarkRender(url, m, t, g), {
             url: specUrl,
             m: mode,
             t: spec.tag,
+            g: Boolean(spec.generateTags),
           }),
           new Promise((_, reject) =>
             setTimeout(() => reject(new Error("Render timeout exceeded 20s")), 20000),
@@ -349,6 +353,8 @@ function saveRenderBenchmarkResults(specResults) {
         ? formatTime(modes.focused.elapsedMs)
         : existing.focusedModeTime || "",
       tagModeTime: modes.tag ? formatTime(modes.tag.elapsedMs) : existing.tagModeTime || "",
+      // true when the spec has no tags and tag mode was measured with generate-missing-tags
+      tagsGenerated: Boolean(spec.generateTags),
       viewModeTime: modes.view ? formatTime(modes.view.elapsedMs) : existing.viewModeTime || "",
       readModeTime: modes.read ? formatTime(modes.read.elapsedMs) : existing.readModeTime || "",
       domNodesFocused: modes.focused

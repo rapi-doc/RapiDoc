@@ -9,8 +9,9 @@ export interface BenchmarkSpecItem {
   fileSize: string;
   operations: number | string;
   focusedModeTime: string;
-  /** Empty for a spec without tags */
   tagModeTime?: string;
+  /** The spec has no tags: tag mode was measured with tags made from its paths (`generate-missing-tags`) */
+  tagsGenerated?: boolean;
   viewModeTime: string;
   readModeTime: string;
   domNodesFocused: string;

@@ -5,10 +5,11 @@ benchmarks:
     format: OpenAPI 3.2.0
     fileSize: 29.1 KB
     operations: 22
-    focusedModeTime: ~55 ms
-    tagModeTime: ~49 ms
-    viewModeTime: ~30 ms
-    readModeTime: ~39 ms
+    focusedModeTime: ~52 ms
+    tagModeTime: ~54 ms
+    tagsGenerated: false
+    viewModeTime: ~31 ms
+    readModeTime: ~38 ms
     domNodesFocused: ~270 nodes
     scrollStability: 60 FPS
     badge: Baseline
@@ -18,10 +19,11 @@ benchmarks:
     format: OpenAPI 3.0.0
     fileSize: 7.00 MB
     operations: 644
-    focusedModeTime: ~310 ms
-    tagModeTime: ""
-    viewModeTime: ~271 ms
-    readModeTime: ~4.77 s
+    focusedModeTime: ~271 ms
+    tagModeTime: ~365 ms
+    tagsGenerated: true
+    viewModeTime: ~253 ms
+    readModeTime: ~4.49 s
     domNodesFocused: ~2,053 nodes
     scrollStability: 60 FPS
     badge: Deep Schema
@@ -31,15 +33,16 @@ benchmarks:
     format: OpenAPI 3.1.0
     fileSize: 8.19 MB
     operations: 1128
-    focusedModeTime: ~378 ms
-    tagModeTime: ~377 ms
-    viewModeTime: ~366 ms
-    readModeTime: ~3.24 s
+    focusedModeTime: ~341 ms
+    tagModeTime: ~343 ms
+    tagsGenerated: false
+    viewModeTime: ~335 ms
+    readModeTime: ~3.04 s
     domNodesFocused: ~4,051 nodes
     scrollStability: 60 FPS
     badge: Large Spec
 rapidocVersion: 16.2.0
-lastUpdated: 2026-12-28T13:34:52.574Z
+lastUpdated: 2026-12-28T13:50:53.097Z
 parserBenchmarks:
   - id: petstore-3-2
     name: Petstore 3.2 (Baseline)

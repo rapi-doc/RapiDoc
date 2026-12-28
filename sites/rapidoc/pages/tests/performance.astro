@@ -311,15 +311,17 @@ import 'rapidoc';
         <table class="rd-perf-table">
           <thead>
             <tr>
-              <th>Specification</th>
-              <th>Format</th>
-              <th>File Size</th>
-              <th>Operations</th>
-              <th>Focused Mode</th>
-              <th>View Mode</th>
-              <th>Read Mode</th>
-              <th>DOM Nodes (Focused)</th>
-              <th>Scroll Stability</th>
+              <th rowspan="2">Specification</th>
+              <th rowspan="2">File Size</th>
+              <th rowspan="2">Operations</th>
+              <th colspan="4" class="rd-th-group"><code>render-style</code> *</th>
+              <th rowspan="2">Scroll Stability</th>
+            </tr>
+            <tr class="rd-th-sub">
+              <th><code>focused</code></th>
+              <th><code>view</code></th>
+              <th><code>tag</code></th>
+              <th><code>read</code></th>
             </tr>
           </thead>
           <tbody>
@@ -330,9 +332,6 @@ import 'rapidoc';
                     <div>{item.name}</div>
                     <span class="rd-table-sub">{item.subtitle}</span>
                   </td>
-                  <td>
-                    <code>{item.format}</code>
-                  </td>
                   <td>{item.fileSize}</td>
                   <td>{item.operations}</td>
                   <td>
@@ -342,9 +341,11 @@ import 'rapidoc';
                     <span class="rd-pill-fast rd-pill-view">{item.viewModeTime}</span>
                   </td>
                   <td>
+                    <span class="rd-pill-fast rd-pill-tag">{item.tagModeTime}</span>
+                  </td>
+                  <td>
                     <span class="rd-pill-fast rd-pill-read">{item.readModeTime}</span>
                   </td>
-                  <td>{item.domNodesFocused}</td>
                   <td>
                     <span class="text-emerald">{item.scrollStability}</span>
                   </td>
@@ -354,6 +355,13 @@ import 'rapidoc';
           </tbody>
         </table>
       </div>
+      <p class="rd-table-footnote">
+        * Load and render: the time from adding <code>&lt;rapi-doc&gt;</code> to the page until its first view is drawn and
+        ready to use. It covers fetching the spec, parsing it, resolving its <code>$ref</code>s and rendering. The spec comes
+        from the same machine, so there is no network delay, and RapiDoc's own script is already loaded. <code>tag</code> opens
+        on one tag of typical size (13 or 14 operations); the Stripe spec has no tags, so they are made from its paths with{' '}
+        <code>generate-missing-tags</code>.
+      </p>
     </section>
 
     <!-- The component against RapiDoc Portal's pre-rendered pages -->
@@ -1323,6 +1331,36 @@ import 'rapidoc';
     color: var(--rd-accent-light);
     background: color-mix(in srgb, var(--rd-accent) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--rd-accent) 25%, transparent);
+  }
+  .rd-pill-tag {
+    color: var(--rd-green-light);
+    background: color-mix(in srgb, var(--rd-green) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--rd-green) 25%, transparent);
+  }
+  .rd-table-footnote {
+    margin: 14px 4px 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--rd-text-dim);
+  }
+  .rd-table-footnote code {
+    font-family: var(--rd-font-mono);
+    font-size: 12px;
+  }
+  /* The four render styles share one heading */
+  .rd-perf-table th.rd-th-group {
+    text-align: center;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--rd-border);
+  }
+  .rd-perf-table .rd-th-sub th {
+    padding-top: 8px;
+    padding-bottom: 10px;
+  }
+  .rd-perf-table th code {
+    font-family: var(--rd-font-mono);
+    font-size: 12.5px;
+    font-weight: 600;
   }
   .rd-pill-view {
     color: var(--rd-sky);
