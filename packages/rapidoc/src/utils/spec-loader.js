@@ -4,7 +4,7 @@
  * (spec-parser.js) and `<rapi-pdf>` (packages/rapipdf, which bundles this file by relative path) load
  * specs the same way.
  */
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./yaml.js";
 import { setOwn } from "./common-utils.js";
 
 export function isUrlLike(value) {
@@ -86,7 +86,7 @@ export function createBrowserFetchPlugin(baseUrl) {
         return JSON.parse(text);
       } catch {
         try {
-          return parseYaml(text, { maxAliasCount: -1, merge: true });
+          return parseYaml(text);
         } catch {
           return text;
         }

@@ -1,6 +1,7 @@
 import { dereference, load, upgrade } from "@scalar/openapi-parser";
-import { parseDocument } from "yaml";
+import { FAILSAFE_SCHEMA, load as loadYaml } from "js-yaml";
 import { breakCircularRefs } from "../../rapidoc/src/utils/spec-loader.js";
+import { parseYaml } from "../../rapidoc/src/utils/yaml.js";
 
 export const isUrl = (text) => /^https?:\/\//i.test(text);
 
@@ -122,18 +123,25 @@ export async function fetchText(url) {
   return response.text();
 }
 
+/** `info.version` as the YAML text has it: read again with every value kept as a string. */
+function versionAsWritten(text) {
+  try {
+    const version = loadYaml(text, { schema: FAILSAFE_SCHEMA })?.info?.version;
+    return typeof version === "string" ? version : undefined;
+  } catch {
+    return undefined; // a tag or merge key the plain schema does not read
+  }
+}
+
 /** The content of a JSON or YAML document. */
 function parseSpec(text) {
   try {
     return JSON.parse(text);
   } catch {
-    const document = parseDocument(text, { merge: true });
-    if (document.errors.length) throw document.errors[0];
-    const content = document.toJS({ maxAliasCount: -1 });
+    const content = parseYaml(text);
     // `version: 1.0` is a number in YAML, but the PDF should not print it as 1
     if (typeof content?.info?.version === "number") {
-      content.info.version =
-        document.getIn(["info", "version"], true)?.source ?? content.info.version;
+      content.info.version = versionAsWritten(text) ?? content.info.version;
     }
     return content;
   }

@@ -7,7 +7,7 @@
 - **Package Name**: `@rapidoc/mcp`
 - **Module Type**: ESM (`"type": "module"`)
 - **Entry Point**: `src/index.js`, built into `dist/index.js`; types in `src/index.d.ts`
-- **Dependencies**: `js-yaml` (Arazzo parsing, through `utils/arazzo/yaml.js`), external at runtime. Everything else is bundled from `packages/rapidoc/src`.
+- **Dependencies**: `js-yaml` (Arazzo parsing, through `utils/yaml.js`), external at runtime. Everything else is bundled from `packages/rapidoc/src`.
 - **Users**: `@rapidoc/portal` (`src/engine/mcp-output.js`, `src/engine/spec-checks.js`) and `@rapidoc/server` (`src/mcp.js`).
 
 ---

@@ -87,6 +87,8 @@ export default defineConfig(({ mode }) => {
       alias: {
         "~": resolve(__dirname, "./src"),
         "~/rapidoc": resolve(__dirname, "./src/rapidoc.ts"),
+        // @scalar/openapi-parser imports `yaml`; it gets our js-yaml reader, so the bundle has one YAML library
+        yaml: resolve(__dirname, "./src/utils/yaml-shim.js"),
       },
     },
     build: {

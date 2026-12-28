@@ -94,7 +94,8 @@ describe("a spec from a URL", () => {
     files["/page"] = "<!doctype html><p>Sign in</p>";
     await assert.rejects(loadSpecFile(`${base}/page`), /page: it is not JSON or YAML/);
     files["/bad.yaml"] = "openapi: 3.0.0\ninfo:\n  title: a: b\n";
-    await assert.rejects(loadSpecFile(`${base}/bad.yaml`), /bad\.yaml: .*line 3/s);
+    // the reader's message: what is wrong, "(line:column)" and the lines around it
+    await assert.rejects(loadSpecFile(`${base}/bad.yaml`), /bad\.yaml: .*\(3:\d+\)/s);
   });
 });
 
