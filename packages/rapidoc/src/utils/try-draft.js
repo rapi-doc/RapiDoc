@@ -21,6 +21,7 @@ import {
   isBinaryFileField,
 } from "./schema-utils.js";
 import { startsWithExample } from "./request-utils.js";
+import { streamExamples } from "./response-utils.js";
 import { textsOf } from "./language.js";
 
 let nextRowId = 1;
@@ -230,15 +231,24 @@ function formRows(schema, mimeType, fillExamples) {
     const example = startsWithExample(propSchema, fillExamples)
       ? (propSchema.example ?? propSchema.examples?.[0] ?? propSchema.default)
       : undefined;
+    // A list of plain values is sent one by one; one of objects is a single value, its JSON
+    const itemInfo = getTypeInfo(propSchema.items) || {};
+    const isArray =
+      types.includes("array") &&
+      !types.includes("object") &&
+      !/object|array/.test(String(itemInfo.type || "")) &&
+      ![example].flat().some((v) => v !== null && typeof v === "object");
     return {
       id: newId(),
       name,
       value:
         isFile || example === undefined
           ? ""
-          : typeof example === "object"
-            ? JSON.stringify(example)
-            : String(example),
+          : isArray && Array.isArray(example)
+            ? example.map(String)
+            : typeof example === "object"
+              ? JSON.stringify(example)
+              : String(example),
       enabled: required.includes(name) || (!isFile && example !== undefined),
       spec: true,
       required: required.includes(name),
@@ -247,7 +257,7 @@ function formRows(schema, mimeType, fillExamples) {
       placeholder: isFile ? "" : info.type || "",
       enum: enumOptions(propSchema),
       enumControl: enumControl(enumOptions(propSchema)),
-      isArray: types.includes("array"),
+      isArray,
       isObject: types.includes("object"),
       isFile,
     };
@@ -264,17 +274,21 @@ export function bodyTypes(
     const media = content[mimeType] || {};
     const schema = media.schema || media.itemSchema;
     const kind = bodyKind(mimeType);
+    const isStream = Boolean(media.itemSchema) && !media.schema;
     const examples =
       kind === "text"
-        ? generateExample(
-            schema,
-            mimeType,
-            standardizeExample(media.examples),
-            media.example,
-            readOnly,
-            writeOnly,
-            "text",
-            false,
+        ? (isStream
+            ? streamExamples(mimeType, media, readOnly, writeOnly)
+            : generateExample(
+                schema,
+                mimeType,
+                standardizeExample(media.examples),
+                media.example,
+                readOnly,
+                writeOnly,
+                "text",
+                false,
+              )
           ).map((ex) => ({
             id: ex.exampleId,
             summary: ex.exampleSummary || ex.exampleId,

@@ -733,6 +733,21 @@ describe("json2xml", () => {
     assert.ok(!xml.includes("<id>"));
   });
 
+  it("should render xml.attribute properties next to oneOf and anyOf as XML attributes", () => {
+    const id = { type: "integer", xml: { attribute: true } };
+    const option = { type: "object", properties: { id, title: { type: "string" } } };
+    for (const union of ["oneOf", "anyOf"]) {
+      const schema = {
+        type: "object",
+        xml: { name: "book" },
+        properties: { ver: id },
+        [union]: [option],
+      };
+      const [{ exampleValue }] = generateExample(schema, "application/xml");
+      assert.match(exampleValue, /<book ver="0" id="0">\s*<title>string<\/title>\s*<\/book>/);
+    }
+  });
+
   it("should render xml.attribute properties of the objects in a list", () => {
     const book = {
       type: "object",

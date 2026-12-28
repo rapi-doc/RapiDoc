@@ -1009,9 +1009,9 @@ export default class ApiTryDialog extends ApiRequest {
       options.body = buildMultipartFormData(
         rowsToSend(body.fields).map((r) => ({
           name: r.name,
-          value: r.value,
+          value: this.arrayValue(r),
           file: r.file || undefined,
-          isArray: false,
+          isArray: Array.isArray(this.arrayValue(r)),
         })),
       );
     } else {

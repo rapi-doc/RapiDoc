@@ -221,10 +221,19 @@ describe("try-draft", () => {
         ["a", "A", true],
         ["b", "", false],
         ["text", "T", true],
-        ["list", '["L"]', true],
+        ["list", ["L"], true],
         ["off", "", false],
       ]);
       assert.ok(valuesOf({ fillExamples: false }).every(([, value, on]) => value === "" && !on));
+    });
+
+    it("keeps a list of objects in a form as one JSON value", () => {
+      const list = { type: "array", items: { type: "object" }, example: [{ a: 1, b: 2 }] };
+      const schema = { type: "object", properties: { list } };
+      const body = { content: { "multipart/form-data": { schema } } };
+      const [row] = createDraft({ requestBody: body }).bodyTypes[0].fields;
+      assert.equal(row.value, '[{"a":1,"b":2}]');
+      assert.equal(row.isArray, false);
     });
 
     it("lists empty required fields, path parameters first", () => {
