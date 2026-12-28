@@ -1,0 +1,47 @@
+---
+/**
+ * The measured load times of each render mode, as a table for a docs page. The numbers are the ones of the
+ * Performance page (`page-data/performance-benchmarks.yaml`, written by `npm run test:perf`), so a docs page
+ * never has a copy of them.
+ */
+import { benchmarkData } from '../page-data/performance-benchmarks';
+
+const rows = benchmarkData.benchmarks.map((b) => ({
+  spec: `${b.name} (${b.format})`,
+  size: b.fileSize,
+  operations: Number(b.operations).toLocaleString('en-US'),
+  focused: b.focusedModeTime,
+  tag: b.tagModeTime || 'no tags',
+  view: b.viewModeTime,
+  read: b.readModeTime,
+}));
+---
+
+<table>
+  <thead>
+    <tr>
+      <th>Spec</th>
+      <th>Size</th>
+      <th>Operations</th>
+      <th><code>focused</code></th>
+      <th><code>tag</code></th>
+      <th><code>view</code></th>
+      <th><code>read</code></th>
+    </tr>
+  </thead>
+  <tbody>
+    {
+      rows.map((row) => (
+        <tr>
+          <td>{row.spec}</td>
+          <td>{row.size}</td>
+          <td>{row.operations}</td>
+          <td>{row.focused}</td>
+          <td>{row.tag}</td>
+          <td>{row.view}</td>
+          <td>{row.read}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>

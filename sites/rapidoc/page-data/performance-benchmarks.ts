@@ -9,6 +9,8 @@ export interface BenchmarkSpecItem {
   fileSize: string;
   operations: number | string;
   focusedModeTime: string;
+  /** Empty for a spec without tags */
+  tagModeTime?: string;
   viewModeTime: string;
   readModeTime: string;
   domNodesFocused: string;

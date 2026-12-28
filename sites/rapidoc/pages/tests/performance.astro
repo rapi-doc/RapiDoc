@@ -11,6 +11,29 @@ import { rapidocBuildInfo } from '../../page-data/rapidoc-build-info';
 
 // The headline numbers come from the table below, so they can't disagree with it
 const github = benchmarkData.benchmarks.find((b) => b.id === 'github')!;
+
+// The specs of the live benchmark: names, sizes and operation counts are the measured ones, from the same data
+const SPEC_URLS: Record<string, string> = {
+  'petstore-3-2': '/specs-test/petstore-3.2.yaml',
+  stripe: '/specs-test/stripe-deep-schema.yaml',
+  github: '/specs-test/github-large.yaml',
+};
+const liveSpecs = benchmarkData.benchmarks
+  .filter((b) => SPEC_URLS[b.id])
+  .map((b) => {
+    const badge = [b.badge, b.fileSize].filter(Boolean).join(', ');
+    return {
+      id: b.id,
+      name: b.name,
+      badge,
+      label: `${b.name} (${badge})`,
+      fileSize: b.fileSize,
+      operations: Number(b.operations).toLocaleString('en-US'),
+      url: SPEC_URLS[b.id],
+    };
+  });
+const defaultSpec = liveSpecs.find((spec) => spec.id === 'github') ?? liveSpecs[0];
+
 const prerendered = yaml.load(readDataYaml('prerendered-benchmarks.yaml')) as {
   pages: { name: string; url: string; component: string; portalContent: string; portalReady: string }[];
 };
@@ -150,61 +173,31 @@ import 'rapidoc';
                 aria-expanded="false"
                 aria-labelledby="label-spec-select"
               >
-                <span class="rd-selected-text">GitHub Large (1,100+ Operations, 8.2 MB)</span>
+                <span class="rd-selected-text">{defaultSpec.label}</span>
                 <Icon name="caret-down" class="rd-select-arrow" size={14} />
               </button>
               <div class="rd-custom-select-menu" role="listbox">
-                <div
-                  class="rd-select-option"
-                  data-value="petstore-3-2"
-                  data-label="Petstore 3.2 (Baseline, 29.1 KB)"
-                  data-size="29.1 KB"
-                  data-ops="22"
-                  data-url="/specs-test/petstore-3.2.yaml"
-                  role="option"
-                  tabindex="0"
-                >
-                  <div class="rd-option-main">
-                    <span class="rd-option-label">Petstore 3.2</span>
-                    <span class="rd-option-badge">Baseline, 29.1 KB</span>
-                  </div>
-                  <Icon name="check" class="rd-option-check" size={16} />
-                </div>
-
-                <div
-                  class="rd-select-option"
-                  data-value="stripe"
-                  data-label="Stripe Deep Schema (Deep Schemas, 7.0 MB)"
-                  data-size="7.0 MB"
-                  data-ops="644"
-                  data-url="/specs-test/stripe-deep-schema.yaml"
-                  role="option"
-                  tabindex="0"
-                >
-                  <div class="rd-option-main">
-                    <span class="rd-option-label">Stripe Deep Schema</span>
-                    <span class="rd-option-badge">Deep Schemas, 7.0 MB</span>
-                  </div>
-                  <Icon name="check" class="rd-option-check" size={16} />
-                </div>
-
-                <div
-                  class="rd-select-option is-selected"
-                  data-value="github"
-                  data-label="GitHub Large (1,100+ Operations, 8.2 MB)"
-                  data-size="8.2 MB"
-                  data-ops="1,128"
-                  data-url="/specs-test/github-large.yaml"
-                  role="option"
-                  aria-selected="true"
-                  tabindex="0"
-                >
-                  <div class="rd-option-main">
-                    <span class="rd-option-label">GitHub Large</span>
-                    <span class="rd-option-badge">1,100+ Operations, 8.2 MB</span>
-                  </div>
-                  <Icon name="check" class="rd-option-check" size={16} />
-                </div>
+                {
+                  liveSpecs.map((spec) => (
+                    <div
+                      class:list={['rd-select-option', { 'is-selected': spec.id === defaultSpec.id }]}
+                      data-value={spec.id}
+                      data-label={spec.label}
+                      data-size={spec.fileSize}
+                      data-ops={spec.operations}
+                      data-url={spec.url}
+                      role="option"
+                      aria-selected={spec.id === defaultSpec.id ? 'true' : undefined}
+                      tabindex="0"
+                    >
+                      <div class="rd-option-main">
+                        <span class="rd-option-label">{spec.name}</span>
+                        <span class="rd-option-badge">{spec.badge}</span>
+                      </div>
+                      <Icon name="check" class="rd-option-check" size={16} />
+                    </div>
+                  ))
+                }
               </div>
             </div>
           </div>
@@ -267,11 +260,11 @@ import 'rapidoc';
         <div class="rd-scoreboard">
           <div class="rd-score-item">
             <span class="rd-score-label">Spec File Size</span>
-            <span class="rd-score-val" id="stat-size">4.8 MB</span>
+            <span class="rd-score-val" id="stat-size">{defaultSpec.fileSize}</span>
           </div>
           <div class="rd-score-item">
             <span class="rd-score-label">Total Operations</span>
-            <span class="rd-score-val" id="stat-ops">917</span>
+            <span class="rd-score-val" id="stat-ops">{defaultSpec.operations}</span>
           </div>
           <div class="rd-score-item highlight-score">
             <span class="rd-score-label">Render & Parse Time</span>
@@ -721,12 +714,14 @@ import 'rapidoc';
   const placeholder = document.getElementById('benchmark-placeholder');
   const host = document.getElementById('benchmark-host');
 
+  // The selected option of the page as it was built: its values come from the benchmark data
+  const selectedSpec = specDropdown?.querySelector<HTMLElement>('.rd-select-option.is-selected');
   let currentSpec = {
-    value: 'github',
-    url: '/specs-test/github-large.yaml',
-    size: '8.2 MB',
-    ops: '1,128',
-    label: 'GitHub Large (1,100+ Operations, 8.2 MB)',
+    value: selectedSpec?.dataset.value || '',
+    url: selectedSpec?.dataset.url || '',
+    size: selectedSpec?.dataset.size || '',
+    ops: selectedSpec?.dataset.ops || '',
+    label: selectedSpec?.dataset.label || '',
   };
 
   let currentMode = 'focused';

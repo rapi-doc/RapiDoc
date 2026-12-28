@@ -4,6 +4,7 @@ description: Compare RapiDoc's read, view, focused and tag render styles, with m
 ---
 
 import { Aside } from '@rapidoc/portal/components';
+import RenderTimesTable from '../../../components/RenderTimesTable.astro';
 
 The `render-style` attribute decides how `<rapi-doc>` lays out operations. It is also the setting that matters most for large specs.
 
@@ -45,11 +46,7 @@ A small link above a tag's title also goes to the previous page, also in `focuse
 
 Time to load, parse and render, measured in headless Chrome with schemas collapsed (`schema-expand-level="1"`). `tag` opens on a tag of typical size: 13 operations in the GitHub spec.
 
-| Spec | Size | Operations | `focused` | `tag` | `view` | `read` |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Petstore (OpenAPI 3.2) | 29.1 KB | 22 | ~53 ms | ~50 ms | ~31 ms | ~40 ms |
-| Stripe (OpenAPI 3.0, deep schemas) | 7.00 MB | 644 | ~807 ms | no tags | ~730 ms | ~4.95 s |
-| GitHub (OpenAPI 3.1) | 8.19 MB | 1,128 | ~1.11 s | ~1.1 s | ~1.04 s | ~3.46 s |
+<RenderTimesTable />
 
 On small specs the mode makes no difference. On large ones, `read` is several times slower than the others. The [performance tests](/tests/performance) have the details and the scripts that produce them.
 
