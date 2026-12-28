@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import GithubSlugger from "github-slugger";
 import { operationLinks, parseSpecTags } from "@rapidoc/prerender/internal";
-import { docPageUrl } from "../config/doc-paths.js";
+import { docPageUrl, toPosix } from "../config/doc-paths.js";
 import { JSX_ATTRS, MARKDOC_ATTRS, readDocSource, splitFrontmatter } from "../config/doc-source.js";
 import { readSpecFile, specOptionsOf } from "../config/spec-file.js";
 import { activeTab } from "../components/header-nav.js";
@@ -404,7 +404,7 @@ export function builtPageFiles(outDir, pages = []) {
     if (!fs.existsSync(root)) continue;
     for (const entry of fs.readdirSync(root, { withFileTypes: true, recursive: true })) {
       if (!entry.isFile() || entry.name !== "index.html") continue;
-      const relDir = path.relative(outDir, entry.parentPath).split(path.sep).join("/");
+      const relDir = toPosix(path.relative(outDir, entry.parentPath));
       if (matcher.test(relDir ? `/${relDir}` : "/")) add(relDir);
     }
   }

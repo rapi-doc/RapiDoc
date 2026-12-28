@@ -5,6 +5,7 @@
 import { fileURLToPath } from "node:url";
 import { pagefindMergeIndex } from "../access/split-output.js";
 import { portalHeadEntries } from "./page-head.js";
+import { CODE_BACKGROUND } from "./theme-css.js";
 
 const componentPath = (name) => fileURLToPath(new URL(`../components/${name}`, import.meta.url));
 
@@ -21,7 +22,7 @@ export const ROUTE_MIDDLEWARE_PATH = fileURLToPath(
 
 /**
  * A code block's background in the dark and the light theme: the portal's --portal-code-bg, else the color of
- * the code theme (`themes` below; portal-theme.css repeats it for file trees). Values, not functions: a page that uses <Code> gets these options as JSON.
+ * the code theme (`themes` below). Values, not functions: a page that uses <Code> gets these options as JSON.
  */
 const codeBackground = (dark, light) => [
   `var(--portal-code-bg, ${dark})`,
@@ -101,7 +102,7 @@ export function createStarlightOptions(portalConfig) {
       styleOverrides: {
         borderRadius: "var(--portal-radius)",
         borderColor: "var(--portal-border)",
-        codeBackground: codeBackground("#24292e", "#ffffff"),
+        codeBackground: codeBackground(CODE_BACKGROUND.dark, CODE_BACKGROUND.light),
         frames: {
           frameBoxShadowCssValue: "none",
           terminalBackground: codeBackground("#1f2428", "#f6f8fa"),

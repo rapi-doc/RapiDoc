@@ -13,6 +13,9 @@ export { DEFAULT_PRIMARY_COLOR };
 
 const THEME_CSS_PATH = fileURLToPath(new URL("../styles/portal-theme.css", import.meta.url));
 
+/** The code blocks' background without --portal-code-bg: that of the github-dark and github-light code themes. */
+export const CODE_BACKGROUND = { dark: "#24292e", light: "#ffffff" };
+
 const SYSTEM_SANS_STACK = `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif`;
 const SYSTEM_MONO_STACK = `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
 const DEFAULT_MONO_STACK = `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Roboto Mono', monospace`;
@@ -107,6 +110,8 @@ export function renderThemeCss(portalConfig = {}) {
     .replaceAll("__PORTAL_ON_PRIMARY_LIGHT__", onPrimaryLight)
     .replaceAll("__PORTAL_PRIMARY_TEXT_LIGHT__", accentLight.textLight)
     .replaceAll("__PORTAL_PRIMARY_TEXT_DARK__", accent.textDark)
+    .replaceAll("__CODE_BACKGROUND_DARK__", CODE_BACKGROUND.dark)
+    .replaceAll("__CODE_BACKGROUND_LIGHT__", CODE_BACKGROUND.light)
     .replaceAll("__FONT_SANS_STACK__", fontSans)
     .replaceAll("__FONT_MONO_STACK__", fontMono);
   return css + referenceColorsCss(portalConfig);

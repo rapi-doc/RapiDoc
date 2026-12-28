@@ -112,6 +112,15 @@ function baseNodes(base) {
   };
 }
 
+const calloutTag = (defaultType) => ({
+  render: portal("Callout"),
+  attributes: {
+    type: { type: String, default: defaultType, matches: CALLOUT_TYPES },
+    title: { type: String },
+    icon: { type: String },
+  },
+});
+
 /**
  * @param {{ base?: string }} [options] - base: the path the portal is served under ('' at the root)
  */
@@ -135,23 +144,9 @@ export function portalMarkdocConfig({ base = "" } = {}) {
       },
     },
     tags: {
-      callout: {
-        render: portal("Callout"),
-        attributes: {
-          type: { type: String, default: "info", matches: CALLOUT_TYPES },
-          title: { type: String },
-          icon: { type: String },
-        },
-      },
+      callout: calloutTag("info"),
       // Starlight's Markdoc aside, drawn like {% callout %}
-      aside: {
-        render: portal("Callout"),
-        attributes: {
-          type: { type: String, default: "note", matches: CALLOUT_TYPES },
-          title: { type: String },
-          icon: { type: String },
-        },
-      },
+      aside: calloutTag("note"),
       tabs: {
         render: portal("Tabs"),
         attributes: { syncKey: { type: String } },

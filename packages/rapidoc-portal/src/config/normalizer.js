@@ -3,7 +3,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { ConfigError, MANAGED_RAPIDOC_ATTRIBUTES, REMOVED_RAPIDOC_ATTRIBUTES } from "./errors.js";
 import { findHomeDoc } from "../engine/sync-docs.js";
-import { docSlug as cleanSlug, docUrl, isDocFile } from "./doc-paths.js";
+import { docSlug as cleanSlug, docUrl, isDocFile, toPosix } from "./doc-paths.js";
 import { normalizeAccess, RESERVED_PREFIXES } from "../access/rules.js";
 import { isExternal } from "./links.js";
 import { readSpecFile } from "./spec-file.js";
@@ -218,9 +218,7 @@ function firstDocIn(docsDir, dir) {
     .readdirSync(folder, { recursive: true })
     .filter((f) => isDocFile(f))
     .sort();
-  return files.length
-    ? cleanSlug(path.posix.join(dir, files[0].split(path.sep).join("/")))
-    : cleanSlug(dir);
+  return files.length ? cleanSlug(path.posix.join(dir, toPosix(files[0]))) : cleanSlug(dir);
 }
 
 /**

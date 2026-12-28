@@ -17,6 +17,7 @@ import {
   isDocFile,
   isHomeDocFile,
   isPartial,
+  toPosix,
 } from "../config/doc-paths.js";
 import { outsideCodeFences, PARTIAL_TAG, readDocSource } from "../config/doc-source.js";
 
@@ -191,8 +192,6 @@ function contentRelPath(relPath, home = true) {
   return home && isHomeDocFile(relPath) ? relPath : path.join("docs", relPath);
 }
 
-const toImportPath = (filePath) => filePath.split(path.sep).join("/");
-
 /**
  * Keeps an MDX page's relative imports working from the content folder, where the page is copied to.
  * Files inside docs/ are copied too, so their imports point at the copies (an imported .mdx is then
@@ -212,17 +211,17 @@ export function rewriteRelativeImports(content, { srcDir, relPath, home = true }
       const target = path.resolve(pageDir, specifier);
       if (FRAMEWORK_COMPONENT.test(specifier)) {
         throw new Error(
-          `docs/${toImportPath(relPath)} imports "${specifier}": React, Vue and Svelte components are not supported. Write it as an Astro component (.astro) instead.`,
+          `docs/${toPosix(relPath)} imports "${specifier}": React, Vue and Svelte components are not supported. Write it as an Astro component (.astro) instead.`,
         );
       }
       const targetRel = path.relative(srcDir, target);
       const insideDocs = !targetRel.startsWith("..") && !path.isAbsolute(targetRel);
       let rewritten;
       if (insideDocs) {
-        const relative = toImportPath(path.relative(destDir, contentRelPath(targetRel, home)));
+        const relative = toPosix(path.relative(destDir, contentRelPath(targetRel, home)));
         rewritten = relative.startsWith(".") ? relative : `./${relative}`;
       } else {
-        rewritten = toImportPath(target);
+        rewritten = toPosix(target);
       }
       return `${head}${quote}${rewritten}${quote}`;
     }),
@@ -259,7 +258,7 @@ function rejectOldExtension(relPaths, docsDir) {
   const old = relPaths.filter((relPath) => /\.markdoc$/i.test(relPath)).sort();
   if (old.length === 0) return;
   const renames = old.map((relPath) => {
-    const from = `${path.basename(docsDir)}/${toImportPath(relPath)}`;
+    const from = `${path.basename(docsDir)}/${toPosix(relPath)}`;
     return `  ${from} -> ${from.replace(/\.markdoc$/i, ".mdoc")}`;
   });
   throw new Error(
@@ -317,9 +316,9 @@ function collectDesiredDocs(srcDir, { editUrl, home = true, lastUpdated } = {}) 
         content = addFrontmatterField(
           content,
           "editUrl",
-          JSON.stringify(`${editUrl.replace(/\/?$/, "/")}${toImportPath(relPath)}`),
+          JSON.stringify(`${editUrl.replace(/\/?$/, "/")}${toPosix(relPath)}`),
         );
-      const date = lastUpdated?.get(toImportPath(relPath));
+      const date = lastUpdated?.get(toPosix(relPath));
       if (date && !partial) content = addFrontmatterField(content, "lastUpdated", date);
       desired.set(destRel, content);
     } else if (entry.name !== ".DS_Store") {

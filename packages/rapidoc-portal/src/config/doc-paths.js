@@ -18,7 +18,8 @@ export const DOC_EXTENSIONS = [".md", ".mdx", ".mdoc"];
 const DOC_EXTENSION = /\.(md|mdx|mdoc)$/i;
 const HOME_DOC = /^index\.(md|mdx|mdoc)$/i;
 
-const toPosix = (filePath) => filePath.split(path.sep).join("/");
+/** A file path with `/`, on Windows too. */
+export const toPosix = (filePath) => filePath.split(path.sep).join("/");
 
 /** A Markdown, MDX or Markdoc file: a page, or a partial that pages include. */
 export function hasDocExtension(fileName) {

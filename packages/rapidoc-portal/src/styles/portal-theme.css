@@ -3,7 +3,7 @@
  * Tokens replaced at build time by src/engine/theme-css.js:
  *   PORTAL_PRIMARY_COLOR, PORTAL_ON_PRIMARY, PORTAL_PRIMARY_TEXT_DARK (dark theme),
  *   PORTAL_PRIMARY_LIGHT, PORTAL_ON_PRIMARY_LIGHT, PORTAL_PRIMARY_TEXT_LIGHT (light theme),
- *   FONT_SANS_STACK, FONT_MONO_STACK (each wrapped in double underscores)
+ *   CODE_BACKGROUND_DARK, CODE_BACKGROUND_LIGHT, FONT_SANS_STACK, FONT_MONO_STACK (each wrapped in double underscores)
  *
  * Accent usage, so text keeps WCAG AA contrast for any primary color (engine/accent-colors.js):
  * --portal-primary for fills, borders and icons; --portal-primary-text for text; --portal-on-primary for
@@ -357,12 +357,11 @@ starlight-file-tree {
   padding: 0.875rem 1rem;
   border-color: var(--portal-border);
   border-radius: var(--portal-radius);
-  /* the code theme's background, as in engine/starlight-options.js (`codeBackground`) */
-  background-color: var(--portal-code-bg, #24292e);
+  background-color: var(--portal-code-bg, __CODE_BACKGROUND_DARK__);
   font-size: 0.8125rem;
 }
 :root[data-theme="light"] starlight-file-tree {
-  background-color: var(--portal-code-bg, #ffffff);
+  background-color: var(--portal-code-bg, __CODE_BACKGROUND_LIGHT__);
 }
 starlight-file-tree ul {
   border-color: var(--portal-border);
@@ -518,17 +517,17 @@ starlight-file-tree .highlight {
 .sl-markdown-content .portal-field-text > * + :is(p, ul, ol) {
   margin-top: 0.25rem;
 }
-.portal-field-values > span {
-  color: var(--portal-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
-}
 .portal-field-values {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.375rem;
   font-size: 0.8125rem;
+}
+.portal-field-values > span {
+  color: var(--portal-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 /* Too narrow for four columns: the name, type and default on one line, the description under them */
@@ -699,7 +698,7 @@ a[aria-current="page"] > .sl-badge {
   overflow-wrap: break-word;
 }
 
-/* Names in a table's first column (packages, options, fields) stay on one line, so the column is as wide as the longest */
+/* Names in a table's first column (packages, options) stay on one line, so the column is as wide as the longest */
 .sl-markdown-content td:first-child > code {
   white-space: nowrap;
   overflow-wrap: normal;
@@ -715,13 +714,6 @@ a[aria-current="page"] > .sl-badge {
   min-height: calc(100vh - var(--sl-nav-height));
   margin: 0;
   padding: 0;
-}
-
-.portal-rapidoc-embed {
-  width: 100%;
-  border-radius: var(--portal-radius);
-  overflow: hidden;
-  margin: 1.5rem 0;
 }
 
 /* Documentation sidebar links */

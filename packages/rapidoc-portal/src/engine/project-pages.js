@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { toPosix } from "../config/doc-paths.js";
 
 export const PAGES_DIRNAME = "pages";
 
@@ -67,7 +68,7 @@ export function listProjectPages(projectDir, config) {
   const problems = [];
   const byPattern = new Map();
   for (const page of pages) {
-    const name = `${PAGES_DIRNAME}/${page.relPath.split(path.sep).join("/")}`;
+    const name = `${PAGES_DIRNAME}/${toPosix(page.relPath)}`;
     const reason = reservedReason(page.pattern, config);
     if (reason) problems.push(`${name}: ${reason}`);
     const other = byPattern.get(page.pattern);

@@ -11,7 +11,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { docPageUrl } from "../config/doc-paths.js";
+import { docPageUrl, toPosix } from "../config/doc-paths.js";
 import { listDocFiles } from "./sync-docs.js";
 
 const NOT_TEXT = /<!--[\s\S]*?-->|<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi;
@@ -47,8 +47,7 @@ function decode(text) {
 }
 
 /** `docs/a/index.html` → `/docs/a/`; `404.html` → `/404.html`. */
-const urlOfFile = (relPath) =>
-  `/${relPath.split(path.sep).join("/")}`.replace(/(^|\/)index\.html$/, "$1");
+const urlOfFile = (relPath) => `/${toPosix(relPath)}`.replace(/(^|\/)index\.html$/, "$1");
 
 /**
  * @param {string} outDir - The build's output, before it is split by the access rules
@@ -64,7 +63,7 @@ export function findBrokenLinks(outDir, config, publicDir) {
       const relPath = path.relative(config.docs.fullPath, file);
       return [
         docPageUrl(relPath, { home: config.docs.home !== false }),
-        `${path.basename(config.docs.fullPath)}/${relPath.split(path.sep).join("/")}`,
+        `${path.basename(config.docs.fullPath)}/${toPosix(relPath)}`,
       ];
     }),
   );
