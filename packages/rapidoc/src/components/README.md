@@ -62,7 +62,8 @@ The `before-try`, `after-try`, `request-aborted`, `try-dialog-open`, `try-dialog
   hidden, and for whatever reason the element passes to `hold()` (a selected step pauses it
   instead: the element calls `pause()`, and its `playAnimation()` clears the selection). `rf-anim-paused`
   on the svg while paused fades the dot and the chips. Plays a path's variants in turn, clearing
-  the boxes before each; the caption shows its label, its position in a tour and, as
+  the boxes before each; the caption (left of the first box, under the Simulated label; with
+  `info` "under", the label alone under the box) shows its label, its position in a tour and, as
   its tooltip, the whole caption;
   tells the element through its hooks (`onStep`, `onVariant`, `onEnd`), which fires the events
   (`animate-step`, `animate-path`, `after-animate`; a variant is what the events call a path).

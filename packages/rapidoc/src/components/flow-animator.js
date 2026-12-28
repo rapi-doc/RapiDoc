@@ -28,6 +28,12 @@ import {
 
 // The speed chip's width, in characters: "1.5×"
 const SPEED_CHARS = 4;
+// The label and caption left of the first box: from the diagram's edge to a gap before the box,
+// if at least INFO_MIN wide, and as far below the box as no line runs
+const INFO_LEFT = 8;
+const INFO_GAP = 12;
+const INFO_MIN = 90;
+const INFO_BELOW = 30;
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -62,6 +68,8 @@ export class FlowAnimator {
     this.speed = 1;
     /** START is the play control, with the speed and pause beside it (animate-controls) */
     this.controls = true;
+    /** Where the diagram says it is simulated: "side" (with the caption), or "under" the first box */
+    this.info = "side";
     /** START on the first box: idle (not set off), running, done */
     this.startPhase = "idle";
     /** END or GOTO: `{ box, move }` once a path has stopped, until the boxes clear */
@@ -256,7 +264,9 @@ export class FlowAnimator {
 
   clearLayer() {
     this.svg
-      ?.querySelectorAll(".rf-anim-dot, .rf-anim-chips, .rf-anim-start, .rf-anim-end-at")
+      ?.querySelectorAll(
+        ".rf-anim-dot, .rf-anim-chips, .rf-anim-start, .rf-anim-end-at, .rf-anim-info",
+      )
       .forEach((n) => n.remove());
     this.svg?.classList.remove("rf-anim-on", "rf-anim-paused");
     this.svg?.querySelectorAll(".rf-anim-lit").forEach((n) => n.classList.remove("rf-anim-lit"));
@@ -346,12 +356,49 @@ export class FlowAnimator {
   }
 
   /**
+   * What is playing, left of the first box, where only goto and retry lines between steps run:
+   * the Simulated label over the caption, as HTML in the svg so it wraps and scales with it.
+   * Made once per svg; `caption()` fills it. With `info` "under" (the element sets it for a
+   * workflow with one path, where there is nothing to tell apart) only the label is written,
+   * under the box at its right, in the gap before the first step: no room is kept beside the box.
+   */
+  drawInfo() {
+    const old = this.svg.querySelector(".rf-anim-info");
+    const r = this.boxRect("inputs");
+    const side = this.info === "side";
+    // Beside the box when the gutter has room, else (and for one path) under its right half
+    const at =
+      r &&
+      (side && r.x >= INFO_MIN + INFO_LEFT + INFO_GAP
+        ? { x: INFO_LEFT, y: r.y, w: r.x - INFO_LEFT - INFO_GAP, h: r.height + INFO_BELOW }
+        : { x: r.x + r.width / 2 + 8, y: r.y + r.height + 5, w: r.width / 2 - 8, h: 22, under: 1 });
+    const key = JSON.stringify(at);
+    if (!at) return old?.remove();
+    if (old?.dataset.key === key) return;
+    old?.remove();
+    const info = document.createElementNS(SVG_NS, "foreignObject");
+    info.setAttribute("class", "rf-anim-info");
+    info.dataset.key = key;
+    info.setAttribute("x", at.x);
+    info.setAttribute("y", at.y);
+    info.setAttribute("width", at.w);
+    info.setAttribute("height", at.h);
+    const caption = at.under
+      ? ""
+      : `<span class="flow-anim-caption" part="animation-caption" aria-live="off"><span class="flow-anim-text"></span></span>`;
+    info.innerHTML = `<div xmlns="http://www.w3.org/1999/xhtml" class="flow-anim${at.under ? " flow-anim-under" : ""}" part="animation"><span class="flow-anim-head"><span class="flow-anim-label" part="animation-label" title="Simulated from the workflow's rules: no requests are sent">Simulated<span class="flow-sr">: no requests are sent</span></span>${at.under ? "" : `<span class="flow-anim-count" part="animation-count"></span>`}</span>${caption}</div>`;
+    this.svg.append(info);
+    this.caption(this.variant);
+  }
+
+  /**
    * START on the first box, and with `controls` the speed beside it and, once it has started,
    * pause: buttons the element listens to. From the left: pause, speed, START, so pause comes and
    * goes without moving the others. Their group is redrawn only when it changes, and a focused
    * one keeps the focus.
    */
   drawStart(box) {
+    this.drawInfo();
     let group = this.svg.querySelector(".rf-anim-start");
     if (!box) return group?.remove();
     const start = startChip(this.startPhase, this.controls);
@@ -505,17 +552,18 @@ export class FlowAnimator {
   }
 
   /**
-   * The caption: the variant's label (and an end's note), its whole caption as the tooltip, and a
-   * tour's position ("2/5") apart, in muted text.
+   * The caption: the variant's label, its whole caption (and an end's note) as the tooltip, and a
+   * tour's position ("2/5") beside the Simulated label.
    */
   caption(variant, note = "") {
     const root = this.host.renderRoot;
     const el = root?.querySelector(".flow-anim-caption");
     if (!el) return;
-    el.querySelector(".flow-anim-text").textContent = [variant?.label, note]
-      .filter(Boolean)
-      .join(" · ");
-    el.querySelector(".flow-anim-count").textContent =
+    // An end's note is shown for two seconds only, so it is in the tooltip and not in the text,
+    // which would grow and shrink with it
+    el.querySelector(".flow-anim-text").textContent = variant?.label || "";
+    // A tour's position is beside the label, over the caption
+    root.querySelector(".flow-anim-count").textContent =
       variant?.count > 1 ? `${variant.index + 1}/${variant.count}` : "";
     el.title = [variant?.caption, note].filter(Boolean).join(" · ");
   }

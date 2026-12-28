@@ -1,4 +1,4 @@
-import { css, html, LitElement, nothing, unsafeCSS } from "lit";
+import { css, html, LitElement, nothing, svg, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 
@@ -222,8 +222,8 @@ export default class RapiFlow extends LitElement {
   @property({ type: String, reflect: true })
   view: "expanded" | "compact" | "minimal" = "expanded";
   /**
-   * <span class="mono yellow">true</span> shows the Minimal / Compact / Expanded picker above the
-   * diagram, so the reader can change <span class="mono yellow">view</span>.
+   * <span class="mono yellow">true</span> shows the Minimal / Compact / Expanded picker, three
+   * icons beside the diagram's top right corner, so the reader can change <span class="mono yellow">view</span>.
    * @group Workflow
    */
   @property({ type: String, attribute: "show-view-picker" })
@@ -381,6 +381,8 @@ export default class RapiFlow extends LitElement {
   @state() private selectedStepId = "";
   /** `animate` asks for a path there is nothing to make from: `report` with no recorded run */
   @state() private animEmpty = false;
+  // The workflow has one path only: nothing to tell apart, so the diagram names no path
+  @state() private animSingle = false;
   /** The animation path being played, as JSON: a rebuilt path that is the same keeps playing */
   private animKey = "";
   /** A live run stopped the animation: it starts again only when asked (Play, a new path) */
@@ -657,8 +659,7 @@ export default class RapiFlow extends LitElement {
         color: var(--foreground);
         font-family: var(--font-mono);
       }
-      /* Which workflow (picker or id) and the view picker on one row, then the summary and the
-         description */
+      /* Which workflow (picker or id) on one row, then the summary and the description */
       .flow-header {
         margin-bottom: 0.75rem;
       }
@@ -921,8 +922,36 @@ export default class RapiFlow extends LitElement {
         margin-left: auto;
       }
       /* Outline buttons joined into one control; the pressed one is filled */
+      /* The diagram with the view picker beside its top right corner: a gap after the diagram,
+         however narrow it is, and never past the element's right edge. Where the diagram is too
+         wide to leave room beside it, the picker gets a line of its own above */
+      .flow-stage {
+        position: relative;
+        container-type: inline-size;
+      }
+      .flow-stage.has-view-picker .flow-diagram {
+        padding-top: clamp(0px, (var(--flow-width) + 6.5rem - 100cqw) * 999, 2.25rem);
+      }
       .view-picker {
         display: inline-flex;
+        position: absolute;
+        top: 0;
+        left: min(var(--flow-width) + 1rem, 100% - 5.5rem);
+        width: 5.5rem;
+        z-index: 1;
+      }
+      .view-picker .btn {
+        flex: 1;
+        padding: 0.3rem 0;
+      }
+      .view-picker svg {
+        width: 1rem;
+        height: 1rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.25;
+        stroke-linecap: round;
+        stroke-linejoin: round;
       }
       /* Segmented: only the outer corners are rounded, whatever the number of buttons */
       .view-picker .btn {
@@ -951,10 +980,13 @@ export default class RapiFlow extends LitElement {
         position: relative;
         z-index: 1;
       }
+      /* The chosen view: its icon in the primary color on a tint of it, no solid fill */
+      .view-picker .btn {
+        color: var(--muted-foreground);
+      }
       .view-picker .btn[aria-pressed="true"] {
-        color: var(--primary-foreground);
-        background: var(--primary);
-        border-color: var(--primary);
+        color: var(--primary);
+        background: color-mix(in srgb, var(--primary) 14%, transparent);
       }
       .flow-description {
         margin: 0.25rem 0 0;
@@ -965,11 +997,26 @@ export default class RapiFlow extends LitElement {
         overflow-x: auto;
       }
       /* The animation (animate): its own layer, never the run-state classes of a run or report */
+      /* What is playing: in the diagram, left of its first box (the animator draws it) */
       .flow-anim {
         display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        min-height: 1.75rem;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.2rem;
+        font-size: var(--font-size-small);
+        line-height: 1.3;
+        color: var(--muted-foreground);
+      }
+      /* One path: the label alone, under the first box at its right */
+      .flow-anim-under {
+        align-items: flex-end;
+      }
+      .flow-anim-under .flow-anim-head {
+        padding-bottom: 0;
+        border-bottom: 0;
+      }
+      /* No recorded run: a line above the diagram says so */
+      .flow-anim-empty {
         margin: 0.25rem 0;
         font-size: var(--font-size-small);
         color: var(--muted-foreground);
@@ -983,29 +1030,40 @@ export default class RapiFlow extends LitElement {
         clip-path: inset(50%);
         white-space: nowrap;
       }
-      /* Simulated stands out, in the status chips' style: nothing is sent */
+      /* Simulated and a tour's position, over a rule */
+      .flow-anim-head {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5em;
+        padding-bottom: 0.2rem;
+        border-bottom: 1px solid var(--border);
+      }
+      /* Simulated: plain text, a label and not a button (nothing is sent) */
       .flow-anim-label {
-        flex: none;
-        padding: 0.15rem 0.55rem;
-        border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent);
-        border-radius: 999px;
-        background: color-mix(in srgb, var(--primary) 15%, transparent);
-        color: var(--primary);
+        font-size: 0.6875rem;
         font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
         cursor: help;
       }
-      .flow-anim-caption,
-      .flow-anim-note {
-        flex: 1;
-        min-width: 0;
+      /* Three lines at most; the tooltip has the whole caption */
+      .flow-anim-caption {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+        overflow: hidden;
+        overflow-wrap: anywhere;
       }
       .flow-anim-text {
         color: var(--foreground);
       }
       .flow-anim-count {
-        margin-left: 0.6rem;
+        font-size: 0.6875rem;
         font-variant-numeric: tabular-nums;
-        opacity: 0.75;
+      }
+      .flow-anim-count:empty {
+        display: none;
       }
       .flow-anim-pointer {
         position: fixed;
@@ -2673,22 +2731,27 @@ export default class RapiFlow extends LitElement {
     a.loop = loop === "infinite" ? Infinity : Math.max(1, parseInt(loop, 10) || 1);
     a.speed = this.animSpeed;
     a.controls = this.animateControls !== "false";
+    a.info = this.animSingle ? "under" : "side";
     // Selecting a step pauses it, as the pause chip does: playing clears the selection and goes on
     if (changed.has("selectedStepId") && this.selectedStepId) a.pause();
     const inputs = ["animate", "doc", "workflowId", "sources", "report"];
     if (inputs.some((k) => changed.has(k))) {
       const graph = this.animateValue ? this.graph : null;
-      const path = graph
-        ? buildAnimationPath(graph, this.animateValue, {
-            responses: (step) => this.documentedResponses(step),
-            graphOf: (id) =>
-              this.workflowIds.includes(id)
-                ? buildFlowGraph(this.doc, id, { sources: this.sources })
-                : null,
-            run: this.recordedRunOf(graph.workflowId),
-          })
-        : null;
+      const given = graph && {
+        responses: (step) => this.documentedResponses(step),
+        graphOf: (id) =>
+          this.workflowIds.includes(id)
+            ? buildFlowGraph(this.doc, id, { sources: this.sources })
+            : null,
+        run: this.recordedRunOf(graph.workflowId),
+      };
+      const path = graph ? buildAnimationPath(graph, this.animateValue, given) : null;
       this.animEmpty = Boolean(path) && !path.variants.length;
+      // One path through the workflow (a tour of it has no branch); a recorded run is always named
+      this.animSingle =
+        path?.variants.length === 1 &&
+        path.mode !== "report" &&
+        (path.mode === "tour" || buildAnimationPath(graph, "tour", given).variants.length === 1);
       const key = path ? JSON.stringify(path.variants) : "";
       if (key !== this.animKey) {
         for (const w of path?.warnings || []) console.warn(`<rapi-flow> ${w}`);
@@ -2736,27 +2799,14 @@ export default class RapiFlow extends LitElement {
   }
 
   /**
-   * The animation's label and caption, over the diagram, with the view picker at the end of the
-   * row (it is in the header without an animation). Its controls are on the diagram's first box:
-   * START, the speed and pause (the animator draws them).
+   * A line over the diagram when `animate="report"` has no run to play. An animation's label and
+   * caption are in the diagram, left of its first box, and its controls on that box: START, the
+   * speed and pause (the animator draws them all).
    */
   private renderAnimation() {
-    if (!this.animateValue) return nothing;
-    return html`<div class="flow-anim" part="animation">
-      <span
-        class="flow-anim-label"
-        part="animation-label"
-        title="Simulated from the workflow's rules: no requests are sent"
-        >Simulated<span class="flow-sr">: no requests are sent</span></span
-      >
-      ${
-        this.animEmpty
-          ? html`<span class="flow-anim-note" part="animation-caption">No recorded run to play</span>`
-          : html`<span class="flow-anim-caption" part="animation-caption" aria-live="off"
-              ><span class="flow-anim-text"></span><span class="flow-anim-count"></span
-            ></span>`
-      }
-      ${this.renderViewPicker()}
+    if (!this.animateValue || !this.animEmpty) return nothing;
+    return html`<div class="flow-anim-empty" part="animation">
+      <span class="flow-anim-note" part="animation-caption">No recorded run to play</span>
     </div>`;
   }
 
@@ -3381,10 +3431,16 @@ export default class RapiFlow extends LitElement {
   private renderViewPicker() {
     if (this.showViewPicker !== "true") return nothing;
     const current = this.viewName();
-    const button = (view, label) =>
-      html`<button type="button" class="btn btn-outline" part="btn btn-outline" aria-pressed=${current === view ? "true" : "false"} @click=${() => this.setView(view)}>${label}</button>`;
+    // Each icon is the same step box, with as many lines as the view shows
+    const icon = (lines) => {
+      const n = lines.length;
+      const y = (i) => 8 + (i - (n - 1) / 2) * 3;
+      return html`<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="1.75" width="12.5" height="12.5" rx="2.5"/>${lines.map((w, i) => svg`<path d="M4.75 ${y(i)}h${w}"/>`)}</svg>`;
+    };
+    const button = (view, label, lines) =>
+      html`<button type="button" class="btn btn-outline" part="btn btn-outline" title=${label} aria-label=${label} aria-pressed=${current === view ? "true" : "false"} @click=${() => this.setView(view)}>${icon(lines)}</button>`;
     return html`<div class="view-picker" part="view-picker" role="group" aria-label="Diagram view">
-      ${button("minimal", "Minimal")}${button("compact", "Compact")}${button("expanded", "Expanded")}
+      ${button("minimal", "Minimal view", [6.5])}${button("compact", "Compact view", [6.5, 4])}${button("expanded", "Expanded view", [6.5, 4, 6.5])}
     </div>`;
   }
 
@@ -3632,6 +3688,8 @@ export default class RapiFlow extends LitElement {
       showSources: false,
       // The animation's START is on the first box, so a workflow with no inputs gets one too
       startBox: Boolean(this.animateValue) && !this.animEmpty,
+      // What is playing is written left of that box
+      gutter: this.animateValue && !this.animEmpty && !this.animSingle ? 130 : 0,
     });
     // Only problems a reader can't miss; the graph's authoring warnings are left to tooling
     const shown = this.problems.filter(
@@ -3641,9 +3699,8 @@ export default class RapiFlow extends LitElement {
     const info = this.showInfo !== "false";
     const picker = ids.length > 1 && this.workflowPicker !== "none";
     const mcpButton = this.mcp === "true" && this.mcpWorkflowCount > 0;
-    // With an animation, the view picker is in its row, beside the caption
-    const viewPickerInHeader = this.showViewPicker === "true" && !this.animateValue;
-    const header = info || picker || mcpButton || viewPickerInHeader || this.openedFrom.length > 0;
+    // The view picker is on the diagram, not in the header
+    const header = info || picker || mcpButton || this.openedFrom.length > 0;
     return html`
       ${
         graph
@@ -3698,7 +3755,6 @@ export default class RapiFlow extends LitElement {
                         </button>`
                       : nothing
                   }
-                  ${viewPickerInHeader ? this.renderViewPicker() : nothing}
                 </div>
               </div>
               ${info && graph.summary ? html`<h2 class="flow-title" part="heading heading-2 workflow-title">${graph.summary}</h2>` : nothing}
@@ -3712,8 +3768,11 @@ export default class RapiFlow extends LitElement {
               }
             ${this.renderNotRunNote(graph)}
             ${this.renderAnimation()}
-            <div class="flow-diagram" part="diagram" @click=${this.onDiagramEvent} @keydown=${this.onDiagramEvent} @mouseover=${this.onDiagramHover} @mouseleave=${this.onDiagramHover}>
-              ${unsafeSVG(diagram.svg)}
+            <div class="flow-stage ${this.showViewPicker === "true" ? "has-view-picker" : ""}" style="--flow-width:${diagram.width}px">
+              ${this.renderViewPicker()}
+              <div class="flow-diagram" part="diagram" @click=${this.onDiagramEvent} @keydown=${this.onDiagramEvent} @mouseover=${this.onDiagramHover} @mouseleave=${this.onDiagramHover}>
+                ${unsafeSVG(diagram.svg)}
+              </div>
             </div>
             ${this.renderRun(graph)}`,
             )

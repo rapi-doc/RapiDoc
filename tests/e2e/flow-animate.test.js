@@ -141,26 +141,46 @@ describe("E2E: <rapi-flow> animation", () => {
         cls: s.getAttribute("class"),
         rows: s.querySelectorAll(".rf-step .rf-row").length,
         inside: chip.x > box.x && chip.x + chip.width < box.x + box.width,
+        // Three icons, named for screen readers and in a tooltip
         picker: [...root.querySelectorAll('[part~="view-picker"] button')].map(
-          (b) => b.textContent,
+          (b) => `${b.getAttribute("aria-label")}|${b.title}|${b.querySelectorAll("svg").length}`,
         ),
-        // With an animation the picker is in its row, at the end, level with the caption
-        pickerRow: root.querySelector('[part~="view-picker"]').parentElement.getAttribute("part"),
-        level:
-          Math.abs(
-            root.querySelector('[part~="view-picker"]').getBoundingClientRect().top +
-              root.querySelector('[part~="view-picker"]').getBoundingClientRect().height / 2 -
-              (root.querySelector('[part~="animation-label"]').getBoundingClientRect().top +
-                root.querySelector('[part~="animation-label"]').getBoundingClientRect().height / 2),
-          ) < 2,
+        ...(() => {
+          const rect = (sel) => root.querySelector(sel).getBoundingClientRect();
+          const diagram = rect('[part~="diagram"]');
+          const picker = rect('[part~="view-picker"]');
+          const inputs = rect(".rf-inputs rect");
+          const label = rect('[part~="animation-label"]');
+          const caption = rect('[part~="animation-caption"]');
+          return {
+            // The picker floats beside the diagram's top right corner and takes no height
+            floats:
+              Math.abs(picker.top - diagram.top) < 2 &&
+              Math.abs(picker.left - (rect("svg.rf-svg").right + 16)) < 2,
+            // Simulated and the caption: in the diagram, left of the first box, within its height
+            inDiagram: !!root.querySelector('svg.rf-svg [part~="animation"]'),
+            left: label.right <= inputs.left && caption.right <= inputs.left,
+            beside: label.top >= inputs.top - 1 && label.top < inputs.bottom,
+            under: caption.top >= label.bottom - 1,
+            labelBorder: getComputedStyle(root.querySelector('[part~="animation-label"]'))
+              .borderTopWidth,
+            // A tour's position would be on the label's line; one path has none
+            count: root.querySelector('[part~="animation-count"]').textContent,
+          };
+        })(),
       };
     });
-    assert.equal(svg.pickerRow, "animation");
-    assert.ok(svg.level, "the picker and the Simulated label are on one line");
+    assert.ok(svg.floats, "the view picker is beside the diagram's top right corner");
+    assert.ok(svg.inDiagram && svg.left && svg.beside && svg.under, JSON.stringify(svg));
+    assert.equal(svg.labelBorder, "0px", "Simulated is plain text, not a pill");
     assert.match(svg.cls, /rf-minimal/);
     assert.equal(svg.rows, 0);
     assert.ok(svg.inside, "the chip sits inside the box");
-    assert.deepEqual(svg.picker, ["Minimal", "Compact", "Expanded"]);
+    assert.deepEqual(svg.picker, [
+      "Minimal view|Minimal view|1",
+      "Compact view|Compact view|1",
+      "Expanded view|Expanded view|1",
+    ]);
   });
 
   it("hides the view picker and the source panel unless asked", async () => {
@@ -181,18 +201,34 @@ describe("E2E: <rapi-flow> animation", () => {
       url: false,
       sources: false,
     });
-    // Without an animation the picker is in the header
+    // Without an animation the picker is in the same place, and nothing is written in the diagram
     await open("view=minimal&picker=true");
-    assert.equal(
-      await page.evaluate(() =>
-        document
-          .getElementById("flow")
-          .shadowRoot.querySelector('[part~="view-picker"]')
-          .closest('[part~="workflow-header"]')
-          ? "header"
-          : "elsewhere",
-      ),
-      "header",
+    assert.deepEqual(
+      await page.evaluate(() => {
+        const root = document.getElementById("flow").shadowRoot;
+        const picker = root.querySelector('[part~="view-picker"]').getBoundingClientRect();
+        const diagram = root.querySelector('[part~="diagram"]').getBoundingClientRect();
+        return {
+          floats: Math.abs(picker.top - diagram.top) < 2,
+          info: !!root.querySelector('[part~="animation"]'),
+        };
+      }),
+      { floats: true, info: false },
+    );
+    // Where the diagram leaves no room beside it, the picker gets a line of its own above
+    assert.ok(
+      await page.evaluate(async () => {
+        const el = document.getElementById("flow");
+        const width = el.shadowRoot.querySelector("svg.rf-svg").getBoundingClientRect().width;
+        el.style.display = "block";
+        el.style.width = `${width + 20}px`;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const picker = el.shadowRoot.querySelector('[part~="view-picker"]').getBoundingClientRect();
+        const svg = el.shadowRoot.querySelector("svg.rf-svg").getBoundingClientRect();
+        el.style.width = "";
+        return svg.top >= picker.bottom;
+      }),
+      "the picker is above a diagram that fills the width",
     );
     await open("view=minimal&picker=true&panel=true");
     assert.deepEqual(await page.evaluate(parts), {
@@ -303,6 +339,7 @@ describe("E2E: <rapi-flow> animation", () => {
       const flow = document.getElementById("flow");
       const events = [];
       const captions = new Set();
+      const counts = new Set();
       const titles = new Set();
       for (const name of ["animate-path", "animate-step", "after-animate"]) {
         flow.addEventListener(name, (e) => events.push([name, e.detail]));
@@ -311,10 +348,12 @@ describe("E2E: <rapi-flow> animation", () => {
       flow.playAnimation();
       while (flow.animator.state !== "ended") {
         if (caption.textContent) captions.add(caption.textContent);
+        const count = flow.shadowRoot.querySelector('[part~="animation-count"]').textContent;
+        if (count) counts.add(count);
         if (caption.title) titles.add(caption.title);
         await new Promise((res) => requestAnimationFrame(res));
       }
-      return { events, captions: [...captions], titles: [...titles] };
+      return { events, captions: [...captions], counts: [...counts], titles: [...titles] };
     });
     const variants = r.events.filter(([n]) => n === "animate-path").map(([, d]) => d);
     assert.deepEqual(variants, [
@@ -333,7 +372,9 @@ describe("E2E: <rapi-flow> animation", () => {
       },
     ]);
     // The short label, the position apart; the whole caption as the tooltip
-    assert.deepEqual(r.captions, ["Happy path1/3", "Retry · recovers2/3", "Retry · gives up3/3"]);
+    assert.deepEqual(r.captions, ["Happy path", "Retry · recovers", "Retry · gives up"]);
+    assert.deepEqual(r.counts, ["1/3", "2/3", "3/3"]);
+
     assert.deepEqual(r.titles, [
       "Default path",
       "read: status 503 → retry 3×, then succeeds",
@@ -589,6 +630,53 @@ describe("E2E: <rapi-flow> animation", () => {
       { text: "0.5×", speed: 0.5, same: true },
       { text: "1×", speed: 1, same: true },
     ]);
+  });
+
+  it("says only Simulated, under the first box, when the workflow has one path", async () => {
+    await open("animate=tour&speed=10&loop=infinite");
+    const state = () => {
+      const root = document.getElementById("flow").shadowRoot;
+      const box = root.querySelector(".rf-inputs rect").getBoundingClientRect();
+      const label = root.querySelector('[part~="animation-label"]').getBoundingClientRect();
+      return {
+        label: root.querySelector('[part~="animation-label"]').firstChild.textContent,
+        caption: !!root.querySelector('[part~="animation-caption"]'),
+        start: !!root.querySelector(".rf-anim-start-btn"),
+        boxX: root.querySelector(".rf-inputs rect").getBBox().x,
+        // Left-aligned at the diagram's edge, or under the box at its right
+        beside: label.right <= box.left && label.top >= box.top - 1,
+        under: label.top >= box.bottom && Math.abs(label.right - box.right) < 3,
+      };
+    };
+    const before = await page.evaluate(state);
+    assert.ok(before.caption && before.start && before.beside && !before.under);
+    await page.evaluate(async () => {
+      const flow = document.getElementById("flow");
+      await flow.loadArazzo({
+        arazzo: "1.0.1",
+        info: { title: "line", version: "1" },
+        sourceDescriptions: [{ name: "api", url: "./api.yaml", type: "openapi" }],
+        workflows: [
+          {
+            workflowId: "line",
+            inputs: { type: "object", properties: { id: { type: "string" } } },
+            steps: [
+              { stepId: "a", operationPath: "{$sourceDescriptions.api.url}#/paths/~1a/get" },
+              { stepId: "b", operationPath: "{$sourceDescriptions.api.url}#/paths/~1b/get" },
+            ],
+          },
+        ],
+      });
+      await flow.updateComplete;
+      await flow.updateComplete;
+    });
+    const after = await page.evaluate(state);
+    // START stays; the caption and the room kept beside the box go
+    assert.deepEqual(
+      { ...after, boxX: 0 },
+      { label: "Simulated", caption: false, start: true, boxX: 0, beside: false, under: true },
+    );
+    assert.ok(after.boxX < before.boxX, "no gutter is kept for the label");
   });
 
   it("does nothing without animate", async () => {

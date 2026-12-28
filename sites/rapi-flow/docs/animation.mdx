@@ -105,7 +105,7 @@ The Arazzo document's `x-mock-server-status-code` belongs to real runs against a
 | A retry | The chip shows ↻ and the status; the dot goes round the retry line; the next attempt's chip counts it (RUN ×2) |
 | Retries run out | The first retry plays at the normal pace, the others quickly; then the box turns red and its chip shows ✕ |
 | A goto | The dot follows the goto's line to its step |
-| A goto back to an earlier step | The loop plays once, then the animation ends with "Loops back to *step*" |
+| A goto back to an earlier step | The loop plays once, then the animation ends with an orange END on the step it went back to |
 | A goto to another workflow | The animation ends with "Goes on in workflow *id*" |
 | A failure that ends the workflow | The box turns red and the dot fades out |
 | The workflow ends | The outputs box turns green |
@@ -149,18 +149,18 @@ The controls are three chips on the diagram's first box, the workflow's inputs, 
 | Speed | Shows the speed, such as 1×. Each press goes to the next of 1×, 1.5× and 0.5×, and the dot keeps its place. It starts from `animate-speed`; from any other value, such as 2, the first press goes to 1×. |
 | Pause | Shows once the animation has started: ❚❚ pauses it, and ▶ goes on from where it stopped. |
 
-Where a path stops, the dot becomes **END**: a pill on the top edge of the box it stopped at, the outputs when the workflow finishes, or the step that ended it early. It is green after a pass and red after a failure, and it stays for two seconds before a loop or the next path of a tour clears the diagram, so each path of a tour has its own START and END. The step's own chip, such as ✕ 500, stays in its corner. A path can also stop although the workflow would go on. After a goto back to a step, when the path would go round again, END is orange, the retry color, on the step it went back to, and the caption says "Loops back to *step*". Before a goto into another workflow, the last step has → GOTO in its place, and the caption names the workflow.
+Where a path stops, the dot becomes **END**: a pill on the top edge of the box it stopped at, the outputs when the workflow finishes, or the step that ended it early. It is green after a pass and red after a failure, and it stays for two seconds before a loop or the next path of a tour clears the diagram, so each path of a tour has its own START and END. The step's own chip, such as ✕ 500, stays in its corner. A path can also stop although the workflow would go on. After a goto back to a step, when the path would go round again, END is orange, the retry color, on the step it went back to. Before a goto into another workflow, the last step has → GOTO in its place, and the caption's tooltip names the workflow.
 
-A row above the diagram says what is playing. With `show-view-picker="true"`, the Minimal / Compact / Expanded picker is at the end of this row, not in the header:
+The diagram says what is playing left of its first box, where it takes no height. A workflow with one path only (no retry, no goto, no failure that ends it) has nothing to tell apart: it has **Simulated** alone, under the first box at its right, and no room is kept beside the box.
 
-| In the row | What it shows |
+| Beside the first box | What it shows |
 | :--- | :--- |
-| **Simulated** | A filled label, so the animation is never taken for a real run. Hovering it says the path comes from the workflow's rules and no request is sent. |
-| The caption | The short label of what plays: Happy path, Retry · recovers, Goto · *action*, Scenario, Recorded run (see [the labels](#a-tour-of-the-branches)). In a tour it is followed by the path's place, such as 3/5. Hovering it shows the whole caption, such as `pay: status 503 → retry 3×, then succeeds`. When an animation ends early, the reason follows the label: "Loops back to *step*". |
+| **Simulated** | A small label over a rule, so the animation is never taken for a real run. Hovering it says the path comes from the workflow's rules and no request is sent. |
+| The caption | The short label of what plays: Happy path, Retry · recovers, Goto · *action*, Scenario, Recorded run (see [the labels](#a-tour-of-the-branches)). It takes three lines at most. In a tour the path's place, such as 3/5, is beside **Simulated**. Hovering it shows the whole caption, such as `pay: status 503 → retry 3×, then succeeds`. |
 
 The chips are named for screen readers (`Play animation from the start`, `Speed 1×, change`, `Pause animation`, `Resume animation`) and take the keyboard: Tab reaches them, Enter or Space presses them. While the animation is paused, the dot and the steps' chips fade, and the running box loses its glow, so a paused diagram doesn't look like one that is still playing.
 
-With `animate="report"` and no loaded report, the row shows "No recorded run to play" and the diagram has no START. With `animate-controls="false"`, START is a label that can't be pressed, and the speed and pause aren't shown.
+With `animate="report"` and no loaded report, a line above the diagram says "No recorded run to play" and the diagram has no START. With `animate-controls="false"`, START is a label that can't be pressed, and the speed and pause aren't shown.
 
 ### Events
 
@@ -218,7 +218,7 @@ The statuses come from the responses `sources` document, as on the element.
 
 ## Styling
 
-The dot, the boxes' outlines, the chips and the edge pointer use the element's theme: the dot and RUN are `--primary`, a pass `--green`, a failure `--destructive`, a retry `--orange`. The CSS parts are `animation` (the row above the diagram), `animation-label` (**Simulated**), `animation-caption`, `animation-play` (START, as a button), `animation-speed`, `animation-pause`, `animation-pointer` and `animation-dot`. START, the speed and pause are SVG chips, so they are styled with `fill` and `stroke` on their `rect` and `text`:
+The dot, the boxes' outlines, the chips and the edge pointer use the element's theme: the dot and RUN are `--primary`, a pass `--green`, a failure `--destructive`, a retry `--orange`. The CSS parts are `animation` (the label and caption, left of the first box; the label alone under it for a workflow with one path), `animation-label` (**Simulated**), `animation-count` (a tour's 3/5), `animation-caption`, `animation-play` (START, as a button), `animation-speed`, `animation-pause`, `animation-pointer` and `animation-dot`. START, the speed and pause are SVG chips, so they are styled with `fill` and `stroke` on their `rect` and `text`:
 
 ```css
 rapi-flow::part(animation-dot) {

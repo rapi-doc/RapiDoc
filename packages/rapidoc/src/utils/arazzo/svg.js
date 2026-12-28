@@ -704,6 +704,8 @@ function headerWidth(step) {
  *   `false` leaves them out (`<rapi-flow>` shows them in its source panel instead)
  * @param {boolean} [options.startBox] draw the first box also when the workflow has no inputs
  *   (titled "No inputs"), for the animation's START chip; on by default with `animate`
+ * @param {number} [options.gutter] the least width left of the boxes, in px, where the goto and
+ *   retry lines run: `<rapi-flow animate>` writes what is playing there, beside the first box
  * @param {string} [options.animate] animates the diagram with CSS keyframes, looping, as
  *   `<rapi-flow animate>` plays it: `happy`, `tour`, `report` or a scenario (see
  *   utils/flow-animation). The SVG needs the flow CSS and theme tokens, as without it.
@@ -715,7 +717,7 @@ function headerWidth(step) {
  *   legend: the lines are green, red and orange, and each goto or retry line is labelled.
  */
 export function renderFlowDiagram(graph, options = {}) {
-  if (!graph) return { svg: "", legend: [] };
+  if (!graph) return { svg: "", legend: [], width: 0 };
   const {
     idPrefix = "rf",
     interactive = false,
@@ -839,7 +841,10 @@ export function renderFlowDiagram(graph, options = {}) {
   // ---- Horizontal geometry ----
   // Labels sit on the lines, centred, so the gutter holds half a label each side of the lanes
   const gotoLabelW = Math.max(0, ...gotoEdges.map((e) => textWidth(e.label, PILL_CHAR_W) + 14));
-  const gotoW = gotoLaneCount ? (gotoLaneCount - 1) * LANE + gotoLabelW + 12 : 0;
+  const gotoW = Math.max(
+    gotoLaneCount ? (gotoLaneCount - 1) * LANE + gotoLabelW + 12 : 0,
+    options.gutter || 0,
+  );
   const boxX = MARGIN + gotoW;
   const boxR = boxX + boxW;
   const width = boxR + MARGIN;
@@ -1027,7 +1032,7 @@ export function renderFlowDiagram(graph, options = {}) {
   }
   out.push("</svg>");
   const legend = ["seq", "success", "failure", "retry"].filter((k) => drawn.has(k));
-  return { svg: out.join(""), legend };
+  return { svg: out.join(""), legend, width };
 }
 
 /** The diagram as an SVG string; see renderFlowDiagram for the options. */
