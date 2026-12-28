@@ -15,8 +15,8 @@ Don't rename or remove these without updating the tests.
 | `specs/clinic.json` | A JSON spec: nested tags, `oneOf` with a discriminator, file upload and download |
 | `specs/shelters.yaml` | OpenAPI 3.0: `x-tagGroups`, callbacks, two ways to sign in on one operation |
 | `specs/billing.yaml` | Schemas without examples, a deprecated operation |
-| `workflows/order-a-pet.arazzo.yaml` | The `workflow` tag, at the end of `docs/guides/order-a-pet.markdoc` |
-| `docs/guides/*.markdoc` | Every Markdoc tag |
+| `workflows/order-a-pet.arazzo.yaml` | The `workflow` tag, at the end of `docs/guides/order-a-pet.mdoc` |
+| `docs/guides/*.mdoc` | Every Markdoc tag |
 | `docs/getting-started.md` | A page without frontmatter: its title is the first heading |
 | `docs/authentication.md`, `docs/store/pet-statuses.mdx` | `:::` callouts in Markdown and in MDX |
 | `docs/errors.md` | `sidebar_label` and `sidebar_icon`; braces and a comment in Markdown |

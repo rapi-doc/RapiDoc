@@ -55,7 +55,7 @@
   --sl-color-bg-nav: color-mix(in srgb, var(--portal-bg) 92%, transparent);
   --sl-color-bg-sidebar: var(--portal-bg);
   /* A step lighter than the page, whatever --portal-bg a site sets (about oklch(0.33) on the default). */
-  --sl-color-bg-inline-code: color-mix(in oklab, var(--portal-fg) 12%, var(--portal-bg));
+  --sl-color-bg-inline-code: color-mix(in oklab, var(--portal-fg) 10%, var(--portal-bg));
   --sl-color-black: var(--portal-bg);
   --sl-color-gray-6: oklch(0.235 0.0134 272.84);
   --sl-color-gray-7: var(--portal-bg);
@@ -105,7 +105,7 @@
   --sl-color-bg: #ffffff;
   --sl-color-bg-nav: rgba(255, 255, 255, 0.95);
   --sl-color-bg-sidebar: var(--portal-bg);
-  --sl-color-bg-inline-code: #e2e8f0;
+  --sl-color-bg-inline-code: #f1f3f6;
   --sl-color-black: #ffffff;
   --sl-color-white: var(--portal-heading);
   --sl-color-gray-1: #111111;
@@ -344,6 +344,268 @@ a.portal-doc-card:hover .portal-doc-card-arrow {
   margin-top: 0;
 }
 
+/* {% icon %} in a line of text */
+.portal-inline-icon {
+  display: inline-block;
+  vertical-align: -0.125em;
+}
+
+/* A file tree looks like a code block: the same background, border and corners. The icons and the comments are quiet,
+   so the names stand out. */
+starlight-file-tree {
+  --y-space: 0.25rem;
+  padding: 0.875rem 1rem;
+  border-color: var(--portal-border);
+  border-radius: var(--portal-radius);
+  /* the code theme's background, as in engine/starlight-options.js (`codeBackground`) */
+  background-color: var(--portal-code-bg, #24292e);
+  font-size: 0.8125rem;
+}
+:root[data-theme="light"] starlight-file-tree {
+  background-color: var(--portal-code-bg, #ffffff);
+}
+starlight-file-tree ul {
+  border-color: var(--portal-border);
+}
+starlight-file-tree svg {
+  width: 1rem;
+  height: 1rem;
+  fill: var(--portal-muted);
+}
+/* The "…" of an entry that stands for more files */
+starlight-file-tree .portal-tree-more {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentcolor;
+  vertical-align: middle;
+}
+/* Phosphor's caret-right in place of the browser's triangle; it turns down when the folder is open */
+starlight-file-tree summary {
+  list-style: none;
+}
+starlight-file-tree summary::-webkit-details-marker {
+  display: none;
+}
+starlight-file-tree summary::before {
+  content: "";
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  vertical-align: middle;
+  background-color: var(--portal-muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+starlight-file-tree summary:dir(rtl)::before {
+  rotate: 180deg;
+}
+starlight-file-tree [open] > summary::before {
+  rotate: 90deg;
+}
+starlight-file-tree .comment {
+  min-width: 0;
+  max-width: none;
+  padding-inline-start: 1.25rem;
+  color: var(--portal-muted);
+  font-family: var(--__sl-font);
+}
+:root[data-theme="light"] starlight-file-tree .comment {
+  /* a shade lighter, and still 4.5:1 or more on white */
+  color: color-mix(in srgb, var(--portal-muted) 88%, var(--portal-bg));
+}
+
+/* The highlighted entry of a file tree: the text's color on a tint of the accent. Starlight fills it with the accent
+   color and takes the text from --sl-color-text-invert, which is a tint here, so the name could not be read. */
+starlight-file-tree .highlight,
+starlight-file-tree .directory > details > summary:hover .highlight,
+starlight-file-tree .directory > details > summary:hover .highlight .tree-icon {
+  color: var(--sl-color-white);
+}
+
+starlight-file-tree .highlight {
+  background-color: color-mix(in srgb, var(--sl-color-text-accent) 14%, transparent);
+}
+
+/* A button on a line of its own in a guide: Starlight gives no space to links and to what follows them */
+.sl-markdown-content > .portal-button,
+.sl-markdown-content > .portal-playground-btn {
+  margin-block: 1rem;
+}
+
+/* A table of attributes (components/Fields.astro). Only the name is strong; its type and default are quiet. The
+   columns have fixed shares, so they line up between the lists of a page. */
+.portal-fields {
+  container-type: inline-size;
+}
+.sl-markdown-content .portal-fields + .portal-fields {
+  margin-top: 2rem;
+}
+.portal-fields-title {
+  margin: 0 0 0.25rem;
+  color: var(--sl-color-white);
+  font-weight: 600;
+}
+.sl-markdown-content .portal-fields-subtitle {
+  margin: 0;
+  color: var(--portal-muted);
+  font-size: 0.9375rem;
+}
+.sl-markdown-content .portal-fields > p + [role="table"] {
+  margin-top: 0.75rem;
+}
+.portal-fields > [role="table"] {
+  overflow: hidden;
+  border: 1px solid var(--portal-border);
+  border-radius: var(--portal-radius);
+}
+.portal-fields-head,
+.portal-field {
+  display: grid;
+  grid-template-columns: 21fr 13fr 15fr 51fr;
+  column-gap: 1rem;
+  align-items: baseline;
+  padding: 0.625rem 1rem;
+}
+.portal-field:not(:last-child),
+.portal-fields-head {
+  border-bottom: 1px solid var(--portal-border);
+}
+.sl-markdown-content
+  .portal-fields
+  :is([role="table"], [role="row"], [role="cell"], [role="columnheader"]) {
+  margin: 0;
+}
+.portal-fields-head {
+  background: color-mix(in srgb, var(--portal-fg) 5%, var(--portal-bg));
+  color: var(--portal-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.portal-field > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.portal-field-name {
+  color: var(--sl-color-white);
+  font-family: var(--sl-font-mono);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.portal-field-type,
+.portal-field-default {
+  color: var(--portal-muted);
+  font-size: 0.875rem;
+}
+.sl-markdown-content .portal-field-default code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.875rem;
+}
+.portal-field-required {
+  color: var(--sl-color-text-accent);
+  font-weight: 500;
+}
+.portal-field-text {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.sl-markdown-content .portal-field-text > :is(p, ul, ol) {
+  margin: 0;
+}
+.sl-markdown-content .portal-field-text > * + :is(p, ul, ol) {
+  margin-top: 0.25rem;
+}
+.portal-field-values > span {
+  color: var(--portal-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.portal-field-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+/* Too narrow for four columns: the name, type and default on one line, the description under them */
+@container (width < 34rem) {
+  .portal-fields-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .portal-field {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.75rem;
+    padding-block: 0.75rem;
+  }
+  .portal-field > :empty {
+    display: none;
+  }
+  .portal-field-default:has(code)::before {
+    content: "default ";
+  }
+  .portal-field-text {
+    flex-basis: 100%;
+  }
+}
+
+/* <kbd> in a guide */
+.sl-markdown-content kbd {
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--sl-color-gray-5);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font-family: var(--sl-font-mono);
+  font-size: 0.85em;
+}
+
+/* Badges: in guides (components/Badge.astro) and in the sidebar (Starlight's). The variant's color as text, on a
+   tint of it: 4.5:1 or more in both themes. */
+.sl-badge {
+  --badge-color: var(--portal-primary-text);
+  display: inline-block;
+  padding: 0.125em 0.5em;
+  border: 0;
+  border-radius: 4px;
+  background-color: color-mix(in oklab, var(--badge-color) 12%, transparent);
+  color: var(--badge-color);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.sl-badge.medium {
+  font-size: 0.8125rem;
+}
+.sl-badge.large {
+  font-size: 0.9375rem;
+}
+.sl-badge.note {
+  --badge-color: light-dark(#1d4ed8, #60a5fa);
+}
+.sl-badge:is(.tip, .success) {
+  --badge-color: light-dark(#166534, #4ade80);
+}
+.sl-badge.caution {
+  --badge-color: light-dark(#92400e, #fbbf24);
+}
+.sl-badge.danger {
+  --badge-color: light-dark(#991b1b, #f87171);
+}
+/* On the current page's filled row, the row's own text color */
+a[aria-current="page"] > .sl-badge {
+  --badge-color: currentColor;
+  color: inherit;
+}
+
 /* Callouts: components/Callout.astro, {% callout %} / {% aside %} and `:::type` blocks
    (engine/callout-directives.js). A light tint of the type's color behind, a stronger one as the border.
    Type colors are Tailwind's 400 shades in the dark theme (Starlight's accent colors are too dark on the
@@ -411,15 +673,30 @@ a.portal-doc-card:hover .portal-doc-card-arrow {
   --callout-color: light-dark(#0e7490, #22d3ee);
 }
 
-/* Inline code */
+/* Inline code: a light tint, no border */
 :where(:root:not(:has([data-portal-own-document]))) :not(pre) > code {
   background-color: var(--sl-color-bg-inline-code);
   color: var(--portal-fg);
-  border: 1px solid var(--portal-border);
   padding: 0.15em 0.35em;
   border-radius: 4px;
   font-size: 0.875em;
   overflow-wrap: anywhere;
+}
+
+/* In headings and tables the font alone tells code apart: most cells hold some, and a tint on each is noise */
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6, th, td) code {
+  padding: 0;
+  background: none;
+  color: var(--sl-color-white);
+}
+.sl-markdown-content :is(th, td) a code {
+  color: inherit;
+}
+
+/* A short value in a middle column, such as a default, breaks between words only: the column is as wide as its
+   longest word. The last column, with the longer text, may break anywhere. */
+.sl-markdown-content td:not(:last-child) > code {
+  overflow-wrap: break-word;
 }
 
 /* Names in a table's first column (packages, options, fields) stay on one line, so the column is as wide as the longest */
@@ -430,7 +707,6 @@ a.portal-doc-card:hover .portal-doc-card-arrow {
 
 [data-theme="light"]:where(:not(:has([data-portal-own-document]))) :not(pre) > code {
   color: #334155;
-  border-color: #cbd5e1;
 }
 
 /* Seamless RapiDoc full-viewport and embedded container styling */

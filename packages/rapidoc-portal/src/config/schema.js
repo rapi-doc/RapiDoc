@@ -462,7 +462,7 @@ export const WorkflowSchema = z.strictObject({
 });
 
 export const DocsSchema = z.strictObject({
-  dir: z.string().optional().describe("Folder with .md, .mdx and .markdoc pages (default ./docs)."),
+  dir: z.string().optional().describe("Folder with .md, .mdx and .mdoc pages (default ./docs)."),
   toc: z
     .union([
       z.literal(false),
@@ -477,6 +477,18 @@ export const DocsSchema = z.strictObject({
     .string()
     .optional()
     .describe('Base URL of the docs folder in your repository; adds an "Edit page" link.'),
+  lastUpdated: z
+    .boolean()
+    .optional()
+    .describe(
+      "Show when each guide last changed, from the Git history (default false). Needs the full history: a shallow clone gives no dates.",
+    ),
+  brokenLinks: z
+    .enum(["error", "warn", "off"])
+    .optional()
+    .describe(
+      "What a build does about links to pages or headings this portal does not have: error (default) stops it, warn lists them, off does not check.",
+    ),
 });
 
 const footerLinkSchema = z.strictObject({ label, href });

@@ -1,0 +1,9 @@
+---
+/** {% linkcard title="..." href="..." description="..." /%}: Starlight's, with the portal's base path in the link. */
+import { LinkCard } from '@astrojs/starlight/components';
+import { withBase } from '../../components/base-path.js';
+
+const { href, ...rest } = Astro.props;
+---
+
+<LinkCard href={withBase(href)} {...rest} />

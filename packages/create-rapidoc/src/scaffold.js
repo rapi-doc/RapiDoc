@@ -188,9 +188,9 @@ ${
     ? `
 ## Try It
 
-Any operation from your specs can be embedded live in a guide (\`spec\` is the API's \`id\` in \`rapidoc.config.yaml\`):
+Any operation from your specs can be embedded live in a guide (\`api-id\` is the API's \`id\` in \`rapidoc.config.yaml\`):
 
-{% api-operation api="core" path="/items" method="get" /%}
+{% api-operation api-id="core" operation-id="listItems" /%}
 `
     : ""
 }
@@ -315,7 +315,7 @@ ${apis.map((api) => `  - id: ${api.id}\n    spec: "${api.spec}"\n`).join("")}# S
 #     - "./specs/api-v2.yaml"
 #     - "./specs/api-v1.yaml"
 
-# Arazzo workflow files: drawn by {% workflow document="<id>" /%} in docs pages and exported as MCP
+# Arazzo workflow files: drawn by {% workflow arazzo-id="<id>" /%} in docs pages and exported as MCP
 # tools. A source description named like an API id resolves against that API's spec.
 # workflows:
 #   - file: "./workflows/checkout.arazzo.yaml"
@@ -434,7 +434,7 @@ Run \`npm run validate\` (for example in CI) to check every spec in \`apis:\` ag
 ## Project Structure
 
 \`\`\`text
-├── docs/                 # Documentation pages (.md, .markdoc, .mdx); docs/index.* is the home page
+├── docs/                 # Documentation pages (.md, .mdoc, .mdx); docs/index.* is the home page
 ├── specs/                # OpenAPI specifications (.yaml, .json)
 ├── public/               # Static files (logo, favicon, images), served from /
 ├── rapidoc.config.yaml   # Portal header, navigation tabs, theme and APIs
@@ -560,9 +560,9 @@ export function planScaffold(targetDir, options = {}) {
     { path: path.join(resolvedDir, ".gitignore"), content: STARTER_GITIGNORE },
     { path: path.join(resolvedDir, "README.md"), content: STARTER_README(siteTitle) },
     ...(withStarterSpec ? [{ path: path.join(specsDir, "api.yaml"), content: STARTER_SPEC }] : []),
-    { path: path.join(docsDir, "index.markdoc"), content: STARTER_HOME(siteTitle, apis[0].id) },
+    { path: path.join(docsDir, "index.mdoc"), content: STARTER_HOME(siteTitle, apis[0].id) },
     { path: path.join(docsDir, "getting-started.md"), content: STARTER_GETTING_STARTED },
-    { path: path.join(guidesDir, "overview.markdoc"), content: STARTER_OVERVIEW(withStarterSpec) },
+    { path: path.join(guidesDir, "overview.mdoc"), content: STARTER_OVERVIEW(withStarterSpec) },
   ];
   return { targetDir: resolvedDir, projectName, siteTitle, apis, files };
 }

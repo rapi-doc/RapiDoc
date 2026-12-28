@@ -73,7 +73,7 @@ const finalDescription = propDescription || autoDescription;
 const finalNoindex = propNoindex !== undefined ? propNoindex : isTest;
 
 // Resolve spec URL automatically from convention if not provided
-const finalSpecUrl = propSpecUrl || getSpecUrl(Astro.url);
+const finalSpecUrl = propSpecUrl || rapidocProps?.['spec-url'] || getSpecUrl(Astro.url);
 
 // Determine controller preset and active controls
 const hasPreset = Boolean(

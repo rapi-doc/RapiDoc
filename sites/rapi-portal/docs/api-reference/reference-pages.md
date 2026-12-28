@@ -164,3 +164,9 @@ With portal sign-in and `tryIt`, readers don't need to authorize separately.
 ## Customizing
 
 Change how RapiDoc renders, such as the schema style, the code sample languages or the font size, with the `rapidoc:` key. See [RapiDoc attributes](/docs/api-reference/rapidoc-attributes/).
+
+## Next steps
+
+- [API versions](/docs/api-reference/versions/): publish several versions of one API.
+- [API operation](/docs/components/api-operation/): show an operation in a guide.
+- [Mock server](/docs/tools/mock-server/): let readers try the API without a backend.

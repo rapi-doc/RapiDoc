@@ -556,13 +556,13 @@ async function auditCase(context, baseUrl, pageDef, { viewport, theme }) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto(`${baseUrl}${pageDef.path}`, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
-    // Expressive Code makes overflowing code blocks focusable from a debounced ResizeObserver; wait for it
-    // (a block it leaves unfocusable is then reported by axe).
+    // Expressive Code makes overflowing code blocks focusable from a debounced ResizeObserver, and the portal
+    // does so for tables; wait for them (one left unfocusable is then reported by axe).
     await page
       .waitForFunction(
         () =>
-          [...document.querySelectorAll(".expressive-code pre")].every(
-            (pre) => pre.scrollWidth <= pre.clientWidth || pre.hasAttribute("tabindex"),
+          [...document.querySelectorAll(".expressive-code pre, .sl-markdown-content table")].every(
+            (el) => el.scrollWidth <= el.clientWidth || el.hasAttribute("tabindex"),
           ),
         null,
         { timeout: 3000 },

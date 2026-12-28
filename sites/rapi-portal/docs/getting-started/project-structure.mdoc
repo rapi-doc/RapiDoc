@@ -1,0 +1,172 @@
+---
+title: Project structure
+description: What each file and folder of a portal is for, how files become URLs, and layouts for several tabs, products and versions.
+---
+
+A portal is a folder with one config file, your OpenAPI files and your guides. This is a small one, complete:
+
+{% filetree %}
+- my-portal/
+  - rapidoc.config.yaml site, header, tabs, theme, APIs
+  - package.json dev, build, start, validate and preview scripts
+  - specs/
+    - api.yaml
+  - docs/
+    - index.mdoc the home page
+    - getting-started.md
+{% /filetree %}
+
+Two rules explain the rest:
+
+- **Folders set the addresses.** `docs/guides/overview.md` is at `/docs/guides/overview`.
+- **`navigation:` in the config sets the tabs and sidebars.** A new folder does not become a tab until you [add one](/docs/configuration/navigation/#add-a-tab).
+
+So you can arrange the files as you like, and move a page to another tab without changing its address.
+
+## Special folders and files
+
+Only the config file is required. Add a folder when you need it.
+
+| Name | What goes in it | Name set by |
+| :--- | :--- | :--- |
+| `rapidoc.config.yaml` | [All settings](/docs/configuration/overview/). | Fixed |
+| [`docs/`](#docs) | Guides: `.md`, `.mdx` or `.mdoc`. | `docs.dir` |
+| `docs/_partials/` | Text that several guides [share](/docs/writing/markdoc/#share-text-between-pages). It has no page of its own. | Any name that starts with `_` |
+| [`specs/`](#specs) | OpenAPI files. | `spec` in [`apis:`](/docs/configuration/apis/) |
+| `workflows/` | Arazzo files, drawn as diagrams in guides. | `file` in [`workflows:`](/docs/configuration/workflows/) |
+| [`public/`](#public) | Logo, favicon, images and other static files. | Fixed |
+| `styles/` | Your own CSS. | [`theme.css`](/docs/configuration/theme/#your-own-css) |
+| `components/` | Astro components for your [MDX pages](/docs/writing/mdx/#your-own-components). | The `import` in the page |
+| `pages/` | [Your own pages](/docs/writing/pages/) as `.astro` files, such as a landing page. | Fixed |
+
+The portal looks for the "Fixed" names, and treats a name that starts with `_` inside `docs/` specially. The other folders can have any name: the config or the page says where the file is.
+
+## Layouts for bigger portals
+
+### Several tabs
+
+One folder of `docs/` per tab:
+
+{% filetree %}
+- docs/
+  - index.mdoc
+  - guides/
+    - quickstart.md
+    - authentication.md
+  - tutorials/
+    - first-order.md
+    - refunds.md
+{% /filetree %}
+
+```yaml {% title="rapidoc.config.yaml" %}
+navigation:
+  - { label: Guides, autogenerate: guides }
+  - { label: Tutorials, autogenerate: tutorials }
+  - { label: API Reference, api: orders }
+```
+
+### Several products
+
+One folder per product, and a tab that holds its guides and its API. A tab can also show [the product's own logo](/docs/configuration/navigation/#a-logo-per-tab):
+
+{% filetree %}
+- specs/
+  - payments.yaml
+  - shipping.yaml
+- docs/
+  - index.mdoc
+  - payments/
+    - intro.md
+    - refunds.md
+  - shipping/
+    - intro.md
+    - labels.md
+{% /filetree %}
+
+```yaml {% title="rapidoc.config.yaml" %}
+navigation:
+  - label: Payments
+    items:
+      - payments/intro
+      - payments/refunds
+      - { label: Payments API, api: payments }
+  - label: Shipping
+    items:
+      - shipping/intro
+      - shipping/labels
+      - { label: Shipping API, api: shipping }
+apis:
+  - { id: payments, spec: ./specs/payments.yaml }
+  - { id: shipping, spec: ./specs/shipping.yaml }
+```
+
+### Several versions
+
+For an API, list one spec per version. The reference page then has a [version picker](/docs/api-reference/versions/). Guides have no picker: give each version a folder and a tab.
+
+{% filetree %}
+- specs/
+  - orders-v2.yaml
+  - orders-v1.yaml
+- docs/
+  - index.mdoc
+  - v2/
+    - quickstart.md
+  - v1/
+    - quickstart.md
+{% /filetree %}
+
+```yaml {% title="rapidoc.config.yaml" %}
+navigation:
+  - { label: Guides, autogenerate: v2 }
+  - { label: Guides (v1), autogenerate: v1 }
+  - { label: API Reference, api: orders }
+apis:
+  - id: orders
+    versions:                    # the first is the default
+      - { spec: ./specs/orders-v2.yaml, version: v2 }
+      - { spec: ./specs/orders-v1.yaml, version: v1 }
+```
+
+## `docs/`
+
+Every Markdown, MDX and Markdoc file is a page, except those whose name, or folder's name, starts with `_`. The path decides the URL:
+
+| File | URL |
+| :--- | :--- |
+| `docs/index.mdoc` | `/` (the home page) |
+| `docs/getting-started.md` | `/docs/getting-started` |
+| `docs/guides/index.md` | `/docs/guides` |
+| `docs/guides/overview.mdoc` | `/docs/guides/overview` |
+| `docs/_partials/api-key.mdoc` | None |
+
+In the config's `navigation:`, a page is named by its path without the extension, its *slug*: `guides/overview`. Without a `docs/index.*`, `/` redirects to the first tab.
+
+If both `page.md` and `page.mdx` exist, the `.mdx` one is used.
+
+## `specs/`
+
+OpenAPI 3.0, 3.1 or Swagger 2.0 files, YAML or JSON, listed under `apis:` in the config ([APIs](/docs/configuration/apis/)). Relative `$ref`s to other files resolve. A spec can also be a URL. Each API from a file is published at `/specs/<api id>.<ext>`, so readers can download it.
+
+## `public/`
+
+Copied to the site root as-is: `public/logo.svg` is `/logo.svg`. Put the logo, favicon and images for guides here. Don't use it as the build's output folder.
+
+## What a build leaves behind
+
+Only the output folder, `dist/`. While it runs, a build works in a temporary folder, `.rapidoc-temp/`, inside the project, and removes it at the end, even when the build fails. Keep both out of Git, together with `.env`, where the [sign-in secrets](/docs/access/setup/#3-test-on-your-computer) go for local testing. The starter's `.gitignore` lists them:
+
+```text {% title=".gitignore" %}
+node_modules/
+dist/
+.rapidoc-temp/
+.DS_Store
+.env
+.env.*
+```
+
+## Next steps
+
+- [Tabs and navigation](/docs/configuration/navigation/): add a tab, and order its sidebar.
+- [Markdown](/docs/writing/markdown/): write your first guides.
+- [Configuration overview](/docs/configuration/overview/): what each part of the config file does.

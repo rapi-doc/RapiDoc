@@ -11,8 +11,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { docPageUrl } from "../config/doc-paths.js";
-import { splitFrontmatter } from "../config/doc-source.js";
+import { JSX_ATTRS, MARKDOC_ATTRS, readDocSource, splitFrontmatter } from "../config/doc-source.js";
+import { fieldValues } from "../components/field-values.js";
 import { activeTab } from "../components/header-nav.js";
+import { findOperation } from "../markdoc/operation.js";
+import { readVersionSpec } from "./api-routes.js";
 import { createZoneMatcher, PUBLIC_ZONE } from "../access/rules.js";
 
 export const LLMS_TXT = "llms.txt";
@@ -50,6 +53,34 @@ function attributesOf(text = "") {
   return attrs;
 }
 
+/**
+ * A pattern for tags: `ATTRS` stands for the attributes of a Markdoc tag, `PROPS` for those of a JSX element.
+ */
+const tagPattern = (source, flags = "g") =>
+  new RegExp(source.replaceAll("ATTRS", MARKDOC_ATTRS).replaceAll("PROPS", JSX_ATTRS), flags);
+
+const BLOCK_AT_START = new RegExp(String.raw`^\x00\d+\x00[ \t]*(?:\n|$)`);
+const BLOCK_AT_END = new RegExp(String.raw`(?:^|\n)[ \t]*\x00\d+\x00$`);
+
+/** A field of {% fields %} as a list item: `- **size** (string, default small): ... ALLOWED: small, large.` */
+function fieldItem(attrText, body) {
+  const { name, type, values: valuesText, default: quoted } = attributesOf(attrText);
+  // `required=true`, `required` and `default=3` have no quotes for attributesOf() to read
+  const bare = attrText.replace(/"[^"]*"|'[^']*'/g, "");
+  const required = /\brequired\b(?!\s*=\s*\{?false)/.test(bare);
+  const value = quoted ?? bare.match(/\bdefault\s*=\s*([\w.-]+)/)?.[1];
+  const { label, values } = fieldValues(valuesText);
+  const text = body.trim();
+  const listed = values.length > 0 && `${label && `${label}: `}${values.join(", ")}.`;
+  const facts = [type, required && "required", value !== undefined && `default ${value}`];
+  const about = facts.filter(Boolean).join(", ");
+  // A code block at either end, which holdCode() leaves as a line of its own, stays on its own lines
+  const description = [text, listed].filter(Boolean).join(BLOCK_AT_END.test(text) ? "\n\n" : " ");
+  const head = `- **${name}**${about ? ` (${about})` : ""}`;
+  const gap = BLOCK_AT_START.test(text) ? "\n\n  " : " ";
+  return description ? `${head}:${gap}${description.replace(/\n(?!\n)/g, "\n  ")}` : head;
+}
+
 /** Lines as a Markdown quote that starts with the callout's label (and title). */
 function quoteCallout(type, title, body) {
   const head = `**${calloutLabel(type)}${title ? `: ${title}` : ":"}**`;
@@ -62,7 +93,8 @@ const HELD = /\u0000(\d+)\u0000/g;
 
 /**
  * Takes code out of `text` (fenced blocks, then inline code) so the conversions leave examples alone.
- * Returns the text with placeholders and a function that puts the code back.
+ * Returns the text with placeholders, a function that puts the code back, and one that indents the code of a part
+ * of the text.
  */
 function holdCode(text) {
   const held = [];
@@ -71,7 +103,12 @@ function holdCode(text) {
     .replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm, hold)
     .replace(/(`+)[^\n]*?\1/g, hold);
   const restore = (value) => value.replace(HELD, (_, i) => restore(held[Number(i)]));
-  return { text: out, restore };
+  const indent = (value, by) =>
+    value.replace(HELD, (mark) => {
+      const block = restore(mark);
+      return block.includes("\n") ? hold(block.replace(/\n(?!\n)/g, `\n${by}`)) : mark;
+    });
+  return { text: out, restore, indent };
 }
 
 /**
@@ -92,18 +129,29 @@ export function toMarkdown(source, portalConfig) {
   text = text.replace(/^(?:import|export)\s.*$/gm, "");
 
   // Operation embeds → method, path, title, and a link to the API page.
-  text = text.replace(/\{%\s*api-operation\s+([^%]*?)\/?%\}/g, (_, attrText) => {
-    const { api: apiId, path: opPath, method = "get", title, version } = attributesOf(attrText);
+  text = text.replace(tagPattern(String.raw`\{%\s*api-operation\s+(ATTRS)/?%\}`), (_, attrText) => {
+    const {
+      "api-id": apiId,
+      "operation-id": operationId,
+      title,
+      version,
+      ...named
+    } = attributesOf(attrText);
     const api = apis.get(apiId);
     const target =
       api && (version ? api.versions.find((v) => v.version === version) : api.versions[0]);
-    const label = `\`${method.toUpperCase()} ${opPath}\`${title ? ` ${title}` : ""}`;
+    const operation = operationId
+      ? target && findOperation(readVersionSpec(target), operationId)
+      : { method: named.method ?? "get", path: named.path };
+    // The spec at a URL is not read here: the operation keeps its id
+    const name = operation ? `${operation.method.toUpperCase()} ${operation.path}` : operationId;
+    const label = `\`${name}\`${title ? ` ${title}` : ""}`;
     return target ? `${label} ([${api.title}](${target.path}))` : label;
   });
 
   // Callouts: {% callout %}, :::type, <Aside>, <Callout>.
   text = text.replace(
-    /\{%\s*(callout|aside)\s*([^%]*?)%\}([\s\S]*?)\{%\s*\/\1\s*%\}/g,
+    tagPattern(String.raw`\{%\s*(callout|aside)\s*(ATTRS)%\}([\s\S]*?)\{%\s*/\1\s*%\}`),
     (_, _tag, attrText, body) => {
       const { type, title } = attributesOf(attrText);
       return quote(type, title, body);
@@ -114,31 +162,75 @@ export function toMarkdown(source, portalConfig) {
     (_, type, bracketTitle, braces, body) =>
       quote(type, bracketTitle || attributesOf(braces).title, body),
   );
-  text = text.replace(/<(Aside|Callout)\b([^>]*)>([\s\S]*?)<\/\1>/g, (_, _name, attrText, body) => {
-    const { type, title } = attributesOf(attrText);
-    return quote(type, title, body);
-  });
+  text = text.replace(
+    tagPattern(String.raw`<(Aside|Callout)\b(PROPS)>([\s\S]*?)</\1>`),
+    (_, _name, attrText, body) => {
+      const { type, title } = attributesOf(attrText);
+      return quote(type, title, body);
+    },
+  );
 
   // Cards: a linked title, then the body.
   text = text.replace(
-    /\{%\s*card\s+([^%]*?)%\}([\s\S]*?)\{%\s*\/card\s*%\}/g,
+    tagPattern(String.raw`\{%\s*card\s+(ATTRS)%\}([\s\S]*?)\{%\s*/card\s*%\}`),
     (_, attrText, body) => {
       const { title, href } = attributesOf(attrText);
       return `**${href ? `[${title}](${href})` : title}**\n\n${body.trim()}\n`;
     },
   );
+  // Link cards and link buttons, in Markdoc and MDX: links.
   text = text.replace(
-    /\{%\s*badge\s+([^%]*?)\/%\}/g,
+    tagPattern(String.raw`\{%\s*linkcard\s+(ATTRS)/%\}|<LinkCard\s(PROPS)/>`),
+    (_, markdoc, jsx) => {
+      const { title, href, description } = attributesOf(markdoc ?? jsx);
+      return `[${title}](${href})${description ? `: ${description}` : ""}`;
+    },
+  );
+  text = text.replace(
+    tagPattern(
+      String.raw`\{%\s*linkbutton\s+(ATTRS)%\}([\s\S]*?)\{%\s*/linkbutton\s*%\}|<LinkButton\s(PROPS)>([\s\S]*?)</LinkButton>`,
+    ),
+    (_, markdoc, markdocBody, jsx, jsxBody) =>
+      `[${(markdocBody ?? jsxBody).trim()}](${attributesOf(markdoc ?? jsx).href})`,
+  );
+  text = text.replace(
+    tagPattern(String.raw`\{%\s*badge\s+(ATTRS)/%\}`),
     (_, attrText) => attributesOf(attrText).text || "",
   );
 
+  // {% fields %} and <Fields>: a list with each field's name, type, default and values.
+  text = text.replace(
+    tagPattern(String.raw`\{%\s*fields\s+(ATTRS)%\}|<Fields\s(PROPS)>`),
+    (_, markdoc, jsx) => {
+      const { title, subtitle } = attributesOf(markdoc ?? jsx);
+      return [title && `**${title}**\n`, subtitle && `${subtitle}\n`].filter(Boolean).join("\n");
+    },
+  );
+  text = text.replace(/^[ \t]*<\/?Fields>[ \t]*$/gm, "");
+  // One without a description (`/%}`, `/>`) first: it has no closing tag to look for.
+  text = text.replace(
+    tagPattern(String.raw`^[ \t]*(?:\{%\s*field\s+(ATTRS)/%\}|<Field\s(PROPS)/>)[ \t]*$`, "gm"),
+    (_, markdoc, jsx) => fieldItem(markdoc ?? jsx, ""),
+  );
+  text = text.replace(
+    tagPattern(
+      String.raw`^[ \t]*(?:\{%\s*field\s+(ATTRS)%\}([\s\S]*?)\{%\s*/field\s*%\}|<Field\s(PROPS)>([\s\S]*?)</Field>)[ \t]*$`,
+      "gm",
+    ),
+    (_, markdoc, markdocBody, jsx, jsxBody) =>
+      fieldItem(markdoc ?? jsx, code.indent(markdocBody ?? jsxBody, "  ")),
+  );
+
   // Every other Markdoc tag keeps its content; a tab keeps its label and a step its title.
-  text = text.replace(/\{%\s*(tab|step)\s+([^%]*?)%\}/g, (_, _tag, attrText) => {
-    const { label, title } = attributesOf(attrText);
-    const heading = label || title;
-    return heading ? `**${heading}**\n` : "";
-  });
-  text = text.replace(/\{%\s*\/?[\w-]+[^%]*?%\}/g, "");
+  text = text.replace(
+    tagPattern(String.raw`\{%\s*(tab|step)\s+(ATTRS)%\}`),
+    (_, _tag, attrText) => {
+      const { label, title } = attributesOf(attrText);
+      const heading = label || title;
+      return heading ? `**${heading}**\n` : "";
+    },
+  );
+  text = text.replace(tagPattern(String.raw`\{%\s*/?[\w-]+ATTRS%\}`), "");
 
   // Links relative to the portal get its base path, so they resolve from the .md's URL.
   const base = portalConfig.site?.basePath;
@@ -174,7 +266,7 @@ export function collectDocPages(portalConfig, docFiles) {
   const pages = docFiles
     .filter((file) => fs.existsSync(file))
     .map((file) => {
-      const source = fs.readFileSync(file, "utf8");
+      const source = readDocSource(file);
       const url = docPageUrl(path.relative(docsDir, file), {
         home: portalConfig.docs.home !== false,
       });

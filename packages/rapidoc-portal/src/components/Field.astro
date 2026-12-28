@@ -1,0 +1,32 @@
+---
+/**
+ * One row of <Fields>: the name, its type, its default (or that it is required) and the description. `values`
+ * is a label and a list, such as `ALLOWED:paid,sent` (field-values.js).
+ */
+import { fieldValues } from './field-values.js';
+
+interface Props {
+  name: string;
+  type?: string;
+  required?: boolean;
+  default?: string | number | boolean;
+  values?: string;
+}
+
+const { name, type, required = false, default: defaultValue } = Astro.props;
+const { label, values } = fieldValues(Astro.props.values);
+---
+
+<div role="row" class="portal-field">
+  <div role="cell" class="portal-field-name">{name}</div>
+  <div role="cell" class="portal-field-type">{type}</div>
+  <div role="cell" class="portal-field-default">
+    {required ? <span class="portal-field-required">required</span> : defaultValue !== undefined && <code>{String(defaultValue)}</code>}
+  </div>
+  <div role="cell" class="portal-field-text">
+    <slot />
+    {values.length > 0 && (
+      <p class="portal-field-values">{label && <span>{label}:</span>} {values.map((value) => <code>{value}</code>)}</p>
+    )}
+  </div>
+</div>

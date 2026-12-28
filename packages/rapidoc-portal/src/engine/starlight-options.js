@@ -21,7 +21,7 @@ export const ROUTE_MIDDLEWARE_PATH = fileURLToPath(
 
 /**
  * A code block's background in the dark and the light theme: the portal's --portal-code-bg, else the color of
- * the code theme (`themes` below). Values, not functions: a page that uses <Code> gets these options as JSON.
+ * the code theme (`themes` below; portal-theme.css repeats it for file trees). Values, not functions: a page that uses <Code> gets these options as JSON.
  */
 const codeBackground = (dark, light) => [
   `var(--portal-code-bg, ${dark})`,

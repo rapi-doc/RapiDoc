@@ -18,7 +18,7 @@ The documentation site of RapiDoc Portal, for `https://portal.rapidocui.com`. It
 
 ```text
 rapidoc.config.yaml   # site, header, tabs and sidebar; a page must be listed here to be reachable
-docs/                 # the pages; docs/index.markdoc is the home page
+docs/                 # the pages; docs/index.mdoc is the home page
 specs/                # the example API (Bookstore) shown under /apis/bookstore/
 workflows/            # its Arazzo workflow
 public/               # logos, CNAME
@@ -31,6 +31,7 @@ styles/portal.css     # the amber surfaces, as on rapidocui.com
 2. **The site is its own example.** It uses the portal's features on itself (tabs, cards, an API reference, a workflow, search). When a config key or Markdoc tag changes, this site's `rapidoc.config.yaml` and pages change with it, as the example portals in `rapi-portal-demo` do (`packages/rapidoc-portal/AGENTS.md` §7).
 3. **`styles/portal.css` is shared in spirit with `sites/rapi-mock/styles/portal.css`.** A color set on `:root` there applies to both schemes: the light block must take back every one of them.
 4. **Links inside the site are absolute paths** (`/docs/tools/spec-checks/#lint`); links to RapiDoc's other products go to their own sites (the mock: `https://mock.rapidocui.com`).
-5. **Look at a changed page in a browser** (`npm run dev:portal-site`). The formatter and the tests do not cover these files.
+5. **Look at a changed page in a browser** (`npm run dev:portal-site`). The formatter and the tests do not cover these files. A code block that shows a file has its name as `title`: ` ```yaml title="rapidoc.config.yaml"` in `.md` and `.mdx`, ` ```yaml {% title="rapidoc.config.yaml" %}` in `.mdoc`, where the first form is ignored.
 6. **The header is the one every RapiDoc site shares**: the Products menu (the same entries as `header.links` in `sites/rapidoc/rapidoc.config.yaml`, as absolute rapidocui.com links), Docs (a link to `https://rapidocui.com/docs/`) and GitHub, laid out by `sites/shared/styles/header.css`, which every site's `styles/portal.css` imports. A change to that menu is made in every site. So is the footer: the same `footer` columns in every site's config (links to this site's own pages relative), lined up by `sites/shared/styles/footer.css`.
-7. **"On this page" only where it helps**: a reference page of wide tables (`reference/cli.md`, `reference/config.md`) sets `tableOfContents: false`, so the tables take that column's width; guides keep it.
+7. **Tags and components are documented one way**, a page each in `docs/components/`: a line on what it is for, the syntax in tabs per format (`{% tabs syncKey="format" %}`, labels `Markdoc`, `MDX`, `Markdown`, in that order, and only the formats it works in), the result once, then its attributes in one `fields` table per tag (`title="<tag>"` under the Attributes heading, `title="<tag> attributes"` anywhere else): name, type, required or default, allowed values (`values="ALLOWED:a,b"`), and a short description, which says when an attribute is for one format only ("MDX only."). Every attribute the code takes is listed. Never a hand-written Markdown table of attributes: `fields` draws the table. A new component also goes in `docs/components/overview.mdoc` and the sidebar. The pages in `docs/writing/` say what only that format does.
+8. **"On this page" only where it helps**: a reference page of wide tables (`reference/cli.md`, `reference/config.md`) sets `tableOfContents: false`, so the tables take that column's width; guides keep it.

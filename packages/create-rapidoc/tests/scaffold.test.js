@@ -43,9 +43,9 @@ test("create-rapidoc Scaffolding CLI (Milestone 6)", async (t) => {
     );
     assert.ok(fs.existsSync(path.join(projectDir, "README.md")));
     assert.ok(fs.existsSync(path.join(projectDir, "specs/api.yaml")));
-    assert.ok(fs.existsSync(path.join(projectDir, "docs/index.markdoc")));
+    assert.ok(fs.existsSync(path.join(projectDir, "docs/index.mdoc")));
     assert.ok(fs.existsSync(path.join(projectDir, "docs/getting-started.md")));
-    assert.ok(fs.existsSync(path.join(projectDir, "docs/guides/overview.markdoc")));
+    assert.ok(fs.existsSync(path.join(projectDir, "docs/guides/overview.mdoc")));
 
     // Verify package.json structure
     const pkg = JSON.parse(fs.readFileSync(path.join(projectDir, "package.json"), "utf8"));
@@ -125,7 +125,7 @@ test("create-rapidoc Scaffolding CLI (Milestone 6)", async (t) => {
       assert.ok(config.includes('spec: "./api/v2/payments.json"'));
       assert.ok(
         !fs
-          .readFileSync(path.join(repoDir, "docs/guides/overview.markdoc"), "utf8")
+          .readFileSync(path.join(repoDir, "docs/guides/overview.mdoc"), "utf8")
           .includes("api-operation"),
       );
     },

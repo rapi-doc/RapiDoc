@@ -3,6 +3,8 @@
  * the llms output (the docs sync edits frontmatter as text and has its own code for that).
  */
 
+import fs from "node:fs";
+import path from "node:path";
 import YAML from "yaml";
 
 // The block must open on the first line and close on a line of its own; \r\n files included.
@@ -24,4 +26,76 @@ export function splitFrontmatter(source = "") {
     // Unreadable frontmatter: the page is indexed with the title its caller falls back to.
   }
   return { data, body: source.slice(match[0].length) };
+}
+
+/** Applies `transform` to the parts of a page outside fenced code blocks. */
+export function outsideCodeFences(content, transform) {
+  const segments = [];
+  let current = { code: false, lines: [] };
+  let fence = null;
+  for (const line of content.split("\n")) {
+    const marker = line.match(/^[ \t]*(`{3,}|~{3,})/)?.[1];
+    if (!fence && marker) {
+      segments.push(current);
+      current = { code: true, lines: [line] };
+      fence = marker;
+    } else if (fence) {
+      current.lines.push(line);
+      const closes =
+        marker && marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker;
+      if (closes) {
+        segments.push(current);
+        current = { code: false, lines: [] };
+        fence = null;
+      }
+    } else {
+      current.lines.push(line);
+    }
+  }
+  segments.push(current);
+  return segments
+    .filter((segment) => segment.lines.length)
+    .map(({ code, lines }) => (code ? lines.join("\n") : transform(lines.join("\n"))))
+    .join("\n");
+}
+
+/**
+ * The attributes of a Markdoc tag and of a JSX element, as parts of a regular expression: a quoted value can hold
+ * the characters that end a tag (`title="Save 50%"`, `type="Map<string, number>"`).
+ */
+export const MARKDOC_ATTRS = String.raw`(?:"[^"]*"|'[^']*'|[^"'%])*?`;
+export const JSX_ATTRS = String.raw`(?:"[^"]*"|'[^']*'|\{[^}]*\}|[^"'{>])*?`;
+
+/** `{% partial file="../_partials/key.mdoc" /%}`; the first group is the file. */
+export const PARTIAL_TAG = new RegExp(
+  String.raw`\{%\s*partial\s${MARKDOC_ATTRS}\bfile\s*=\s*"([^"]+)"${MARKDOC_ATTRS}%\}`,
+  "g",
+);
+
+/**
+ * A docs page's source for the search index and the llms output: as written, with the text of the
+ * partials it includes in place of their tags, as on the rendered page. A partial that can't be read keeps
+ * its tag: rendering the page reports it.
+ *
+ * @param {string} file - Absolute path of the page
+ */
+export function readDocSource(file) {
+  const source = fs.readFileSync(file, "utf8");
+  return path.extname(file).toLowerCase() === ".mdoc"
+    ? expandPartials(source, file, [file])
+    : source;
+}
+
+function expandPartials(source, file, including) {
+  return outsideCodeFences(source, (part) =>
+    part.replace(PARTIAL_TAG, (tag, target) => {
+      const partial = path.resolve(path.dirname(file), target);
+      // Rendering would never end
+      if (including.includes(partial))
+        throw new Error(`${partial} includes itself with a partial tag (from ${file})`);
+      if (!fs.existsSync(partial)) return tag;
+      const { body } = splitFrontmatter(fs.readFileSync(partial, "utf8"));
+      return expandPartials(body, partial, [...including, partial]).trim();
+    }),
+  );
 }

@@ -56,7 +56,7 @@ The default version's spec is published at `/specs/<id>.<ext>`, as for an API wi
 
 - **Navigation**: `api: payments` links to the default version. Add `version:` to link to another one, for example a tab for an older version that many readers still use:
 
-  ```yaml
+  ```yaml title="rapidoc.config.yaml"
   navigation:
     - label: Payments
       api: payments
@@ -68,7 +68,7 @@ The default version's spec is published at `/specs/<id>.<ext>`, as for an API wi
   A tab for one version is the current tab on that version's pages; the API's other pages belong to its main tab.
 - **Catalog**: one card per API, linking to the default version and showing its label and how many versions there are.
 - **Search**: finds operations of every version. Results from a version other than the default say which version they are from.
-- **Embedded operations**: `{% api-operation api="payments" ... /%}` shows the operation from the default version; add `version="v2"` for another one. See [Embedding operations](/docs/writing/embedding-operations/).
+- **Embedded operations**: `{% api-operation api-id="payments" ... /%}` shows the operation from the default version; add `version="v2"` for another one. See [API operation](/docs/components/api-operation/).
 
 ## Access rules
 

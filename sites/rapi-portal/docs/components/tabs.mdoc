@@ -1,0 +1,98 @@
+---
+title: Tabs
+description: Show content in tabs, such as code in several languages, in Markdoc and MDX.
+---
+
+Tabs show one version of something at a time, such as a command for each package manager.
+
+{% tabs syncKey="format" %}
+{% tab label="Markdoc" %}
+````markdoc
+{% tabs %}
+{% tab label="npm" %}
+```bash
+npm install @acme/sdk
+```
+{% /tab %}
+{% tab label="pnpm" %}
+```bash
+pnpm add @acme/sdk
+```
+{% /tab %}
+{% /tabs %}
+````
+{% /tab %}
+{% tab label="MDX" %}
+````mdx
+<Tabs>
+<TabItem label="npm">
+
+```bash
+npm install @acme/sdk
+```
+
+</TabItem>
+<TabItem label="pnpm">
+
+```bash
+pnpm add @acme/sdk
+```
+
+</TabItem>
+</Tabs>
+````
+{% /tab %}
+{% /tabs %}
+
+{% tabs %}
+{% tab label="npm" %}
+```bash
+npm install @acme/sdk
+```
+{% /tab %}
+{% tab label="pnpm" %}
+```bash
+pnpm add @acme/sdk
+```
+{% /tab %}
+{% /tabs %}
+
+## Remember the reader's choice
+
+Tabs with the same `syncKey` switch together, on every page. The Markdoc and MDX tabs of these pages do:
+
+{% tabs syncKey="format" %}
+{% tab label="Markdoc" %}
+```markdoc
+{% tabs syncKey="package-manager" %}
+...
+{% /tabs %}
+```
+{% /tab %}
+{% tab label="MDX" %}
+```mdx
+<Tabs syncKey="package-manager">
+  ...
+</Tabs>
+```
+{% /tab %}
+{% /tabs %}
+
+## Attributes
+
+{% fields title="tabs" %}
+{% field name="syncKey" type="string" %}
+Any name. Tabs that share it switch together when their labels match.
+{% /field %}
+{% /fields %}
+
+{% fields title="tab" %}
+{% field name="label" type="string" required=true %}
+The tab's name.
+{% /field %}
+{% field name="icon" type="string" %}
+A [Starlight icon](/docs/components/icons/#exceptions) before the name. MDX only.
+{% /field %}
+{% /fields %}
+
+In MDX, a tab is a `TabItem`.

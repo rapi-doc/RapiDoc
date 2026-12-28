@@ -11,8 +11,8 @@ site:
     text: Portal
   favicon: /rapidoc-leaves.svg
   banner:
-    message: RapiDoc Portal 2.0 is here, with RapiDoc 16.
-    href: /docs/getting-started/upgrading-to-2-0/
+    message: RapiDoc Portal 3.0 is here.
+    href: /docs/getting-started/upgrading-to-3-0/
     background: "#f6a821"
     color: "#1c1917"
 # Google Analytics: the same property as rapidocui.com; content_group tells the sites apart.
@@ -103,76 +103,116 @@ header:
 navigation:
   - label: Documentation
     icon: book
+    # Three sections. In the second and third, groups named after what the reader wants to do start closed;
+    # the one with the current page opens by itself.
     items:
       - label: Get started
-        icon: rocket-launch
         items:
-          - { slug: getting-started/introduction }
-          - { slug: getting-started/whats-new, badge: New }
-          - { slug: getting-started/upgrading-to-2-0 }
-          - { slug: getting-started/upgrading-to-1-0 }
-          - { slug: getting-started/quickstart }
-          - { slug: getting-started/project-structure }
+          - { slug: getting-started/introduction, icon: book-open }
+          - { slug: getting-started/quickstart, icon: rocket-launch }
+          - { slug: getting-started/project-structure, icon: folder-open }
+      - label: Build your portal
+        items:
+          - label: Write guides
+            icon: pencil-simple-line
+            collapsed: true
+            items:
+              - { slug: writing/markdown }
+              - { slug: writing/markdoc }
+              - { slug: writing/mdx }
+          - label: Components
+            icon: squares-four
+            collapsed: true
+            items:
+              - { slug: components/overview, label: All components }
+              - { slug: components/callouts }
+              - { slug: components/tabs }
+              - { slug: components/steps }
+              - { slug: components/cards }
+              - { slug: components/links }
+              - { slug: components/badges }
+              - { slug: components/icons }
+              - { slug: components/fields }
+              - { slug: components/file-tree }
+              - { slug: components/tables }
+              - { slug: components/api-operation }
+              - { slug: components/workflow }
+          - label: Document APIs
+            icon: code
+            collapsed: true
+            items:
+              - { slug: configuration/apis, label: Add an API }
+              - { slug: api-reference/reference-pages }
+              - { slug: api-reference/versions }
+              - { slug: api-reference/catalog }
+              - { slug: configuration/workflows }
+              - { slug: api-reference/rapidoc-attributes }
+          - label: Build navigation
+            icon: tree-structure
+            collapsed: true
+            items:
+              - { slug: configuration/navigation }
+              - { slug: configuration/header }
+              - { slug: configuration/footer }
+          - label: Style your site
+            icon: palette
+            collapsed: true
+            items:
+              - { slug: configuration/customizing, label: Ways to customize }
+              - { slug: configuration/theme }
+              - { slug: configuration/styling-areas }
+              - { slug: writing/pages }
+          - label: Search and AI
+            icon: magnifying-glass
+            collapsed: true
+            items:
+              - { slug: configuration/docs-search-redirects }
+              - { slug: configuration/llms }
+              - { slug: tools/mcp-server }
+          - label: Control access
+            icon: lock
+            collapsed: true
+            items:
+              - { slug: access/overview }
+              - { slug: access/setup }
+              - { slug: access/entra-id }
+              - { slug: access/providers }
+              - { slug: access/access-rules }
+              - { slug: access/try-it }
+          - label: Check and mock APIs
+            icon: check-circle
+            collapsed: true
+            items:
+              - { slug: tools/spec-checks }
+              - { slug: tools/mock-server }
+          - label: Publish
+            icon: cloud-arrow-up
+            collapsed: true
+            items:
+              - { slug: deploy/static-hosting }
+              - { slug: deploy/rapidoc-serve }
+              - { slug: deploy/cloud-platforms }
       - label: Reference
-        icon: list-bullets
         items:
-          - { slug: reference/cli }
-          - { slug: reference/config }
-          - { slug: reference/programmatic-api }
-          - { slug: reference/how-it-works }
-      - label: Configuration
-        icon: sliders-horizontal
-        items:
-          - { slug: configuration/overview }
-          - { slug: configuration/customizing }
-          - { slug: configuration/site }
-          - { slug: configuration/theme }
-          - { slug: configuration/styling-areas }
-          - { slug: configuration/header }
-          - { slug: configuration/navigation }
-          - { slug: configuration/apis }
-          - { slug: configuration/workflows }
-          - { slug: configuration/footer }
-          - { slug: configuration/docs-search-redirects }
-          - { slug: configuration/llms }
-      - label: Writing guides
-        icon: pencil-simple-line
-        items:
-          - { slug: writing/markdown }
-          - { slug: writing/markdoc }
-          - { slug: writing/mdx }
-          - { slug: writing/callouts }
-          - { slug: writing/embedding-operations }
-          - { slug: writing/pages }
-      - label: API reference pages
-        icon: code
-        items:
-          - { slug: api-reference/reference-pages }
-          - { slug: api-reference/versions }
-          - { slug: api-reference/catalog }
-          - { slug: api-reference/rapidoc-attributes }
-      - label: Authentication
-        icon: lock
-        items:
-          - { slug: access/overview, label: Single sign-on (SSO) }
-          - { slug: access/setup }
-          - { slug: access/entra-id }
-          - { slug: access/providers }
-          - { slug: access/access-rules }
-          - { slug: access/try-it }
-      - label: Tools
-        icon: wrench
-        items:
-          - { slug: tools/mock-server }
-          - { slug: tools/mcp-server }
-          - { slug: tools/spec-checks }
-          - { slug: tools/migrate }
-      - label: Deploy
-        icon: cloud-arrow-up
-        items:
-          - { slug: deploy/static-hosting }
-          - { slug: deploy/rapidoc-serve }
-          - { slug: deploy/cloud-platforms }
+          - label: Configuration
+            icon: sliders-horizontal
+            collapsed: true
+            items:
+              - { slug: configuration/overview }
+              - { slug: configuration/site }
+              - { slug: reference/config }
+          - { slug: reference/cli, icon: terminal-window }
+          - { slug: reference/programmatic-api, icon: package }
+          - { slug: reference/how-it-works, icon: gear }
+          - label: Upgrade and migrate # last: only for readers who already have a portal
+            icon: arrow-circle-up
+            collapsed: true
+            items:
+              - { slug: getting-started/upgrading-to-3-0 }
+              - { slug: getting-started/upgrading-to-2-0 }
+              - { slug: getting-started/whats-new }
+              - { slug: getting-started/upgrading-to-1-0 }
+              - { slug: tools/migrate, label: From Redocly or Zudoku }
   - label: Example API
     icon: code
     api: bookstore
@@ -189,6 +229,8 @@ docs:
   editUrl: https://github.com/rapi-doc/RapiDoc/edit/master/sites/rapi-portal/docs/
 redirects:
   - { from: /docs/getting-started/how-it-works, to: /docs/reference/how-it-works }
+  - { from: /docs/writing/callouts, to: /docs/components/callouts }
+  - { from: /docs/writing/embedding-operations, to: /docs/components/api-operation }
 # The footer of every RapiDoc site: the same columns in sites/rapidoc, rapi-flow, rapi-mock and rapi-portal.
 # Links to this site's own pages are relative (an absolute link would open a new tab).
 footer:

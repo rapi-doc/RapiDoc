@@ -33,6 +33,10 @@
   --ec-frm-inlBtnBg: #0f1626;
   --ec-frm-inlBtnBrd: #0f1626;
 }
+/* A file tree has the code blocks' surface */
+:root:not([data-theme="light"]) starlight-file-tree {
+  background-color: #0f1626;
+}
 
 /* RapiDoc, RapiDoc Mini and RapiFlow in the portal's pages take the same surfaces: the API reference, and
    the operations ({% api-operation %}) and workflows ({% workflow %}) embedded in docs. Elsewhere (the theme

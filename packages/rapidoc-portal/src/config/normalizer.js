@@ -506,6 +506,8 @@ export function normalizeConfig(raw, baseDir = process.cwd(), fileName = "rapido
     fullPath: path.resolve(baseDir, docsDir),
     toc: raw.docs?.toc ?? {},
     editUrl: raw.docs?.editUrl || null,
+    lastUpdated: raw.docs?.lastUpdated ?? false,
+    brokenLinks: raw.docs?.brokenLinks ?? "error",
   };
   // docs/index.* is the home page (/), unless the project has its own (pages/index.astro): then it is
   // the page at /docs, the documentation's own front page.

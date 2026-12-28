@@ -61,7 +61,7 @@ These color the whole portal. Each area uses them until it has its own.
 | | `--portal-card-shadow` | A thin ring and a soft shadow |
 | | `--portal-card-shadow-hover` | The same, a little stronger |
 | Search window | `--portal-search-bg` | White, or `--portal-surface` in the dark theme |
-| Code blocks | `--portal-code-bg` | The code theme's background |
+| Code blocks and file trees | `--portal-code-bg` | The code theme's background |
 
 A `-fg` variable colors all of the area's text, so check that it reads well on the area's background: 4.5:1 or more. The header's menus open on `--portal-surface` and keep the general text colors.
 
@@ -84,6 +84,20 @@ For more than colors, write CSS for the area itself. Each one has a fixed name t
 | `[data-portal-region="search"]` | The search window and the backdrop behind it |
 
 Your stylesheet loads after the portal's, so these selectors win without `!important`. Class names inside an area can change between releases.
+
+### Example: a file tree in your colors
+
+A [file tree](/docs/components/file-tree/) takes its background from `--portal-code-bg`, its lines from `--portal-border` and its corners from `--portal-radius`. To change only the trees, style the element:
+
+```css title="theme.css"
+starlight-file-tree {
+  background-color: #faf6ef;
+  border: 0;
+}
+starlight-file-tree svg {
+  fill: #b3541e;                    /* the folder and file icons */
+}
+```
 
 ### Example: a footer with grass
 

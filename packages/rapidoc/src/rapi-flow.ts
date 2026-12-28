@@ -348,7 +348,7 @@ export default class RapiFlow extends LitElement {
    * this one is empty.
    * @group Animation
    * @allowedNote (or a scenario, e.g. pay:503,200; ship:409)
-   * @example happy
+   * @example https://rapidocui.com/examples/arazzo-animate/
    */
   @property({ type: String, attribute: "animate" })
   animate: "happy" | "tour" | "report" | (string & {}) = "";

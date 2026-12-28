@@ -4,22 +4,37 @@
  *
  *   quickstart.md          /docs/quickstart/
  *   guides/index.mdx       /docs/guides/         a folder's index page is the folder's page
- *   index.markdoc          /                     the home page, or /docs/ when the project has its own
+ *   index.mdoc             /                     the home page, or /docs/ when the project has its own
  *                                                (pages/index.astro: `docs.home` is false)
+ *   _partials/key.mdoc     no page               a file or folder whose name starts with _ is content for
+ *                                                other pages to include
  */
 
 import path from "node:path";
 
-/** What a docs page can be written in. Synced .markdoc files are .mdoc in the workspace. */
-export const DOC_EXTENSIONS = [".md", ".mdx", ".markdoc"];
+/** What a docs page can be written in. */
+export const DOC_EXTENSIONS = [".md", ".mdx", ".mdoc"];
 
-const DOC_EXTENSION = /\.(md|mdx|markdoc|mdoc)$/i;
-const HOME_DOC = /^index\.(md|mdx|markdoc)$/i;
+const DOC_EXTENSION = /\.(md|mdx|mdoc)$/i;
+const HOME_DOC = /^index\.(md|mdx|mdoc)$/i;
 
 const toPosix = (filePath) => filePath.split(path.sep).join("/");
 
-export function isDocFile(fileName) {
+/** A Markdown, MDX or Markdoc file: a page, or a partial that pages include. */
+export function hasDocExtension(fileName) {
   return DOC_EXTENSIONS.includes(path.extname(fileName).toLowerCase());
+}
+
+/** A file in, or named as, something that starts with `_`: not a page. */
+export function isPartial(relPath) {
+  return toPosix(relPath)
+    .split("/")
+    .some((segment) => segment.startsWith("_"));
+}
+
+/** Whether a file is a page, from its path in docs/. */
+export function isDocFile(relPath) {
+  return hasDocExtension(relPath) && !isPartial(relPath);
 }
 
 /** docs/index.*: the file at the root of docs/, not a folder's index page. */

@@ -89,3 +89,8 @@ Leave `auth` and `access` out of the config: the portal doesn't know about the s
 ### Some pages for some readers
 
 For per-page and per-group rules, a sign-in button, Try with the reader's own token and MCP tools under the same rules, configure [`auth` and `access`](/docs/access/overview/) and deploy with [`rapidoc serve`](/docs/deploy/rapidoc-serve/). Public pages can still be cached by a CDN in front of it.
+
+## Next steps
+
+- [Deploy with rapidoc serve](/docs/deploy/rapidoc-serve/): for sign-in and private pages.
+- [Validate, lint and bundle](/docs/tools/spec-checks/): check your specs before each deploy.

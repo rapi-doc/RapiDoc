@@ -41,12 +41,12 @@ You need it to follow the order. {% badge text="Required" variant="warning" /%}
 {% /step %}
 {% /steps %}
 
-{% api-operation api="petstore" path="/store/order" method="post" title="Place an order" /%}
+{% api-operation api-id="petstore" operation-id="placeOrder" title="Place an order" /%}
 
 ## Follow it
 
-{% api-operation api="petstore" path="/store/order/{orderId}" method="get" title="Find an order" collapsed=true /%}
+{% api-operation api-id="petstore" path="/store/order/{orderId}" method="get" title="Find an order" collapsed=true /%}
 
 ## Both calls as a workflow
 
-{% workflow document="order-a-pet" id="orderPet" view="minimal" showInfo=false viewPicker=true animate="tour" title="Order a pet" /%}
+{% workflow arazzo-id="order-a-pet" workflow-id="orderPet" view="minimal" show-info=false show-view-picker=true animate="tour" title="Order a pet" /%}

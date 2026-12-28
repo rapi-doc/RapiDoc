@@ -1,7 +1,8 @@
 ---
 /**
- * {% api-operation api="<api id>" path="/orders" method="post" title="..." /%}: one operation of a
- * portal API, interactive, rendered by <rapi-doc-mini>. `api` is the `id` of an entry in `apis:`;
+ * {% api-operation api-id="<api id>" operation-id="createOrder" title="..." /%}: one operation of a
+ * portal API, interactive, rendered by <rapi-doc-mini>. `api-id` is the `id` of an entry in `apis:`;
+ * the operation is its `operationId`, or its `path` and `method`;
  * `version` picks one of its versions (default: the first). `collapsed=true` shows only the method and
  * path until the reader clicks them.
  *
@@ -9,20 +10,22 @@
  */
 import { Aside } from '@astrojs/starlight/components';
 import portalConfig from 'virtual:rapidoc-portal/config';
-import { operationFilter } from '../operation.js';
+import { findOperation, operationFilter } from '../operation.js';
+import { loadVersionSpec, readVersionSpec } from '../../engine/api-routes.js';
 import { OAUTH_RECEIVER_PATH } from '../../engine/sync-assets.js';
 import { withBase } from '../../components/base-path.js';
 
 interface Props {
-  api: string;
-  path: string;
+  'api-id': string;
+  'operation-id'?: string;
+  path?: string;
   method?: string;
   title?: string;
   version?: string;
   collapsed?: boolean;
 }
 
-const { api: apiId, path, method = 'get', title, version, collapsed = false } = Astro.props;
+const { 'api-id': apiId, 'operation-id': operationId, title, version, collapsed = false } = Astro.props;
 const apis = portalConfig.apis || [];
 const api = apis.find((a: any) => a.id === apiId);
 const apiVersion = version === undefined ? api?.versions[0] : api?.versions.find((v: any) => v.version === version);
@@ -33,18 +36,30 @@ if (!api) {
   console.warn(`[rapidoc-portal] api-operation on ${Astro.url.pathname}: API "${apiId}" has no version "${version}"`);
 }
 
+let operation: { method: string; path: string } | undefined;
+if (apiVersion && operationId) {
+  // The parsed model is slower to get, and also covers a spec at a URL
+  operation =
+    findOperation(readVersionSpec(apiVersion), operationId) ??
+    findOperation(await loadVersionSpec(api, apiVersion), operationId);
+  if (!operation) {
+    console.warn(`[rapidoc-portal] api-operation on ${Astro.url.pathname}: API "${apiId}" has no operation "${operationId}"`);
+  }
+} else if (apiVersion) {
+  operation = { method: Astro.props.method ?? 'get', path: Astro.props.path! };
+}
+
 const specUrl = withBase(apiVersion?.specUrl);
-const filterOperations = operationFilter(method, path);
 const rapidoc = api?.rapidoc || {};
 ---
 
 {
-  apiVersion ? (
-    <figure class="portal-api-operation not-content" data-api={apiId} data-version={version} data-method={method.toUpperCase()} data-path={path}>
+  operation ? (
+    <figure class="portal-api-operation not-content" data-api={apiId} data-version={version} data-method={operation.method.toUpperCase()} data-path={operation.path}>
       {title && <figcaption>{title}</figcaption>}
       <rapi-doc-mini
         spec-url={specUrl}
-        filter-operations={filterOperations}
+        filter-operations={operationFilter(operation.method, operation.path)}
         paths-expanded={collapsed ? 'false' : 'true'}
         layout="column"
         color-scheme="auto"
@@ -60,7 +75,11 @@ const rapidoc = api?.rapidoc || {};
     </figure>
   ) : (
     <Aside type="caution" title="API operation not found">
-      {api ? (
+      {apiVersion ? (
+        <>
+          API <code>{apiId}</code> has no operation with the <code>operationId</code> <code>{operationId}</code>.
+        </>
+      ) : api ? (
         <>
           API <code>{apiId}</code> has no version <code>{version}</code>. Its versions: {api.versions.map((v: any) => v.version).join(', ')}.
         </>

@@ -1,0 +1,52 @@
+---
+title: Tables
+description: Write a table in any format, and put lists in its cells with Markdoc.
+---
+
+A Markdown table works in every format:
+
+```markdown
+| Plan | Requests a day |
+| :--- | ---: |
+| Free | 100 |
+| Pro | 10,000 |
+```
+
+| Plan | Requests a day |
+| :--- | ---: |
+| Free | 100 |
+| Pro | 10,000 |
+
+The colons set the side the text is on: `:---` left, `:---:` centered, `---:` right.
+
+## Lists in a cell
+
+For a cell with a list or several paragraphs, use the `table` tag of Markdoc. Each row is a list, with `---` between rows:
+
+```markdoc
+{% table %}
+- Plan
+- Limits
+---
+- Free
+- - 100 requests a day
+  - One API key
+---
+- Pro
+- 10,000 requests a day
+{% /table %}
+```
+
+{% table %}
+- Plan
+- Limits
+---
+- Free
+- - 100 requests a day
+  - One API key
+---
+- Pro
+- 10,000 requests a day
+{% /table %}
+
+`table` has no attributes. In Markdown and MDX, `<br />` starts a new line in a cell.

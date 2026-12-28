@@ -111,7 +111,7 @@ describe("rapidoc.config.yaml (v2)", () => {
     );
 
     assert.ok(fs.existsSync(config.docs.fullPath));
-    assert.equal(config.docs.home, true, "docs/index.markdoc is the home page");
+    assert.equal(config.docs.home, true, "docs/index.mdoc is the home page");
     // scale: lg is not the portal's default
     assert.deepEqual(config.rapidoc, {
       "schema-style": "tree",

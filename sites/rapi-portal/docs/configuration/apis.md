@@ -17,7 +17,7 @@ apis:
 
 | Key | Meaning |
 | :--- | :--- |
-| `id` | **Required.** Lowercase letters, digits and dashes. The reference page is `/apis/<id>`. Tabs (`api: <id>`) and embedded operations (`spec="<id>"`) refer to it. |
+| `id` | **Required.** Lowercase letters, digits and dashes. The reference page is `/apis/<id>`. Tabs (`api: <id>`) and embedded operations (`api-id="<id>"`) refer to it. |
 | `spec` | An OpenAPI 3.0, 3.1 or Swagger 2.0 file, relative to the config, or a URL. YAML or JSON. Required unless the API has `versions`. |
 | `versions` | One spec per version, instead of `spec`. See [API versions](/docs/api-reference/versions/). |
 | `title` | Default: `info.title` of the spec. |
@@ -70,5 +70,5 @@ The id is also used wherever the portal points at the API, so change it there to
 
 - `navigation:` in `rapidoc.config.yaml`: the tab's `api: core` and its `label`;
 - `header:` in `rapidoc.config.yaml`: the `/apis/core` link and its label;
-- `docs/index.markdoc`: the home page's **API reference** button (`link: /apis/core`);
-- `docs/guides/overview.markdoc`: the embedded operation (`spec="core"`).
+- `docs/index.mdoc`: the home page's **API reference** button (`link: /apis/core`);
+- `docs/guides/overview.mdoc`: the embedded operation (`api-id="core"`).

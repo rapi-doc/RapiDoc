@@ -3,7 +3,19 @@ title: Markdown
 description: Write guides in plain Markdown - titles, frontmatter, links, images and code.
 ---
 
-Plain Markdown (`.md`) is the simplest way to write a guide. Every file in `docs/` is a page. Pick a format per page: Markdown, [Markdoc](/docs/writing/markdoc/) or [MDX](/docs/writing/mdx/) can sit side by side.
+Plain Markdown (`.md`) is the simplest way to write a guide. Every file in `docs/` is a page.
+
+## Which format?
+
+The file's extension sets the format of a page, and one portal can mix them:
+
+| Format | Extension | Choose it for |
+| :--- | :--- | :--- |
+| Markdown | `.md` | Text, code, tables and callouts |
+| [Markdoc](/docs/writing/markdoc/) | `.mdoc` | Every [component](/docs/components/overview/), live API operations, and text that several pages share |
+| [MDX](/docs/writing/mdx/) | `.mdx` | Your own Astro components |
+
+Start with Markdown. When a page needs a component, rename the file: its address stays the same. If a page exists in more than one format, `.mdx` is used before `.md`.
 
 ## Title and frontmatter
 
@@ -64,7 +76,7 @@ hero:
 | `hero.title` | The large heading; without it, the page `title`. Inline HTML works: `<br>` breaks the line, `<mark>` shows gradient text. |
 | `hero.tagline` | The text under the heading. Inline HTML works. |
 | `hero.image` | `html`: an `<img>` of a file in `public/`, or an inline SVG. Starlight's `file`, `dark` and `light` keys take a path relative to the page. |
-| `hero.actions` | Buttons: `text`, `link`, `variant` (`primary`, `secondary` or `minimal`) and `icon`. |
+| `hero.actions` | Buttons: `text`, `link`, `variant` (`primary`, `secondary` or `minimal`) and `icon`, a [Starlight icon](/docs/components/icons/#exceptions). |
 | `hero.layout` | `split` (default): the text left and the image right; without an image the text takes the full width. `stacked`: the text and buttons centred, the image below them. |
 
 On phones both layouts are one column, with the image below the text.
@@ -129,8 +141,35 @@ Retrying a POST with the same key never creates a second order.
 Retrying a POST with the same key never creates a second order.
 :::
 
-More types and options: [Callouts](/docs/writing/callouts/).
+More types and options: [Callouts](/docs/components/callouts/).
+
+## HTML
+
+HTML elements work too. `<details>` makes text that opens on a click, and `<kbd>` a key:
+
+```markdown
+<details>
+<summary>Can I change my plan later?</summary>
+
+Yes, under **Settings > Plan**. Press <kbd>Esc</kbd> to close it.
+
+</details>
+```
+
+<details>
+<summary>Can I change my plan later?</summary>
+
+Yes, under **Settings > Plan**. Press <kbd>Esc</kbd> to close it.
+
+</details>
+
+Leave an empty line after `</summary>` and before `</details>`, so the text between them is read as Markdown.
 
 ## Tables, lists, and the rest
 
 GitHub-flavored Markdown works: tables, task lists, strikethrough, autolinks and footnotes.
+
+## Next steps
+
+- [Components](/docs/components/overview/): callouts, tabs, cards, steps and live API operations.
+- [Tabs and navigation](/docs/configuration/navigation/): put the guide in a sidebar.

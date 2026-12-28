@@ -329,3 +329,34 @@
     display: none;
   }
 }
+
+/* Phones: the logo, its name and three buttons fit without the page scrolling sideways, down to 320px. The logo
+   starts where the page's text does. */
+@media (max-width: 480px) {
+  .portal-header-root .portal-navbar {
+    padding-inline: 16px;
+  }
+  .portal-header-root .portal-brand {
+    gap: 8px;
+  }
+  .portal-header-root .portal-brand-img {
+    height: 24px;
+  }
+  .portal-header-root .portal-search-trigger {
+    margin-inline-end: 4px;
+  }
+  .portal-header-root .portal-nav-end {
+    gap: 4px;
+  }
+}
+@media (max-width: 359px) {
+  .portal-header-root .portal-brand {
+    gap: 6px;
+  }
+  .portal-header-root .portal-brand-img {
+    height: 18px;
+  }
+  .portal-header-root .portal-brand-text {
+    font-size: 14px;
+  }
+}

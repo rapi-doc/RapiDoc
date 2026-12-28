@@ -1,0 +1,75 @@
+---
+title: Markdoc
+description: Markdown with tags for components, live API operations and text that several pages share.
+---
+
+[Markdoc](https://markdoc.dev) is Markdown with tags. Name the file `.mdoc`. Headings, links and code blocks work as in [Markdown](/docs/writing/markdown/), and a tag adds a component:
+
+```markdoc
+{% callout type="tip" title="Good to know" %}
+Sandbox keys start with `sk_test_`.
+{% /callout %}
+```
+
+{% callout type="tip" title="Good to know" %}
+Sandbox keys start with `sk_test_`.
+{% /callout %}
+
+A tag with nothing inside it closes itself, with `/%}` at the end: `{% badge text="Beta" /%}`.
+
+Markdoc works with every component, and only Markdoc has live [API operations](/docs/components/api-operation/) and [workflows](/docs/components/workflow/). See [all components](/docs/components/overview/).
+
+## Share text between pages
+
+Text that several pages need, such as how to get an API key, can live in one file: a *partial*. Change it once, and every page that includes it changes.
+
+Put it in a folder whose name starts with `_`, so it doesn't become a page of its own:
+
+```markdoc {% title="docs/_partials/api-key.mdoc" %}
+{% callout type="info" title="You need an API key" %}
+Create one in the dashboard, under **Settings > Keys**.
+{% /callout %}
+```
+
+Then include it, with its path relative to the page:
+
+```markdoc {% title="docs/guides/first-order.mdoc" process=false %}
+{% partial file="../_partials/api-key.mdoc" /%}
+```
+
+{% fields title="partial attributes" %}
+{% field name="file" type="string" required=true %}
+The path of the partial, relative to the page.
+{% /field %}
+{% /fields %}
+
+A partial can use every [component](/docs/components/overview/) this format has, and include other partials. Its text is part of each page that includes it, in the search and in the [Markdown copies](/docs/configuration/llms/) too. The name `_partials` is only a habit: any file or folder of `docs/` whose name starts with `_` is left out of the pages, the sidebar and the search.
+
+For an image in a partial, use a file of `public/` and start its path with `/`: a relative path is read from the page that includes the partial.
+
+The `partial` tag is for Markdoc pages. An MDX page [imports an `.mdx` file](/docs/writing/mdx/#share-text-between-pages) instead.
+
+## Code block titles
+
+The title of a code block, such as its file name, goes after the language in braces with percent signs, like a tag. The Markdown form, without them, is ignored here.
+
+````markdoc {% process=false %}
+```yaml {% title="rapidoc.config.yaml" %}
+site:
+  title: Acme
+```
+````
+
+## Showing tag source in a code block
+
+A code fence shows its content as text, tags included, so the examples in these docs are plain fences. Markdoc still checks the tags inside a fence, though: an unknown tag or attribute fails the build even inside a code block.
+
+To show tags that aren't valid here, such as a tag from another site or a made-up example, turn the check off with Markdoc's `process=false` annotation after the language:
+
+````markdoc {% process=false %}
+```markdoc {% process=false %}
+{% my-own-tag color="teal" %}Shown as text, never checked.{% /my-own-tag %}
+```
+````
+
+Code fences in `markdoc` are highlighted as Markdown.

@@ -57,12 +57,38 @@ describe("a portal served under a path, with head entries, theme.css, SEO keys a
       { script: { src: "https://analytics.example/a.js", defer: true } },
       { meta: { name: "google-site-verification", content: "abc123" } },
     ];
+    fs.writeFileSync(
+      path.join(projectDir, "docs/link-button.mdx"),
+      [
+        "---\ntitle: Link button\n---\n",
+        "import { LinkButton } from '@rapidoc/portal/components';\n",
+        '<LinkButton href="/docs/link-button/" icon="arrow-right">Button</LinkButton>\n',
+      ].join("\n"),
+    );
     fs.mkdirSync(path.join(projectDir, "styles"));
     fs.writeFileSync(
       path.join(projectDir, "styles", "portal.css"),
       ".base-path-test-marker { color: rebeccapurple; }\n",
     );
     fs.writeFileSync(configFile, YAML.stringify(config));
+    const docsDir = path.join(projectDir, "docs");
+    fs.mkdirSync(path.join(docsDir, "_partials"), { recursive: true });
+    fs.writeFileSync(
+      path.join(docsDir, "_partials/keys.mdoc"),
+      'Press <kbd>K</kbd> or <a href="/docs/raw-html/">open it</a>.\n',
+    );
+    fs.writeFileSync(
+      path.join(docsDir, "raw-html.mdoc"),
+      [
+        "---\ntitle: Raw HTML\n---\n",
+        "<details>\n<summary>More</summary>\n\nSome **bold** text.\n\n</details>\n",
+        '<img src="/logo.svg" alt="Logo"> <a href="https://example.com/">Elsewhere</a>\n',
+        '{% partial file="./_partials/keys.mdoc" /%}\n',
+        '{% linkcard title="Card" href="/docs/raw-html/" /%}\n',
+        '{% linkbutton href="/docs/raw-html/" icon="arrow-right" %}Button{% /linkbutton %}\n',
+        'An {% icon name="rocket-launch" label="Launch" /%} icon.\n',
+      ].join("\n"),
+    );
     await buildPortal(projectDir, { outDir });
   });
 
@@ -84,6 +110,35 @@ describe("a portal served under a path, with head entries, theme.css, SEO keys a
       }
     }
     assert.deepEqual([...outside].slice(0, 20), []);
+  });
+
+  it("renders raw HTML in Markdoc, also in a partial, with its links under the base path", () => {
+    const html = fs.readFileSync(path.join(outDir, "docs/raw-html/index.html"), "utf8");
+    assert.match(
+      html,
+      /<details><summary>More<\/summary><p>Some <strong>bold<\/strong> text\.<\/p><\/details>/,
+    );
+    assert.match(html, new RegExp(`<img src="${BASE}/logo\\.svg"`));
+    assert.match(html, /<a href="https:\/\/example\.com\/"/);
+    assert.match(html, new RegExp(`<kbd>K</kbd> or <a href="${BASE}/docs/raw-html/">open it</a>`));
+  });
+
+  it("draws the icon and link tags with Phosphor icons and the base path", () => {
+    const html = fs.readFileSync(path.join(outDir, "docs/raw-html/index.html"), "utf8");
+    const content = html.slice(html.indexOf("Elsewhere"));
+    assert.equal(content.match(new RegExp(`<a [^>]*href="${BASE}/docs/raw-html/"`, "g")).length, 3);
+    assert.match(content, /<svg[^>]*viewBox="0 0 256 256"[^>]*aria-label="Launch"[^>]*><path /);
+    assert.match(content, /Button\s*<svg[^>]*viewBox="0 0 256 256"[^>]*><path /);
+  });
+
+  it("draws an MDX LinkButton with a Phosphor icon and the base path once", () => {
+    const html = fs.readFileSync(path.join(outDir, "docs/link-button/index.html"), "utf8");
+    assert.match(
+      html,
+      new RegExp(
+        `<a [^>]*href="${BASE}/docs/link-button/"[^>]*>\\s*Button\\s*<svg[^>]*viewBox="0 0 256 256"[^>]*><path `,
+      ),
+    );
   });
 
   it("redirects under the base path", () => {

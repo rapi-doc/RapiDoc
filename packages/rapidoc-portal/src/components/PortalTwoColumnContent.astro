@@ -57,3 +57,16 @@
     }
   }
 </style>
+
+<script>
+  // A table wider than the page scrolls sideways: make it focusable, so the arrow keys can scroll it too.
+  // Code blocks do the same (Expressive Code).
+  const update = (table: Element) => {
+    if (table.scrollWidth > table.clientWidth) table.setAttribute('tabindex', '0');
+    else table.removeAttribute('tabindex');
+  };
+  const observer = new ResizeObserver((entries) => entries.forEach((entry) => update(entry.target)));
+  document.querySelectorAll('.sl-markdown-content table').forEach((table) => {
+    if (!table.closest('.not-content')) observer.observe(table);
+  });
+</script>

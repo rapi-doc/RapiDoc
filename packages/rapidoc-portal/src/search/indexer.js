@@ -3,12 +3,22 @@ import path from "node:path";
 import GithubSlugger from "github-slugger";
 import { operationLinks, parseSpecTags } from "@rapidoc/prerender/internal";
 import { docPageUrl } from "../config/doc-paths.js";
-import { splitFrontmatter } from "../config/doc-source.js";
+import { JSX_ATTRS, MARKDOC_ATTRS, readDocSource, splitFrontmatter } from "../config/doc-source.js";
 import { readSpecFile, specOptionsOf } from "../config/spec-file.js";
 import { activeTab } from "../components/header-nav.js";
 
 /** The label of a docs result whose page is in no navigation tab. */
 const DOCS_CATEGORY = "Documentation";
+
+const MARKDOC_FIELD = new RegExp(
+  String.raw`\{%\s*field\s${MARKDOC_ATTRS}\bname\s*=\s*"([^"]*)"${MARKDOC_ATTRS}%\}`,
+  "g",
+);
+const JSX_FIELD = new RegExp(
+  String.raw`<Field\s${JSX_ATTRS}\bname=(?:"([^"]*)"|'([^']*)')${JSX_ATTRS}>`,
+  "g",
+);
+const JSX_TAG = new RegExp(String.raw`<[A-Za-z][\w.-]*\s${JSX_ATTRS}>`, "g");
 
 /**
  * Strips Markdown, Markdoc, and HTML syntax into clean plain text for indexing.
@@ -22,7 +32,8 @@ export function stripMarkup(rawContent = "") {
   // 1. Remove YAML frontmatter
   text = splitFrontmatter(text).body;
 
-  // 2. Remove Markdoc tags ({% ... %})
+  // 2. Remove Markdoc tags ({% ... %}); a field keeps its name
+  text = text.replace(MARKDOC_FIELD, " $1 ");
   text = text.replace(/{%[\s\S]*?%}/g, " ");
 
   // 3. Remove fenced code blocks
@@ -38,7 +49,9 @@ export function stripMarkup(rawContent = "") {
   const codeSpans = [];
   text = text.replace(/`([^`\n]+)`/g, (match, code) => `\uE000${codeSpans.push(code) - 1}\uE000`);
 
-  // 6. Remove HTML tags and MDX components
+  // 6. Remove HTML tags and MDX components; a field keeps its name
+  text = text.replace(JSX_FIELD, (_, double, single) => ` ${double ?? single} `);
+  text = text.replace(JSX_TAG, " ");
   text = text.replace(/<[^>]+>/g, " ");
   text = text.replace(/\uE000(\d+)\uE000/g, (match, index) => codeSpans[Number(index)]);
 
@@ -205,7 +218,7 @@ export function buildSearchIndex(config, projectDir, docFiles = []) {
   // 1. Index documentation pages and heading sections
   for (const docFile of docFiles) {
     if (!fs.existsSync(docFile)) continue;
-    const rawContent = fs.readFileSync(docFile, "utf8");
+    const rawContent = readDocSource(docFile);
 
     // Extract frontmatter title and description
     let docTitle = path.basename(docFile, path.extname(docFile)).replace(/-/g, " ");

@@ -1,0 +1,9 @@
+---
+/** {% linkbutton href="..." variant="..." icon="..." %}: the portal's LinkButton, with the base path in the link. */
+import LinkButton from '../../components/LinkButton.astro';
+import { withBase } from '../../components/base-path.js';
+
+const { href, ...rest } = Astro.props;
+---
+
+<LinkButton href={withBase(href)} {...rest}><slot /></LinkButton>

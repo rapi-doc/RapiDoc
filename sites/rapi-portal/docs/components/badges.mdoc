@@ -1,0 +1,44 @@
+---
+title: Badges
+description: Add a small label, such as Beta or Deprecated, in Markdoc and MDX.
+---
+
+A badge is a small label in the text, such as the state of a feature.
+
+{% tabs syncKey="format" %}
+{% tab label="Markdoc" %}
+```markdoc
+Webhooks {% badge text="Beta" variant="caution" /%}
+```
+{% /tab %}
+{% tab label="MDX" %}
+```mdx
+Webhooks <Badge text="Beta" variant="caution" />
+```
+{% /tab %}
+{% /tabs %}
+
+Webhooks {% badge text="Beta" variant="caution" /%}
+
+## Variants
+
+{% badge text="info" variant="info" /%} {% badge text="tip" variant="tip" /%} {% badge text="success" variant="success" /%} {% badge text="caution" variant="caution" /%} {% badge text="warning" variant="warning" /%} {% badge text="danger" variant="danger" /%} {% badge text="default" variant="default" /%}
+
+`default` is your portal's accent color.
+
+## Attributes
+
+{% fields title="badge" %}
+{% field name="text" type="string" required=true %}
+The label. In MDX, the text inside the tag works too.
+{% /field %}
+{% field name="variant" type="string" default="info" values="ALLOWED:default,info,tip,success,caution,warning,danger" %}
+The color. In MDX, a badge starts as `default`.
+{% /field %}
+{% field name="size" type="string" default="small" values="ALLOWED:small,medium,large" %}
+The size.
+{% /field %}
+{% field name="class" type="string" %}
+A class for your own CSS. MDX only.
+{% /field %}
+{% /fields %}

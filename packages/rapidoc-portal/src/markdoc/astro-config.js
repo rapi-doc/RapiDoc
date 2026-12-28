@@ -1,5 +1,5 @@
 /**
- * Markdoc config for documentation pages written in Markdoc (`.markdoc` / `.mdoc`), used by the
+ * Markdoc config for documentation pages written in Markdoc (`.mdoc`), used by the
  * temp workspace's markdoc.config.mjs.
  *
  * It extends Starlight's Markdoc preset (aside, tabs/tabitem, steps, cardgrid, code, ...) and adds
@@ -11,9 +11,56 @@ import Markdoc from "@markdoc/markdoc";
 import { component } from "@astrojs/markdoc/config";
 import starlightMarkdoc from "@astrojs/starlight-markdoc";
 import { CALLOUT_TYPES } from "../components/callout-types.js";
+import { URL_ATTRIBUTES } from "../engine/base-links.js";
 import { withBase } from "../components/base-path.js";
 
+/**
+ * Names of attributes before 3.0. A page that still uses one stops the build, as any unknown attribute does; this
+ * adds the new name to the message.
+ */
+const RENAMED = {
+  workflow: {
+    document: "arazzo-id",
+    id: "workflow-id",
+    showInfo: "show-info",
+    viewPicker: "show-view-picker",
+  },
+  "api-operation": { api: "api-id" },
+};
+
+const problem = (id, message) => ({ id, level: "error", message });
+
+function renamedAttributes(node) {
+  return Object.entries(RENAMED[node.tag])
+    .filter(([name]) => name in node.attributes)
+    .map(([name, now]) =>
+      problem("attribute-renamed", `${node.tag}: \`${name}\` is now \`${now}\``),
+    );
+}
+
+/** An operation is named by its id, or by its path and method. */
+function validateOperation(node) {
+  const { path, method, "operation-id": id } = node.attributes;
+  const problems = renamedAttributes(node);
+  if (id === undefined && path === undefined) {
+    problems.push(
+      problem("operation-missing", "api-operation: set `operation-id`, or `path` and `method`"),
+    );
+  } else if (id !== undefined && (path !== undefined || method !== undefined)) {
+    problems.push(
+      problem(
+        "operation-twice",
+        "api-operation: set `operation-id` or `path` and `method`, not both",
+      ),
+    );
+  }
+  return problems;
+}
+
 const portal = (name) => component("@rapidoc/portal/internal/markdoc-components", name);
+
+/** Raw HTML elements that have the base path: a partial is a document within the page's, so both reach it. */
+const withBasePath = new WeakSet();
 
 /**
  * Links and images with paths relative to the portal get the base path the portal is served under
@@ -21,8 +68,29 @@ const portal = (name) => component("@rapidoc/portal/internal/markdoc-components"
  */
 function baseNodes(base) {
   if (!base) return {};
-  const { link, image } = Markdoc.nodes;
+  const { document, link, image } = Markdoc.nodes;
   return {
+    // Raw HTML: Astro sets the `html-tag` tag after this config, so the paths are changed before it runs.
+    document: {
+      ...document,
+      transform(node, config) {
+        for (const { tag, attributes } of node.walk()) {
+          if (tag !== "html-tag" || !attributes.attrs || withBasePath.has(attributes)) continue;
+          withBasePath.add(attributes);
+          attributes.attrs = Object.fromEntries(
+            Object.entries(attributes.attrs).map(([name, value]) => [
+              name,
+              URL_ATTRIBUTES.has(name) ? withBase(value, base) : value,
+            ]),
+          );
+        }
+        return new Markdoc.Tag(
+          document.render,
+          node.transformAttributes(config),
+          node.transformChildren(config),
+        );
+      },
+    },
     link: {
       ...link,
       transform(node, config) {
@@ -120,15 +188,44 @@ export function portalMarkdocConfig({ base = "" } = {}) {
           size: { type: String, matches: ["small", "medium", "large"] },
         },
       },
+      fields: {
+        render: portal("Fields"),
+        attributes: { title: { type: String }, subtitle: { type: String } },
+      },
+      field: {
+        render: portal("Field"),
+        attributes: {
+          name: { type: String, required: true },
+          type: { type: String },
+          required: { type: Boolean, default: false },
+          default: { type: [String, Number, Boolean] },
+          values: { type: String },
+        },
+      },
+      icon: {
+        render: portal("Icon"),
+        selfClosing: true,
+        attributes: {
+          name: { type: String, required: true },
+          size: { type: Number, default: 16, matches: [16, 24] },
+          label: { type: String },
+          color: { type: String },
+          class: { type: String },
+        },
+      },
+      filetree: { ...preset.tags.filetree, render: portal("FileTree") },
+      linkcard: { ...preset.tags.linkcard, render: portal("LinkCard") },
+      linkbutton: { ...preset.tags.linkbutton, render: portal("LinkButton") },
       workflow: {
         render: portal("Workflow"),
         selfClosing: true,
+        validate: renamedAttributes,
         attributes: {
-          document: { type: String, required: true },
-          id: { type: String },
+          "arazzo-id": { type: String, required: true },
+          "workflow-id": { type: String },
           view: { type: String, matches: ["expanded", "compact", "minimal"] },
-          showInfo: { type: Boolean, default: true },
-          viewPicker: { type: Boolean, default: false },
+          "show-info": { type: Boolean, default: true },
+          "show-view-picker": { type: Boolean, default: false },
           animate: { type: String },
           title: { type: String },
         },
@@ -136,10 +233,12 @@ export function portalMarkdocConfig({ base = "" } = {}) {
       "api-operation": {
         render: portal("ApiOperation"),
         selfClosing: true,
+        validate: validateOperation,
         attributes: {
-          api: { type: String, required: true },
-          path: { type: String, required: true },
-          method: { type: String, default: "get" },
+          "api-id": { type: String, required: true },
+          "operation-id": { type: String },
+          path: { type: String },
+          method: { type: String },
           title: { type: String },
           version: { type: String },
           collapsed: { type: Boolean, default: false },
