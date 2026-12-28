@@ -53,6 +53,7 @@ export function lastUpdatedDates(docsDir, warn = () => {}) {
   const setDate = (name, date) => {
     if (name !== null && !dates.has(name)) dates.set(name, date);
   };
+  const exists = (name) => fs.existsSync(path.join(docsDir, name));
   let date;
   for (let i = 0; i < fields.length; i++) {
     const field = fields[i].replace(/^\n+/, "");
@@ -62,10 +63,18 @@ export function lastUpdatedDates(docsDir, warn = () => {}) {
       const [from, to] = [fields[++i], fields[++i]];
       const now = nameNow(to);
       if (field !== "R100") setDate(now, date);
-      if (field.startsWith("R")) renamed.set(to, null).set(from, now);
+      if (field.startsWith("R")) {
+        // A branch changed the file under its old name after this rename, and was merged
+        const later = exists(from) ? undefined : dates.get(from);
+        if (later && now !== null && !(dates.get(now) > later)) dates.set(now, later);
+        renamed.set(to, null).set(from, now);
+      }
     } else if (/^[A-Z]$/.test(field)) {
-      setDate(nameNow(fields[++i]), date);
+      const name = fields[++i];
+      // The older changes of a deleted file are not those of another file that had its name
+      if (field === "D" && !renamed.has(name) && !exists(name)) renamed.set(name, null);
+      setDate(nameNow(name), date);
     }
   }
-  return new Map([...dates].filter(([name]) => fs.existsSync(path.join(docsDir, name))));
+  return new Map([...dates].filter(([name]) => exists(name)));
 }

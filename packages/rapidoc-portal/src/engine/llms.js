@@ -10,8 +10,13 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { docPageUrl } from "../config/doc-paths.js";
-import { JSX_ATTRS, MARKDOC_ATTRS, readDocSource, splitFrontmatter } from "../config/doc-source.js";
+import {
+  docFileUrl,
+  JSX_ATTRS,
+  MARKDOC_ATTRS,
+  readDocSource,
+  splitFrontmatter,
+} from "../config/doc-source.js";
 import { fieldValues } from "../components/field-values.js";
 import { activeTab } from "../components/header-nav.js";
 import { findOperation } from "../markdoc/operation.js";
@@ -262,14 +267,11 @@ function pageMeta(source, file) {
  * tabs in order, each in its sidebar order, then pages no tab lists.
  */
 export function collectDocPages(portalConfig, docFiles) {
-  const docsDir = portalConfig.docs.fullPath;
   const pages = docFiles
     .filter((file) => fs.existsSync(file))
     .map((file) => {
       const source = readDocSource(file);
-      const url = docPageUrl(path.relative(docsDir, file), {
-        home: portalConfig.docs.home !== false,
-      });
+      const url = docFileUrl(file, portalConfig.docs);
       return {
         file,
         url,

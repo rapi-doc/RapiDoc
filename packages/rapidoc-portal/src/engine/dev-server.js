@@ -133,6 +133,8 @@ export async function startDevServer(projectDir = process.cwd(), options = {}) {
           refreshDocs(workspace);
         }
       } catch (err) {
+        // A restart failed: the next change, also of a guide, tries again
+        if (!server) restartNeeded = true;
         console.error(`[rapidoc-portal] Reload failed: ${err.message}`);
       }
     }, WATCH_DEBOUNCE_MS);

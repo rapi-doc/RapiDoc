@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
+import { docPageUrl } from "./doc-paths.js";
 
 // The block must open on the first line and close on a line of its own; \r\n files included.
 const FRONTMATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
@@ -26,6 +27,17 @@ export function splitFrontmatter(source = "") {
     // Unreadable frontmatter: the page is indexed with the title its caller falls back to.
   }
   return { data, body: source.slice(match[0].length) };
+}
+
+/**
+ * The address of a docs page, from its path and its own `slug`.
+ *
+ * @param {string} file - Absolute path of the page
+ * @param {{ fullPath: string, home?: boolean }} docs - The config's `docs`
+ */
+export function docFileUrl(file, docs) {
+  const { slug } = splitFrontmatter(fs.readFileSync(file, "utf8")).data;
+  return docPageUrl(path.relative(docs.fullPath, file), { home: docs.home !== false, slug });
 }
 
 /** Applies `transform` to the parts of a page outside fenced code blocks. */
@@ -66,11 +78,18 @@ export function outsideCodeFences(content, transform) {
 export const MARKDOC_ATTRS = String.raw`(?:"[^"]*"|'[^']*'|[^"'%])*?`;
 export const JSX_ATTRS = String.raw`(?:"[^"]*"|'[^']*'|\{[^}]*\}|[^"'{>])*?`;
 
-/** `{% partial file="../_partials/key.mdoc" /%}`; the first group is the file. */
-export const PARTIAL_TAG = new RegExp(
-  String.raw`\{%\s*partial\s${MARKDOC_ATTRS}\bfile\s*=\s*"([^"]+)"${MARKDOC_ATTRS}%\}`,
+/** `{% partial file="../_partials/key.mdoc" /%}`; the second group is the file. Inline code is matched too, to leave it alone. */
+const PARTIAL_TAG = new RegExp(
+  String.raw`(\x60+)[^\n]*?\1|\{%\s*partial\s${MARKDOC_ATTRS}\bfile\s*=\s*"([^"]+)"${MARKDOC_ATTRS}%\}`,
   "g",
 );
+
+/** Replaces the partial tags of a page, outside code: `replace` gets the tag and its file. */
+export function replacePartialTags(source, replace) {
+  return outsideCodeFences(source, (part) =>
+    part.replace(PARTIAL_TAG, (match, _code, file) => (file ? replace(match, file) : match)),
+  );
+}
 
 /**
  * A docs page's source for the search index and the llms output: as written, with the text of the
@@ -87,15 +106,13 @@ export function readDocSource(file) {
 }
 
 function expandPartials(source, file, including) {
-  return outsideCodeFences(source, (part) =>
-    part.replace(PARTIAL_TAG, (tag, target) => {
-      const partial = path.resolve(path.dirname(file), target);
-      // Rendering would never end
-      if (including.includes(partial))
-        throw new Error(`${partial} includes itself with a partial tag (from ${file})`);
-      if (!fs.existsSync(partial)) return tag;
-      const { body } = splitFrontmatter(fs.readFileSync(partial, "utf8"));
-      return expandPartials(body, partial, [...including, partial]).trim();
-    }),
-  );
+  return replacePartialTags(source, (tag, target) => {
+    const partial = path.resolve(path.dirname(file), target);
+    // Rendering would never end
+    if (including.includes(partial))
+      throw new Error(`${partial} includes itself with a partial tag (from ${file})`);
+    if (!fs.existsSync(partial)) return tag;
+    const { body } = splitFrontmatter(fs.readFileSync(partial, "utf8"));
+    return expandPartials(body, partial, [...including, partial]).trim();
+  });
 }

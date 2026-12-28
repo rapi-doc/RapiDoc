@@ -11,14 +11,18 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { docPageUrl, toPosix } from "../config/doc-paths.js";
+import { toPosix } from "../config/doc-paths.js";
+import { docFileUrl } from "../config/doc-source.js";
 import { listDocFiles } from "./sync-docs.js";
 
-const NOT_TEXT = /<!--[\s\S]*?-->|<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi;
-/** Matched one after another, so a tag in an attribute (the code a copy button holds) is not taken for one. */
-const TAG = /<[a-z][^\s>]*\s(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+/**
+ * A comment, a script (group 1, or another element whose content is no part of the page) or a tag. Matched one after
+ * another, so what an attribute holds, such as the code of a copy button, is not taken for one.
+ */
+const TOKEN =
+  /<!--[\s\S]*?-->|<(script|style|template)(?=[\s>])(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1\s*>|<[a-z][^\s>]*\s(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
 /** Raw HTML in a guide is written as typed, so a value can have no quotes. */
-const ATTRIBUTE = /\s([^\s=>"'/]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
+const ATTRIBUTE = /([^\s=>"'/]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
 const ANOTHER_SITE = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 const SERVER_ROUTE = /^\/(?:_rapidoc|mcp)(?:\/|$)/;
 /** Pages whose links are not checked: the API pages, and the server's */
@@ -26,11 +30,18 @@ const SKIPPED_PAGE = /^\/(?:apis|_rapidoc)\//;
 
 const unescape = (text) =>
   text
-    .replace(/&#(x?)([0-9a-f]+);/gi, (_, hex, code) =>
-      String.fromCodePoint(parseInt(code, hex ? 16 : 10)),
-    )
+    .replace(/&#(x?)([0-9a-f]+);/gi, (entity, hex, digits) => {
+      const code = parseInt(digits, hex ? 16 : 10);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+    })
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, "&");
+
+/** The tags with attributes of a page, without those in comments, scripts, styles and templates */
+const tagsOf = (html) =>
+  [...html.matchAll(TOKEN)]
+    .filter(([token, element]) => !element && !token.startsWith("<!--"))
+    .map(([token]) => token);
 
 /** The values of the attributes with one of these names in a tag. */
 const valuesOf = (tag, ...names) =>
@@ -62,14 +73,19 @@ export function findBrokenLinks(outDir, config, publicDir) {
     listDocFiles(config.docs.fullPath).map((file) => {
       const relPath = path.relative(config.docs.fullPath, file);
       return [
-        docPageUrl(relPath, { home: config.docs.home !== false }),
+        docFileUrl(file, config.docs),
         `${path.basename(config.docs.fullPath)}/${toPosix(relPath)}`,
       ];
     }),
   );
 
-  const isFile = (relPath) =>
-    fs.statSync(path.join(outDir, relPath), { throwIfNoEntry: false })?.isFile() ?? false;
+  const isFile = (relPath) => {
+    try {
+      return fs.statSync(path.join(outDir, relPath)).isFile();
+    } catch {
+      return false; // not there, or no possible file name (too long, a null character)
+    }
+  };
   const known = new Map();
   /** The file an address is served from, or undefined. */
   const fileOf = (pathname) => {
@@ -85,20 +101,18 @@ export function findBrokenLinks(outDir, config, publicDir) {
   const ids = new Map();
   const idsOf = (relPath) => {
     if (!ids.has(relPath)) {
-      const html = fs.readFileSync(path.join(outDir, relPath), "utf8").replace(NOT_TEXT, "");
-      ids.set(
-        relPath,
-        new Set([...html.matchAll(TAG)].flatMap(([tag]) => valuesOf(tag, "id", "name"))),
-      );
+      const html = fs.readFileSync(path.join(outDir, relPath), "utf8");
+      ids.set(relPath, new Set(tagsOf(html).flatMap((tag) => valuesOf(tag, "id", "name"))));
     }
     return ids.get(relPath);
   };
 
-  /** Why a link is broken, or null. `pageUrl` is the address of the page it is on, without the base. */
-  const problemOf = (href, pageUrl) => {
+  /** Why a link is broken, or null. `from` is the full address it is relative to. */
+  const problemOf = (href, from) => {
     if (!href || ANOTHER_SITE.test(href)) return null;
-    const url = URL.parse(href, `http://portal${base}${pageUrl}`);
+    const url = URL.parse(href, from);
     if (!url) return "page";
+    if (url.host !== "portal") return null;
     let pathname = decode(url.pathname);
     if (base) {
       // A path outside the portal's own is another site on the same host
@@ -125,12 +139,16 @@ export function findBrokenLinks(outDir, config, publicDir) {
     const pageUrl = urlOfFile(file);
     if (SKIPPED_PAGE.test(pageUrl)) continue;
     if (publicDir && fs.existsSync(path.join(publicDir, file))) continue;
-    const html = fs.readFileSync(path.join(outDir, file), "utf8").replace(NOT_TEXT, "");
-    const hrefs = [...html.matchAll(TAG)]
-      .filter(([tag]) => /^<a\s/i.test(tag))
-      .flatMap(([tag]) => valuesOf(tag, "href").slice(0, 1));
-    for (const href of new Set(hrefs.map((value) => value.trim()))) {
-      const reason = problemOf(href, pageUrl);
+    const tags = tagsOf(fs.readFileSync(path.join(outDir, file), "utf8"));
+    const hrefsOf = (name) =>
+      tags
+        .filter((tag) => new RegExp(`^<${name}\\s`, "i").test(tag))
+        .flatMap((tag) => valuesOf(tag, "href").slice(0, 1));
+    const address = `http://portal${base}${pageUrl}`;
+    // A page of the project's own can have a <base>
+    const from = URL.parse(hrefsOf("base")[0] ?? "", address)?.href ?? address;
+    for (const href of new Set(hrefsOf("a").map((value) => value.trim()))) {
+      const reason = problemOf(href, from);
       if (!reason) continue;
       if (!broken.has(href)) broken.set(href, { href, reason, pages: [] });
       broken.get(href).pages.push(guides.get(pageUrl) || pageUrl);

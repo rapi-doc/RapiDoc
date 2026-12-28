@@ -3,7 +3,8 @@ import path from "node:path";
 import YAML from "yaml";
 import { ConfigError, MANAGED_RAPIDOC_ATTRIBUTES, REMOVED_RAPIDOC_ATTRIBUTES } from "./errors.js";
 import { findHomeDoc } from "../engine/sync-docs.js";
-import { docSlug as cleanSlug, docUrl, isDocFile, toPosix } from "./doc-paths.js";
+import { docSlug as cleanSlug, docUrl, fileSlug, isDocFile } from "./doc-paths.js";
+import { docFileUrl } from "./doc-source.js";
 import { normalizeAccess, RESERVED_PREFIXES } from "../access/rules.js";
 import { isExternal } from "./links.js";
 import { readSpecFile } from "./spec-file.js";
@@ -210,15 +211,17 @@ function normalizeFont(font) {
   return font ? { family: font.family, url: font.url || googleFontsUrl(font.family) } : null;
 }
 
-/** First doc page (sorted) inside a docs sub-folder, as a slug. */
+/** The address of the first doc page (sorted) inside a docs sub-folder. */
 function firstDocIn(docsDir, dir) {
   const folder = path.join(docsDir, dir);
-  if (!fs.existsSync(folder)) return cleanSlug(dir);
+  if (!fs.existsSync(folder)) return docUrl(fileSlug(dir));
   const files = fs
     .readdirSync(folder, { recursive: true })
     .filter((f) => isDocFile(f))
     .sort();
-  return files.length ? cleanSlug(path.posix.join(dir, toPosix(files[0]))) : cleanSlug(dir);
+  return files.length
+    ? docFileUrl(path.join(folder, files[0]), { fullPath: docsDir, home: false })
+    : docUrl(fileSlug(dir));
 }
 
 /**
@@ -247,8 +250,8 @@ function buildSidebar(items, ctx) {
     }
     if (item.autogenerate !== undefined) {
       const dir = cleanSlug(item.autogenerate);
-      covered.push(docUrl(dir));
-      firstHref ??= docUrl(firstDocIn(ctx.docsDir, dir));
+      covered.push(docUrl(fileSlug(dir)));
+      firstHref ??= firstDocIn(ctx.docsDir, dir);
       // Starlight wants a labelled group around the autogenerate entry.
       return {
         label: item.label,

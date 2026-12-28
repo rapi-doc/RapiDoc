@@ -2,8 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import GithubSlugger from "github-slugger";
 import { operationLinks, parseSpecTags } from "@rapidoc/prerender/internal";
-import { docPageUrl, toPosix } from "../config/doc-paths.js";
-import { JSX_ATTRS, MARKDOC_ATTRS, readDocSource, splitFrontmatter } from "../config/doc-source.js";
+import { toPosix } from "../config/doc-paths.js";
+import {
+  docFileUrl,
+  JSX_ATTRS,
+  MARKDOC_ATTRS,
+  readDocSource,
+  splitFrontmatter,
+} from "../config/doc-source.js";
 import { readSpecFile, specOptionsOf } from "../config/spec-file.js";
 import { activeTab } from "../components/header-nav.js";
 
@@ -230,9 +236,7 @@ export function buildSearchIndex(config, projectDir, docFiles = []) {
     if (fm.description) docDesc = fm.description;
 
     // The page's address, without the closing slash (the index's form)
-    const pageUrl = docPageUrl(path.relative(config.docs.fullPath, docFile), {
-      home: config.docs.home !== false,
-    });
+    const pageUrl = docFileUrl(docFile, config.docs);
     const routePath = pageUrl === "/" ? pageUrl : pageUrl.replace(/\/$/, "");
 
     // The group a result is shown under: the navigation tab the page is in ("Guides", "RapiFlow"), so a

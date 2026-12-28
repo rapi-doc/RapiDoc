@@ -73,6 +73,21 @@ describe("When a guide last changed (docs.lastUpdated)", () => {
     assert.equal(lastUpdatedDates(docs()).get("b.md"), "2026-04-01T10:00:00.000Z");
   });
 
+  it("counts a change that a branch made under the name before the rename", () => {
+    const branch = git(repo, ["branch", "--show-current"]).toString().trim();
+    write("before.md", "# Before\n\nOne page.\n\nWith two paragraphs.\n");
+    commit("2026-07-01T10:00:00Z");
+    git(repo, ["branch", "work"]);
+    fs.renameSync(path.join(docs(), "before.md"), path.join(docs(), "after.md"));
+    commit("2026-07-02T10:00:00Z");
+    git(repo, ["checkout", "-q", "work"]);
+    write("before.md", "# Before\n\nOne page.\n\nWith two paragraphs, changed.\n");
+    commit("2026-07-03T10:00:00Z");
+    git(repo, ["checkout", "-q", branch]);
+    git(repo, ["merge", "-q", "--no-edit", "work"], "2026-07-04T10:00:00Z");
+    assert.equal(lastUpdatedDates(docs()).get("after.md"), "2026-07-03T10:00:00.000Z");
+  });
+
   it("has no dates, and says why, in a shallow clone and outside Git", () => {
     const shallow = path.join(dir, "shallow");
     git(dir, ["clone", "-q", "--depth", "1", pathToFileURL(repo).href, shallow]);

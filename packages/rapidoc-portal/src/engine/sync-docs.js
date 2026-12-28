@@ -19,7 +19,7 @@ import {
   isPartial,
   toPosix,
 } from "../config/doc-paths.js";
-import { outsideCodeFences, PARTIAL_TAG, readDocSource } from "../config/doc-source.js";
+import { outsideCodeFences, readDocSource, replacePartialTags } from "../config/doc-source.js";
 
 export { DOC_EXTENSIONS };
 
@@ -233,10 +233,8 @@ export function rewriteRelativeImports(content, { srcDir, relPath, home = true }
  * page's partial tags there. Other pages keep their place among the partials.
  */
 function rewriteHomePartials(content) {
-  return outsideCodeFences(content, (part) =>
-    part.replace(PARTIAL_TAG, (tag, file) =>
-      file.startsWith("/") ? tag : tag.replace(file, `./${path.posix.join("docs", file)}`),
-    ),
+  return replacePartialTags(content, (tag, file) =>
+    file.startsWith("/") ? tag : tag.replace(file, `./${path.posix.join("docs", file)}`),
   );
 }
 

@@ -17,7 +17,7 @@ and `@rapidoc/server@3` or `@rapidoc/mock@3` if your project has them.
 Markdoc pages now end in `.mdoc`, the extension Astro and Markdoc's own tools use. In a Git repository, this renames them all (macOS and Linux):
 
 ```bash
-git ls-files '*.markdoc' | while read -r f; do git mv "$f" "${f%.markdoc}.mdoc"; done
+git ls-files -z '*.markdoc' | while IFS= read -r -d '' f; do git mv "$f" "${f%.markdoc}.mdoc"; done
 ```
 
 Page addresses and `navigation:` stay the same, since neither has the extension. If a `.markdoc` file is left, the build stops and names it.
@@ -35,7 +35,7 @@ To keep such a page, rename the file or folder without the `_`.
 
 ## Raw HTML in `.mdoc` pages
 
-HTML in a Markdoc page, such as `<kbd>K</kbd>`, now works as it does in Markdown. In 2.x it was shown as typed.
+HTML in a Markdoc page, such as `<kbd>K</kbd>`, now works as it does in Markdown. In 2.x it was shown as typed. The exception is the content of `<script>` and `<style>`: characters such as `<` and `&` are escaped there, so put scripts and styles in a file of `public/` or in an `.mdx` page.
 
 Text in angle brackets, such as `<id>`, now counts as an HTML tag. Put it in backticks. Without a closing tag it stops the build, which names the page and says `Node 'paragraph' is missing closing`.
 
@@ -55,11 +55,11 @@ A page with an old name stops the build, which says what the new one is. An oper
 
 ## Icon names of link buttons and `{% icon %}`
 
-`{% icon %}`, and the `icon` of `{% linkbutton %}` and `<LinkButton>`, now take [Phosphor](https://phosphoricons.com) names, like every other icon in the portal. They took Starlight's names, so `right-arrow` becomes `arrow-right`. `size` of `{% icon %}` is now `16` or `24`.
+`{% icon %}`, and the `icon` of `{% linkbutton %}` and `<LinkButton>`, now take [Phosphor](https://phosphoricons.com) names, like every other icon in the portal. They took Starlight's names, so `right-arrow` becomes `arrow-right`. An unknown name doesn't stop the build: it logs `Unknown icon "right-arrow"` and shows no icon, so search your pages for the old names. `size` of `{% icon %}` is now `16` or `24`.
 
 ## Broken links stop the build
 
-`rapidoc build` now checks the links between your pages, and stops if one leads to a page or heading that isn't there. It lists each one with its file.
+`rapidoc build` now checks the links on your pages, including those in the header and footer, links to files, and your own pages in `pages/`. It stops if one leads to a page or heading that isn't there. It lists each one with its file.
 
 Fix them, or build anyway with a warning:
 

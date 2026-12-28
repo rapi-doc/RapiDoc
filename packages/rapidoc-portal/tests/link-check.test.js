@@ -123,6 +123,59 @@ describe("Broken links (docs.brokenLinks)", () => {
     assert.equal(check(inGuide("/\\"))[0].reason, "page");
   });
 
+  it("is not misled by HTML in the code a copy button holds", () => {
+    const code = (text) => `<button data-code="${text}"></button>`;
+    for (const start of [
+      "<script type=&quot;module&quot;>",
+      "<style>",
+      "<template>",
+      "<!-- begin",
+    ]) {
+      const html = `${link("#end")}${code(start)}${link("/nope/")}<h2 id="end">x</h2><script>1</script><!-- x -->`;
+      assert.deepEqual(
+        check({ "docs/a/index.html": html }).map(({ href }) => href),
+        ["/nope/"],
+        start,
+      );
+    }
+  });
+
+  it("reads custom elements, attributes without a space between, and a page's <base>", () => {
+    const html = `<template-x a="1">${link("/nope/")}</template-x><h2 class="a"id="x">x</h2>${link("#x")}`;
+    assert.deepEqual(
+      check({ "docs/a/index.html": html }).map(({ href }) => href),
+      ["/nope/"],
+    );
+    const own = `<base href="/docs/">${link("b/")}${link("nope/")}`;
+    assert.deepEqual(
+      check({ "own/index.html": own }).map(({ href }) => href),
+      ["nope/"],
+    );
+  });
+
+  it("reports an address that can't be a file, and does not stop on it", () => {
+    const hrefs = ["/a%00", `/${"a".repeat(300)}`, "/&#99999999;"];
+    assert.equal(check(inGuide(...hrefs)).length, 3);
+  });
+
+  it("knows a guide by its address when its file name or `slug` differs", () => {
+    const root = path.join(dir, String(count++));
+    const files = {
+      "docs/Quick Start 1.2.md": "",
+      "docs/c.md": "---\nslug: docs/other\n---\n",
+      "dist/docs/quick-start-12/index.html": link("#nope"),
+      "dist/docs/other/index.html": link("#nope"),
+    };
+    for (const [file, content] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), content);
+    }
+    const config = { site: {}, docs: { fullPath: path.join(root, "docs"), home: false } };
+    assert.deepEqual(findBrokenLinks(path.join(root, "dist"), config), [
+      { href: "#nope", reason: "heading", pages: ["docs/c.md", "docs/Quick Start 1.2.md"] },
+    ]);
+  });
+
   it("lists a link that is on several pages once", () => {
     const broken = check({ ...inGuide("/nope"), "pricing/index.html": link("/nope") });
     assert.deepEqual(broken[0].pages, ["docs/a.md", "/pricing/"]);

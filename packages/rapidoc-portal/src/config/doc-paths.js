@@ -11,6 +11,7 @@
  */
 
 import path from "node:path";
+import { slug as slugify } from "github-slugger";
 
 /** What a docs page can be written in. */
 export const DOC_EXTENSIONS = [".md", ".mdx", ".mdoc"];
@@ -55,6 +56,19 @@ export function docSlug(relPathOrSlug) {
     .replace(/(^|\/)index$/, "");
 }
 
+/**
+ * The slug Astro gives a file or folder of docs/ from its path: each part in lower case, with `-` for spaces and
+ * without dots. `Quick Start.md` → `quick-start`; `release-1.2.md` → `release-12`.
+ */
+export function fileSlug(relPath) {
+  return toPosix(relPath)
+    .replace(DOC_EXTENSION, "")
+    .split("/")
+    .map((segment) => slugify(segment))
+    .join("/")
+    .replace(/(^|\/)index$/, "");
+}
+
 /** `guides` → `/docs/guides/`; `` → `/docs/`. */
 export function docUrl(slug) {
   return slug ? `/docs/${slug}/` : "/docs/";
@@ -64,8 +78,10 @@ export function docUrl(slug) {
  * The address of a file of docs/.
  *
  * @param {string} relPath - The file's path in docs/
- * @param {{ home?: boolean }} [options] - home: docs/index.* is the home page (default true), else /docs/
+ * @param {{ home?: boolean, slug?: string }} [options] - home: docs/index.* is the home page (default true), else
+ *   /docs/; slug: the page's own `slug` (frontmatter), its whole address
  */
-export function docPageUrl(relPath, { home = true } = {}) {
-  return home && isHomeDocFile(relPath) ? "/" : docUrl(docSlug(relPath));
+export function docPageUrl(relPath, { home = true, slug } = {}) {
+  if (slug) return `/${String(slug).replace(/^\/+|\/+$/g, "")}/`;
+  return home && isHomeDocFile(relPath) ? "/" : docUrl(fileSlug(relPath));
 }

@@ -37,6 +37,11 @@ describe("Docs files and their addresses", () => {
     assert.equal(docUrl(""), "/docs/");
     assert.equal(docPageUrl("quickstart.md"), "/docs/quickstart/");
     assert.equal(docPageUrl(path.join("guides", "index.mdx")), "/docs/guides/");
+    // As Astro names them
+    assert.equal(docPageUrl("Get Started/release-1.2.md"), "/docs/get-started/release-12/");
+    assert.equal(docPageUrl("README.md"), "/docs/readme/");
+    // A page's own slug is its whole address
+    assert.equal(docPageUrl("a.md", { slug: "docs/other" }), "/docs/other/");
   });
 
   it("puts docs/index.* at the home page, or at /docs/ when the project has its own", () => {
@@ -113,6 +118,12 @@ describe("A docs page's source with its partials", () => {
       assert.equal(read("a.mdoc"), fence + missing);
       assert.equal(read("b.md"), tag);
     });
+  });
+
+  it("leaves a tag in inline code alone, also of the partial itself", () => {
+    const tag = '{% partial file="key.mdoc" /%}';
+    const files = { "a.mdoc": `Write \`${tag}\`. ${tag}`, "key.mdoc": `Use \`${tag}\`.` };
+    withFiles(files, (read) => assert.equal(read("a.mdoc"), `Write \`${tag}\`. Use \`${tag}\`.`));
   });
 
   it("stops at a partial that includes itself", () => {
