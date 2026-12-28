@@ -1,0 +1,80 @@
+---
+title: Callouts
+description: Notes, tips and warnings that look the same in Markdoc, MDX and Markdown.
+---
+
+A callout sets a note, tip or warning apart from the text.
+
+{% tabs syncKey="format" %}
+{% tab label="Markdoc" %}
+```markdoc
+{% callout type="tip" title="Good to know" %}
+Sandbox keys start with `sk_test_`.
+{% /callout %}
+```
+{% /tab %}
+{% tab label="MDX" %}
+```mdx
+<Callout type="tip" title="Good to know">
+  Sandbox keys start with `sk_test_`.
+</Callout>
+```
+{% /tab %}
+{% tab label="Markdown" %}
+```markdown
+:::tip[Good to know]
+Sandbox keys start with `sk_test_`.
+:::
+```
+{% /tab %}
+{% /tabs %}
+
+{% callout type="tip" title="Good to know" %}
+Sandbox keys start with `sk_test_`.
+{% /callout %}
+
+The Markdown block works in MDX pages too.
+
+## Attributes
+
+{% fields title="callout" %}
+{% field name="type" type="string" default="note" values="ALLOWED:note,info,tip,success,caution,warning,danger,sparkles,rocket,settings,zap,lock,megaphone" %}
+The color and the icon: see [Types](#types). In Markdoc, `callout` starts as `info`.
+{% /field %}
+{% field name="title" type="string" %}
+A heading in bold.
+{% /field %}
+{% field name="icon" type="string" %}
+Shown in place of the type's own [icon](/docs/components/icons/).
+{% /field %}
+{% /fields %}
+
+A Markdown block has its type in its name. The title goes in square brackets, or in braces with the icon:
+
+```markdown
+:::info{title="Takes a few minutes" icon="clock"}
+Label generation runs in the background.
+:::
+```
+
+`aside` in Markdoc and `Aside` in MDX are other names for a callout, with `note` as the default type. `Aside` needs an import.
+
+## Types
+
+| | Type | For |
+| :--- | :--- | :--- |
+| {% icon name="info" /%} | `note`, `info` | Something worth knowing |
+| {% icon name="lightbulb" /%} | `tip` | A better or quicker way |
+| {% icon name="check-circle" /%} | `success` | What the reader should see when it worked |
+| {% icon name="warning" /%} | `caution`, `warning` | Something that can go wrong |
+| {% icon name="shield-warning" /%} | `danger` | Lost data or a security risk |
+| {% icon name="sparkle" /%} | `sparkles` | A highlight |
+| {% icon name="rocket" /%} | `rocket` | A new version |
+| {% icon name="gear" /%} | `settings` | A setting |
+| {% icon name="lightning" /%} | `zap` | Speed |
+| {% icon name="lock" /%} | `lock` | Access and secrets |
+| {% icon name="megaphone" /%} | `megaphone` | An announcement |
+
+{% callout type="rocket" title="New in v2" %}
+Webhooks can now be sent again from the dashboard.
+{% /callout %}

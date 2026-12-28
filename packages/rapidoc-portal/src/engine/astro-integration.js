@@ -190,7 +190,7 @@ export function createAstroConfig(workspace, overrides = {}) {
     build: { format: "directory", assets: BUILD_ASSETS_DIR },
     // markdoc() renders .mdoc docs with the workspace's markdoc.config.mjs; it must come before Starlight.
     integrations: [
-      markdoc(),
+      markdoc({ allowHTML: true }),
       starlight(createStarlightOptions(workspace.config)),
       rapidocPortal({
         portalConfig: workspace.config,

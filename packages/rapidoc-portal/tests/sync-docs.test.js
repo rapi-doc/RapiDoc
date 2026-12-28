@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { rewriteRelativeImports, syncDocs } from "../src/engine/sync-docs.js";
+import { normalizeDocContent, rewriteRelativeImports, syncDocs } from "../src/engine/sync-docs.js";
 
 const srcDir = path.resolve("/project/docs");
 const abs = (...parts) =>
@@ -115,6 +115,21 @@ describe("MDX imports of project files", () => {
   });
 });
 
+describe("portal components", () => {
+  const page = '---\ntitle: Page\n---\n\n`<Badge text="New" />` and `<Stepper>`.\n';
+
+  it("imports them in .mdx pages, and rewrites Zudoku's <Stepper>", () => {
+    const content = normalizeDocContent(page, "page.mdx");
+    assert.match(content, /^import \{ Steps, Badge \} from "@rapidoc\/portal\/components";$/m);
+    assert.match(content, /<Steps>/);
+  });
+
+  it("leaves .md and .mdoc pages that name a component as written", () => {
+    assert.equal(normalizeDocContent(page, "page.md"), page);
+    assert.equal(normalizeDocContent(page, "page.mdoc"), page);
+  });
+});
+
 describe("page titles", () => {
   it("keeps a frontmatter title as written, tag names included, and still drops a matching # heading", () => {
     const project = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-sync-"));
@@ -140,5 +155,63 @@ describe("page titles", () => {
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
     }
+  });
+});
+
+describe("Markdoc pages and partials", () => {
+  const sync = (files, run) => {
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-sync-"));
+    try {
+      const docs = path.join(project, "docs");
+      for (const [name, content] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(docs, name)), { recursive: true });
+        fs.writeFileSync(path.join(docs, name), content);
+      }
+      const dest = path.join(project, "content");
+      run(
+        () => syncDocs(docs, dest, { editUrl: "https://example.com/docs/" }),
+        (name) => fs.readFileSync(path.join(dest, name), "utf8"),
+      );
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  };
+
+  it("names the .markdoc files to rename, and copies nothing", () => {
+    sync({ "a.md": "# A", "guides/b.markdoc": "# B" }, (run, read) => {
+      assert.throws(run, /docs\/guides\/b\.markdoc -> docs\/guides\/b\.mdoc/);
+      assert.throws(() => read("docs/a.md"));
+    });
+  });
+
+  it("stops at a partial that includes itself, also through a .md file, and copies nothing", () => {
+    const tag = (file) => `{% partial file="${file}" /%}\n`;
+    const files = {
+      "page.mdoc": tag("_p/a.mdoc"),
+      "_p/a.mdoc": tag("b.md"),
+      "_p/b.md": tag("a.mdoc"),
+    };
+    sync(files, (run, read) => {
+      assert.throws(run, /includes itself with a partial tag/);
+      assert.throws(() => read("docs/page.mdoc"));
+    });
+  });
+
+  it("copies a partial as written: no title, and its heading stays", () => {
+    const partial = "# Keys\n\nGet a key.\n";
+    sync({ "_partials/key.mdoc": partial }, (run, read) => {
+      run();
+      assert.equal(read("docs/_partials/key.mdoc"), partial);
+    });
+  });
+
+  it("points the home page's partials at docs/, where they are copied", () => {
+    const tag = '{% partial file="_partials/key.mdoc" /%}';
+    const page = `---\ntitle: T\n---\n\n${tag}\n`;
+    sync({ "index.mdoc": page, "a.mdoc": page }, (run, read) => {
+      run();
+      assert.match(read("index.mdoc"), /file="\.\/docs\/_partials\/key\.mdoc"/);
+      assert.ok(read("docs/a.mdoc").includes(tag), "another page keeps its tag");
+    });
   });
 });

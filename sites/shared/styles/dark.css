@@ -6,11 +6,13 @@
  * theme is known (the sites open in dark).
  */
 :root:not([data-theme="light"]) {
+  /* Cards, code blocks and file trees */
+  --site-surface: #0f1626;
   --portal-bg: #060913;
   --portal-header-bg: #060913;
-  --portal-surface: #0f1626;
-  --portal-card: #0f1626;
-  --portal-card-bg: #0f1626;
+  --portal-surface: var(--site-surface);
+  --portal-card: var(--site-surface);
+  --portal-card-bg: var(--site-surface);
   --portal-fg: #cbd5e1;
   --portal-heading: #f1f5f9;
   --portal-muted: #94a3b8;
@@ -27,11 +29,15 @@
   --sl-color-gray-6: #0b1120;
 
   /* Code blocks on the card color, not the code theme's grey (github-dark's #24292e) */
-  --ec-codeBg: #0f1626;
-  --ec-frm-edBg: #0f1626;
-  --ec-frm-trmBg: #0f1626;
-  --ec-frm-inlBtnBg: #0f1626;
-  --ec-frm-inlBtnBrd: #0f1626;
+  --ec-codeBg: var(--site-surface);
+  --ec-frm-edBg: var(--site-surface);
+  --ec-frm-trmBg: var(--site-surface);
+  --ec-frm-inlBtnBg: var(--site-surface);
+  --ec-frm-inlBtnBrd: var(--site-surface);
+}
+/* A file tree has the code blocks' surface */
+:root:not([data-theme="light"]) starlight-file-tree {
+  background-color: var(--site-surface);
 }
 
 /* RapiDoc, RapiDoc Mini and RapiFlow in the portal's pages take the same surfaces: the API reference, and
@@ -49,7 +55,7 @@
    tokens (pages/api-reference.astro); in dark, those tokens are the navy too. */
 :root:not([data-theme="light"]):has(#portal-api-sidebar.portal-api-preset) {
   --background: #060913;
-  --card: #0f1626;
+  --card: var(--site-surface);
   --border: rgba(255, 255, 255, 0.1);
   --sidebar: #060913;
 }

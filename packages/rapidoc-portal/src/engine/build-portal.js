@@ -11,6 +11,7 @@ import { createZoneMatcher } from "../access/rules.js";
 import { writeMcpOutput } from "./mcp-output.js";
 import { createAstroConfig } from "./astro-integration.js";
 import { createPortalWorkspace, removePortalWorkspace } from "./temp-workspace.js";
+import { describeBrokenLinks, findBrokenLinks } from "./link-check.js";
 import { reportSpecWarnings } from "./spec-checks.js";
 import { indexBuiltPages } from "../search/indexer.js";
 
@@ -109,6 +110,21 @@ export async function buildPortal(projectDir = process.cwd(), options = {}) {
   // the pages just built, before the split sorts its records by zone.
   if (workspace.config.search)
     indexBuiltPages(outDir, workspace.pages, { siteTitle: workspace.config.site.title });
+
+  // Before the split, which moves the protected pages. A stopped build leaves no output to deploy.
+  const { brokenLinks } = workspace.config.docs;
+  const publicDir = path.join(workspace.projectDir, "public");
+  const broken = brokenLinks === "off" ? [] : findBrokenLinks(outDir, workspace.config, publicDir);
+  if (broken.length) {
+    const message = `${broken.length} broken link${broken.length > 1 ? "s" : ""}:\n${describeBrokenLinks(broken)}`;
+    if (brokenLinks === "error") {
+      fs.rmSync(outDir, { recursive: true, force: true });
+      throw new Error(
+        `${message}\nFix them, or set docs.brokenLinks to "warn" in the config to build anyway.`,
+      );
+    }
+    console.warn(`[rapidoc-portal] Warning: ${message}`);
+  }
 
   // With sign-in, the output is split into public/ and protected/ for `rapidoc serve`. If that fails,
   // the unsplit output (protected pages next to public ones) must not be left for someone to deploy.

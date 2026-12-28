@@ -984,7 +984,7 @@
       "type": "object",
       "properties": {
         "dir": {
-          "description": "Folder with .md, .mdx and .markdoc pages (default ./docs).",
+          "description": "Folder with .md, .mdx and .mdoc pages (default ./docs).",
           "type": "string"
         },
         "toc": {
@@ -1015,6 +1015,19 @@
         "editUrl": {
           "description": "Base URL of the docs folder in your repository; adds an \"Edit page\" link.",
           "type": "string"
+        },
+        "lastUpdated": {
+          "description": "Show when each guide last changed, from the Git history (default false). Needs the full history: a shallow clone gives no dates.",
+          "type": "boolean"
+        },
+        "brokenLinks": {
+          "description": "What a build does about links to pages or headings this portal does not have: error (default) stops it, warn lists them, off does not check.",
+          "type": "string",
+          "enum": [
+            "error",
+            "warn",
+            "off"
+          ]
         }
       },
       "additionalProperties": false

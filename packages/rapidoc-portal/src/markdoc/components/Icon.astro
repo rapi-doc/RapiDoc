@@ -1,0 +1,14 @@
+---
+/** {% icon name="rocket" size=16 label="..." /%}: a Phosphor icon in the text, as everywhere in the portal. */
+import Icon from '../../components/Icon.astro';
+
+const { name, size = 16, label, color, class: className } = Astro.props;
+---
+
+<Icon
+  name={name}
+  size={size}
+  class:list={['portal-inline-icon', className]}
+  style={color && `color: ${color}`}
+  {...label && { role: 'img', 'aria-label': label }}
+/>

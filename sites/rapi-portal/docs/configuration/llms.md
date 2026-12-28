@@ -38,7 +38,7 @@ Guides are converted from their source, so the Markdown stays close to what you 
 - Frontmatter and MDX `import` lines are removed; the title and description become the first lines.
 - Callouts (`:::note`, `{% callout %}`, `<Aside>`) become quotes: `> **Note:** ...`.
 - `{% api-operation %}` becomes the method and path, with a link to the API page.
-- Cards become linked titles, tabs and steps keep their labels, and other tags keep their text.
+- Cards become linked titles, link cards and link buttons become links, tabs and steps keep their labels, and other tags keep their text.
 - Code blocks and inline code are left exactly as written.
 
 ## With sign-in

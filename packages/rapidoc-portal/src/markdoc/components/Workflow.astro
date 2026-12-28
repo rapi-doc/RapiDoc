@@ -1,6 +1,6 @@
 ---
 /**
- * {% workflow document="<workflows id>" id="<workflowId>" view="compact" title="..." /%}: one Arazzo
+ * {% workflow arazzo-id="<workflows id>" workflow-id="<workflowId>" view="compact" title="..." /%}: one Arazzo
  * workflow of `workflows:`, shown as a <rapi-flow> (the diagram with its run panel). Inside it, the
  * same diagram drawn at build time as a static SVG (@rapidoc/prerender) is the fallback content:
  * it shows until the <rapi-flow> bundle loads, and without JavaScript. Once the element upgrades,
@@ -15,19 +15,29 @@ import { FLOW_BUNDLE_PATH } from '../../engine/sync-assets.js';
 import { withBase } from '../../components/base-path.js';
 
 interface Props {
-  document: string;
-  id?: string;
+  /** The `id` of an entry in `workflows:`. */
+  'arazzo-id': string;
+  /** The `workflowId` in that document. Default: its first workflow. */
+  'workflow-id'?: string;
   view?: 'expanded' | 'compact' | 'minimal';
   /** Whether the workflow's own title and description show above the diagram. Default: true. */
-  showInfo?: boolean;
+  'show-info'?: boolean;
   /** Whether the reader can switch the view above the diagram. Default: false. */
-  viewPicker?: boolean;
+  'show-view-picker'?: boolean;
   /** What the diagram plays: `happy`, `tour` or a scenario (`pay:503,200`). Default: no animation. */
   animate?: string;
   title?: string;
 }
 
-const { document: documentId, id, view, showInfo = true, viewPicker = false, animate, title } = Astro.props;
+const {
+  'arazzo-id': documentId,
+  'workflow-id': id,
+  view,
+  'show-info': showInfo = true,
+  'show-view-picker': viewPicker = false,
+  animate,
+  title,
+} = Astro.props;
 const workflows = portalConfig.workflows || [];
 const entry = workflows.find((w: any) => w.id === documentId);
 const apis = portalConfig.apis || [];

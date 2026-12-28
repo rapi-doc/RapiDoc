@@ -10,8 +10,16 @@
  */
 
 import fs from "node:fs";
-import { DOC_EXTENSIONS, isDocFile, isHomeDocFile } from "../config/doc-paths.js";
 import path from "node:path";
+import {
+  DOC_EXTENSIONS,
+  hasDocExtension,
+  isDocFile,
+  isHomeDocFile,
+  isPartial,
+  toPosix,
+} from "../config/doc-paths.js";
+import { outsideCodeFences, readDocSource, replacePartialTags } from "../config/doc-source.js";
 
 export { DOC_EXTENSIONS };
 
@@ -22,12 +30,12 @@ export function findHomeDoc(docsDir) {
   return name ? path.join(docsDir, name) : null;
 }
 
-/** Adds `key: value` to the frontmatter unless the page sets the key itself. */
+/** Adds `key: value` (value as YAML) to the frontmatter unless the page sets the key itself. */
 function addFrontmatterField(content, key, value) {
   if (!content.startsWith("---")) return content;
   const end = content.indexOf("\n---", 3);
   if (end === -1 || new RegExp(`(^|\\n)${key}:`).test(content.slice(3, end))) return content;
-  return `---\n${key}: ${JSON.stringify(value)}${content.slice(3)}`;
+  return `---\n${key}: ${value}${content.slice(3)}`;
 }
 
 /** Components that may be used in MDX without an explicit import; imports are injected. */
@@ -176,37 +184,6 @@ const FRAMEWORK_COMPONENT = /\.(jsx|tsx|vue|svelte)$/i;
 const RELATIVE_IMPORT =
   /^([ \t]*(?:import|export)\b(?:[^'"`;]*?\bfrom)?[ \t]*)(['"])(\.\.?\/[^'"\n]+)\2/gm;
 
-/** Applies `transform` to the parts of an MDX page outside fenced code blocks. */
-function outsideCodeFences(content, transform) {
-  const segments = [];
-  let current = { code: false, lines: [] };
-  let fence = null;
-  for (const line of content.split("\n")) {
-    const marker = line.match(/^[ \t]*(`{3,}|~{3,})/)?.[1];
-    if (!fence && marker) {
-      segments.push(current);
-      current = { code: true, lines: [line] };
-      fence = marker;
-    } else if (fence) {
-      current.lines.push(line);
-      const closes =
-        marker && marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker;
-      if (closes) {
-        segments.push(current);
-        current = { code: false, lines: [] };
-        fence = null;
-      }
-    } else {
-      current.lines.push(line);
-    }
-  }
-  segments.push(current);
-  return segments
-    .filter((segment) => segment.lines.length)
-    .map(({ code, lines }) => (code ? lines.join("\n") : transform(lines.join("\n"))))
-    .join("\n");
-}
-
 /**
  * Where a file of the project's docs/ lands in the content folder: under docs/, except docs/index.* when
  * it is the home page (`home`), which goes to the folder's root.
@@ -214,12 +191,6 @@ function outsideCodeFences(content, transform) {
 function contentRelPath(relPath, home = true) {
   return home && isHomeDocFile(relPath) ? relPath : path.join("docs", relPath);
 }
-
-function workspaceRelPath(relPath, home) {
-  return workspaceDocPath(contentRelPath(relPath, home));
-}
-
-const toImportPath = (filePath) => filePath.split(path.sep).join("/");
 
 /**
  * Keeps an MDX page's relative imports working from the content folder, where the page is copied to.
@@ -234,23 +205,23 @@ const toImportPath = (filePath) => filePath.split(path.sep).join("/");
  */
 export function rewriteRelativeImports(content, { srcDir, relPath, home = true }) {
   const pageDir = path.dirname(path.join(srcDir, relPath));
-  const destDir = path.dirname(workspaceRelPath(relPath, home));
+  const destDir = path.dirname(contentRelPath(relPath, home));
   return outsideCodeFences(content, (part) =>
     part.replace(RELATIVE_IMPORT, (statement, head, quote, specifier) => {
       const target = path.resolve(pageDir, specifier);
       if (FRAMEWORK_COMPONENT.test(specifier)) {
         throw new Error(
-          `docs/${toImportPath(relPath)} imports "${specifier}": React, Vue and Svelte components are not supported. Write it as an Astro component (.astro) instead.`,
+          `docs/${toPosix(relPath)} imports "${specifier}": React, Vue and Svelte components are not supported. Write it as an Astro component (.astro) instead.`,
         );
       }
       const targetRel = path.relative(srcDir, target);
       const insideDocs = !targetRel.startsWith("..") && !path.isAbsolute(targetRel);
       let rewritten;
       if (insideDocs) {
-        const relative = toImportPath(path.relative(destDir, workspaceRelPath(targetRel, home)));
+        const relative = toPosix(path.relative(destDir, contentRelPath(targetRel, home)));
         rewritten = relative.startsWith(".") ? relative : `./${relative}`;
       } else {
-        rewritten = toImportPath(target);
+        rewritten = toPosix(target);
       }
       return `${head}${quote}${rewritten}${quote}`;
     }),
@@ -258,34 +229,50 @@ export function rewriteRelativeImports(content, { srcDir, relPath, home = true }
 }
 
 /**
+ * The home page is copied to the content folder's root, its partials to docs/ under it: points the
+ * page's partial tags there. Other pages keep their place among the partials.
+ */
+function rewriteHomePartials(content) {
+  return replacePartialTags(content, (tag, file) =>
+    file.startsWith("/") ? tag : tag.replace(file, `./${path.posix.join("docs", file)}`),
+  );
+}
+
+/**
  * Turns a raw doc file into content Starlight accepts. Markdoc has no imports, so only MDX and
- * Markdown get component imports.
+ * Markdown get component imports. A partial is no page: it gets no title and keeps its headings.
  */
-export function normalizeDocContent(rawContent, fileName = "") {
-  const content = rewriteZudokuSyntax(normalizeDocFrontmatter(rawContent, fileName));
-  return isMarkdocFile(fileName) ? content : injectComponentImports(content);
-}
-
-function isMarkdocFile(fileName) {
-  return path.extname(fileName).toLowerCase() === ".markdoc";
+export function normalizeDocContent(rawContent, fileName = "", { partial = false } = {}) {
+  const content = partial ? rawContent : normalizeDocFrontmatter(rawContent, fileName);
+  // Only MDX has components and imports: in the other formats, an import would be text on the page.
+  if (path.extname(fileName).toLowerCase() !== ".mdx") return content;
+  return injectComponentImports(rewriteZudokuSyntax(content));
 }
 
 /**
- * Path of a doc in the workspace: `.markdoc` becomes `.mdoc`, the extension @astrojs/markdoc loads.
+ * Stops at files with the extension Markdoc pages had before 3.0, which would silently lose their page.
  */
-function workspaceDocPath(relPath) {
-  return isMarkdocFile(relPath) ? relPath.replace(/\.markdoc$/i, ".mdoc") : relPath;
+function rejectOldExtension(relPaths, docsDir) {
+  const old = relPaths.filter((relPath) => /\.markdoc$/i.test(relPath)).sort();
+  if (old.length === 0) return;
+  const renames = old.map((relPath) => {
+    const from = `${path.basename(docsDir)}/${toPosix(relPath)}`;
+    return `  ${from} -> ${from.replace(/\.markdoc$/i, ".mdoc")}`;
+  });
+  throw new Error(
+    `Markdoc pages end in .mdoc since RapiDoc Portal 3.0. Rename (page addresses stay the same):\n${renames.join("\n")}`,
+  );
 }
 
 /**
- * Lists every doc file (absolute paths) under a directory.
+ * Lists every docs page (absolute paths) under a directory; partials are not pages.
  */
 export function listDocFiles(dir) {
   const files = [];
   if (!fs.existsSync(dir)) return files;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true, recursive: true })) {
-    if (entry.isFile() && isDocFile(entry.name))
-      files.push(path.join(entry.parentPath, entry.name));
+    const file = path.join(entry.parentPath, entry.name);
+    if (entry.isFile() && isDocFile(path.relative(dir, file))) files.push(file);
   }
   return files;
 }
@@ -294,11 +281,17 @@ export function listDocFiles(dir) {
  * Computes the files the workspace should contain: relative path -> content (string or Buffer).
  * When both `x.md` and `x.mdx` exist, only the .mdx is kept to avoid duplicate Starlight slugs.
  */
-function collectDesiredDocs(srcDir, { editUrl, home = true } = {}) {
+function collectDesiredDocs(srcDir, { editUrl, home = true, lastUpdated } = {}) {
   const desired = new Map();
   if (!fs.existsSync(srcDir)) return desired;
-  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true, recursive: true })) {
-    if (!entry.isFile()) continue;
+  const entries = fs
+    .readdirSync(srcDir, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile());
+  rejectOldExtension(
+    entries.map((entry) => path.relative(srcDir, path.join(entry.parentPath, entry.name))),
+    srcDir,
+  );
+  for (const entry of entries) {
     const srcPath = path.join(entry.parentPath, entry.name);
     const relPath = path.relative(srcDir, srcPath);
     const ext = path.extname(entry.name).toLowerCase();
@@ -310,16 +303,22 @@ function collectDesiredDocs(srcDir, { editUrl, home = true } = {}) {
       continue;
 
     const destRel = contentRelPath(relPath, home);
-    if (isDocFile(entry.name)) {
-      let content = normalizeDocContent(fs.readFileSync(srcPath, "utf8"), entry.name);
+    if (hasDocExtension(entry.name)) {
+      const partial = isPartial(relPath);
+      // Throws when a partial includes itself: rendering such a page would never end
+      if (ext === ".mdoc" && !partial) readDocSource(srcPath);
+      let content = normalizeDocContent(fs.readFileSync(srcPath, "utf8"), entry.name, { partial });
       if (ext === ".mdx") content = rewriteRelativeImports(content, { srcDir, relPath, home });
-      if (editUrl)
+      if (ext === ".mdoc" && destRel === relPath) content = rewriteHomePartials(content);
+      if (editUrl && !partial)
         content = addFrontmatterField(
           content,
           "editUrl",
-          `${editUrl.replace(/\/?$/, "/")}${relPath.split(path.sep).join("/")}`,
+          JSON.stringify(`${editUrl.replace(/\/?$/, "/")}${toPosix(relPath)}`),
         );
-      desired.set(workspaceDocPath(destRel), content);
+      const date = lastUpdated?.get(toPosix(relPath));
+      if (date && !partial) content = addFrontmatterField(content, "lastUpdated", date);
+      desired.set(destRel, content);
     } else if (entry.name !== ".DS_Store") {
       desired.set(destRel, fs.readFileSync(srcPath));
     }
@@ -339,8 +338,9 @@ function sameContent(destPath, content) {
  *
  * @param {string} srcDir
  * @param {string} destDir
- * @param {{ editUrl?: string | null, home?: boolean }} [options] - editUrl: base URL of srcDir in the
- *   repository; home: docs/index.* is the home page (default true), else the page at /docs
+ * @param {{ editUrl?: string | null, home?: boolean, lastUpdated?: Map<string, string> | null }} [options] -
+ *   editUrl: base URL of srcDir in the repository; lastUpdated: path in srcDir → ISO date (last-updated.js);
+ *   home: docs/index.* is the home page (default true), else the page at /docs
  */
 export function syncDocs(srcDir, destDir, options = {}) {
   const desired = collectDesiredDocs(srcDir, options);

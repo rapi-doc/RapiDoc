@@ -2,14 +2,14 @@
  * Docs pages link with paths relative to the portal (`[Intro](/docs/intro/)`, `![](/images/a.png)`,
  * `<img src="/a.png">`). When the portal is served under a base path (the path of `site.url`), these add it:
  * a Sätteri mdast plugin for Markdown and MDX (links, images, definitions, HTML and JSX `href`/`src`), and the
- * Markdoc link and image nodes (markdoc/astro-config.js). Astro doesn't do this for content.
+ * Markdoc link, image and document nodes (markdoc/astro-config.js; document: raw HTML). Astro doesn't do this for content.
  *
  * The portal's components (Link, Button, Card, OpenPlaygroundButton, {% card %}) add the base themselves.
  */
 
 import { withBase } from "../components/base-path.js";
 
-const URL_ATTRIBUTES = new Set(["href", "src", "poster"]);
+export const URL_ATTRIBUTES = new Set(["href", "src", "poster"]);
 
 /**
  * @param {string} base - e.g. /developers ('' when the portal is at the root)

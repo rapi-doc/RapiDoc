@@ -7,7 +7,7 @@ RapiDoc Portal is a docs-as-code developer portal framework. You keep your OpenA
 
 A portal has:
 
-- **A home page** from `docs/index.md`, `.mdx` or `.markdoc`.
+- **A home page** from `docs/index.md`, `.mdx` or `.mdoc`.
 - **Guides** under `/docs/...`, written in Markdown, MDX or [Markdoc](https://markdoc.dev) (Markdown with tags, made by Stripe).
 - **An interactive API reference** for each spec at `/apis/<id>`, rendered by the [RapiDoc](https://rapidocui.com) web component. Each operation has a **Try** button that sends a real request to your API from the browser.
 - **An API catalog** at `/catalog`, with every API grouped by category.

@@ -18,7 +18,7 @@ The documentation site of the mock server, for `https://mock.rapidocui.com`. Its
 
 ```text
 rapidoc.config.yaml   # site, header, tabs and sidebar; a page must be listed here to be reachable
-docs/                 # the pages; docs/index.markdoc is the home page
+docs/                 # the pages; docs/index.mdoc is the home page
 public/               # logo, CNAME; public/spec-check/ is built, never edited
 spec-check/           # the source of /spec-check/: the page, its script, the example spec, its Vite config
 styles/portal.css     # the amber surfaces, as on rapidocui.com and the portal's site

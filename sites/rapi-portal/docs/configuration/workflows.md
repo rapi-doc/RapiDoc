@@ -15,13 +15,13 @@ workflows:
 | Key | Meaning |
 | :--- | :--- |
 | `file` | **Required.** An [Arazzo 1.x](https://spec.openapis.org/arazzo/latest.html) file, YAML or JSON, relative to the config. |
-| `id` | Lowercase letters, digits and dashes. Default: the file name without `.arazzo.yaml`. The `workflow` tag refers to it (`document="<id>"`), and the file is published at `/workflows/<id>.arazzo.yaml`. |
+| `id` | Lowercase letters, digits and dashes. Default: the file name without `.arazzo.yaml`. The `workflow` tag refers to it (`arazzo-id="<id>"`), and the file is published at `/workflows/<id>.arazzo.yaml`. |
 | `sources` | Which API in `apis:` each of the file's source descriptions is: `<source name>: <api id>`. A source whose name is already an API id needs no entry. |
 
 ## What an Arazzo spec gets
 
-- Its workflows can be drawn in any docs page with [`{% workflow %}`](/docs/writing/markdoc/#workflow): a diagram of the steps, the values passed between them and the success and failure actions, generated at build time.
-- With `animate` on that tag, the diagram [plays the workflow](/docs/writing/markdoc/#workflow), its branches included, without sending a request.
+- Its workflows can be drawn in any docs page with [`{% workflow %}`](/docs/components/workflow/): a diagram of the steps, the values passed between them and the success and failure actions, generated at build time.
+- With `animate` on that tag, the diagram [plays the workflow](/docs/components/workflow/#animate-a-workflow), its branches included, without sending a request.
 - **Run workflow** on that diagram runs the steps from the reader's browser against the servers in the OpenAPI specs, with the credentials the reader types in.
 - The portal's MCP export turns each workflow into one tool, with the workflow's inputs as the tool's arguments.
 

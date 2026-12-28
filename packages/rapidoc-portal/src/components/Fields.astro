@@ -1,0 +1,28 @@
+---
+/**
+ * <Fields title="..." subtitle="..."> of <Field> items in MDX, and {% fields %} of {% field %} in Markdoc: the attributes, parameters
+ * or keys of something. A table, its columns the same in every list of a page; on a narrow screen each field is a
+ * block instead. Elements with table roles, not a <table>: what a page puts between the fields can't break it up.
+ * Styles: `.portal-field*` in portal-theme.css.
+ */
+interface Props {
+  title?: string;
+  subtitle?: string;
+}
+
+const { title, subtitle } = Astro.props;
+---
+
+<div class="portal-fields">
+  {title && <p class="portal-fields-title">{title}</p>}
+  {subtitle && <p class="portal-fields-subtitle">{subtitle}</p>}
+  <div role="table" aria-label={title ?? 'Fields'}>
+    <div role="row" class="portal-fields-head">
+      <span role="columnheader">Name</span>
+      <span role="columnheader">Type</span>
+      <span role="columnheader">Default</span>
+      <span role="columnheader">Description</span>
+    </div>
+    <slot />
+  </div>
+</div>

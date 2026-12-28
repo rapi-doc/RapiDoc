@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { ConfigError, convertConfig, resolveConfig } from "../src/index.js";
 import { basePathOf } from "../src/config/normalizer.js";
 import { withBase, withoutBase } from "../src/components/base-path.js";
@@ -193,7 +194,7 @@ describe("site options: LLM output", () => {
       "",
       '<Aside type="note">MDX note.</Aside>',
       "",
-      '{% api-operation api="orders" path="/orders" method="post" title="Place an order" /%}',
+      '{% api-operation api-id="orders" path="/orders" method="post" title="Place an order" /%}',
       "",
       '{% card title="Quickstart" href="/docs/quickstart" %}Five minutes.{% /card %}',
       "",
@@ -225,6 +226,102 @@ describe("site options: LLM output", () => {
       /Inline `<Aside>` and `\{% badge text="x" \/%\}` stay\./,
       "inline code unchanged",
     );
+  });
+
+  it("reads tags with % or > in a quoted attribute", () => {
+    const convert = (source) => toMarkdown(source, portalConfig);
+    assert.equal(
+      convert('{% callout title="Save 50% now" %}\nHi\n{% /callout %}'),
+      "> **Note: Save 50% now**\n> Hi",
+    );
+    assert.equal(
+      convert('{% field name="rate" default="10%" %}\nHi\n{% /field %}'),
+      "- **rate** (default 10%): Hi",
+    );
+    assert.equal(
+      convert(
+        '<Field name="m" type="Map<string, number>" default="a>b">\nHi\n</Field>\n<Field name="n" type="Array<string>" />',
+      ),
+      "- **m** (Map<string, number>, default a>b): Hi\n- **n** (Array<string>)",
+    );
+  });
+
+  it("keeps a code block in a field whole", () => {
+    const field = (body) =>
+      toMarkdown(`{% field name="b" values="ALLOWED:x,y" %}\n${body}\n{% /field %}`, portalConfig);
+    assert.equal(
+      field("Send:\n\n```json\n{\n}\n```"),
+      "- **b**: Send:\n\n  ```json\n  {\n  }\n  ```\n\n  ALLOWED: x, y.",
+    );
+    assert.equal(
+      field("```\na\n```\nText"),
+      "- **b**:\n\n  ```\n  a\n  ```\n  Text ALLOWED: x, y.",
+    );
+  });
+
+  it("keeps the links of link cards and link buttons", () => {
+    const markdoc =
+      '{% linkcard title="Quickstart" href="/docs/a/" description="Five minutes." /%}\n\n{% linkbutton href="/apis/b" icon="arrow-right" %}See the API{% /linkbutton %}';
+    const mdx =
+      '<LinkCard title="Quickstart" href="/docs/a/" description="Five minutes." />\n\n<LinkButton href="/apis/b">See the API</LinkButton>';
+    for (const source of [markdoc, mdx]) {
+      assert.equal(
+        toMarkdown(source, portalConfig),
+        "[Quickstart](/docs/a/): Five minutes.\n\n[See the API](/apis/b)",
+      );
+    }
+  });
+
+  it("gives an operation embedded by its operationId its method and path", () => {
+    const fullPath = fileURLToPath(
+      new URL("./fixtures/petstore/specs/petstore.yaml", import.meta.url),
+    );
+    const config = {
+      apis: [
+        { id: "petstore", title: "Petstore", versions: [{ path: "/apis/petstore", fullPath }] },
+      ],
+    };
+    const embed = (id) =>
+      toMarkdown(`{% api-operation api-id="petstore" operation-id="${id}" /%}`, config);
+    assert.equal(embed("placeOrder"), "`POST /store/order` ([Petstore](/apis/petstore))");
+    assert.equal(embed("nope"), "`nope` ([Petstore](/apis/petstore))");
+  });
+
+  it("lists fields with their type, default and values, from Markdoc and MDX", () => {
+    const expected = [
+      "**Payload**",
+      "",
+      "As JSON.",
+      "",
+      "- **size** (string, default small): The size. ALLOWED: small, large.",
+      "- **note** (string): Hi, Hello.",
+      "- **id** (required): The `id`.",
+      "- **count** (number, default 3): How many.",
+    ].join("\n");
+    const markdoc = [
+      '{% fields title="Payload" subtitle="As JSON." %}',
+      '{% field name="size" type="string" default="small" values="ALLOWED:small, large" %}',
+      "The size.",
+      "{% /field %}",
+      '{% field name="note" type="string" values="Hi, Hello" /%}',
+      '{% field name="id" required=true %}',
+      "The `id`.",
+      "{% /field %}",
+      '{% field name="count" type="number" default=3 required=false %}',
+      "How many.",
+      "{% /field %}",
+      "{% /fields %}",
+    ].join("\n");
+    const mdx = [
+      '<Fields title="Payload" subtitle="As JSON.">',
+      '  <Field name="size" type="string" default="small" values="ALLOWED:small, large">The size.</Field>',
+      '  <Field name="note" type="string" values="Hi, Hello" />',
+      '  <Field name="id" required>The `id`.</Field>',
+      '  <Field name="count" type="number" default={3}>How many.</Field>',
+      "</Fields>",
+    ].join("\n");
+    assert.equal(toMarkdown(markdoc, portalConfig), expected);
+    assert.equal(toMarkdown(mdx, portalConfig), expected);
   });
 
   it("adds the base path to links in the Markdown", () => {

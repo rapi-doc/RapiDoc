@@ -79,3 +79,8 @@ rapidoc:
 ```
 
 The API reference pages then use the theme's colors, still light or dark with the rest of the site: the reference and its sidebar on the theme's background, the header and footer in its sidebar color, and its accent. The guides keep the portal's colors and `theme.primary`; to match them, set the same colors in [your own CSS](#your-own-css), as this site does. A `#hex` value sets only the accent, over the portal's colors. To change more of RapiDoc's look, see [RapiDoc attributes](/docs/api-reference/rapidoc-attributes/).
+
+## Next steps
+
+- [Style each area](/docs/configuration/styling-areas/): change the header, sidebar or footer on its own.
+- [Your own pages](/docs/writing/pages/): add a landing or pricing page.

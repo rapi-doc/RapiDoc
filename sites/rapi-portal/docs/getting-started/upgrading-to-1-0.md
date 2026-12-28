@@ -23,7 +23,7 @@ and `@rapidoc/server@1` or `@rapidoc/mock@1` if your project has them.
 | `{% tab name="npm" %}` | `{% tab label="npm" %}` (required) |
 | `{% card-grid %}`: always two columns, `columns` ignored | `columns` works: 1 to 4, default 3. Write `{% card-grid columns=2 %}` to keep two |
 
-A page that still has an old attribute stops the build with the attribute's name.
+A page that still has an old attribute stops the build with the attribute's name. In 3.0, `api`, `document` and the `id` of a workflow [changed again](/docs/getting-started/upgrading-to-3-0/).
 
 ## In your own pages (`pages/*.astro`)
 

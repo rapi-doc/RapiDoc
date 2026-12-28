@@ -122,7 +122,7 @@ The export is data, not generated code. `manifest.json` describes the whole serv
 - **`manifestVersion`**: `1`. The runtime refuses a manifest of a version it does not know, with a message that says so.
 - **`tools`**: one per operation that survives the exclusions above.
 - **`resources`**: the operations marked `x-mcp-resource: true`, with a `reference://` URI.
-- **`workflows`**: one entry per Arazzo workflow when an Arazzo spec is given (see [Workflows as tools](#workflows-as-tools)); otherwise empty.
+- **`workflows`**: one entry per Arazzo workflow when an Arazzo spec is given (see [Workflows as tools](/docs/mcp/server/#workflows-as-tools)); otherwise empty.
 
 Each tool has a `name`, a `description`, an `inputSchema`, MCP `annotations` and an `operation` block that tells the runtime how to make the HTTP call. The `inputSchema` is real JSON Schema: path, query, header and cookie parameters become properties by name, and the request body becomes a `body` property holding the full body schema, with nested objects, arrays, enums and `required` intact. `$ref`s are inlined, cycles are cut, and read-only properties are dropped because they never go in a request.
 

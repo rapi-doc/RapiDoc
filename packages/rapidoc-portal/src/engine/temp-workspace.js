@@ -9,7 +9,7 @@
  *     markdoc.config.mjs       Markdoc tags for .mdoc docs (src/markdoc/astro-config.js)
  *     src/content.config.ts
  *     src/portal-theme.css     styles/portal-theme.css with the config's colours and fonts (theme-css.js)
- *     src/content/docs/docs/   normalized copy of the project's docs/ (.markdoc renamed to .mdoc)
+ *     src/content/docs/docs/   normalized copy of the project's docs/
  *     src/content/docs/index.* docs/index.*, the home page (if the project has one)
  *     public/                  the project's public/ folder (logo, favicon, images)
  *     public/specs/            OpenAPI specs from `apis:`
@@ -29,6 +29,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../config/loader.js";
+import { lastUpdatedDates } from "./last-updated.js";
 import { listDocFiles, syncDocs } from "./sync-docs.js";
 import {
   copyRapidocBundle,
@@ -83,7 +84,7 @@ const WORKSPACE_PACKAGE_JSON = {
   },
 };
 
-// Read by @astrojs/markdoc from the project root: renders .mdoc docs (synced from .markdoc).
+// Read by @astrojs/markdoc from the project root: renders .mdoc docs.
 const markdocConfigMjs = (base) => `import { defineMarkdocConfig } from '@astrojs/markdoc/config';
 import { portalMarkdocConfig } from '@rapidoc/portal/internal/markdoc-config';
 
@@ -91,13 +92,15 @@ export default defineMarkdocConfig(portalMarkdocConfig(${JSON.stringify({ base }
 `;
 
 const CONTENT_CONFIG_TS = `import { defineCollection } from 'astro:content';
-import { docsLoader, i18nLoader } from '@astrojs/starlight/loaders';
+import { glob } from 'astro/loaders';
+import { i18nLoader } from '@astrojs/starlight/loaders';
 import { docsSchema, i18nSchema } from '@astrojs/starlight/schema';
 import { portalFrontmatterSchema } from '@rapidoc/portal/internal/frontmatter';
 
 export const collections = {
   docs: defineCollection({
-    loader: docsLoader(),
+    // Not Starlight's docsLoader(): it makes pages of the files in a folder like _partials/
+    loader: glob({ base: './src/content/docs', pattern: ['**/[^_]*.{md,mdx,mdoc}', '!**/_*/**'] }),
     schema: docsSchema({ extend: portalFrontmatterSchema }),
   }),
   // Starlight reads UI translations from it; without it, every page logs "collection i18n does not exist".
@@ -120,6 +123,7 @@ export function refreshDocs(workspace) {
   syncDocs(workspace.projectDocsDir, workspace.contentDir, {
     editUrl: workspace.config.docs.editUrl,
     home: workspace.config.docs.home,
+    lastUpdated: workspace.lastUpdated,
   });
   const docFiles = listDocFiles(workspace.projectDocsDir);
   try {
@@ -165,6 +169,12 @@ export async function createPortalWorkspace(projectDir = process.cwd(), { kind =
     projectDir: resolvedProjectDir,
     projectDocsDir: config.docs.fullPath,
     pages,
+    // Read once: `rapidoc dev` syncs the docs again on every change
+    lastUpdated: config.docs.lastUpdated
+      ? lastUpdatedDates(config.docs.fullPath, (line) =>
+          console.warn(`[rapidoc-portal] Warning: ${line}`),
+        )
+      : null,
     contentDir: path.join(root, "src", "content", "docs"),
     docsContentDir: path.join(root, "src", "content", "docs", "docs"),
     publicDir: path.join(root, "public"),

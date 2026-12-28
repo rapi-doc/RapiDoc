@@ -184,13 +184,8 @@ describe("RapiDoc Portal build engine", () => {
         "Should extract first heading as title",
       );
 
-      // .markdoc docs become .mdoc, the extension @astrojs/markdoc loads, without MDX imports
+      // Markdoc docs, without MDX imports
       const guidesDir = path.join(workspace.docsContentDir, "guides");
-      assert.ok(
-        fs.existsSync(path.join(guidesDir, "book-a-checkup.mdoc")),
-        ".markdoc should be synced as .mdoc",
-      );
-      assert.ok(!fs.existsSync(path.join(guidesDir, "book-a-checkup.markdoc")));
       const markdocDoc = fs.readFileSync(path.join(guidesDir, "book-a-checkup.mdoc"), "utf8");
       assert.ok(markdocDoc.startsWith("---\ntitle:"), "Markdoc docs get a title too");
       assert.ok(!markdocDoc.includes("import {"), "Markdoc docs get no component imports");
@@ -319,7 +314,7 @@ describe("RapiDoc Portal build engine", () => {
       // Markdoc guides render with Starlight components
       const read = (page) => fs.readFileSync(path.join(outDir, page, "index.html"), "utf8");
 
-      // docs/index.markdoc is the home page; the header tabs mark the current section
+      // docs/index.mdoc is the home page; the header tabs mark the current section
       const home = read("");
       assert.ok(home.includes("Petstore Developer Portal"), "docs/index.* renders at /");
       assert.ok(!home.includes("sl-sidebar-pane"), "the splash home page has no sidebar");
@@ -508,7 +503,7 @@ describe("RapiDoc Portal build engine", () => {
       assert.match(
         orderAPet,
         /<rapi-flow[^>]* view="minimal"[^>]* show-info="false"[^>]* show-view-picker="true"[^>]* animate="tour"/,
-        "the tag's view, showInfo, viewPicker and animate are passed on",
+        "the tag's view, show-info, show-view-picker and animate are passed on",
       );
       assert.ok(orderAPet.includes('data-step-id="findPet"'), "the fallback is inline SVG");
       assert.ok(
@@ -589,8 +584,24 @@ describe("RapiDoc Portal build engine", () => {
         "site: { title: Acme }\napis:\n  - { id: pets, spec: ./specs/pets.yaml }\n",
       );
       fs.writeFileSync(
-        path.join(projectDir, "docs/guide.markdoc"),
-        '# Guide\n\n{% api-operation api="orders" path="/orders" method="post" /%}\n',
+        path.join(projectDir, "docs/guide.mdoc"),
+        '# Guide\n\n{% api-operation api-id="orders" path="/orders" method="post" /%}\n\n{% api-operation api-id="pets" operation-id="feedPet" /%}\n\n{% partial file="_partials/key.mdoc" /%}\n',
+      );
+      // Partials: in the pages that include them, home page too, and no pages themselves
+      fs.mkdirSync(path.join(projectDir, "docs/_partials"));
+      fs.writeFileSync(
+        path.join(projectDir, "docs/_partials/key.mdoc"),
+        '{% callout type="tip" title="Keys" %}\nSHARED-KEY-NOTE\n{% /callout %}\n',
+      );
+      fs.writeFileSync(path.join(projectDir, "docs/_partials/more.mdx"), "SHARED-MDX-NOTE\n");
+      fs.writeFileSync(path.join(projectDir, "docs/_draft.md"), "# Draft\n");
+      fs.writeFileSync(
+        path.join(projectDir, "docs/index.mdoc"),
+        '# Home\n\n{% partial file="_partials/key.mdoc" /%}\n',
+      );
+      fs.writeFileSync(
+        path.join(projectDir, "docs/mdx.mdx"),
+        "# MDX\n\nimport More from './_partials/more.mdx';\n\n<More />\n",
       );
 
       const log = t.mock.method(console, "log", () => {});
@@ -602,6 +613,23 @@ describe("RapiDoc Portal build engine", () => {
       assert.equal(notes.length, 1, "one note that canonical links and the sitemap need site.url");
       const guide = fs.readFileSync(path.join(outDir, "docs/guide/index.html"), "utf8");
       assert.ok(guide.includes("API operation not found"), "an unknown API id shows a notice");
+      assert.match(guide, /has no operation with[^]*?>feedPet</, "so does an unknown operation id");
+
+      const read = (file) => fs.readFileSync(path.join(outDir, file), "utf8");
+      assert.ok(guide.includes("SHARED-KEY-NOTE") && guide.includes("portal-callout"));
+      assert.ok(read("index.html").includes("SHARED-KEY-NOTE"), "a partial in the home page");
+      assert.ok(read("docs/mdx/index.html").includes("SHARED-MDX-NOTE"), "an imported .mdx");
+      assert.ok(
+        read("docs/guide.md").includes("SHARED-KEY-NOTE"),
+        "a partial in the Markdown copy",
+      );
+      const index = read("search-index.json");
+      assert.ok(index.includes("SHARED-KEY-NOTE"), "a partial's text is found in search");
+      for (const name of ["_partials", "_draft"]) {
+        assert.ok(!index.includes(`/docs/${name}`), `${name} is not in search`);
+        assert.ok(!read("llms.txt").includes(name), `${name} is not in llms.txt`);
+        assert.ok(!fs.existsSync(path.join(outDir, "docs", name)), `${name} has no page`);
+      }
 
       // With site.url: canonical links and a sitemap on that address, and no note
       fs.writeFileSync(
@@ -631,5 +659,39 @@ describe("RapiDoc Portal build engine", () => {
     } finally {
       fs.rmSync(projectDir, { recursive: true, force: true });
     }
+  });
+
+  it("stops on a broken link, or builds with a warning (docs.brokenLinks)", async (t) => {
+    const projectDir = path.join(__dirname, `.links-project-${process.pid}`);
+    t.after(() => fs.rmSync(projectDir, { recursive: true, force: true }));
+    fs.mkdirSync(path.join(projectDir, "docs"), { recursive: true });
+    fs.writeFileSync(
+      path.join(projectDir, "docs/intro.md"),
+      "---\ntitle: Intro\nlastUpdated: 2026-02-01\n---\n\n[Gone](/docs/gone/), [Part](#part)\n\n## Part\n",
+    );
+    const configure = (docs) =>
+      fs.writeFileSync(
+        path.join(projectDir, "rapidoc.config.yaml"),
+        `site: { title: Links, noindex: true }\nnavigation: [{ label: Docs, items: [intro] }]\n${docs}`,
+      );
+    const outDir = path.join(projectDir, "dist");
+
+    configure("");
+    await assert.rejects(buildPortal(projectDir), (err) => {
+      assert.match(
+        err.message,
+        /^1 broken link:\n {2}docs\/intro\.md: \/docs\/gone\/ \(no such page\)/,
+      );
+      assert.match(err.message, /docs\.brokenLinks/);
+      return true;
+    });
+    assert.equal(fs.existsSync(outDir), false, "no output left to deploy");
+
+    configure("docs: { brokenLinks: warn }\n");
+    const warn = t.mock.method(console, "warn", () => {});
+    await buildPortal(projectDir);
+    assert.ok(warn.mock.calls.some(({ arguments: [line] }) => /1 broken link:/.test(line)));
+    const html = fs.readFileSync(path.join(outDir, "docs/intro/index.html"), "utf8");
+    assert.match(html, /<time datetime="2026-02-01T00:00:00\.000Z"/);
   });
 });

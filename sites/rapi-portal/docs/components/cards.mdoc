@@ -1,0 +1,83 @@
+---
+title: Cards
+description: Show cards side by side, with an icon and a heading, in Markdoc and MDX.
+---
+
+Cards suit a short list of topics, such as the start of a section.
+
+{% tabs syncKey="format" %}
+{% tab label="Markdoc" %}
+```markdoc
+{% card-grid columns=2 %}
+{% card title="Quickstart" icon="rocket" %}
+A portal in five minutes.
+{% /card %}
+{% card title="Example API" icon="code" %}
+See a reference page.
+{% /card %}
+{% /card-grid %}
+```
+{% /tab %}
+{% tab label="MDX" %}
+```mdx
+import { CardGrid } from '@rapidoc/portal/components';
+
+<CardGrid>
+  <Card title="Quickstart" icon="rocket">A portal in five minutes.</Card>
+  <Card title="Example API" icon="code">See a reference page.</Card>
+</CardGrid>
+```
+{% /tab %}
+{% /tabs %}
+
+{% card-grid columns=2 %}
+{% card title="Quickstart" icon="rocket" %}
+A portal in five minutes.
+{% /card %}
+{% card title="Example API" icon="code" %}
+See a reference page.
+{% /card %}
+{% /card-grid %}
+
+To make a card a link, add `href` in Markdoc. In MDX, use a [link card](/docs/components/links/).
+
+## Attributes
+
+{% fields title="card" %}
+{% field name="title" type="string" required=true %}
+The heading. Optional in MDX.
+{% /field %}
+{% field name="icon" type="string" %}
+An [icon](/docs/components/icons/) above the heading.
+{% /field %}
+{% field name="href" type="string" %}
+Makes the whole card a link. Markdoc only.
+{% /field %}
+{% field name="class" type="string" %}
+A class for your own CSS. MDX only.
+{% /field %}
+{% /fields %}
+
+{% fields title="card-grid" %}
+{% field name="columns" type="number" default="3" %}
+Cards side by side on a wide screen, 1 to 4. On a narrow screen they stack. Markdoc only: in MDX there are two.
+{% /field %}
+{% field name="stagger" type="boolean" default="false" %}
+`true` shifts every second card down. Meant for two columns.
+{% /field %}
+{% /fields %}
+
+## Your own layout
+
+In MDX, you can build a card from its parts, which need no import: `CardHeader`, `CardTitle`, `CardDescription`, `CardContent` and `CardFooter`.
+
+```mdx
+<Card>
+  <CardHeader>
+    <CardTitle>Sandbox</CardTitle>
+    <CardDescription>Free, with test data.</CardDescription>
+  </CardHeader>
+  <CardContent>Every endpoint works, and nothing is charged.</CardContent>
+  <CardFooter>No card needed.</CardFooter>
+</Card>
+```

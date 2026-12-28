@@ -1,0 +1,97 @@
+---
+title: Link cards and buttons
+description: Draw a link as a card or a button, in Markdoc and MDX.
+---
+
+A link card or a button makes the next page easy to find.
+
+{% tabs syncKey="format" %}
+{% tab label="Markdoc" %}
+```markdoc
+{% linkcard title="Quickstart" href="/docs/getting-started/quickstart/" description="A portal in five minutes." /%}
+
+{% linkbutton href="/apis/bookstore" icon="arrow-right" %}See the API{% /linkbutton %}
+{% linkbutton href="/docs/deploy/static-hosting/" variant="secondary" %}Publish{% /linkbutton %}
+```
+{% /tab %}
+{% tab label="MDX" %}
+```mdx
+import { LinkCard, LinkButton } from '@rapidoc/portal/components';
+
+<LinkCard title="Quickstart" href="/docs/getting-started/quickstart/" description="A portal in five minutes." />
+
+<LinkButton href="/apis/bookstore" icon="arrow-right">See the API</LinkButton>
+<LinkButton href="/docs/deploy/static-hosting/" variant="secondary">Publish</LinkButton>
+```
+{% /tab %}
+{% /tabs %}
+
+{% linkcard title="Quickstart" href="/docs/getting-started/quickstart/" description="A portal in five minutes." /%}
+
+{% linkbutton href="/apis/bookstore" icon="arrow-right" %}See the API{% /linkbutton %}
+{% linkbutton href="/docs/deploy/static-hosting/" variant="secondary" %}Publish{% /linkbutton %}
+
+## Attributes
+
+{% fields title="linkcard" %}
+{% field name="title" type="string" required=true %}
+The heading.
+{% /field %}
+{% field name="href" type="string" required=true %}
+Where it leads.
+{% /field %}
+{% field name="description" type="string" %}
+A line under the heading.
+{% /field %}
+{% /fields %}
+
+{% fields title="linkbutton" %}
+{% field name="href" type="string" required=true %}
+Where it leads.
+{% /field %}
+{% field name="variant" type="string" default="primary" values="ALLOWED:primary,secondary,minimal" %}
+The look.
+{% /field %}
+{% field name="icon" type="string" %}
+An [icon](/docs/components/icons/) next to the text.
+{% /field %}
+{% field name="iconPlacement" type="string" default="end" values="ALLOWED:start,end" %}
+The side of the text the icon is on.
+{% /field %}
+{% /fields %}
+
+Both also take `target` and `rel`, as on an HTML link.
+
+## More buttons in MDX
+
+`Button` works as a link, or as a plain button for your own script. `OpenPlaygroundButton` opens the page of an API. Neither needs an import.
+
+```mdx
+<Button href="/docs/getting-started/quickstart/" variant="outline">Read the quickstart</Button>
+
+<OpenPlaygroundButton url="/apis/bookstore" />
+```
+
+{% fields title="Button attributes" %}
+{% field name="href" type="string" %}
+Where it leads. Without it, a plain `<button>`.
+{% /field %}
+{% field name="variant" type="string" default="default" values="ALLOWED:default,outline,secondary,ghost" %}
+The look.
+{% /field %}
+{% field name="size" type="string" default="md" values="ALLOWED:sm,md,lg" %}
+The size.
+{% /field %}
+{% field name="class" type="string" %}
+A class for your own CSS.
+{% /field %}
+{% /fields %}
+
+{% fields title="OpenPlaygroundButton attributes" %}
+{% field name="url" type="string" default="/catalog" %}
+The page it opens.
+{% /field %}
+{% field name="method" type="string" default="GET" %}
+The HTTP method shown on the button.
+{% /field %}
+{% /fields %}

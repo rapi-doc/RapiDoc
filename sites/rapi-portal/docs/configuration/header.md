@@ -36,7 +36,7 @@ A link has a `label` and an `href`. `style` makes it a button:
 | `button` | Outlined button |
 | `primary` | Filled button in the accent color |
 
-Add an `icon` to show a Phosphor icon before the label.
+Add an `icon` to show an [icon](/docs/components/icons/) before the label.
 
 Two more keys work on any link, with or without a dropdown:
 
@@ -159,7 +159,7 @@ The entries share one line, wrapping when the menu is narrow. On narrow screens 
 | `groups` | The link | Columns with headings: `{ label, items }` each (instead of `items`). |
 | `footer` | The link | Links under the whole menu: one `{ label, href, icon }`, or a list of them and of rows `{ label, items }`. |
 | `label`, `href` | An item | **Required.** An `href` on another site opens in a new tab. |
-| `icon` | An item | Phosphor icon name. |
+| `icon` | An item | [Icon name](/docs/components/icons/). |
 | `description` | An item | One line under the label. |
 | `badge` | An item | Small label next to the item: `New`, or `{ text: Beta, variant: caution }`. |
 | `items` | An item | Shortcut links under a card: `{ label, href, icon }`. |
@@ -188,4 +188,4 @@ header:
 
 ## Icons
 
-Every icon name in the config is a [Phosphor](https://phosphoricons.com) icon name: `book`, `code`, `rocket`, `package`, `lightning`, `github-logo`, and so on. An unknown name shows a question mark and a build warning.
+Icon names are [Phosphor](https://phosphoricons.com) names, such as `book`, `rocket` or `github-logo`. [Icons](/docs/components/icons/) lists common ones and how to find others.

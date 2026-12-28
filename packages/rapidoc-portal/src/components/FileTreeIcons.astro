@@ -1,0 +1,10 @@
+---
+/** The file tree in its slot, with Phosphor icons (see FileTree.astro). */
+import { iconsDir } from 'virtual:rapidoc-portal/icons';
+import { readIconSvg } from './icon-files.js';
+import { withPhosphorIcons } from './file-tree-icons.js';
+
+const html = withPhosphorIcons(await Astro.slots.render('default'), (icon, weight = 'regular') => readIconSvg(iconsDir, icon, weight));
+---
+
+<Fragment set:html={html} />

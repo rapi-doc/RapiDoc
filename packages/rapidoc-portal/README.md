@@ -2,7 +2,7 @@
 
 A docs-as-code developer portal engine. Point it at a folder of OpenAPI specs and Markdown / MDX / Markdoc guides, describe the site in `rapidoc.config.yaml`, and it produces a static portal:
 
-- **Home page** from `docs/index.md` / `.mdx` / `.markdoc` (without one, `/` opens the first tab)
+- **Home page** from `docs/index.md` / `.mdx` / `.mdoc` (without one, `/` opens the first tab)
 - **API catalog** (`/catalog`) grouped by category
 - **Interactive API reference** for each spec, rendered by the [RapiDoc](../rapidoc) web component, with a static sidebar that stays in view while the page scrolls
 - **Guides** (`/docs/...`) rendered by [Astro Starlight](https://starlight.astro.build/)
@@ -22,8 +22,8 @@ my-portal/
 │   └── orders.yaml
 ├── workflows/              # Arazzo 1.x files (optional): diagrams in docs, runnable, MCP tools
 │   └── checkout.arazzo.yaml
-└── docs/                   # Guides: .md, .mdx, .markdoc (sub-folders become URL segments)
-    ├── index.markdoc       # the home page (optional)
+└── docs/                   # Guides: .md, .mdx, .mdoc (sub-folders become URL segments)
+    ├── index.mdoc          # the home page (optional)
     ├── getting-started.md
     └── guides/
         └── checkout.mdx
@@ -112,7 +112,7 @@ navigation: # row 2: one tab per entry
     href: https://example.com/blog
 
 apis:
-  - id: petstore # reference page /apis/petstore; also used by `api:` and {% api-operation api="..." %}
+  - id: petstore # reference page /apis/petstore; also used by `api:` and {% api-operation api-id="..." %}
     spec: ./specs/petstore.yaml # file or URL
     category: Core # catalog group (default General)
     splitByTag: auto # each tag's page has only its part of the spec: auto (specs over 1 MB), true or false
@@ -121,7 +121,7 @@ apis:
     # title, description               # default: info.title / info.description of the spec
 
 workflows:
-  - file: ./workflows/checkout.arazzo.yaml # drawn by {% workflow document="checkout" /%}; sources named like an API id
+  - file: ./workflows/checkout.arazzo.yaml # drawn by {% workflow arazzo-id="checkout" /%}; sources named like an API id
     # id: checkout                           # default: the file name; published at /workflows/<id>.arazzo.yaml
     # sources: { storeAPI: petstore }       # a source description that is not named like an API
 
@@ -129,6 +129,8 @@ docs:
   dir: ./docs # default ./docs
   toc: { minHeadingLevel: 2, maxHeadingLevel: 3 } # or false
   editUrl: https://github.com/acme/portal/edit/main/docs/ # adds "Edit page" links
+  lastUpdated: true # when each guide last changed, from the Git history (default false)
+  brokenLinks: error # a build stops on a link that leads nowhere (default); or warn, off
 
 footer: # or false
   cta: # call-to-action band at the top of the footer
@@ -218,12 +220,13 @@ access:
 
 - **Markdown (`.md`)**: a first `# Heading` becomes the page title when there's no frontmatter `title`.
 - **MDX (`.mdx`)**: portal components can be used without importing them: `Callout`, `Card` (+ `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`), `Badge`, `Button`, `Link`, `Steps`, `Tabs`, `TabItem`, `OpenPlaygroundButton`. Starlight components (`Aside`, `CardGrid`, `LinkCard`, `FileTree`, ...) and `Icon` (`<Icon name="rocket" />`, a [Phosphor](https://phosphoricons.com) icon at 24px, or `size={16}`) are exported from `@rapidoc/portal/components`.
-- **Markdoc (`.markdoc`)**: rendered by Astro's Markdoc integration with Starlight's components, so headings, the table of contents and code blocks work as in Markdown. Tags:
+- **Markdoc (`.mdoc`)**: rendered by Astro's Markdoc integration with Starlight's components, so headings, the table of contents and code blocks work as in Markdown. Tags:
   - `{% callout type="info|tip|warning|danger" title="..." icon="..." %}`, `{% tabs %}{% tab label="..." %}`, `{% steps %}{% step title="..." %}`, `{% card-grid columns=3 %}{% card title="..." icon="..." href="..." %}`, `{% badge text="..." variant="..." /%}`. `columns` (1 to 4, default 3) is how many cards go side by side from 50rem wide. Card icons are [Phosphor](https://phosphoricons.com) names, like every icon name in the config.
-  - `{% api-operation api="<api id>" path="/store/order" method="post" title="..." /%}` embeds one live, interactive operation (`<rapi-doc-mini>`). `api` is the `id` of an entry in `apis:`; an unknown id shows a notice on the page and a build warning. Pages with an embed load the RapiDoc bundle; other docs pages don't.
+  - `{% api-operation api-id="<api id>" operation-id="placeOrder" title="..." /%}` embeds one live, interactive operation (`<rapi-doc-mini>`). `api-id` is the `id` of an entry in `apis:`, and `operation-id` an `operationId` in its spec (or `path` and `method`); an unknown id shows a notice on the page and a build warning. Pages with an embed load the RapiDoc bundle; other docs pages don't.
   - Starlight's own Markdoc tags (`aside`, `tabitem`, `cardgrid`, `linkcard`, `filetree`, ...) work too.
   - Tags inside a code fence show as text but are still checked; ` ```markdoc {% process=false %} ` skips the check (for tags from elsewhere). `markdoc` fences are highlighted as Markdown.
 - **Callouts** look the same however they are written: `{% callout %}` or `{% aside %}` in Markdoc, `<Callout>` or `<Aside>` in MDX, and `:::tip` blocks in Markdown and MDX (title as `:::tip[Title]` or `:::tip{title="Title"}`). Types: `note`, `info`, `tip`, `success`, `caution`, `warning`, `danger`, and Zudoku's `sparkles`, `rocket`, `settings`, `zap`, `lock`, `megaphone`; `icon` picks any other Phosphor icon.
+- **Partials**: a file or folder of `docs/` whose name starts with `_` is not a page. Include one in Markdoc with `{% partial file="../_partials/key.mdoc" /%}`, or import an `.mdx` one in an MDX page.
 - If both `page.md` and `page.mdx` exist, the `.mdx` one is used.
 - Zudoku imports (`zudoku/ui/...`) and `<Stepper>` are rewritten automatically, so migrated docs work as-is.
 
@@ -285,6 +288,8 @@ src/
 │   ├── dev-server.js          startDevServer(): workspace → astro dev → watch → cleanup
 │   ├── temp-workspace.js      Create / remove <project>/.rapidoc-temp/<run>/
 │   ├── sync-docs.js           Copy + normalize docs into the workspace
+│   ├── last-updated.js        When each guide last changed, from Git (docs.lastUpdated)
+│   ├── link-check.js          Broken links in the built pages (docs.brokenLinks)
 │   ├── sync-assets.js         Specs, rapidoc-min.js (fails if stale), search index, robots.txt
 │   ├── llms.js                /docs/<page>.md, /llms.txt, /llms-full.txt (`llms`)
 │   ├── mcp-output.js          dist/mcp/<api>.json and dist/mcp/workflows/<id>.json for rapidoc serve's /mcp

@@ -315,4 +315,23 @@ describe("rapidoc dev with pages/", () => {
     assert.equal(records.find((record) => record.url === "/pricing").title, "Our plans");
     assert.ok(records.some((record) => record.type === "doc" && record.url === "/docs/intro"));
   });
+
+  it("comes back after a restart that failed, once the guide is corrected", async () => {
+    const file = (name) => path.join(projectDir, name);
+    const up = () =>
+      fetch(`http://localhost:${server.port}/docs/intro/`).then(
+        (response) => response.ok,
+        () => false,
+      );
+    const waitFor = async (expected) => {
+      for (let waited = 0; waited < 20000 && (await up()) !== expected; waited += 250)
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      assert.equal(await up(), expected);
+    };
+    fs.writeFileSync(file("docs/loop.mdoc"), '{% partial file="loop.mdoc" /%}\n');
+    fs.appendFileSync(file("rapidoc.config.yaml"), "# changed\n");
+    await waitFor(false);
+    fs.writeFileSync(file("docs/loop.mdoc"), "Corrected.\n");
+    await waitFor(true);
+  });
 });

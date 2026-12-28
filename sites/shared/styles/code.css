@@ -2,8 +2,11 @@
  * Code blocks on the docs pages of every RapiDoc site (Expressive Code): 4px corners, like the code cards of
  * rapidocui.com's feature pages (sites/rapidoc/components/CodeBlock.astro), and a slimmer title bar on
  * terminal blocks (```bash frame="terminal" title="terminal"). Expressive Code adds the border width to
- * --ec-brdRad, so 3px draws a 4px corner.
+ * --ec-brdRad, so 3px draws a 4px corner. A file tree has the same corners.
  */
+:root starlight-file-tree {
+  border-radius: 4px;
+}
 :root .expressive-code {
   --ec-brdRad: 3px;
 }

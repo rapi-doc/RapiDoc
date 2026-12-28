@@ -5,6 +5,7 @@
 import { fileURLToPath } from "node:url";
 import { pagefindMergeIndex } from "../access/split-output.js";
 import { portalHeadEntries } from "./page-head.js";
+import { CODE_BACKGROUND } from "./theme-css.js";
 
 const componentPath = (name) => fileURLToPath(new URL(`../components/${name}`, import.meta.url));
 
@@ -101,7 +102,7 @@ export function createStarlightOptions(portalConfig) {
       styleOverrides: {
         borderRadius: "var(--portal-radius)",
         borderColor: "var(--portal-border)",
-        codeBackground: codeBackground("#24292e", "#ffffff"),
+        codeBackground: codeBackground(CODE_BACKGROUND.dark, CODE_BACKGROUND.light),
         frames: {
           frameBoxShadowCssValue: "none",
           terminalBackground: codeBackground("#1f2428", "#f6f8fa"),

@@ -1,0 +1,13 @@
+---
+/** <LinkButton href="..." variant="..." icon="...">: Starlight's, with a Phosphor icon. */
+import { LinkButton } from '@astrojs/starlight/components';
+import Icon from './Icon.astro';
+
+const { icon, iconPlacement = 'end', ...rest } = Astro.props;
+---
+
+<LinkButton {...rest}>
+  {icon && iconPlacement === 'start' && <Icon name={icon} size={16} />}
+  <slot />
+  {icon && iconPlacement === 'end' && <Icon name={icon} size={16} />}
+</LinkButton>

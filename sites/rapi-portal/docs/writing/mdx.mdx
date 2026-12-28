@@ -1,0 +1,76 @@
+---
+title: MDX
+description: Markdown with components, including your own Astro components.
+---
+
+[MDX](https://mdxjs.com) is Markdown with JSX components. Name the file `.mdx`. A component looks like an HTML tag:
+
+```mdx
+<Callout type="tip" title="Good to know">
+  Sandbox keys start with `sk_test_`.
+</Callout>
+```
+
+<Callout type="tip" title="Good to know">
+  Sandbox keys start with `sk_test_`.
+</Callout>
+
+See [all components](/docs/components/overview/).
+
+MDX reads a `<` or `{` in the text as code. For pages that are mostly text, [Markdown](/docs/writing/markdown/) and [Markdoc](/docs/writing/markdoc/) are safer.
+
+## Imports
+
+These components need no import: `Callout`, `Tabs`, `TabItem`, `Steps`, `Card` and its parts, `Badge`, `Button` and `OpenPlaygroundButton`.
+
+Import the others at the top of the page, under the frontmatter:
+
+```mdx
+import { CardGrid, Icon } from '@rapidoc/portal/components';
+```
+
+## Your own components
+
+An `.mdx` page can import Astro components (`.astro` files) and JavaScript modules from your project, for example from a `components/` folder next to `docs/`. Import them with a path relative to the page:
+
+```astro title="components/Hello.astro"
+---
+const { name = "world" } = Astro.props;
+---
+
+<p class="hello">Hello, {name}!</p>
+
+<style>
+  .hello { font-weight: 600; }
+</style>
+```
+
+```mdx title="docs/welcome.mdx"
+---
+title: Welcome
+---
+
+import Hello from '../components/Hello.astro';
+
+<Hello name="developer" />
+```
+
+A component can import other components and use the portal's, and its `<style>` is scoped to it as in any Astro project. `rapidoc dev` reloads the page when you edit the component.
+
+React, Vue and Svelte components (`.jsx`, `.tsx`, `.vue`, `.svelte`) are not supported: the build stops with an error that names the page and the import. Write the markup as an `.astro` component instead; a `<script>` in it can add behaviour in the browser.
+
+## Share text between pages
+
+An `.mdx` file can be imported like a component. Put it in a folder whose name starts with `_`, so it doesn't become a page of its own:
+
+```mdx title="docs/guides/first-order.mdx"
+import ApiKey from '../_partials/api-key.mdx';
+
+<ApiKey />
+```
+
+The [Markdown copies](/docs/configuration/llms/) and the search read a page's own file, so they don't have the text of an imported one. In [Markdoc](/docs/writing/markdoc/#share-text-between-pages), they do.
+
+## Migrated Zudoku pages
+
+Imports from `zudoku/ui/...` and the `<Stepper>` component are rewritten automatically, so MDX pages from a Zudoku project work as-is. See [Migrating](/docs/tools/migrate/).

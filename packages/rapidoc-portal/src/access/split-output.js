@@ -12,6 +12,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { toPosix } from "../config/doc-paths.js";
 import { createZoneMatcher, PUBLIC_ZONE, SIGNED_IN_ZONE } from "./rules.js";
 import { pageUrlOfMarkdown } from "../engine/llms.js";
 
@@ -107,9 +108,7 @@ function listFiles(dir) {
   return fs
     .readdirSync(dir, { withFileTypes: true, recursive: true })
     .filter((entry) => entry.isFile())
-    .map((entry) =>
-      path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"),
-    );
+    .map((entry) => toPosix(path.relative(dir, path.join(entry.parentPath, entry.name))));
 }
 
 function moveFile(fromDir, toDir, relPath) {

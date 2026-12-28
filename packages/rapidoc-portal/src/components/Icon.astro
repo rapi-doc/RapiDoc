@@ -27,7 +27,7 @@ const weight = duotone ? 'duotone' : (weightProp ?? (size === 16 ? 'bold' : 'reg
   width={size}
   height={size}
   fill="currentColor"
-  aria-hidden="true"
+  aria-hidden={rest['aria-label'] ? undefined : 'true'}
   {...rest}
   set:html={readIconSvg(iconsDir, name, weight)}
 />

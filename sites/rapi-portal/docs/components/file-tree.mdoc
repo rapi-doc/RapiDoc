@@ -1,0 +1,52 @@
+---
+title: File tree
+description: Show folders and files, in Markdoc and MDX.
+---
+
+A file tree shows where files go in a project. Write it as a list.
+
+{% tabs syncKey="format" %}
+{% tab label="Markdoc" %}
+```markdoc
+{% filetree %}
+- docs/
+  - **index.md** the home page
+  - guides/
+    - …
+- rapidoc.config.yaml
+{% /filetree %}
+```
+{% /tab %}
+{% tab label="MDX" %}
+```mdx
+import { FileTree } from '@rapidoc/portal/components';
+
+<FileTree>
+
+- docs/
+  - **index.md** the home page
+  - guides/
+    - …
+- rapidoc.config.yaml
+
+</FileTree>
+```
+{% /tab %}
+{% /tabs %}
+
+{% filetree %}
+- docs/
+  - **index.md** the home page
+  - guides/
+    - …
+- rapidoc.config.yaml
+{% /filetree %}
+
+- A name that ends in `/` is a folder. The reader can close it.
+- Text after a name is a comment.
+- Bold highlights an entry.
+- `…` stands for more files.
+
+Each [icon](/docs/components/icons/) follows the file's name: a page, code or data, settings, an image. To change the colors, see [Style each area](/docs/configuration/styling-areas/#example-a-file-tree-in-your-colors).
+
+A file tree has no attributes.

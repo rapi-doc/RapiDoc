@@ -192,3 +192,5 @@ footer:
 rapidoc:
   schema-style: tree
   scale: lg # not the default, so the tests see that the setting arrives
+docs:
+  brokenLinks: warn # the header and footer link to pages a real company would have, such as /careers

@@ -152,7 +152,7 @@ Content under subsection.`;
       const { config } = await loadConfig(DEMO_PORTAL_DIR);
       const docFiles = [
         path.join(DEMO_PORTAL_DIR, "docs/getting-started.md"),
-        path.join(DEMO_PORTAL_DIR, "docs/guides/book-a-checkup.markdoc"),
+        path.join(DEMO_PORTAL_DIR, "docs/guides/book-a-checkup.mdoc"),
         path.join(DEMO_PORTAL_DIR, "docs/store/find-a-pet.mdx"),
       ];
 
@@ -270,4 +270,17 @@ Content under subsection.`;
       fs.rmSync(docsDir, { recursive: true, force: true });
     }
   });
+});
+
+test("stripMarkup reads fields with % or > in a quoted value", () => {
+  assert.equal(stripMarkup('{% field name="rate" default="10%" %}Text{% /field %}'), "rate Text");
+  assert.equal(stripMarkup(`<Field name='m' type="Map<string, number>">Text</Field>`), "m Text");
+});
+
+test("stripMarkup keeps the names of fields", () => {
+  assert.equal(
+    stripMarkup('{% field name="syncKey" type="string" %}\nTabs switch.\n{% /field %}'),
+    "syncKey Tabs switch.",
+  );
+  assert.equal(stripMarkup('<Field name="syncKey" required>Tabs.</Field>'), "syncKey Tabs.");
 });

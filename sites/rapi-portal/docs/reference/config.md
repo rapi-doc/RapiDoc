@@ -19,6 +19,7 @@ Every key, with its default. The guides explain each section: [Configuration](/d
 | `site.logo.text` | string | the title when there is no image |
 | `site.logo.alt` | string | |
 | `site.logo.href` | URL | `/` |
+| `site.logo.badge` | string | |
 | `site.favicon` | path | |
 | `site.image` | path (needs `site.url`) or URL | |
 | `site.titleTemplate` | string with `%s` | `'%s \| <title>'` |
@@ -41,18 +42,25 @@ Every key, with its default. The guides explain each section: [Configuration](/d
 
 | Key | Type | Default |
 | :--- | :--- | :--- |
+| `header.tabs` | `header` \| `sidebar` \| `sidebar-select`: [where the tabs are](/docs/configuration/header/#tabs-above-the-sidebar) | `header` |
 | `header.themeSwitcher` | boolean | `true` |
-| `header.links[]` | `{ label, href \| items, icon?, style? }` | |
+| `header.links[]` | `{ label, href \| items \| groups, icon?, style?, badge?, position?, columns?, footer? }` | |
 | `header.links[].style` | `link` \| `button` \| `primary` | `link` |
+| `header.links[].badge` | string, or `{ text, variant }` | |
+| `header.links[].position` | `start` (left of the search) \| `end` | `end` |
 | `header.links[].items[]` | `{ label, href, icon?, description?, badge?, items? }` | |
+| `header.links[].columns` | 1 to 4, with `items` | 1 for plain links, 2 for cards |
+| `header.links[].groups[]` | `{ label, items }`: columns with headings, instead of `items` | |
+| `header.links[].footer` | `{ label, href, icon? }`, or a list of them and of rows `{ label, items }` | |
 
 ## `navigation[]`
 
 | Key | Type |
 | :--- | :--- |
 | `label` | string, required |
-| `icon` | Phosphor icon name |
+| `icon` | [Icon name](/docs/components/icons/) |
 | `badge` | string, or `{ text, variant }` |
+| `logo` | `{ src, alt?, badge? }`: [the header's logo](/docs/configuration/navigation/#a-logo-per-tab) on this tab's pages; `src` is a path or `{ light, dark }`, `badge` a string or `false` |
 | exactly one of: `items`, `autogenerate`, `api`, `catalog: true`, `href` | the kind of tab |
 
 Sidebar items: a page path string, or `{ label?, slug \| href \| items \| autogenerate \| api, version?, icon?, badge?, collapsed? }`.
@@ -69,6 +77,9 @@ A tab or sidebar item with `api` can have `version`: one of that API's versions.
 | `title` | string | `info.title` |
 | `description` | string | `info.description` |
 | `category` | string | `General` |
+| `splitByTag` | `auto` \| `true` \| `false`: [each tag's page has only its part of the spec](/docs/api-reference/reference-pages/#large-specs) | `auto` |
+| `prerender` | `auto` \| `true` \| `false`: [each page's content in its HTML](/docs/api-reference/reference-pages/#search-engines-and-ai-tools) | `auto` |
+| `rapidoc` | map of `<rapi-doc>` attributes for [this API only](/docs/api-reference/rapidoc-attributes/#for-one-api) | |
 
 ### `apis[].versions[]`
 
@@ -95,12 +106,14 @@ See [Workflows](/docs/configuration/workflows/).
 | `docs.dir` | path | `./docs` |
 | `docs.toc` | `{ minHeadingLevel, maxHeadingLevel }` or `false` | levels 2 to 3 |
 | `docs.editUrl` | URL | |
+| `docs.lastUpdated` | boolean: [last updated date](/docs/configuration/docs-search-redirects/#last-updated-date) | `false` |
+| `docs.brokenLinks` | `error` \| `warn` \| `off`: [broken links](/docs/configuration/docs-search-redirects/#broken-links) | `error` |
 
 ## `footer` (or `false`)
 
 | Key | Type | Default |
 | :--- | :--- | :--- |
-| `footer.cta` | `{ title, description?, links? }`, up to 3 links | |
+| `footer.cta` | `{ title, description?, links? }`, up to 3 links `{ label, href, style? }` | |
 | `footer.newsletter` | `{ action, field?, title?, description?, button? }` | field `email`, button `Subscribe` |
 | `footer.columns[]` | `{ title?, links: [{ label, href }] }`; one group without a title is a row of links | |
 | `footer.social[]` | `{ icon: github \| x \| discord \| linkedin \| youtube, href }` | |

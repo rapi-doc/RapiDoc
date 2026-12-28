@@ -1,0 +1,82 @@
+---
+title: API operation
+description: Put a live API operation with a Try console inside a guide, in Markdoc.
+---
+
+A guide that explains an endpoint can show the endpoint itself: its parameters, request body, responses, and a **Try** console.
+
+{% partial file="../_partials/markdoc-only.mdoc" /%}
+
+In an `.md` or `.mdx` guide, link to the operation on its reference page instead: `/apis/bookstore/orders#create-order`.
+
+```markdoc
+{% api-operation api-id="bookstore" operation-id="createOrder" title="Place an order" /%}
+```
+
+{% api-operation api-id="bookstore" operation-id="createOrder" title="Place an order" /%}
+
+## Where the operation comes from
+
+The tag reads the OpenAPI spec of an API in your config: `api-id` is the `id` of an entry in [`apis:`](/docs/configuration/apis/), and `operation-id` is the `operationId` of an operation in its spec.
+
+```yaml {% title="rapidoc.config.yaml" %}
+apis:
+  - id: bookstore                    # api-id="bookstore"
+    spec: ./specs/bookstore.yaml     # has operationId: createOrder
+```
+
+If the spec has no `operationId` for it, use the path and the method instead:
+
+```markdoc
+{% api-operation api-id="bookstore" path="/orders" method="post" /%}
+```
+
+## Attributes
+
+{% fields title="api-operation" %}
+{% field name="api-id" type="string" required=true %}
+The `id` of the API in [`apis:`](/docs/configuration/apis/).
+{% /field %}
+{% field name="operation-id" type="string" %}
+The `operationId` in the spec. Set this, or `path` and `method`.
+{% /field %}
+{% field name="path" type="string" %}
+The path as the spec writes it, such as `/books/{bookId}`.
+{% /field %}
+{% field name="method" type="string" default="get" values="ALLOWED:get,post,put,patch,delete" %}
+The HTTP method, with `path`.
+{% /field %}
+{% field name="title" type="string" %}
+A caption above the operation.
+{% /field %}
+{% field name="version" type="string" %}
+One of the API's [versions](/docs/api-reference/versions/). Without it, the first one.
+{% /field %}
+{% field name="collapsed" type="boolean" default="false" %}
+`true` shows only the method and path until the reader clicks them.
+{% /field %}
+{% /fields %}
+
+An unknown `api-id` or `operation-id` shows a notice on the page and a build warning, so a typo doesn't go unnoticed.
+
+## Collapsed embeds
+
+A guide that lists several operations stays short with `collapsed=true`. Each one shows its method and path, and opens in place when clicked:
+
+```markdoc
+{% api-operation api-id="bookstore" path="/books" title="List books" collapsed=true /%}
+```
+
+{% api-operation api-id="bookstore" path="/books" title="List books" collapsed=true /%}
+
+## How it works
+
+The embed is RapiDoc's `<rapi-doc-mini>` element showing one operation of the spec. It follows the portal theme and accent color.
+
+Only pages with an embed load the RapiDoc bundle. Other docs pages stay light.
+
+## Try from a guide
+
+**Try** sends a real request to the spec's server. In this site's example spec, the server is the local mock: run `npm run mock:portal-site` in the [RapiDoc repository](https://github.com/rapi-doc/RapiDoc), where this site's source is (`sites/rapi-portal`), and the console above answers. See [Mock server](/docs/tools/mock-server/).
+
+With sign-in and `auth.tryIt`, the embed fills in the signed-in reader's access token. See [Try with the reader's token](/docs/access/try-it/).

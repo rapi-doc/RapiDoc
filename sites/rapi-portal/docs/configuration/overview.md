@@ -12,7 +12,7 @@ site:
 
 Every top-level key:
 
-```yaml
+```yaml title="rapidoc.config.yaml"
 # yaml-language-server: $schema=./node_modules/@rapidoc/portal/schema.json
 site:        # title, logo, favicon, URL, banner
 theme:       # accent color, light/dark mode, fonts

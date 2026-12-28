@@ -51,7 +51,7 @@ Leave the server running. A change to a guide in `docs/` shows up as soon as you
 {% step title="Add your own spec" %}
 Copy your OpenAPI file into `specs/`, then point the example API at it in `rapidoc.config.yaml`:
 
-```yaml
+```yaml {% title="rapidoc.config.yaml" %}
 apis:
   - id: core
     spec: ./specs/orders.yaml   # your file
@@ -59,11 +59,11 @@ apis:
 
 Reload `/apis/core/`. It now shows your API.
 
-The tab keeps its label, **Core API**, until you change `label` under `navigation:`. The starter guide `docs/guides/overview.markdoc` embeds the example's `GET /items` with an `{% api-operation %}` tag under **Try It**; your spec doesn't have that operation, so it now shows nothing. Change the tag's `path` and `method` to one of your operations, or delete that section. To add more APIs, see [APIs](/docs/configuration/apis/); to rename `core`, see [Changing an id](/docs/configuration/apis/#changing-an-id).
+The tab keeps its label, **Core API**, until you change `label` under `navigation:`. The starter guide `docs/guides/overview.mdoc` embeds the example's `GET /items` with an `{% api-operation %}` tag under **Try It**; your spec doesn't have that operation, so the page now shows a notice. Change the tag's `operation-id` to one of your operations, or delete that section. To add more APIs, see [APIs](/docs/configuration/apis/); to rename `core`, see [Changing an id](/docs/configuration/apis/#changing-an-id).
 {% /step %}
 
 {% step title="Change the title" %}
-Change `site.title` in `rapidoc.config.yaml` for the header and the browser tab, and `title` at the top of `docs/index.markdoc` for the home page. The server restarts, and the header and the home page show the new title. The config also holds the logo, the theme color, the header links and the sidebar: see [Configuration](/docs/configuration/overview/).
+Change `site.title` in `rapidoc.config.yaml` for the header and the browser tab, and `title` at the top of `docs/index.mdoc` for the home page. The server restarts, and the header and the home page show the new title. The config also holds the logo, the theme color, the header links and the sidebar: see [Configuration](/docs/configuration/overview/).
 {% /step %}
 
 {% step title="Build for production" %}
@@ -107,19 +107,21 @@ The command is `rapidoc`, from the npm package `@rapidoc/cli`. Before the CLI is
 
 ## What the starter contains
 
-```text
-my-portal/
-├── rapidoc.config.yaml   # site, header, navigation, theme, APIs
-├── package.json          # dev, build, start, validate and preview scripts
-├── specs/api.yaml        # the example API (id: core)
-├── docs/
-│   ├── index.markdoc     # the home page
-│   ├── getting-started.md
-│   └── guides/overview.markdoc
-├── render.yaml           # one-click deploy on Render (optional)
-├── README.md
-└── .gitignore            # node_modules/, dist/, .rapidoc-temp/, .env, …
-```
+{% filetree %}
+- my-portal/
+  - rapidoc.config.yaml site, header, navigation, theme, APIs
+  - package.json dev, build, start, validate and preview scripts
+  - specs/
+    - api.yaml the example API (id: core)
+  - docs/
+    - index.mdoc the home page
+    - getting-started.md
+    - guides/
+      - overview.mdoc
+  - render.yaml one-click deploy on Render (optional)
+  - README.md
+  - .gitignore node_modules/, dist/, .rapidoc-temp/, .env, …
+{% /filetree %}
 
 What each folder is for: [Project structure](/docs/getting-started/project-structure/). `render.yaml` is only for [Render](/docs/deploy/cloud-platforms/); delete it if you deploy elsewhere.
 
@@ -137,7 +139,9 @@ What each folder is for: [Project structure](/docs/getting-started/project-struc
 
 - [Add more APIs](/docs/configuration/apis/), with categories and versions.
 - [Write guides](/docs/writing/markdown/), with live operations from your APIs.
+- [Add a tab](/docs/configuration/navigation/#add-a-tab), with its own pages and sidebar.
 - [Set the theme, header and sidebar](/docs/configuration/overview/).
+- See where everything goes, with layouts for bigger portals: [Project structure](/docs/getting-started/project-structure/).
 - Check your specs in CI with `npm run validate`, or `npx rapidoc validate` without the starter's scripts ([Validate](/docs/tools/spec-checks/#validate)).
 - [Deploy](/docs/deploy/static-hosting/) to any static host.
 - [Put the portal behind single sign-on (SSO)](/docs/access/overview/), or only some of its pages and APIs.
