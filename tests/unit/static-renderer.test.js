@@ -1329,6 +1329,9 @@ describe('renderRapiDoc with renderStyle "tag"', () => {
     assert.match(chips, /aria-label="Two 2 operations"/);
     assert.match(chips, /class="tag-chip tag-shape"/);
     assert.doesNotMatch(chips, /class="tag-list-row/);
+    assert.doesNotMatch(chips, /class="tag-card"/, "cards are for nested tags");
+    // auto: the list for a few tags
+    assert.match(await render({ spec, showTagList: "auto" }), /class="tag-list-row/);
     for (const showTagList of ["list", "true", true]) {
       assert.match(await render({ spec, showTagList }), /class="tag-list-row/, String(showTagList));
     }

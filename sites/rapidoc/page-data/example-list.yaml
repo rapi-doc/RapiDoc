@@ -186,11 +186,11 @@ examples:
             href: /examples/petstore-tag-nesting-3-2
         - Nested tags, with options:
             href: /examples/nested-tags
-            description: Tags nested three levels deep. Switch the render style, the list of tags and the list of operations in the Options panel.
+            description: Tags nested three levels deep, shown as a card for each tag of the first level. Switch the render style, the list of tags and the list of operations in the Options panel.
 
   - Tag and Operation Lists:
       href: /examples/tag-lists
-      description: GitHub's API, with 34 tags and 908 operations. Switch how its tags and operations are listed in the Options panel - as a list, a count or small chips, or not at all.
+      description: GitHub's API, with 34 tags and 908 operations. Switch how its tags and operations are listed in the Options panel - as a list, a count or small chips, or not at all. With `auto`, an API with this many tags gets chips.
       category: Layouts & Views
       icon: tag
 

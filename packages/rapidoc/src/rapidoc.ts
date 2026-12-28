@@ -381,7 +381,10 @@ export default class RapiDoc extends LitElement {
    * whole descriptions. Nested tags are shown with every level.
    * <span class="mono yellow">"count"</span>: one line, such as "80 tags · 644 operations", for an API
    * whose list would be very long. <span class="mono yellow">"chips"</span>: each tag as a small chip with
-   * its number of operations, side by side, without the descriptions.
+   * its number of operations, side by side, without the descriptions; a nested tag has its parents' names
+   * in front.
+   * <span class="mono yellow">"auto"</span>: the list for up to 15 tags and whenever tags are nested, chips
+   * for more.
    * <span class="mono yellow">"false"</span>: nothing.
    * <span class="mono yellow">"true"</span> is the old name of <span class="mono yellow">"list"</span>.
    * An API with one tag, or without the overview
@@ -391,7 +394,7 @@ export default class RapiDoc extends LitElement {
    * @group Layout & Scrolling
    */
   @property({ type: String, attribute: "show-tag-list" })
-  showTagList: "list" | "count" | "chips" | "false" | "true" = "list";
+  showTagList: "list" | "count" | "chips" | "auto" | "false" | "true" = "list";
 
   /**
    * Controls the multi-column orientation of request parameters and response panels on desktop

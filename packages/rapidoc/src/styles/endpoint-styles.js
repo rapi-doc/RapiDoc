@@ -209,8 +209,7 @@ export default css`
     border-inline-start: 1px solid var(--border);
   }
   /* The line of the tags below the one under the pointer stands out, like in schemas */
-  :is(.tag-list-row, .tag-list-markdown):hover ~ .tag-list-children,
-  .tag-chips-group > .tag-chip:hover + .tag-chips {
+  :is(.tag-list-row, .tag-list-markdown):hover ~ .tag-list-children {
     border-inline-start-color: var(--muted-foreground);
   }
   a.tag-list-row:hover .tag-list-name {
@@ -310,29 +309,89 @@ export default css`
     flex-grow: 1;
     max-width: 100%;
   }
-  .tag-chips > .tag-chips-group {
-    flex-basis: 100%;
-  }
-  /* Among groups, a row can end early: its chips keep their own width */
-  .tag-chips:has(> .tag-chips-group) > li {
-    flex-grow: 0;
-  }
   /* Takes the free space of the last row, whose chips keep their own width. The margin undoes the gap. */
   .tag-chips::after {
     content: "";
     flex-grow: 1000;
     margin-inline-start: -8px;
   }
-  /* A group has space around it, so it reads as one */
-  .tag-chips-group:not(:first-child),
-  .tag-chips-group + li {
+  /* Nested tags: a card for each tag of the first level, as many columns as fit */
+  .tag-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 12px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tag-card {
+    min-width: 0;
+    padding: 12px 14px 14px;
+    border: 1px solid var(--border);
+    border-radius: min(var(--radius), 0.5rem);
+  }
+  .tag-card-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  /* A name that is a link has a dotted line under it: the same color as a name that is not, but a link */
+  .tag-card-title a {
+    color: var(--foreground);
+    text-decoration: underline dotted var(--muted-foreground);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+  .tag-card-title a:hover {
+    color: var(--primary-text);
+    text-decoration-color: currentColor;
+  }
+  .tag-card-title .tag-chip-count {
+    font-weight: 400;
+    font-size: var(--font-size-small);
+  }
+  .tag-card-description {
+    display: -webkit-box;
+    margin: 4px 0 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: var(--font-size-small);
+    color: var(--muted-foreground);
+  }
+  .tag-card .tag-chips {
     margin-top: 12px;
   }
-  .tag-chips-group > .tag-chips {
-    margin-top: 8px;
-    margin-inline-start: 4px;
-    padding-inline-start: 18px;
-    border-inline-start: 2px solid var(--border);
+  .tag-card .tag-chips > li {
+    flex-grow: 0;
+  }
+  /* A tag's chip is one line of at most 40 characters: a longer name is cut, its parents' names first */
+  .tag-chips:not(.tag-chips-columns) > li {
+    min-width: 0;
+    max-width: min(100%, 40ch);
+  }
+  .tag-chips:not(.tag-chips-columns) .tag-chip-name {
+    display: flex;
+    white-space: nowrap;
+  }
+  .tag-chip-parents,
+  .tag-chip-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tag-chip-parents {
+    flex: 0 1000 auto;
+    min-width: 1.5em;
+    color: var(--muted-foreground);
+  }
+  .tag-chip-separator {
+    flex: none;
+    white-space: pre;
+    color: var(--muted-foreground);
   }
   /* Operations: as many equal columns as fit, each at least 280px. A long name is cut. */
   .tag-chips-columns {
@@ -358,9 +417,6 @@ export default css`
     border-radius: 14px;
     color: var(--foreground);
     text-decoration: none;
-  }
-  .tag-chips-group > .tag-chip {
-    width: fit-content;
   }
   a.tag-chip:hover {
     text-decoration: none;

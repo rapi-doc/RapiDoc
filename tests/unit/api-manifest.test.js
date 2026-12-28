@@ -375,7 +375,7 @@ describe("rapidoc metadata", () => {
     assert.deepEqual(schema.properties["render-style"].enum, ["read", "view", "focused", "tag"]);
     assert.deepEqual(
       schema.properties["show-tag-list"].enum,
-      [true, false, "list", "count", "chips", "false", "true"],
+      [true, false, "list", "count", "chips", "auto", "false", "true"],
       "as booleans too",
     );
     assert.equal(schema.properties.theme.enum, undefined);

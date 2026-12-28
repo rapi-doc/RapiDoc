@@ -172,6 +172,12 @@ parts:
       - name: "tag-chip"
         target: "<a>"
         description: 'With show-tag-list="chips" or show-tag-operations="chips", one chip: a tag with its number of operations, or an operation with its method.'
+      - name: "tag-card"
+        target: "<li>"
+        description: 'With show-tag-list="chips" and nested tags, the card of one tag of the first level: its name, the first line of its description and the tags below it as chips.'
+      - name: "tag-card-title"
+        target: "<div>"
+        description: 'The name of a card of tags, with its number of operations. It is a link when the tag has a page of its own.'
       - name: "section-tag-parents"
         target: "<p>"
         description: 'With render-style="tag", the names above a nested tag, over its title.'
