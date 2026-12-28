@@ -69,3 +69,62 @@ describe("the `example` of a stream described with `itemSchema`", () => {
     assert.deepEqual(mock("data: a\n\ndata: b\n\n"), ["data: a\n\n", "data: b\n\n"]);
   });
 });
+
+describe("an example that is an object, for an XML body", () => {
+  const pet = {
+    type: "object",
+    xml: { name: "pet" },
+    properties: {
+      id: { type: "integer", xml: { attribute: true } },
+      name: { type: "string" },
+      nick: {
+        type: "array",
+        xml: { wrapped: true },
+        items: { type: "string", xml: { name: "n" } },
+      },
+    },
+  };
+  const example = { id: 7, name: "Tom & <Jerry>", nick: ["T", "J"] };
+  const inside =
+    ' id="7">\n  <name>Tom &amp; &lt;Jerry&gt;</name>\n  <nick>\n    <n>T</n>\n    <n>J</n>\n  </nick>\n</';
+  const xmlOf = (media) => {
+    const [body] = bodyTypes({ content: { "application/xml": media } });
+    assert.deepEqual(
+      responseExample("application/xml", media),
+      body.examples.map((ex) => ex.value),
+    );
+    return body.examples[0].value.replace(/^<\?xml .*\n/, "");
+  };
+
+  it("is written as XML, with what the schema says about names, attributes and lists", () => {
+    const xml = `<pet${inside}pet>`;
+    assert.equal(xmlOf({ schema: pet, example }), xml);
+    assert.equal(xmlOf({ schema: pet, examples: { one: { value: example } } }), xml);
+    assert.equal(xmlOf({ schema: { ...pet, example } }), xml);
+    assert.equal(xmlOf({ schema: { oneOf: [pet] }, example }), `<root${inside}root>`);
+  });
+
+  it("writes a list, and an example without a schema", () => {
+    assert.equal(
+      xmlOf({ schema: { type: "array", xml: { name: "pets" }, items: pet }, example: [{ id: 1 }] }),
+      '<pets>\n  <pet id="1">\n  </pet>\n</pets>',
+    );
+    assert.equal(
+      xmlOf({ example: { a: { b: 1 } } }),
+      "<root>\n  <a>\n    <b>1</b>\n  </a>\n</root>",
+    );
+  });
+});
+
+describe("the body of a stream in the Try dialog", () => {
+  const bodyOf = (mimeType, media) =>
+    bodyTypes({ content: { [mimeType]: media } })[0].examples[0].value;
+
+  it("has one item per line for JSON Lines, and events for server-sent events", () => {
+    const itemSchema = { type: "object", properties: { id: { type: "integer" } } };
+    const example = [{ id: 1 }, { id: 2 }];
+    assert.equal(bodyOf("application/jsonl", { itemSchema, example }).trim(), '{"id":1}\n{"id":2}');
+    assert.equal(bodyOf("application/jsonl", { itemSchema }).trim(), '{"id":0}');
+    assert.match(bodyOf("text/event-stream", { itemSchema, example: [{ data: "x" }] }), /^data: x/);
+  });
+});

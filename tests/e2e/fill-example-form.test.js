@@ -94,4 +94,41 @@ describe("E2E: Form fields and their examples", () => {
       assert.deepEqual(atStart, EMPTY);
     });
   }
+
+  it("multipart/form-data in the Try dialog: a list starts with its example, and is sent value by value", async () => {
+    await loadHarness(page, serverInstance.baseUrl, {
+      spec: "/specs/06-examples.yaml",
+      "render-style": "read",
+      "try-style": "dialog",
+    });
+    const sent = await page.evaluate(async (choices) => {
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 150));
+      const doc = document.getElementById("thedoc");
+      const schema = { type: "object", properties: { choices } };
+      await doc.loadSpec({
+        openapi: "3.1.0",
+        info: { title: "Form", version: "1" },
+        paths: {
+          "/form": {
+            post: {
+              operationId: "send-form",
+              requestBody: { content: { "multipart/form-data": { schema } } },
+              responses: { 200: { description: "OK" } },
+            },
+          },
+        },
+      });
+      await wait();
+      const request = doc.shadowRoot.getElementById("send-form").querySelector("api-request");
+      request.shadowRoot.querySelector('[part~="btn-try"]').click();
+      await wait();
+      const dialog = doc.shadowRoot.querySelector("api-try-dialog");
+      const values = () => dialog.buildFetchBodyOptions().body.getAll("choices");
+      const before = values();
+      dialog.shadowRoot.querySelectorAll(".td-chip")[1].click();
+      await wait();
+      return [before, values()];
+    }, FIELDS.choices);
+    assert.deepEqual(sent, [["C"], ["C", "D"]]);
+  });
 });

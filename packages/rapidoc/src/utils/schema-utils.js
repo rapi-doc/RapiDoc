@@ -763,6 +763,10 @@ json2xml- TestCase
     </prop3>
   </root>
 */
+function escapeXml(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 function xmlAttrs(obj) {
   const attrs = obj && typeof obj === "object" && obj["::XML_ATTRS"];
   if (!attrs || typeof attrs !== "object") {
@@ -774,7 +778,7 @@ function xmlAttrs(obj) {
     if (v === null || v === undefined) {
       out += ` ${name}=""`;
     } else {
-      out += ` ${name}="${String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}"`;
+      out += ` ${name}="${escapeXml(v).replace(/"/g, "&quot;")}"`;
     }
   }
   return out;
@@ -787,7 +791,7 @@ export function json2xml(obj, level = 1) {
   const indent = "  ".repeat(level);
   let xmlText = "";
   if (typeof obj !== "object") {
-    return `\n${indent}${obj.toString()}`;
+    return `\n${indent}${escapeXml(obj)}`;
   }
   for (const prop in obj) {
     if (prop.startsWith("::")) {
@@ -818,7 +822,7 @@ export function json2xml(obj, level = 1) {
     } else if (typeof val === "object") {
       xmlText = `${xmlText}\n${indent}<${tagName}${xmlAttrs(val)}>${json2xml(val, level + 1)}\n${indent}</${tagName}>`;
     } else {
-      xmlText = `${xmlText}\n${indent}<${tagName}>${val.toString()}</${tagName}>`;
+      xmlText = `${xmlText}\n${indent}<${tagName}>${escapeXml(val)}</${tagName}>`;
     }
   }
   return xmlText;
@@ -875,9 +879,73 @@ function xmlArrayItems(arr, level) {
       if (typeof item === "object") {
         return `\n${indent}<${tag}${xmlAttrs(item)}>${json2xml(item, level + 1)}\n${indent}</${tag}>`;
       }
-      return `\n${indent}<${tag}>${item.toString()}</${tag}>`;
+      return `\n${indent}<${tag}>${escapeXml(item)}</${tag}>`;
     })
     .join("");
+}
+
+/** Puts the sample of a property with `xml.attribute` on the samples in `obj`. False for any other property. */
+function addXmlAttribute(obj, propertyName, rawPropSchema, propSchema, config, level) {
+  if (!config.useXmlTagForProp || propSchema?.xml?.attribute !== true) return false;
+  const sample = schemaToSampleObj(rawPropSchema, config, level + 1);
+  const value =
+    sample && typeof sample === "object" && "example-0" in sample ? sample["example-0"] : sample;
+  for (const target of Object.values(obj)) {
+    if (target && typeof target === "object" && !Array.isArray(target)) {
+      target["::XML_ATTRS"] ??= {};
+      setOwn(target["::XML_ATTRS"], propSchema.xml.name || propertyName, value);
+    }
+  }
+  return true;
+}
+
+/** Two object samples as one: the second one's values win, and the XML attributes of both are kept. */
+function mergeSamples(first, second) {
+  const merged = { ...first, ...second };
+  if (first?.["::XML_ATTRS"] || second?.["::XML_ATTRS"]) {
+    merged["::XML_ATTRS"] = { ...first?.["::XML_ATTRS"], ...second?.["::XML_ATTRS"] };
+  }
+  return merged;
+}
+
+/**
+ * An example from the spec, marked for json2xml with what its schema says about XML: element names,
+ * attributes, and how lists are written.
+ */
+function xmlSampleOf(value, schema) {
+  if (value === null || typeof value !== "object") return value;
+  const flat = flattenAllOf(schema) || {};
+  if (Array.isArray(value)) {
+    const items = value.map((item) => xmlSampleOf(item, flat.items));
+    // A list that is no property of an object: its items, one after another
+    return { item: xmlArrayValue(items, { items: flat.items }, "item") };
+  }
+  // Of a union, every option's properties: the example is of one of them
+  const options = [...(flat.oneOf ?? []), ...(flat.anyOf ?? [])];
+  const props = Object.assign({}, ...[...options, flat].map(getMergedProperties));
+  const sample = {};
+  if (flat.xml?.name) sample["::XML_TAG"] = flat.xml.name;
+  for (const [name, propValue] of Object.entries(value)) {
+    const propSchema = flattenAllOf(Object.hasOwn(props, name) ? props[name] : undefined) || {};
+    const isObject = propValue !== null && typeof propValue === "object";
+    if (propSchema.xml?.attribute === true && !isObject) {
+      sample["::XML_ATTRS"] ??= {};
+      setOwn(sample["::XML_ATTRS"], propSchema.xml.name || name, propValue);
+    } else if (Array.isArray(propValue)) {
+      const items = propValue.map((item) => xmlSampleOf(item, propSchema.items));
+      setOwn(sample, name, xmlArrayValue(items, propSchema, name));
+    } else {
+      setOwn(sample, name, xmlSampleOf(propValue, propSchema));
+    }
+  }
+  return sample;
+}
+
+/** A sample as an XML document, in the root element its schema names */
+function xmlDocument(sample, schema) {
+  const name = schema?.xml?.name || "root";
+  const namespace = schema?.xml?.namespace ? ` xmlns="${schema.xml.namespace}"` : "";
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<${name}${namespace}${xmlAttrs(sample)}>${json2xml(sample, 1)}\n</${name}>`;
 }
 
 function removeTitlesAndDescriptions(obj) {
@@ -1188,6 +1256,9 @@ function buildSampleObj(schema, config, level) {
       for (const propertyName in schema.properties) {
         const rawPropSchema = schema.properties[propertyName];
         const propSchema = flattenAllOf(rawPropSchema);
+        const target = [objWithSchemaProps];
+        if (addXmlAttribute(target, propertyName, rawPropSchema, propSchema, config, level))
+          continue;
         if (propSchema?.properties || propSchema?.items) {
           const propSamples = schemaToSampleObj(rawPropSchema, config, level + 1);
           setOwn(objWithSchemaProps, propertyName, propSamples?.["example-0"] ?? propSamples);
@@ -1213,7 +1284,7 @@ function buildSampleObj(schema, config, level) {
             typeof finalExample === "object" &&
             !Array.isArray(finalExample)
           ) {
-            finalExample = { ...objWithSchemaProps, ...finalExample };
+            finalExample = mergeSamples(objWithSchemaProps, finalExample);
           }
           obj[`example-${i}`] = finalExample;
           addSchemaInfoToExample(variantSchema, obj[`example-${i}`]);
@@ -1234,6 +1305,8 @@ function buildSampleObj(schema, config, level) {
         if (propSchema?.deprecated && !config.includeDeprecated) continue;
         if (propSchema?.readOnly && !config.includeReadOnly) continue;
         if (propSchema?.writeOnly && !config.includeWriteOnly) continue;
+        if (addXmlAttribute(commonObj, propertyName, rawPropSchema, propSchema, config, level))
+          continue;
         const propExample = getFirstExample(rawPropSchema);
         if (propExample !== undefined) {
           setOwn(commonObj["example-0"], propertyName, propExample);
@@ -1256,10 +1329,10 @@ function buildSampleObj(schema, config, level) {
         for (const sampleKey in anyOfSamples) {
           const sampleVal = anyOfSamples[sampleKey];
           if (commonObj?.["example-0"] && Object.keys(commonObj["example-0"]).length > 0) {
-            obj[`example-${i}`] = {
-              ...commonObj["example-0"],
-              ...(typeof sampleVal === "object" ? sampleVal : {}),
-            };
+            obj[`example-${i}`] = mergeSamples(
+              commonObj["example-0"],
+              typeof sampleVal === "object" ? sampleVal : {},
+            );
           } else {
             obj[`example-${i}`] = sampleVal;
           }
@@ -1287,27 +1360,7 @@ function buildSampleObj(schema, config, level) {
         if (propSchema.readOnly && !config.includeReadOnly) continue;
         if (propSchema.writeOnly && !config.includeWriteOnly) continue;
 
-        if (config.useXmlTagForProp && propSchema.xml?.attribute === true) {
-          const attrName = propSchema.xml?.name || propertyName;
-          const propSample = schemaToSampleObj(rawPropSchema, config, level + 1);
-          const attrVal =
-            propSample && typeof propSample === "object" && "example-0" in propSample
-              ? propSample["example-0"]
-              : propSample;
-          for (const exampleKey in obj) {
-            if (
-              obj[exampleKey] &&
-              typeof obj[exampleKey] === "object" &&
-              !Array.isArray(obj[exampleKey])
-            ) {
-              if (!obj[exampleKey]["::XML_ATTRS"]) {
-                obj[exampleKey]["::XML_ATTRS"] = {};
-              }
-              obj[exampleKey]["::XML_ATTRS"][attrName] = attrVal;
-            }
-          }
-          continue;
-        }
+        if (addXmlAttribute(obj, propertyName, rawPropSchema, propSchema, config, level)) continue;
 
         if (propSchema.type === "array" || propSchema.items) {
           const propExample = getFirstExample(propSchema);
@@ -2160,7 +2213,7 @@ export function schemaInObjectNotation(schema, obj = {}, level = 0, suffix = "")
 /**
  * Helper to consistently format raw example values according to mimeType and outputType.
  */
-function formatExampleContent(rawVal, mimeType = "", outputType = "json") {
+function formatExampleContent(rawVal, mimeType = "", outputType = "json", schema = null) {
   let content = rawVal;
   let format = "text";
 
@@ -2183,6 +2236,8 @@ function formatExampleContent(rawVal, mimeType = "", outputType = "json") {
       content = rawVal;
       format = "json";
     }
+  } else if (mimeType?.toLowerCase().includes("xml") && rawVal && typeof rawVal === "object") {
+    content = xmlDocument(xmlSampleOf(rawVal, schema), schema);
   } else {
     content =
       typeof rawVal === "object" && rawVal !== null
@@ -2217,7 +2272,7 @@ export function generateExample(
   if (examples && typeof examples === "object" && Object.keys(examples).length > 0) {
     for (const eg in examples) {
       const rawVal = examples[eg]?.value !== undefined ? examples[eg].value : examples[eg];
-      const { content, format } = formatExampleContent(rawVal, mimeType, outputType);
+      const { content, format } = formatExampleContent(rawVal, mimeType, outputType, schema);
 
       finalExamples.push({
         exampleId: eg,
@@ -2231,7 +2286,7 @@ export function generateExample(
   }
   // 2. Process single example (when examples is absent or empty)
   else if (example !== null && example !== undefined && example !== "") {
-    const { content, format } = formatExampleContent(example, mimeType, outputType);
+    const { content, format } = formatExampleContent(example, mimeType, outputType, schema);
 
     finalExamples.push({
       exampleId: "Example",
@@ -2248,7 +2303,12 @@ export function generateExample(
     if (schema) {
       const firstExample = getFirstExample(schema);
       if (firstExample !== undefined && firstExample !== null) {
-        const { content, format } = formatExampleContent(firstExample, mimeType, outputType);
+        const { content, format } = formatExampleContent(
+          firstExample,
+          mimeType,
+          outputType,
+          schema,
+        );
         finalExamples.push({
           exampleId: "Example",
           exampleSummary: "",
@@ -2288,10 +2348,7 @@ export function generateExample(
           let exampleValue = "";
 
           if (isXml) {
-            const rootName = schema.xml?.name || "root";
-            const rootNs = schema.xml?.namespace ? ` xmlns="${schema.xml.namespace}"` : "";
-            const rootAttrs = xmlAttrs(samples[samplesKey]);
-            exampleValue = `<?xml version="1.0" encoding="UTF-8"?>\n<${rootName}${rootNs}${rootAttrs}>${json2xml(samples[samplesKey], 1)}\n</${rootName}>`;
+            exampleValue = xmlDocument(samples[samplesKey], schema);
           } else {
             removeTitlesAndDescriptions(samples[samplesKey]);
             exampleValue =

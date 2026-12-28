@@ -33,5 +33,6 @@ function readLabels(labels) {
  * @param {{ language?: string, labels?: object | string }} options
  */
 export function textsFor({ language, labels } = {}) {
-  return textsOf(PACKS[languageCode(language)], readLabels(labels));
+  const code = languageCode(language);
+  return textsOf(Object.hasOwn(PACKS, code) ? PACKS[code] : null, readLabels(labels));
 }

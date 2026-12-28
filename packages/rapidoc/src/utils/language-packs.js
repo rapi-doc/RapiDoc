@@ -57,7 +57,8 @@ export class LanguageController {
     this.started = true;
     this.language = language;
     this.labels = labels;
-    const load = PACKS[languageCode(language)];
+    const code = languageCode(language);
+    const load = Object.hasOwn(PACKS, code) ? PACKS[code] : null;
     if (!load) {
       this.ready = null;
       this.host.texts = textsOf(null, labels);
