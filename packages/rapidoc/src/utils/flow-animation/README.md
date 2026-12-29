@@ -43,18 +43,20 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
 - chip.js: the chips both the playback engine and the animated SVG show at a box's top right:
   `chipOf(seg, segments)` (a step's: RUN, then ✓ / ✕ / ↻ with the status and, after the first
   attempt, ×n; ↻ when the next step move is the same step), `startChip(phase, control)` (START on
-  the first box: idle, running, then ✓ START; ▶ START as `<rapi-flow>`'s play control, one width
+  the first box: idle, running, then passed, green; as `<rapi-flow>`'s play control it stays idle while running, and the engine fills it with green from the left, its letters with it, one width
   in every phase), `endChip(move)` (what the dot becomes where a path stops: END, passed or failed,
   END in the retry color after a goto back that would go round again, → GOTO before a goto into
   another workflow),
   `chipMarkup(box, state, text, { shift, at, chars, spin, cls, attrs })` (its SVG; `shift` puts
   it left of another chip, `chipWidth` and `CHIP_GAP` say how far; `at` centres it on a point,
-  for END; `chars` fixes its width) and `CHIP_CSS` (its look, from the theme tokens; `.rf-anim-btn` for a chip that is a
-  control).
+  for END; `chars` fixes its width), `controlsMarkup(box, segments)` (the controls of `<rapi-flow>`
+  in the first box, as one pill of segments; `CONTROLS_ROOM` is how much taller that box is for
+  them) and `CHIP_CSS` (their look, from the theme tokens; `.rf-anim-btn` for a segment of the
+  controls).
 - timing.js: `segmentMs(seg, lineLength)` (each segment's duration, a line's by its length; `FAST`
   speeds up later retries; an end is held for 2 s, so END can be read before a loop clears it),
   `segmentsOf(path)` (the variants' moves in turn, each led by a `start` segment, START on the
-  first box, and each tour variant by a `variant` segment before that), `endRest(seg, segments, hasOutputs)` (where the dot rests at an end, and
+  first box, then the line from that box into the first step, and each tour variant by a `variant` segment before that), `endRest(seg, segments, hasOutputs)` (where the dot rests at an end, and
   whether it fades) and `endNote(move)`.
 
 ## Invariants
@@ -99,8 +101,7 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   layer stays hidden. It moves the dot with `transform` keyframes along the lines' corner points
   (their rounded corners aside), and uses the same theme tokens as the diagram (`--primary`,
   `--green`, `--destructive`, `--orange`, `--muted-foreground`). Its lines are the diagram's own
-  paths, dimmed and lit by rules scoped to its svg with `:has()` (`.rf-from-inputs`, the line into
-  the first step, stays as it is), inside `prefers-reduced-motion: no-preference`.
+  paths, dimmed and lit by rules scoped to its svg with `:has()`, inside `prefers-reduced-motion: no-preference`.
 
 ## Tests
 

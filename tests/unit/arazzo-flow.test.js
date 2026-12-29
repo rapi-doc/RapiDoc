@@ -552,7 +552,9 @@ describe("arazzo: SVG rendering", () => {
     assert.ok(svg.includes('rf-kw rf-kw-value"'));
     assert.ok(svg.includes(">placed</tspan>"));
     assert.ok(svg.includes(">required</tspan>"));
-    assert.ok(svg.includes("available | pending | sold"));
+    // An enum's values are in the row's tooltip, never a line of their own
+    assert.ok(svg.includes("One of: available, pending, sold</title>"));
+    assert.ok(!svg.includes("available | pending | sold"));
     // a string enum is labelled "enum", as <rapi-doc> does; the other inputs keep their type
     assert.equal((svg.match(/class="rf-in-type"[^>]*>enum<\/tspan>/g) || []).length, 1);
     assert.equal((svg.match(/class="rf-in-type"[^>]*>string<\/tspan>/g) || []).length, 2);

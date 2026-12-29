@@ -49,8 +49,8 @@ export function endRest(seg, segments, hasOutputs = true) {
 
 /**
  * The segments one pass plays: each variant's moves in turn, led by a `start` segment (START on
- * the first box), a tour's variants each led by a `variant` segment before it; `fast` marks a
- * retry after the first, and the line into it.
+ * the first box) and the line from that box into the first step, a tour's variants each led by a
+ * `variant` segment before it; `fast` marks a retry after the first, and the line into it.
  */
 export function segmentsOf(path) {
   const variants = path?.variants || [];
@@ -61,6 +61,8 @@ export function segmentsOf(path) {
         : [];
     return lead.concat(
       { kind: "start", variant: index },
+      // The dot sets off from the first box: its line into the first step
+      { kind: "line", from: "inputs", line: "seq", to: moves[0]?.stepId, variant: index },
       moves.map((m, i) => {
         const next = moves[i + 1];
         const fast = m.kind === "step" ? m.retry > 1 : m.kind === "line" && next?.retry > 1;

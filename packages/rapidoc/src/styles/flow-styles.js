@@ -150,13 +150,11 @@ export default css`
   .rf-src-url,
   .rf-kw,
   .rf-in-type,
-  .rf-in-default,
-  .rf-in-enum {
+  .rf-in-default {
     font-family: var(--font-mono);
   }
   .rf-in-type,
   .rf-in-default,
-  .rf-in-enum,
   .rf-src-type,
   .rf-src-url,
   .rf-out-from,

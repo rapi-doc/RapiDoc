@@ -617,7 +617,7 @@ describe("flow animation: the animated SVG (renderFlowDiagram's animate)", () =>
     );
     assert.deepEqual(chips.slice(0, 4), [
       "running START",
-      "passed ✓ START",
+      "passed START",
       "running RUN",
       "passed ✓ 200",
     ]);
@@ -650,7 +650,7 @@ describe("flow animation: the animated SVG (renderFlowDiagram's animate)", () =>
     const passed = chipsOf(happy);
     assert.deepEqual(
       passed.filter((c) => /START|END/.test(c.chip)).map((c) => c.chip),
-      ["running START", "passed ✓ START", "passed END"],
+      ["running START", "passed START", "passed END"],
     );
     assert.deepEqual(passed.find((c) => c.end).centre, topOf(happy, "rf-outputs"));
     // A failure ends on the step that failed: END on its top edge, its result still in the corner
@@ -703,12 +703,8 @@ describe("flow animation: the animated SVG (renderFlowDiagram's animate)", () =>
     const svg = svgOf("happy");
     assert.match(svg, /<path class="rf-seq" data-line="readPet:seq"/);
     const rules = svg.match(/prefers-reduced-motion:no-preference\)\{(.*?)\}\}/)[1];
-    // Every line but the one into the first step, which every run takes
-    assert.ok(
-      rules.startsWith(
-        "svg:has(>g.rf-anim-layer) :is(.rf-seq,.rf-goto):not(.rf-from-inputs){opacity:.35}",
-      ),
-    );
+    // Every line, the one into the first step too: the dot travels it first
+    assert.ok(rules.startsWith("svg:has(>g.rf-anim-layer) :is(.rf-seq,.rf-goto){opacity:.35}"));
     // Lit: the default path's soldOut goto from checkInventory, then on to markWanted and the outputs
     for (const line of ["checkInventory:1", "findPending:seq", "markWanted:seq"])
       assert.match(
@@ -951,6 +947,7 @@ describe("flow animation: what the element and the animated SVG share", () => {
           animateSpeed,
         }).svg.match(/animation:rf-anim-dot ([\d.]+)s/)[1],
       );
-    assert.equal(seconds(2), seconds(1) / 2);
+    // The duration is written to a hundredth of a second
+    assert.ok(Math.abs(seconds(2) - seconds(1) / 2) < 0.006, `${seconds(2)} and ${seconds(1)}`);
   });
 });

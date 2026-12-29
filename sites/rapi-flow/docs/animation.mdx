@@ -111,7 +111,7 @@ The Arazzo document's `x-mock-server-status-code` belongs to real runs against a
 | The workflow ends | The outputs box turns green |
 | A step that calls another workflow | One box: that workflow's default path decides whether it passes |
 
-While it plays, every line except the one into the first step is dimmed, keeping its color, and each line the dot has travelled is lit. A tour's paths and each loop start dimmed again. When the animation ends, the path it took stays lit until it plays again; Run workflow, or removing `animate`, brings every line back.
+The dot sets off from the bottom of the first box and travels its line into the first step. While it plays, every line is dimmed, keeping its color, and each line the dot has travelled is lit. A tour's paths and each loop start dimmed again. When the animation ends, the path it took stays lit until it plays again; Run workflow, or removing `animate`, brings every line back.
 
 The same path plays in every view, and changing `view` while it plays (or the reader's choice, with `show-view-picker="true"`) carries on in the new layout. `view="minimal"` suits it best: each box shows only the step's name, method and path, so the boxes are smaller and more of the workflow fits on screen.
 
@@ -141,13 +141,13 @@ flow.replayAnimation(); // plays again from the start
 
 ### The controls
 
-The controls are three chips on the diagram's first box, the workflow's inputs, where a reader starts. A workflow with no inputs gets a first box for them, titled "No inputs".
+The controls are three buttons in one pill on the diagram's first box, the workflow's inputs, where a reader starts. A workflow with no inputs gets a first box for them, titled "No inputs".
 
 | Control | What it shows or does |
 | :--- | :--- |
-| **START** | Pressing ▶ START plays the animation from the start, at any time: before it has played, while it plays, and after it ends. It turns to the accent color as a path sets off, then to ✓ START. |
+| **START** | Pressing START plays the animation from the start, at any time: before it has played, while it plays, and after it ends. It fills with green from the left as a path sets off, its letters turning green with it, and it stays green while the path plays. |
 | Speed | Shows the speed, such as 1×. Each press goes to the next of 1×, 1.5× and 0.5×, and the dot keeps its place. It starts from `animate-speed`; from any other value, such as 2, the first press goes to 1×. |
-| Pause | Shows once the animation has started: ❚❚ pauses it, and ▶ goes on from where it stopped. |
+| Pause | Shows once the animation has started: it pauses it, and then shows a play icon, which goes on from where it stopped. |
 
 Where a path stops, the dot becomes **END**: a pill on the top edge of the box it stopped at, the outputs when the workflow finishes, or the step that ended it early. It is green after a pass and red after a failure, and it stays for two seconds before a loop or the next path of a tour clears the diagram, so each path of a tour has its own START and END. The step's own chip, such as ✕ 500, stays in its corner. A path can also stop although the workflow would go on. After a goto back to a step, when the path would go round again, END is orange, the retry color, on the step it went back to. Before a goto into another workflow, the last step has → GOTO in its place, and the caption's tooltip names the workflow.
 
@@ -190,7 +190,7 @@ flow.addEventListener("animate-step", (e) => {
 - **Reduced motion.** When the reader's system asks for reduced motion (`prefers-reduced-motion`), the dot doesn't travel: the boxes change state in turn, at the same pace.
 
 <Aside type="caution" title="Pausing is required">
-  Movement that starts by itself and lasts more than five seconds must be possible to pause ([WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide)). The pause chip on the diagram's first box does this. With `animate-controls="false"`, give the page its own way to pause, calling `pauseAnimation()`.
+  Movement that starts by itself and lasts more than five seconds must be possible to pause ([WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide)). The pause button on the diagram's first box does this. With `animate-controls="false"`, give the page its own way to pause, calling `pauseAnimation()`.
 </Aside>
 
 ## An animated SVG
@@ -218,12 +218,13 @@ The statuses come from the responses `sources` document, as on the element.
 
 ## Styling
 
-The dot, the boxes' outlines, the chips and the edge pointer use the element's theme: the dot and RUN are `--primary`, a pass `--green`, a failure `--destructive`, a retry `--orange`. The CSS parts are `animation` (the label and caption, left of the first box; the label alone under it for a workflow with one path), `animation-label` (**Simulated**), `animation-count` (a tour's 3/5), `animation-caption`, `animation-play` (START, as a button), `animation-speed`, `animation-pause`, `animation-pointer` and `animation-dot`. START, the speed and pause are SVG chips, so they are styled with `fill` and `stroke` on their `rect` and `text`:
+The dot, the boxes' outlines, the chips and the edge pointer use the element's theme: the dot and RUN are `--primary`, a pass `--green`, a failure `--destructive`, a retry `--orange`. The CSS parts are `animation-label` (all of the text left of the first box, or under it for a workflow with one path), with `animation-label-title` (**Simulated**), `animation-label-count` (a tour's 3/5) and `animation-label-descr` (the path's name) inside it, `animation-play` (START, as a button), `animation-speed`, `animation-pause`, `animation-pointer` and `animation-dot`. START, the speed and pause are the segments of one pill, drawn in SVG, so they are styled with `fill` on their `path` and `text`:
 
 ```css
 rapi-flow::part(animation-dot) {
   fill: hotpink;
 }
+/* Simulated, the count and the path's name, together */
 rapi-flow::part(animation-label) {
   display: none;
 }
