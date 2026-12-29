@@ -41,7 +41,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "js-yaml": "^5.6.1"
+    "js-yaml": "^5.6.2"
   },
   "devDependencies": {
     "vite": "^8.4.6"

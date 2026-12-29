@@ -38,12 +38,12 @@
     "@hono/node-server": "^2.2.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@rapidoc/mcp": "^2.5.0",
-    "hono": "^5.0.5",
+    "hono": "^5.0.6",
     "jose": "^6.3.1",
     "openid-client": "^6.9.1"
   },
   "devDependencies": {
-    "oidc-provider": "^9.16.3"
+    "oidc-provider": "^9.16.4"
   },
   "engines": {
     "node": ">=22.12.0"

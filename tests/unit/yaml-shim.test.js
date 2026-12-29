@@ -40,7 +40,10 @@ function yamlImports(dir) {
 
 describe("the yaml shim the bundles give @scalar/openapi-parser", () => {
   // the parser and the @scalar packages it brings: what of them a bundle holds changes with their versions
-  const packages = fs.readdirSync(scalarDir).map((name) => `@scalar/${name}`);
+  const packages = fs
+    .readdirSync(scalarDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory()) // not a stray file, such as Finder's .DS_Store
+    .map((entry) => `@scalar/${entry.name}`);
 
   it("has every name those packages import from yaml", () => {
     const imports = packages.flatMap((name) => yamlImports(path.join(packageDir(name), "dist")));

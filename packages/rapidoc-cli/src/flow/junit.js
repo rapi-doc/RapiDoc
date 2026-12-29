@@ -19,15 +19,13 @@ const DEFAULT_CHECK = "SUCCESS_CRITERIA_CHECK";
 
 /** Text for XML; characters XML 1.0 doesn't allow are dropped. */
 function escape(value) {
-  return (
-    String(value ?? "")
-      // oxlint-disable-next-line no-control-regex -- the characters XML 1.0 does not allow
-      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-  );
+  return String(value ?? "")
+    // oxlint-disable-next-line no-control-regex -- the characters XML 1.0 does not allow
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 const time = (ms) => seconds(ms, 3);

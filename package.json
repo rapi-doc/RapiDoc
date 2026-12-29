@@ -52,9 +52,9 @@
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "js-yaml": "^5.6.1",
-    "oxfmt": "^0.84.0",
-    "oxlint": "^1.99.0",
+    "js-yaml": "^5.6.2",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2"
   },

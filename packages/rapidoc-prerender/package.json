@@ -50,9 +50,9 @@
   "dependencies": {
     "@scalar/openapi-parser": "^0.29.38",
     "github-slugger": "^2.0.0",
-    "js-yaml": "^5.6.1",
+    "js-yaml": "^5.6.2",
     "lit": "^3.3.3",
-    "marked": "^18.4.4",
+    "marked": "^18.4.5",
     "microlighter": "^2.2.0"
   },
   "devDependencies": {
