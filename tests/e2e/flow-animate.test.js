@@ -118,12 +118,12 @@ describe("E2E: <rapi-flow> animation", () => {
         on: svg.classList.contains("rf-anim-on"),
         lit: [...svg.querySelectorAll(".rf-anim-lit")].map((p) => p.dataset.line),
         litOpacity: opacity(".rf-anim-lit"),
-        dimOpacity: opacity(":is(.rf-seq, .rf-goto):not(.rf-anim-lit, .rf-from-inputs)"),
+        dimOpacity: opacity(":is(.rf-seq, .rf-goto):not(.rf-anim-lit)"),
       };
     });
     assert.equal(before, false, "full colour until it starts");
     assert.equal(r.on, true);
-    assert.deepEqual(r.lit, ["list:seq", "read:seq", "check:seq"]);
+    assert.deepEqual(r.lit, ["inputs:seq", "list:seq", "read:seq", "check:seq"]);
     assert.ok(r.litOpacity.every((o) => o === "1"));
     assert.ok(r.dimOpacity.length && r.dimOpacity.every((o) => o === "0.35"));
   });
@@ -150,22 +150,22 @@ describe("E2E: <rapi-flow> animation", () => {
           const diagram = rect('[part~="diagram"]');
           const picker = rect('[part~="view-picker"]');
           const inputs = rect(".rf-inputs rect");
-          const label = rect('[part~="animation-label"]');
-          const caption = rect('[part~="animation-caption"]');
+          const label = rect('[part~="animation-label-title"]');
+          const caption = rect('[part~="animation-label-descr"]');
           return {
             // The picker floats beside the diagram's top right corner and takes no height
             floats:
               Math.abs(picker.top - diagram.top) < 2 &&
               Math.abs(picker.left - (rect("svg.rf-svg").right + 16)) < 2,
             // Simulated and the caption: in the diagram, left of the first box, within its height
-            inDiagram: !!root.querySelector('svg.rf-svg [part~="animation"]'),
+            inDiagram: !!root.querySelector('svg.rf-svg [part~="animation-label"]'),
             left: label.right <= inputs.left && caption.right <= inputs.left,
             beside: label.top >= inputs.top - 1 && label.top < inputs.bottom,
             under: caption.top >= label.bottom - 1,
-            labelBorder: getComputedStyle(root.querySelector('[part~="animation-label"]'))
+            labelBorder: getComputedStyle(root.querySelector('[part~="animation-label-title"]'))
               .borderTopWidth,
             // A tour's position would be on the label's line; one path has none
-            count: root.querySelector('[part~="animation-count"]').textContent,
+            count: root.querySelector('[part~="animation-label-count"]').textContent,
           };
         })(),
       };
@@ -210,7 +210,7 @@ describe("E2E: <rapi-flow> animation", () => {
         const diagram = root.querySelector('[part~="diagram"]').getBoundingClientRect();
         return {
           floats: Math.abs(picker.top - diagram.top) < 2,
-          info: !!root.querySelector('[part~="animation"]'),
+          info: !!root.querySelector('[part~="animation-label"]'),
         };
       }),
       { floats: true, info: false },
@@ -344,11 +344,11 @@ describe("E2E: <rapi-flow> animation", () => {
       for (const name of ["animate-path", "animate-step", "after-animate"]) {
         flow.addEventListener(name, (e) => events.push([name, e.detail]));
       }
-      const caption = flow.shadowRoot.querySelector('[part~="animation-caption"]');
+      const caption = flow.shadowRoot.querySelector('[part~="animation-label-descr"]');
       flow.playAnimation();
       while (flow.animator.state !== "ended") {
         if (caption.textContent) captions.add(caption.textContent);
-        const count = flow.shadowRoot.querySelector('[part~="animation-count"]').textContent;
+        const count = flow.shadowRoot.querySelector('[part~="animation-label-count"]').textContent;
         if (count) counts.add(count);
         if (caption.title) titles.add(caption.title);
         await new Promise((res) => requestAnimationFrame(res));
@@ -490,29 +490,31 @@ describe("E2E: <rapi-flow> animation", () => {
           start: [...root.querySelectorAll(".rf-anim-start .rf-anim-chip")].map(
             (g) => `${g.textContent}|${g.getAttribute("role")}|${g.getAttribute("aria-label")}`,
           ),
-          buttons: root.querySelectorAll('[part~="animation"] button').length,
+          buttons: root.querySelectorAll('[part~="animation-label"] button').length,
         };
       });
     assert.deepEqual(await controls(), {
       firstBox: "No inputs",
-      start: ["▶ START|button|Play animation from the start", "1×|button|Speed 1×, change"],
+      // One pill, its segments left to right
+      start: ["1×|button|Speed 1×, change", "START|button|Play animation from the start"],
       buttons: 0,
     });
     // Pause shows once it plays, left of the others, which stay where they are
     const playing = await page.evaluate(async () => {
       const flow = document.getElementById("flow");
       const root = flow.shadowRoot;
-      const xOf = (sel) => root.querySelector(`${sel} rect`).getBBox().x;
+      // To a tenth: the speed's left edge is the pill's round end until pause comes
+      const xOf = (sel) => Math.round(root.querySelector(`${sel} path`).getBBox().x * 10) / 10;
       const before = [xOf(".rf-anim-start-btn"), xOf(".rf-anim-speed-btn")];
       flow.playAnimation();
       const pause = root.querySelector(".rf-anim-pause-btn");
       return {
-        pause: `${pause.textContent}|${pause.getAttribute("aria-label")}`,
+        pause: `${pause.dataset.icon}|${pause.getAttribute("aria-label")}`,
         leftmost: xOf(".rf-anim-pause-btn") < xOf(".rf-anim-speed-btn"),
         unmoved: before[0] === xOf(".rf-anim-start-btn") && before[1] === xOf(".rf-anim-speed-btn"),
       };
     });
-    assert.deepEqual(playing, { pause: "❚❚|Pause animation", leftmost: true, unmoved: true });
+    assert.deepEqual(playing, { pause: "pause|Pause animation", leftmost: true, unmoved: true });
     await open("animate=happy&start=manual&controls=false");
     assert.deepEqual(await controls(), {
       firstBox: "No inputs",
@@ -521,7 +523,7 @@ describe("E2E: <rapi-flow> animation", () => {
     });
     const label = await page.evaluate(
       () =>
-        document.getElementById("flow").shadowRoot.querySelector('[part~="animation-label"]')
+        document.getElementById("flow").shadowRoot.querySelector('[part~="animation-label-title"]')
           ?.textContent,
     );
     // What a screen reader says: the tooltip's point is in its text too
@@ -535,11 +537,18 @@ describe("E2E: <rapi-flow> animation", () => {
       const root = flow.shadowRoot;
       const start = () => root.querySelector(".rf-anim-start-btn");
       const seen = [`${start().classList[1]} ${start().textContent}`];
+      // How many of its letters are green, and how wide its green fill is, as the path sets off
+      const lit = [];
+      const filled = [];
       start().dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
       await new Promise((done) => {
         const tick = () => {
           const s = `${start().classList[1]} ${start().textContent}`;
           if (seen.at(-1) !== s) seen.push(s);
+          const n = start().querySelectorAll("tspan.rf-on").length;
+          if (n && lit.at(-1) !== n) lit.push(n);
+          const w = Number(start().querySelector(".rf-anim-seg-fill").getAttribute("width"));
+          if (w && filled.at(-1) !== w) filled.push(w);
           if (flow.animator.state === "ended") done();
           else requestAnimationFrame(tick);
         };
@@ -550,6 +559,8 @@ describe("E2E: <rapi-flow> animation", () => {
       const at = end.querySelector("rect").getBBox();
       return {
         seen,
+        litInTurn: lit.length > 0 && lit.every((n, i) => !i || n > lit[i - 1]),
+        fillsFromTheLeft: filled.length > 0 && filled.every((w, i) => !i || w > filled[i - 1]),
         firstBox: root.querySelector(".rf-io.rf-inputs").classList.contains("rf-anim-passed"),
         end: `${end.classList[1]} ${end.textContent}`,
         // Centred on the top edge of the outputs box, where the dot rested; the dot is hidden
@@ -560,7 +571,10 @@ describe("E2E: <rapi-flow> animation", () => {
       };
     });
     assert.deepEqual(passed, {
-      seen: ["rf-chip-idle ▶ START", "rf-chip-running ▶ START", "rf-chip-passed ✓ START"],
+      // It fills with green from the left, its letters with it, then the whole of it is green
+      seen: ["rf-chip-idle START", "rf-chip-passed START"],
+      litInTurn: true,
+      fillsFromTheLeft: true,
       firstBox: true,
       end: "rf-chip-passed END",
       onTopEdge: true,
@@ -637,10 +651,10 @@ describe("E2E: <rapi-flow> animation", () => {
     const state = () => {
       const root = document.getElementById("flow").shadowRoot;
       const box = root.querySelector(".rf-inputs rect").getBoundingClientRect();
-      const label = root.querySelector('[part~="animation-label"]').getBoundingClientRect();
+      const label = root.querySelector('[part~="animation-label-title"]').getBoundingClientRect();
       return {
-        label: root.querySelector('[part~="animation-label"]').firstChild.textContent,
-        caption: !!root.querySelector('[part~="animation-caption"]'),
+        label: root.querySelector('[part~="animation-label-title"]').firstChild.textContent,
+        caption: !!root.querySelector('[part~="animation-label-descr"]'),
         start: !!root.querySelector(".rf-anim-start-btn"),
         boxX: root.querySelector(".rf-inputs rect").getBBox().x,
         // Left-aligned at the diagram's edge, or under the box at its right
@@ -684,7 +698,7 @@ describe("E2E: <rapi-flow> animation", () => {
     const r = await page.evaluate(() => {
       const root = document.getElementById("flow").shadowRoot;
       return {
-        layer: !!root.querySelector('[part~="animation"]'),
+        layer: !!root.querySelector('[part~="animation-label"]'),
         marks: root.querySelectorAll(".rf-anim-running, .rf-anim-passed").length,
       };
     });
@@ -716,7 +730,7 @@ describe("E2E: <rapi-flow> animation", () => {
       dot: false,
       chips: 0,
       dimmed: false,
-      start: "▶ START",
+      start: "START",
       startIdle: true,
     });
     // Nor when the element leaves the screen and comes back (animate-start is "visible")
@@ -761,7 +775,7 @@ describe("E2E: <rapi-flow> animation", () => {
       };
       // The pause chip now offers to go on: it clears the selection and plays
       const resume = flow.shadowRoot.querySelector('[part~="animation-pause"]');
-      const resumeLabel = `${resume.textContent}|${resume.getAttribute("aria-label")}`;
+      const resumeLabel = `${resume.dataset.icon}|${resume.getAttribute("aria-label")}`;
       resume.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
       await flow.updateComplete;
       await wait(800);
@@ -783,7 +797,7 @@ describe("E2E: <rapi-flow> animation", () => {
       };
     });
     const { fadedAndNeutral, resumeLabel, ...rest } = r;
-    assert.equal(resumeLabel, "▶|Resume animation");
+    assert.equal(resumeLabel, "play|Resume animation");
     assert.equal(fadedAndNeutral.faded, true);
     assert.equal(fadedAndNeutral.dot, "0.4");
     assert.equal(fadedAndNeutral.chips, "0.4");
@@ -854,7 +868,7 @@ describe("E2E: <rapi-flow> animation", () => {
       await flow.updateComplete;
       const root = flow.shadowRoot;
       return {
-        note: root.querySelector('[part~="animation-caption"]')?.textContent,
+        note: root.querySelector('[part~="animation-label-descr"]')?.textContent,
         controls: root.querySelectorAll('[part~="animation-play"]').length,
         state: flow.animator.state,
       };
@@ -950,7 +964,7 @@ describe("E2E: <rapi-flow> animation", () => {
       await frame();
       return {
         loop,
-        control: Boolean(flow.shadowRoot.querySelector('[part~="animation"]')),
+        control: Boolean(flow.shadowRoot.querySelector('[part~="animation-label"]')),
         pointer: Boolean(flow.shadowRoot.querySelector('[part~="animation-pointer"]')),
       };
     });

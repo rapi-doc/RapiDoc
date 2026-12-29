@@ -1123,9 +1123,8 @@ export default class RapiFlow extends LitElement {
       .rf-node.rf-anim-failed .rf-criteria {
         visibility: hidden;
       }
-      /* While it plays, lines are dimmed until the dot has travelled them; the colors stay. The
-         line into the first step stays as it is: every run takes it */
-      .rf-svg.rf-anim-on :is(.rf-seq, .rf-goto):not(.rf-from-inputs) {
+      /* While it plays, lines are dimmed until the dot has travelled them; the colors stay */
+      .rf-svg.rf-anim-on :is(.rf-seq, .rf-goto) {
         opacity: 0.35;
       }
       .rf-svg.rf-anim-on :is(.rf-seq, .rf-goto).rf-anim-lit {
@@ -2805,8 +2804,8 @@ export default class RapiFlow extends LitElement {
    */
   private renderAnimation() {
     if (!this.animateValue || !this.animEmpty) return nothing;
-    return html`<div class="flow-anim-empty" part="animation">
-      <span class="flow-anim-note" part="animation-caption">No recorded run to play</span>
+    return html`<div class="flow-anim-empty" part="animation-label">
+      <span class="flow-anim-note" part="animation-label-descr">No recorded run to play</span>
     </div>`;
   }
 
@@ -3688,6 +3687,9 @@ export default class RapiFlow extends LitElement {
       showSources: false,
       // The animation's START is on the first box, so a workflow with no inputs gets one too
       startBox: Boolean(this.animateValue) && !this.animEmpty,
+      // Its controls are in that box, which makes room for them
+      startControls:
+        Boolean(this.animateValue) && !this.animEmpty && this.animateControls !== "false",
       // What is playing is written left of that box
       gutter: this.animateValue && !this.animEmpty && !this.animSingle ? 130 : 0,
     });

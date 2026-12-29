@@ -4,8 +4,8 @@
 
 Reads Arazzo 1.x documents and draws one workflow as an SVG string: the workflow's inputs and
 outputs, its steps in order, the values passed between steps, and each step's success and failure
-actions. The inputs box (each input's type, required flag, default and enum values; a string enum's type
-reads `enum`, as `<rapi-doc>` labels it) and the
+actions. The inputs box (a line an input: its type, required flag and default; a string enum's type
+reads `enum`, as `<rapi-doc>` labels it, with the allowed values in the row's tooltip) and the
 outputs box are the same in both views, which differ in the step boxes: `expanded` (the
 default) lists each step's values under a heading per location (Path params, Query params,
 Header params, Cookie params, Request body with its content type; body fields without their `body.` prefix) with a keyword for
@@ -25,8 +25,8 @@ success / On failure heading; no checks, ends or outputs. Neither view draws lin
 values passed between steps: each value names the step it comes from. `minimal` shows only each
 step's name, method and path (gotos and retries leave below the title, still labelled), in boxes
 whose width the content sets (`BOX_MIN_MINIMAL`). An unknown view draws expanded. Lines carry
-`data-line="<from>:seq"` or `"<from>:<n>"` (the n-th action line of a step), and the line from the
-inputs box `rf-from-inputs`, for the animation. Used by `<rapi-flow>` (`src/rapi-flow.ts`, bundled as `dist/rapidoc-flow-min.js`) and by
+`data-line="<from>:seq"` or `"<from>:<n>"` (the n-th action line of a step; `inputs:seq` is the
+line from the inputs box), for the animation. Used by `<rapi-flow>` (`src/rapi-flow.ts`, bundled as `dist/rapidoc-flow-min.js`) and by
 the build-time renderer (`@rapidoc/prerender`: `renderArazzoWorkflow`, `getFlowCss`).
 
 Not owned here: running workflows (nothing here makes a request), the element's loading and
@@ -102,6 +102,7 @@ package) stays out of it.
   documented responses of `sources`); `startBox` draws the first box (`rf-inputs`) also when the
   workflow has no inputs and no sources are listed, titled "No inputs", for the animation's START
   chip: on by default with `animate`, and `<rapi-flow>` sets it while its `animate` is on;
+  `startControls` makes that box taller at the top, for the controls `<rapi-flow>` puts in it;
   `legend` names the kinds of lines drawn (`seq`, `success`, `failure`, `retry`). Neither
   `<rapi-flow>` nor the portal shows a legend: the colors (next step and goto on success green, goto
   on failure red, retry orange) and the line labels say it;

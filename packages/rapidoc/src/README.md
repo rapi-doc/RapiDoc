@@ -76,7 +76,7 @@ other member is internal; templates call internal members freely through `this`.
   `replayAnimation`: the path from `[utils/flow-animation/walker.js:buildAnimationPath]`, drawn by
   `[components/flow-animator.js:FlowAnimator]` on its own layer (`rf-anim-*` classes, an overlay
   dot), never touching the run-state classes; its controls are on the diagram: START on the first
-  box plays from the start (`replayAnimation`), and the chips beside it cycle the speed and
+  box plays from the start (`replayAnimation`), and the buttons beside it, in one pill, cycle the speed and
   pause or resume, so the diagram gets a first box also when the workflow has no inputs
   (`startBox`); where a path stops the dot becomes END; it sends nothing, never scrolls the page, holds
   while off-screen, while the tab is hidden or a step is selected, and stops for a real run; it

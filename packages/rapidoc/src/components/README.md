@@ -55,7 +55,8 @@ The `before-try`, `after-try`, `request-aborted`, `try-dialog-open`, `try-dialog
   drawn whenever it has a path, idle included, and redrawn only when it changes, so a focused
   chip keeps the focus): with `controls`, START is a button (`.rf-anim-start-btn`, part
   `animation-play`) with the speed (`.rf-anim-speed-btn`, part `animation-speed`) and, while
-  playing or paused, pause (`.rf-anim-pause-btn`, part `animation-pause`) to its left, whose
+  playing or paused, pause (`.rf-anim-pause-btn`, part `animation-pause`) to its left, the
+  segments of one pill (`controlsMarkup`), whose
   clicks and keys the element handles on the diagram (`.rf-anim-btn`), the engine only draws them; `rf-anim-on` on the svg while it plays (lines
   dimmed) and `rf-anim-lit` on each line travelled, the caption text and the edge pointer; never
   the run-state classes. Holds playback off-screen (IntersectionObserver), while the tab is

@@ -18,14 +18,15 @@
 
 import { FAST, endNote, endRest, segmentMs, segmentsOf } from "../utils/flow-animation/timing.js";
 import {
-  CHIP_GAP,
   chipMarkup,
   chipOf,
-  chipWidth,
+  controlsMarkup,
   endChip,
   startChip,
 } from "../utils/flow-animation/chip.js";
 
+// START's letters, turned green one at a time as it fills
+const START_LETTERS = 5;
 // The speed chip's width, in characters: "1.5×"
 const SPEED_CHARS = 4;
 // The label and caption left of the first box: from the diagram's edge to a gap before the box,
@@ -72,6 +73,8 @@ export class FlowAnimator {
     this.info = "side";
     /** START on the first box: idle (not set off), running, done */
     this.startPhase = "idle";
+    /** How far START has filled with green, 0 to 1, while its segment plays */
+    this.startFill = 0;
     /** END or GOTO: `{ box, move }` once a path has stopped, until the boxes clear */
     this.end = null;
     /** Why playback is held although playing: "offscreen", "hidden" */
@@ -385,16 +388,16 @@ export class FlowAnimator {
     info.setAttribute("height", at.h);
     const caption = at.under
       ? ""
-      : `<span class="flow-anim-caption" part="animation-caption" aria-live="off"><span class="flow-anim-text"></span></span>`;
-    info.innerHTML = `<div xmlns="http://www.w3.org/1999/xhtml" class="flow-anim${at.under ? " flow-anim-under" : ""}" part="animation"><span class="flow-anim-head"><span class="flow-anim-label" part="animation-label" title="Simulated from the workflow's rules: no requests are sent">Simulated<span class="flow-sr">: no requests are sent</span></span>${at.under ? "" : `<span class="flow-anim-count" part="animation-count"></span>`}</span>${caption}</div>`;
+      : `<span class="flow-anim-caption" part="animation-label-descr" aria-live="off"><span class="flow-anim-text"></span></span>`;
+    info.innerHTML = `<div xmlns="http://www.w3.org/1999/xhtml" class="flow-anim${at.under ? " flow-anim-under" : ""}" part="animation-label"><span class="flow-anim-head"><span class="flow-anim-label" part="animation-label-title" title="Simulated from the workflow's rules: no requests are sent">Simulated<span class="flow-sr">: no requests are sent</span></span>${at.under ? "" : `<span class="flow-anim-count" part="animation-label-count"></span>`}</span>${caption}</div>`;
     this.svg.append(info);
     this.caption(this.variant);
   }
 
   /**
    * START on the first box, and with `controls` the speed beside it and, once it has started,
-   * pause: buttons the element listens to. From the left: pause, speed, START, so pause comes and
-   * goes without moving the others. Their group is redrawn only when it changes, and a focused
+   * pause: the segments of one pill, buttons the element listens to. From the left: pause, speed,
+   * START, so pause comes and goes without moving the others. Their group is redrawn only when it changes, and a focused
    * one keeps the focus.
    */
   drawStart(box) {
@@ -409,31 +412,38 @@ export class FlowAnimator {
     if (group?.dataset.key === key) return;
     const button = (name, label) =>
       `part="animation-${name}" role="button" tabindex="0" aria-label="${label}"`;
-    const speedAt = chipWidth(start.text) + CHIP_GAP;
-    const pauseAt = speedAt + chipWidth("x".repeat(SPEED_CHARS)) + CHIP_GAP;
     const markup = this.controls
-      ? chipMarkup(box, start.state, start.text, {
-          spin: false,
-          cls: "rf-anim-btn rf-anim-start-btn",
-          attrs: button("play", "Play animation from the start"),
-        }) +
-        chipMarkup(box, "idle", speed, {
-          shift: speedAt,
-          chars: SPEED_CHARS,
-          cls: "rf-anim-btn rf-anim-speed-btn",
-          attrs: button("speed", `Speed ${speed}, change`),
-        }) +
-        (pausable
-          ? chipMarkup(box, "idle", this.state === "playing" ? "❚❚" : "▶", {
-              shift: pauseAt,
-              chars: 2,
-              cls: "rf-anim-btn rf-anim-pause-btn",
-              attrs: button(
-                "pause",
-                this.state === "playing" ? "Pause animation" : "Resume animation",
-              ),
-            })
-          : "")
+      ? controlsMarkup(box, [
+          ...(pausable
+            ? [
+                {
+                  state: "idle",
+                  icon: this.state === "playing" ? "pause" : "play",
+                  chars: 2,
+                  cls: "rf-anim-btn rf-anim-pause-btn",
+                  attrs: button(
+                    "pause",
+                    this.state === "playing" ? "Pause animation" : "Resume animation",
+                  ),
+                },
+              ]
+            : []),
+          {
+            state: "idle",
+            text: speed,
+            chars: SPEED_CHARS,
+            cls: "rf-anim-btn rf-anim-speed-btn",
+            attrs: button("speed", `Speed ${speed}, change`),
+          },
+          {
+            state: start.state,
+            text: start.text,
+            letters: true,
+            sweep: `${this.host.idPrefix || "rf"}-start-fill`,
+            cls: "rf-anim-btn rf-anim-start-btn",
+            attrs: button("play", "Play animation from the start"),
+          },
+        ])
       : chipMarkup(box, start.state, start.text, { spin: false });
     // The focused control, by its class: pause comes and goes, so not by its place
     const active = this.host.renderRoot.activeElement;
@@ -446,7 +456,22 @@ export class FlowAnimator {
     }
     group.dataset.key = key;
     group.innerHTML = markup;
+    this.fillStart(this.startPhase === "running" ? this.startFill : 0);
     if (focused) (group.querySelector(`.${focused}`) || group.firstElementChild)?.focus();
+  }
+
+  /**
+   * Fills START with green from the left, `t` of the way (0 to 1), and turns its letters green as
+   * the fill reaches them: by how far the start segment has played, so it follows the speed and
+   * holds while paused.
+   */
+  fillStart(t) {
+    this.startFill = t;
+    const fill = this.svg?.querySelector(".rf-anim-start-btn .rf-anim-seg-fill");
+    fill?.setAttribute("width", String(Math.round(t * fill.dataset.full * 100) / 100));
+    const letters = this.svg?.querySelectorAll(".rf-anim-start-btn tspan") || [];
+    const lit = Math.ceil(t * START_LETTERS);
+    letters.forEach((letter, i) => letter.classList.toggle("rf-on", i < lit));
   }
 
   mark(stepId, state) {
@@ -476,6 +501,7 @@ export class FlowAnimator {
       this.hooks.onVariant?.({ ...this.variant });
     } else if (seg.kind === "start") {
       this.startPhase = "running";
+      this.startFill = 0;
       this.mark("inputs", "running");
     } else if (seg.kind === "step") {
       this.chips.set(seg.stepId, { state: "running", text: chipOf(seg, this.segments).running });
@@ -512,12 +538,19 @@ export class FlowAnimator {
   }
 
   draw(seg, t) {
+    if (seg.kind === "start") {
+      this.fillStart(t);
+    }
     if (!this.dot) return;
     let point = null;
     let opacity = 1;
     if (seg.kind === "step") {
       const r = this.boxRect(seg.stepId);
       if (r) point = { x: r.x + r.width / 2, y: r.y };
+    } else if (seg.kind === "start") {
+      // Where it sets off from: the bottom of the first box, on the line into the first step
+      const r = this.boxRect("inputs");
+      if (r) point = { x: r.x + r.width / 2, y: r.y + r.height };
     } else if (seg.kind === "line") {
       const path = this.lineOf(seg);
       if (path) point = path.getPointAtLength(t * path.getTotalLength());

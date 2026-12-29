@@ -99,8 +99,10 @@ export function animationLayer(path, geo, options = {}) {
       // START on the first box as the path sets off, then ticked for as long as the path shows
       setState("inputs", seg.start, "running");
       setState("inputs", end, "passed");
-      at(seg.start, null, 0);
-      at(end, null, 0);
+      // The dot waits at the bottom of that box, where its line into the first step leaves
+      const from = geo.seq.inputs?.[0] || null;
+      at(seg.start, from, from ? 1 : 0);
+      at(end, from, from ? 1 : 0);
       const setOff = startChip("running");
       const onItsWay = startChip("done");
       chips.push({ key: "inputs", ...setOff, spin: false, from: seg.start, to: end });
@@ -210,7 +212,7 @@ export function animationLayer(path, geo, options = {}) {
   // own paths (data-line), outside this layer, so the rules are scoped to this svg and kept out
   // of reduced motion, where the diagram shows as it is
   const svgSel = `svg:has(>g.${prefix}-layer)`;
-  const lineRules = [`${svgSel} :is(.rf-seq,.rf-goto):not(.rf-from-inputs){opacity:.35}`];
+  const lineRules = [`${svgSel} :is(.rf-seq,.rf-goto){opacity:.35}`];
   for (const [key, windows] of Object.entries(lit)) {
     const name = `${prefix}-${n++}`;
     const frames = windows.flatMap((w) => [

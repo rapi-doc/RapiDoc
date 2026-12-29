@@ -67,7 +67,7 @@ const screens: Screen[] = [
     text: [
       'With <code>animate="happy"</code> a dot travels the workflow the way a run would: each step lights up as it runs, its chip reads <b>RUN</b>, then the status it got, <b>✓ 200</b> or <b>✓ 201</b>.',
       'The default path is the one every step takes when its call succeeds, with the first 2xx status its OpenAPI operation documents. Nothing is sent: the layer is marked <b>Simulated</b>.',
-      'It starts when the diagram scrolls into view and pauses while it is out of sight. <b>START</b> on the first box plays it again, and the chips beside it pause it and change the speed. Where the path stops, the dot becomes <b>END</b>.',
+      'It starts when the diagram scrolls into view and pauses while it is out of sight. <b>START</b> on the first box plays it again, and the buttons beside it pause it and change the speed. Where the path stops, the dot becomes <b>END</b>.',
     ],
     attrs: { ...looping, animate: 'happy' },
     code: `<rapi-flow

@@ -20,6 +20,7 @@
 
 import { buildAnimationPath } from "../flow-animation/walker.js";
 import { animationLayer } from "../flow-animation/keyframes.js";
+import { CONTROLS_ROOM } from "../flow-animation/chip.js";
 
 const BOX_MIN = 360; // expanded and compact; boxes grow with their longest line up to BOX_MAX
 const BOX_MIN_MINIMAL = 240; // minimal: the content sets the width
@@ -531,11 +532,11 @@ function inputRows(graph) {
       const value = typeof i.default === "string" ? i.default : JSON.stringify(i.default);
       parts.push(part(`= ${value}`, "rf-in-default", MONO_W, { dx: 8 }));
     }
-    rows.push({ parts, tip: i.description });
-    if (i.enum?.length) {
-      const values = i.enum.map((v) => (typeof v === "string" ? v : JSON.stringify(v)));
-      rows.push({ parts: [part(values.join(" | "), "rf-in-enum", MONO_W, { x: col })] });
-    }
+    // One line an input: a long list of allowed values would set the width of every box, so it
+    // is in the tooltip, after the description
+    const values = (i.enum || []).map((v) => (typeof v === "string" ? v : JSON.stringify(v)));
+    const allowed = values.length ? `One of: ${values.join(", ")}` : "";
+    rows.push({ parts, tip: [i.description, allowed].filter(Boolean).join("\n") });
   }
   return rows;
 }
@@ -704,6 +705,8 @@ function headerWidth(step) {
  *   `false` leaves them out (`<rapi-flow>` shows them in its source panel instead)
  * @param {boolean} [options.startBox] draw the first box also when the workflow has no inputs
  *   (titled "No inputs"), for the animation's START chip; on by default with `animate`
+ * @param {boolean} [options.startControls] the first box is taller at the top, for the controls
+ *   `<rapi-flow animate>` puts in it (START, the speed and pause)
  * @param {number} [options.gutter] the least width left of the boxes, in px, where the goto and
  *   retry lines run: `<rapi-flow animate>` writes what is playing there, beside the first box
  * @param {string} [options.animate] animates the diagram with CSS keyframes, looping, as
@@ -790,8 +793,10 @@ export function renderFlowDiagram(graph, options = {}) {
   // ---- Heights and row baselines (relative to the node's top) ----
   for (const n of nodes) {
     if (n.kind === "io") {
-      n.rows.forEach((r, ri) => (r.by = 40 + ri * ROW));
-      n.h = 34 + n.rows.length * ROW;
+      // The animation's controls are taller than the title beside them
+      n.room = n.key === "inputs" && options.startControls ? CONTROLS_ROOM : 0;
+      n.rows.forEach((r, ri) => (r.by = 40 + n.room + ri * ROW));
+      n.h = 34 + n.room + n.rows.length * ROW;
       continue;
     }
     let bottom = HEADER_H;
@@ -885,7 +890,7 @@ export function renderFlowDiagram(graph, options = {}) {
       [cx, nodes[i + 1].y - 2],
     ];
     out.push(
-      `<path class="rf-seq${nodes[i].key === "inputs" ? " rf-from-inputs" : ""}" data-line="${escapeXml(nodes[i].key)}:seq" d="M${cx} ${nodes[i].y + nodes[i].h}V${nodes[i + 1].y - 2}" marker-end="url(#${idPrefix}-seq)"/>`,
+      `<path class="rf-seq" data-line="${escapeXml(nodes[i].key)}:seq" d="M${cx} ${nodes[i].y + nodes[i].h}V${nodes[i + 1].y - 2}" marker-end="url(#${idPrefix}-seq)"/>`,
     );
   }
 
@@ -938,7 +943,7 @@ export function renderFlowDiagram(graph, options = {}) {
     if (n.kind === "io") {
       out.push(
         `<g class="rf-node rf-io rf-${n.key}"><rect x="${boxX}" y="${n.y}" width="${boxW}" height="${n.h}" rx="8"/>`,
-        `<text class="rf-io-title" x="${boxX + PAD}" y="${n.y + 20}">${n.title}</text>`,
+        `<text class="rf-io-title" x="${boxX + PAD}" y="${n.y + 20 + Math.min(4, n.room)}">${n.title}</text>`,
         ...n.rows.map((r) => renderRow(r, boxX, boxW, n.y + r.by, interactive)),
         `</g>`,
       );

@@ -1,8 +1,8 @@
 /**
  * The chips the animation shows at the top right of a box. On a step: a spinning RUN while it
  * runs, then ✓ 200, ✕ 503 or ↻ 503 (a retry follows), with the attempt when it is not the first
- * (×2). On the first box: START, which `<rapi-flow>` makes its play control (▶ START), with the
- * speed (1×) and, once it plays, pause (❚❚) beside it. Where a path stops, the dot becomes END
+ * (×2). On the first box: START, which `<rapi-flow>` makes its play control, with the
+ * speed (1×) and, once it plays, pause beside it. Where a path stops, the dot becomes END
  * (or GOTO before a goto into another workflow): a chip centred on the top edge of the box it stopped at.
  * Shared by the playback engine of `<rapi-flow>` (components/flow-animator.js) and the animated
  * SVG (keyframes.js), so both show the same chips. Their colours are CSS: `.rf-anim-chip` with
@@ -43,8 +43,9 @@ export const chipWidth = (text, spin = false) => text.length * CHAR_W + 16 + (sp
  * @returns {{ state: string, text: string }}
  */
 export function startChip(phase, control = false) {
-  if (phase === "done") return { state: "passed", text: "✓ START" };
-  return { state: phase === "running" ? "running" : "idle", text: control ? "▶ START" : "START" };
+  if (phase === "done") return { state: "passed", text: "START" };
+  // As a control its letters turn green in turn while the path sets off, on the idle look
+  return { state: phase === "running" && !control ? "running" : "idle", text: "START" };
 }
 
 /**
@@ -93,6 +94,72 @@ export function chipMarkup(box, state, text, options = {}) {
   );
 }
 
+// The controls of <rapi-flow>: larger than a chip, 12px bold
+const SEG_H = 26;
+const SEG_CHAR_W = 7.3;
+
+/** How much taller the first box is for the controls, so they clear its rows. */
+export const CONTROLS_ROOM = 14;
+
+/** Pause (two bars) or play (a triangle), 10px high and as wide, centred on a point. */
+const iconPath = (icon, cx, cy) =>
+  icon === "pause"
+    ? `M${cx - 5} ${cy - 5}h3.5v10h-3.5ZM${cx + 1.5} ${cy - 5}h3.5v10h-3.5Z`
+    : `M${cx - 4} ${cy - 5}L${cx + 5} ${cy}L${cx - 4} ${cy + 5}Z`;
+
+/**
+ * The controls of `<rapi-flow>` at the top right inside the first box: one pill of segments, each
+ * a button. Every segment is a direct child of the group this goes in, with the classes of a chip
+ * (`rf-anim-chip rf-chip-<state>`) and then its own.
+ * @param {{ x: number, y: number, w: number }} box the box, in the svg's units
+ * @param {{ state: string, text?: string, icon?: string, chars?: number, letters?: boolean,
+ *   sweep?: string, cls: string, attrs: string }[]} segments
+ *   left to right; `chars` is the segment's width in characters, so one whose text changes keeps
+ *   its size, `letters` writes each character as a `tspan` (START's, lit one at a time with
+ *   `rf-on`), `icon` draws `pause` or `play` in place of the text, both in one 10px square so the
+ *   two are the same size (the segment has `data-icon`), `sweep` is an id unique in the document: the segment gets a `.rf-anim-seg-fill`
+ *   rect of no width, clipped to its shape, which the engine widens to fill it (START's, as a path
+ *   sets off), and `attrs` is already escaped
+ */
+export function controlsMarkup(box, segments) {
+  const r = (n) => Math.round(n * 100) / 100;
+  const widths = segments.map((s) => (s.chars || (s.text || "").length) * SEG_CHAR_W + 22);
+  const total = widths.reduce((sum, w) => sum + w, 0);
+  const y = box.y + 8;
+  const rad = SEG_H / 2;
+  let x = box.x + box.w - 10 - total;
+  const left = x;
+  let markup = "";
+  let rules = "";
+  segments.forEach((s, i) => {
+    const w = widths[i];
+    const first = i === 0;
+    const last = i === segments.length - 1;
+    // Round on the pill's two ends, straight where it meets the next segment
+    const d =
+      `M${r(x + (first ? rad : 0))} ${r(y)}H${r(x + w - (last ? rad : 0))}` +
+      (last ? `a${rad} ${rad} 0 0 1 0 ${SEG_H}` : `v${SEG_H}`) +
+      `H${r(x + (first ? rad : 0))}` +
+      (first ? `a${rad} ${rad} 0 0 1 0 ${-SEG_H}` : "") +
+      "Z";
+    markup +=
+      `<g class="rf-anim-chip rf-chip-${s.state} ${s.cls}" ${s.attrs}${s.icon ? ` data-icon="${s.icon}"` : ""}><path class="rf-anim-seg" d="${d}"/>` +
+      (s.sweep
+        ? `<clipPath id="${s.sweep}"><path d="${d}"/></clipPath>` +
+          `<rect class="rf-anim-seg-fill" clip-path="url(#${s.sweep})" x="${r(x)}" y="${r(y)}" width="0" height="${SEG_H}" data-full="${r(w)}"/>`
+        : "") +
+      (s.icon
+        ? `<path class="rf-anim-icon" d="${iconPath(s.icon, r(x + w / 2), y + SEG_H / 2)}"/></g>`
+        : `<text x="${r(x + w / 2)}" y="${r(y + 17.5)}" text-anchor="middle">${s.letters ? [...s.text].map((c) => `<tspan>${c}</tspan>`).join("") : s.text}</text></g>`);
+    if (!first) rules += `M${r(x)} ${r(y)}v${SEG_H}`;
+    x += w;
+  });
+  return (
+    markup +
+    `<path class="rf-anim-seg-line" d="${rules}M${r(left + rad)} ${r(y)}H${r(x - rad)}a${rad} ${rad} 0 0 1 0 ${SEG_H}H${r(left + rad)}a${rad} ${rad} 0 0 1 0 ${-SEG_H}Z"/>`
+  );
+}
+
 /** The chip's look, for the element's styles and the animated SVG's. */
 export const CHIP_CSS =
   ".rf-anim-chip{pointer-events:none}" +
@@ -111,7 +178,16 @@ export const CHIP_CSS =
   ".rf-anim-end-at .rf-anim-end{transform-box:fill-box;transform-origin:center;animation:rf-end-pop .25s ease-out}" +
   "@keyframes rf-end-pop{from{transform:scale(.3);opacity:0}}" +
   "@media (prefers-reduced-motion:reduce){.rf-anim-end-at .rf-anim-end{animation:none}}" +
-  // A chip that is a control of <rapi-flow>: START, the speed and pause
+  // The controls of <rapi-flow>: pause, the speed and START, the segments of one pill
   ".rf-anim-btn{pointer-events:auto;cursor:pointer;outline:none}" +
-  ".rf-anim-btn:hover rect{stroke-opacity:1;fill:color-mix(in srgb,var(--rf-chip) 24%,var(--card))}" +
-  ".rf-anim-btn:focus-visible rect{stroke:var(--ring);stroke-opacity:1;stroke-width:2}";
+  ".rf-anim-btn text{font-size:12px}.rf-anim-icon{fill:var(--rf-chip)}" +
+  // START fills with green from the left as a path sets off, its letters turning green with it,
+  // and stays filled while the path plays
+  ".rf-anim-btn .rf-anim-seg-fill,.rf-anim-start-btn.rf-chip-passed .rf-anim-seg{fill:color-mix(in srgb,var(--green) 32%,var(--card));stroke:none}" +
+  ".rf-anim-start-btn.rf-chip-passed:hover .rf-anim-seg{fill:color-mix(in srgb,var(--green) 44%,var(--card))}" +
+  ".rf-anim-btn tspan{transition:fill .2s linear}.rf-anim-btn tspan.rf-on{fill:var(--green)}" +
+  "@media (prefers-reduced-motion:reduce){.rf-anim-btn tspan{transition:none}}" +
+  ".rf-anim-seg{fill:color-mix(in srgb,var(--rf-chip) 14%,var(--card))}" +
+  ".rf-anim-btn:hover .rf-anim-seg{fill:color-mix(in srgb,var(--rf-chip) 26%,var(--card))}" +
+  ".rf-anim-btn:focus-visible .rf-anim-seg{stroke:var(--ring);stroke-width:2}" +
+  ".rf-anim-seg-line{fill:none;stroke:var(--muted-foreground);stroke-opacity:.6;pointer-events:none}";
