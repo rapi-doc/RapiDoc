@@ -114,9 +114,9 @@ const screens: Screen[] = [
   {
     id: 'tour',
     label: 'A tour of every branch',
-    title: 'Every branch, one after another',
+    title: 'Every path, one after another',
     text: [
-      'You don\'t have to write a scenario for each failure: <code>animate="tour"</code> plays the default path, then one short path for every branch a real run could take, each with its caption over the diagram.',
+      'You don\'t have to write a scenario for each failure: <code>animate="tour"</code> plays the default path, then one short path for every branch a real run could take, each named beside the first box.',
       'For this workflow that is four: the happy path; the order that sold out and goes back to the menu; the retry that recovers; and the retry that gives up. The caption names each one and counts them: <b>Retry · recovers 3/4</b>.',
       'A tour is how a workflow explains itself in a post or a docs page, with no code on the page. A recorded run plays too: <code>animate="report"</code> with the <code>report-url</code> of a run from <code>rapidoc flow run</code>.',
     ],
@@ -158,9 +158,10 @@ const screens: Screen[] = [
           <div class="text-side">
             {i === 0 && <img class="flow-logo" src="/assets/images/rapi-flow-lockup-dark.svg" alt="RapiFlow" height="26" />}
             <p class="step-no">
-              {i + 1} / {screens.length} · {s.label}
+              {i + 1} / {screens.length}
             </p>
-            <h2>{s.title}</h2>
+            <h2>{s.label}</h2>
+            <p class="lede">{s.title}</p>
             {s.text.map((t) => <p set:html={t} />)}
             <Code code={s.code} lang="html" theme="github-dark" />
           </div>
@@ -246,13 +247,21 @@ const screens: Screen[] = [
       font-weight: 600;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #f6a821;
+      color: #9a9ea8;
     }
+    /* The feature the screen shows is the title; what this workflow does with it comes under */
     h2 {
       font-size: 30px;
       line-height: 1.2;
       font-weight: 700;
       letter-spacing: -0.01em;
+      color: #f6a821;
+    }
+    .lede {
+      margin-top: -6px;
+      font-size: 17px;
+      line-height: 1.4;
+      font-weight: 500;
       color: #f4f4f5;
     }
     .text-side p :global(code) {
