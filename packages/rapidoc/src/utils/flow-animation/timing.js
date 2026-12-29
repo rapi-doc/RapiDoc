@@ -4,7 +4,7 @@
  * at the same pace. Starting values, tuned by eye.
  */
 /** A step box: long enough to read the chip's RUN before its result */
-export const STEP_MS = 1000;
+const STEP_MS = 1000;
 const LINE_MS_PER_100PX = 400;
 const MIN_LINE_MS = 250;
 /** The first box shows START as the path sets off */
@@ -34,17 +34,17 @@ export function segmentMs(seg, lineLength = 0) {
 /**
  * Where the dot rests while an end segment plays (in `<rapi-flow>` and the animated SVG it
  * becomes END or GOTO there): on the step a loop went back to; on the outputs when the path
- * passed and the diagram has them; else on the last step that ran, fading out when it failed.
- * @returns {{ box: string, fades: boolean }} `box` is a step id or "outputs" ("" when no step ran)
+ * passed and the diagram has them; else on the last step that ran.
+ * @returns {{ box: string }} `box` is a step id or "outputs" ("" when no step ran)
  */
 export function endRest(seg, segments, hasOutputs = true) {
   // A goto back to a step it has run in this state: the dot has just travelled there
-  if (seg.loopsBackTo) return { box: seg.loopsBackTo, fades: false };
-  if (seg.outcome === "passed" && hasOutputs) return { box: "outputs", fades: false };
+  if (seg.loopsBackTo) return { box: seg.loopsBackTo };
+  if (seg.outcome === "passed" && hasOutputs) return { box: "outputs" };
   let box = "";
   for (let i = segments.indexOf(seg); i >= 0 && !box; i--)
     if (segments[i].kind === "step") box = segments[i].stepId;
-  return { box, fades: seg.outcome === "failed" };
+  return { box };
 }
 
 /**

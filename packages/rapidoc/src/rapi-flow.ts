@@ -8,7 +8,7 @@ import ThemeTokens, {
   normalizeTheme,
 } from "~/styles/theme-tokens";
 import FlowStyles from "~/styles/flow-styles";
-import { CHIP_CSS } from "~/utils/flow-animation/chip.js";
+import { CHIP_CSS, PLAYER_CSS } from "~/utils/flow-animation/chip.js";
 import InputStyles from "~/styles/input-styles";
 import { AutoColorSchemeController } from "~/utils/auto-color-scheme";
 import { pickStatusCode } from "~/utils/status-codes.js";
@@ -51,7 +51,7 @@ const openapiSources = (doc): any[] =>
     (s) => s?.name && s?.url && (!s.type || s.type === "openapi"),
   );
 
-/** The speeds the speed chip goes through, in turn */
+/** The speeds the speed button goes through, in turn */
 const SPEEDS = [1, 1.5, 0.5];
 
 /** The report's file in the list's header: an outlined page with a folded corner. */
@@ -388,8 +388,6 @@ export default class RapiFlow extends LitElement {
   /** A live run stopped the animation: it starts again only when asked (Play, a new path) */
   private animStoppedByRun = false;
   private animator = new FlowAnimator(this, {
-    // Its state shows on the diagram, which the animator draws itself: nothing to render
-    onChange: () => {},
     reveal: (box: Element) => this.scrollToCenter(box.getBoundingClientRect()),
     onVisible: () => {
       if (this.animateStart !== "visible" || this.animator.state !== "idle") return;
@@ -524,6 +522,7 @@ export default class RapiFlow extends LitElement {
     InputStyles,
     FlowStyles,
     unsafeCSS(CHIP_CSS),
+    unsafeCSS(PLAYER_CSS),
     css`
       /* The element paints its own background, so it keeps its content off the edges; a page
          can set rapi-flow { padding: 0 } */
@@ -1083,6 +1082,11 @@ export default class RapiFlow extends LitElement {
         text-overflow: ellipsis;
         animation: flow-anim-fade 0.2s ease-out;
       }
+      @media (prefers-reduced-motion: reduce) {
+        .flow-anim-pointer {
+          animation: none;
+        }
+      }
       .flow-anim-pointer[data-edge="right"] {
         transform: translateX(-100%);
       }
@@ -1104,16 +1108,17 @@ export default class RapiFlow extends LitElement {
         filter: drop-shadow(0 0 4px var(--primary));
         pointer-events: none;
       }
-      .rf-node.rf-anim-running > rect:first-of-type {
+      /* The animation's marks on a box: over a run's and the pointer's (flow-styles.js) */
+      .rf-svg.rf-anim-on .rf-node.rf-anim-running > .rf-box {
         stroke: var(--primary);
         stroke-width: 2;
         filter: drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 55%, transparent));
       }
-      .rf-node.rf-anim-passed > rect:first-of-type {
+      .rf-svg.rf-anim-on .rf-node.rf-anim-passed > .rf-box {
         stroke: var(--green);
         stroke-width: 2;
       }
-      .rf-node.rf-anim-failed > rect:first-of-type {
+      .rf-svg.rf-anim-on .rf-node.rf-anim-failed > .rf-box {
         stroke: var(--destructive);
         stroke-width: 2;
       }
@@ -1133,7 +1138,7 @@ export default class RapiFlow extends LitElement {
       }
       /* While an animation is on, the selected step is outlined in the text color: the accent is
          the running step's */
-      .rf-svg.rf-anim-on .rf-step.rf-selected > rect:first-of-type {
+      .rf-svg.rf-anim-on .rf-node.rf-step.rf-selected > .rf-box {
         stroke: var(--foreground);
         stroke-width: 2;
       }
@@ -1141,13 +1146,12 @@ export default class RapiFlow extends LitElement {
       .rf-svg.rf-anim-paused .rf-anim-chips {
         opacity: 0.4;
       }
-      /* The dot's own opacity is set as it plays (it fades out on a failure) */
       .rf-svg.rf-anim-paused .rf-anim-dot {
         fill-opacity: 0.4;
         stroke-opacity: 0.4;
         filter: none;
       }
-      .rf-svg.rf-anim-paused .rf-node.rf-anim-running > rect:first-of-type {
+      .rf-svg.rf-anim-on.rf-anim-paused .rf-node.rf-anim-running > .rf-box {
         filter: none;
         stroke-opacity: 0.5;
       }
@@ -2731,7 +2735,7 @@ export default class RapiFlow extends LitElement {
     a.speed = this.animSpeed;
     a.controls = this.animateControls !== "false";
     a.info = this.animSingle ? "under" : "side";
-    // Selecting a step pauses it, as the pause chip does: playing clears the selection and goes on
+    // Selecting a step pauses it, as the pause button does: playing clears the selection and goes on
     if (changed.has("selectedStepId") && this.selectedStepId) a.pause();
     const inputs = ["animate", "doc", "workflowId", "sources", "report"];
     if (inputs.some((k) => changed.has(k))) {
@@ -2804,9 +2808,7 @@ export default class RapiFlow extends LitElement {
    */
   private renderAnimation() {
     if (!this.animateValue || !this.animEmpty) return nothing;
-    return html`<div class="flow-anim-empty" part="animation-label">
-      <span class="flow-anim-note" part="animation-label-descr">No recorded run to play</span>
-    </div>`;
+    return html`<div class="flow-anim-empty" part="animation-empty">No recorded run to play</div>`;
   }
 
   /** Fires one of the element's events, out of its shadow root. */
@@ -3257,7 +3259,7 @@ export default class RapiFlow extends LitElement {
     return html`<div class="flow-layout">
       <div class="flow-layout-grid">
         ${this.renderWorkflowList(graph, ids)}
-        <div class="flow-main">${content}</div>
+        <div>${content}</div>
       </div>
     </div>`;
   }
@@ -3377,7 +3379,7 @@ export default class RapiFlow extends LitElement {
       ${canRun && !recorded ? this.renderInputsForm(graph) : nothing}
       ${
         this.runSentInputs
-          ? html`<h4 part="heading heading-4">Inputs</h4><pre class="run-sent-inputs">${JSON.stringify(this.maskSecrets(graph, this.runSentInputs), null, 2)}</pre>`
+          ? html`<h4 part="heading heading-4">Inputs</h4><pre>${JSON.stringify(this.maskSecrets(graph, this.runSentInputs), null, 2)}</pre>`
           : nothing
       }
       ${
@@ -3398,7 +3400,7 @@ export default class RapiFlow extends LitElement {
             ? this.errorShownInLog()
               ? nothing
               : html`<pre class="run-error">${this.runResult.content[0].text}</pre>`
-            : html`<h4 part="heading heading-4">Outputs</h4><pre class="run-outputs">${this.runResult.content[0].text}</pre>`
+            : html`<h4 part="heading heading-4">Outputs</h4><pre>${this.runResult.content[0].text}</pre>`
           : nothing
       }
     </section>`;
@@ -3721,7 +3723,6 @@ export default class RapiFlow extends LitElement {
                     ? html`<label class="flow-picker" part="workflow-picker">
                     <span class="flow-picker-label">Workflow</span>
                     <select
-                      class="flow-select"
                       part="workflow-select"
                       .value=${graph.workflowId}
                       @change=${(e) => this.pickWorkflow(e.target.value)}

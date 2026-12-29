@@ -29,22 +29,18 @@ export function chipOf(seg, segments) {
   return { running: `RUN${times}`, state, text: `${MARKS[state]}${status}${times}` };
 }
 
-/** The gap between two chips in one box. */
-export const CHIP_GAP = 6;
-
 /** A chip's width, from its text. */
-export const chipWidth = (text, spin = false) => text.length * CHAR_W + 16 + (spin ? 14 : 0);
+const chipWidth = (text, spin = false) => text.length * CHAR_W + 16 + (spin ? 14 : 0);
 
 /**
  * What START says on the first box: before the path starts, as it starts, and once it is on its
- * way. As a control it keeps one width, so the speed beside it stays where it is.
+ * way. As a control it keeps the idle look while the path sets off: the engine fills it with green.
  * @param {'idle'|'running'|'done'} phase
  * @param {boolean} [control] it is the play control of `<rapi-flow>`
  * @returns {{ state: string, text: string }}
  */
 export function startChip(phase, control = false) {
   if (phase === "done") return { state: "passed", text: "START" };
-  // As a control its letters turn green in turn while the path sets off, on the idle look
   return { state: phase === "running" && !control ? "running" : "idle", text: "START" };
 }
 
@@ -67,30 +63,23 @@ export function endChip(move) {
  * @param {string} state `idle`, `running`, `passed`, `failed` or `retry`
  * @param {string} text
  * @param {object} [options]
- * @param {number} [options.shift=0] how far left of the corner, for a chip beside another
  * @param {{ x: number, y: number }} [options.at] its centre, in place of the box's corner (END)
- * @param {number} [options.chars] its width, as for this many characters, with the text centred:
- *   a chip whose text changes keeps its size
  * @param {boolean} [options.spin] the spinner; by default only a running chip has it
  * @param {string} [options.cls] more classes on the chip
- * @param {string} [options.attrs] more attributes on the chip (already escaped)
  */
 export function chipMarkup(box, state, text, options = {}) {
   const spin = (options.spin ?? state === "running") ? 14 : 0;
-  const w = chipWidth(options.chars ? "x".repeat(options.chars) : text, spin > 0);
+  const w = chipWidth(text, spin > 0);
   const { at } = options;
-  const x = at ? at.x - w / 2 : box.x + box.w - 10 - w - (options.shift || 0);
+  const x = at ? at.x - w / 2 : box.x + box.w - 10 - w;
   const y = at ? at.y - H / 2 : box.y + 8;
-  const centred = options.chars
-    ? ` x="${Math.round((x + w / 2) * 100) / 100}" text-anchor="middle"`
-    : "";
   const r = (n) => Math.round(n * 100) / 100;
   const escaped = text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
   return (
-    `<g class="rf-anim-chip rf-chip-${state}${options.cls ? ` ${options.cls}` : ""}"${options.attrs ? ` ${options.attrs}` : ""}>` +
-    `<rect x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${H}" rx="${H / 2}"/>` +
+    `<g class="rf-anim-chip rf-chip-${state}${options.cls ? ` ${options.cls}` : ""}">` +
+    `<rect class="rf-chip-box" x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${H}" rx="${H / 2}"/>` +
     (spin ? `<circle class="rf-chip-spin" cx="${r(x + 13)}" cy="${r(y + H / 2)}" r="4.5"/>` : "") +
-    `<text${centred || ` x="${r(x + 8 + spin)}"`} y="${r(y + 14)}">${escaped}</text></g>`
+    `<text x="${r(x + 8 + spin)}" y="${r(y + 14)}">${escaped}</text></g>`
   );
 }
 
@@ -113,8 +102,8 @@ const iconPath = (icon, cx, cy) =>
  * (`rf-anim-chip rf-chip-<state>`) and then its own.
  * @param {{ x: number, y: number, w: number }} box the box, in the svg's units
  * @param {{ state: string, text?: string, icon?: string, chars?: number, letters?: boolean,
- *   sweep?: string, cls: string, attrs: string }[]} segments
- *   left to right; `chars` is the segment's width in characters, so one whose text changes keeps
+ *   sweep?: string, name: string, cls: string, attrs: string }[]} segments
+ *   left to right; `name` is the segment's `data-control`, by which the engine finds it again; `chars` is the segment's width in characters, so one whose text changes keeps
  *   its size, `letters` writes each character as a `tspan` (START's, lit one at a time with
  *   `rf-on`), `icon` draws `pause` or `play` in place of the text, both in one 10px square so the
  *   two are the same size (the segment has `data-icon`), `sweep` is an id unique in the document: the segment gets a `.rf-anim-seg-fill`
@@ -143,7 +132,7 @@ export function controlsMarkup(box, segments) {
       (first ? `a${rad} ${rad} 0 0 1 0 ${-SEG_H}` : "") +
       "Z";
     markup +=
-      `<g class="rf-anim-chip rf-chip-${s.state} ${s.cls}" ${s.attrs}${s.icon ? ` data-icon="${s.icon}"` : ""}><path class="rf-anim-seg" d="${d}"/>` +
+      `<g class="rf-anim-chip rf-chip-${s.state} ${s.cls}" ${s.attrs} data-control="${s.name}"${s.icon ? ` data-icon="${s.icon}"` : ""}><path class="rf-anim-seg" d="${d}"/>` +
       (s.sweep
         ? `<clipPath id="${s.sweep}"><path d="${d}"/></clipPath>` +
           `<rect class="rf-anim-seg-fill" clip-path="url(#${s.sweep})" x="${r(x)}" y="${r(y)}" width="0" height="${SEG_H}" data-full="${r(w)}"/>`
@@ -160,10 +149,10 @@ export function controlsMarkup(box, segments) {
   );
 }
 
-/** The chip's look, for the element's styles and the animated SVG's. */
+/** The chips' look, for the element's styles and the animated SVG's. */
 export const CHIP_CSS =
   ".rf-anim-chip{pointer-events:none}" +
-  ".rf-anim-chip rect{fill:color-mix(in srgb,var(--rf-chip) 14%,var(--card));stroke:var(--rf-chip);stroke-opacity:.6}" +
+  ".rf-chip-box{fill:color-mix(in srgb,var(--rf-chip) 14%,var(--card));stroke:var(--rf-chip);stroke-opacity:.6}" +
   ".rf-anim-chip text{fill:var(--rf-chip);font-size:11px;font-weight:700;font-family:var(--font-mono);letter-spacing:.02em}" +
   ".rf-chip-idle{--rf-chip:var(--muted-foreground)}" +
   ".rf-chip-running{--rf-chip:var(--primary)}.rf-chip-passed{--rf-chip:var(--green)}" +
@@ -173,17 +162,23 @@ export const CHIP_CSS =
   "@keyframes rf-chip-spin{to{transform:rotate(360deg)}}" +
   "@media (prefers-reduced-motion:reduce){.rf-chip-spin{animation:none}}" +
   // END is opaque: it sits on a box's edge, over the arrow into it
-  ".rf-anim-end rect{fill:color-mix(in srgb,var(--rf-chip) 22%,var(--card));stroke-opacity:1}" +
-  // In <rapi-flow> it pops in where the dot was
+  ".rf-anim-end>.rf-chip-box{fill:color-mix(in srgb,var(--rf-chip) 22%,var(--card));stroke-opacity:1}";
+
+/**
+ * What only `<rapi-flow>` draws, after CHIP_CSS in its styles: END popping in, and the controls.
+ * The animated SVG has neither, so it leaves this out.
+ */
+export const PLAYER_CSS =
+  // END pops in where the dot was
   ".rf-anim-end-at .rf-anim-end{transform-box:fill-box;transform-origin:center;animation:rf-end-pop .25s ease-out}" +
   "@keyframes rf-end-pop{from{transform:scale(.3);opacity:0}}" +
   "@media (prefers-reduced-motion:reduce){.rf-anim-end-at .rf-anim-end{animation:none}}" +
   // The controls of <rapi-flow>: pause, the speed and START, the segments of one pill
   ".rf-anim-btn{pointer-events:auto;cursor:pointer;outline:none}" +
-  ".rf-anim-btn text{font-size:12px}.rf-anim-icon{fill:var(--rf-chip)}" +
+  ".rf-anim-chip.rf-anim-btn text{font-size:12px}.rf-anim-icon{fill:var(--rf-chip)}" +
   // START fills with green from the left as a path sets off, its letters turning green with it,
   // and stays filled while the path plays
-  ".rf-anim-btn .rf-anim-seg-fill,.rf-anim-start-btn.rf-chip-passed .rf-anim-seg{fill:color-mix(in srgb,var(--green) 32%,var(--card));stroke:none}" +
+  ".rf-anim-seg-fill,.rf-anim-start-btn.rf-chip-passed .rf-anim-seg{fill:color-mix(in srgb,var(--green) 32%,var(--card));stroke:none}" +
   ".rf-anim-start-btn.rf-chip-passed:hover .rf-anim-seg{fill:color-mix(in srgb,var(--green) 44%,var(--card))}" +
   ".rf-anim-btn tspan{transition:fill .2s linear}.rf-anim-btn tspan.rf-on{fill:var(--green)}" +
   "@media (prefers-reduced-motion:reduce){.rf-anim-btn tspan{transition:none}}" +

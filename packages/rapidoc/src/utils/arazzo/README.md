@@ -106,11 +106,10 @@ package) stays out of it.
   `legend` names the kinds of lines drawn (`seq`, `success`, `failure`, `retry`). Neither
   `<rapi-flow>` nor the portal shows a legend: the colors (next step and goto on success green, goto
   on failure red, retry orange) and the line labels say it;
-  `renderFlowSvg` returns only the SVG. `actionLabel` (short: "✗ retry 3× after 2s (if)"),
-  `actionSentence` (with criteria), `describeAction(action, checks, index)` (`{ when, does, name, tag }`, the
+  `describeAction(action, checks, index)` [action-lines.js] (`{ when, does, name, tag }`, the
   wording of the expanded boxes; an action without criteria reads "checks
   fail" / "check fails" / "request fails" by the step's number of checks, or "otherwise" after
-  other actions) and `escapeXml` are exported too.
+  other actions) is exported too.
 - `renderArazzoWorkflow(arazzo, options)` [index.js]: parse, validate, index `options.sources`,
   build and draw in one call; returns `{ svg, legend, graph, problems, workflowIds }`.
 - `readRunReport(input) -> { format, tool, start, mocked, runs }` [run-report.js]: the

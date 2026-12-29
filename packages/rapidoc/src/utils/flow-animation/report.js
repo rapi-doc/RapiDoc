@@ -3,7 +3,7 @@
  * animation path, so `animate="report"` plays it like any other path. The moves are those the run
  * made, in order; the lines between them come from the action each attempt took.
  */
-import { lineIndexOf } from "./walker.js";
+import { lineIndexOf } from "../arazzo/action-lines.js";
 
 /** A step of a called workflow is named `callingStep › step`: not a box of this diagram. */
 const SUB_STEP = " › ";

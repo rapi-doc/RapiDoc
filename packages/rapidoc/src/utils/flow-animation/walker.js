@@ -10,7 +10,7 @@
  */
 import { evaluateCondition } from "../mcp/workflow-runtime.js";
 import { parseStatusCodes, pickStatusCode } from "../status-codes.js";
-import { describeAction } from "../arazzo/svg.js";
+import { describeAction, lineIndexOf } from "../arazzo/action-lines.js";
 import { pathFromRun } from "./report.js";
 
 const MODES = new Set(["happy", "tour", "report"]);
@@ -177,23 +177,6 @@ function documentedCodes(responses) {
 }
 
 // ---- The walk ----
-
-/**
- * The actions of a step that draw a line, in the order svg.js draws them (success, then failure;
- * shadowed ones left out): `.rf-goto[data-from-step]` paths come in this order.
- */
-export function lineIndexOf(step, stepIds, action) {
-  const draws = (a) =>
-    a.type === "goto"
-      ? a.stepId && stepIds.has(a.stepId)
-      : a.type === "retry"
-        ? !a.stepId || stepIds.has(a.stepId)
-        : false;
-  const lines = ["success", "failure"].flatMap((o) =>
-    step.actions.filter((a) => a.outcome === o && !a.shadowed && draws(a)),
-  );
-  return lines.indexOf(action);
-}
 
 const MAX_DEPTH = 8;
 /** The retries of one action a path plays: a larger retryLimit runs out after this many */

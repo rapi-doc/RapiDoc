@@ -10,14 +10,8 @@ export { parseDocument, validateArazzo, resolveComponentRef } from "./parse.js";
 export { collectRefs } from "./refs.js";
 export { indexOperations, indexResolvedSpec, resolveOperation } from "./operations.js";
 export { buildFlowGraph } from "./graph.js";
-export {
-  renderFlowDiagram,
-  renderFlowSvg,
-  escapeXml,
-  actionLabel,
-  actionSentence,
-  describeAction,
-} from "./svg.js";
+export { renderFlowDiagram } from "./svg.js";
+export { describeAction } from "./action-lines.js";
 
 /**
  * One call from documents to SVG.

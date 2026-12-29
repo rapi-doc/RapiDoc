@@ -16,18 +16,11 @@
  * nothing special: the dot and the box classes are put back on the new diagram.
  */
 
-import { FAST, endNote, endRest, segmentMs, segmentsOf } from "../utils/flow-animation/timing.js";
-import {
-  chipMarkup,
-  chipOf,
-  controlsMarkup,
-  endChip,
-  startChip,
-} from "../utils/flow-animation/chip.js";
+import { FAST, segmentMs, segmentsOf } from "../utils/flow-animation/timing.js";
+import { effectsOf, lineKey } from "../utils/flow-animation/effects.js";
+import { chipMarkup, controlsMarkup, startChip } from "../utils/flow-animation/chip.js";
 
-// START's letters, turned green one at a time as it fills
-const START_LETTERS = 5;
-// The speed chip's width, in characters: "1.5×"
+// The speed segment's width, in characters: "1.5×"
 const SPEED_CHARS = 4;
 // The label and caption left of the first box: from the diagram's edge to a gap before the box,
 // if at least INFO_MIN wide, and as far below the box as no line runs
@@ -47,7 +40,6 @@ export class FlowAnimator {
   /**
    * @param {HTMLElement & { renderRoot: ShadowRoot }} host the `<rapi-flow>` element
    * @param {object} hooks
-   * @param {() => void} hooks.onChange the state changed (to redraw the controls)
    * @param {(box: Element) => void} hooks.reveal the edge pointer was clicked: scroll to the box
    * @param {() => void} [hooks.onVisible] the element came on screen
    * @param {(move: object) => void} [hooks.onStep] a step's box is entered (a `step` move, with
@@ -75,14 +67,16 @@ export class FlowAnimator {
     this.startPhase = "idle";
     /** How far START has filled with green, 0 to 1, while its segment plays */
     this.startFill = 0;
-    /** END or GOTO: `{ box, move }` once a path has stopped, until the boxes clear */
+    /** END or GOTO: `{ box, chip }` once a path has stopped, until the boxes clear */
     this.end = null;
+    /** What an end adds to the caption, until the boxes clear */
+    this.note = "";
     /** Why playback is held although playing: "offscreen", "hidden" */
     this.held = new Set();
     this.marks = new Map();
     /** Each step's chip: `{ state, text }`, by step id */
     this.chips = new Map();
-    /** The line moves played so far in this pass or variant, their lines lit */
+    /** The lines travelled so far in this pass or variant, by key: they are lit */
     this.lit = [];
     this.frame = 0;
     this.svg = null;
@@ -173,8 +167,7 @@ export class FlowAnimator {
     if (svg === this.svg) this.applyMarks();
     if (this.state === "idle") return;
     // The caption's elements may be new too (the workflow picker moved)
-    const seg = this.segments[this.index];
-    this.caption(this.variant, seg?.kind === "end" && seg.started ? endNote(seg) : "");
+    this.caption();
     if (this.state !== "playing" || this.held.size) this.drawCurrent();
   }
 
@@ -184,7 +177,6 @@ export class FlowAnimator {
     if (this.state === state) return;
     this.state = state;
     this.applyMarks();
-    this.hooks.onChange();
   }
 
   reset() {
@@ -204,10 +196,11 @@ export class FlowAnimator {
     this.lit = [];
     this.startPhase = "idle";
     this.end = null;
+    this.note = "";
     // One variant (not a tour): its label shows all along
     const only = this.path?.variants.length === 1 ? this.path.variants[0] : null;
     this.variant = only && { index: 0, count: 1, label: only.label, caption: only.caption };
-    this.caption(this.variant);
+    this.caption();
     this.applyMarks();
   }
 
@@ -281,8 +274,9 @@ export class FlowAnimator {
     this.lit = [];
     this.startPhase = "idle";
     this.end = null;
+    this.note = "";
     this.variant = null;
-    this.caption(null);
+    this.caption();
     this.pointer(null);
   }
 
@@ -310,7 +304,7 @@ export class FlowAnimator {
     // Lines are dimmed once it has started, and lit as the dot travels them
     this.svg.classList.toggle("rf-anim-on", this.state !== "idle");
     this.svg.classList.toggle("rf-anim-paused", this.state === "paused");
-    const lit = new Set(this.lit.map((seg) => this.lineOf(seg)));
+    const lit = new Set(this.lit.map((key) => this.lineOf(key)));
     this.svg.querySelectorAll(".rf-seq, .rf-goto").forEach((p) => {
       p.classList.toggle("rf-anim-lit", lit.has(p));
     });
@@ -342,7 +336,7 @@ export class FlowAnimator {
   drawEnd(box) {
     let group = this.svg.querySelector(".rf-anim-end-at");
     if (!box) return group?.remove();
-    const { state, text } = endChip(this.end.move);
+    const { state, text } = this.end.chip;
     const key = JSON.stringify([box, state, text]);
     if (group?.dataset.key === key) return;
     if (!group) {
@@ -391,7 +385,7 @@ export class FlowAnimator {
       : `<span class="flow-anim-caption" part="animation-label-descr" aria-live="off"><span class="flow-anim-text"></span></span>`;
     info.innerHTML = `<div xmlns="http://www.w3.org/1999/xhtml" class="flow-anim${at.under ? " flow-anim-under" : ""}" part="animation-label"><span class="flow-anim-head"><span class="flow-anim-label" part="animation-label-title" title="Simulated from the workflow's rules: no requests are sent">Simulated<span class="flow-sr">: no requests are sent</span></span>${at.under ? "" : `<span class="flow-anim-count" part="animation-label-count"></span>`}</span>${caption}</div>`;
     this.svg.append(info);
-    this.caption(this.variant);
+    this.caption();
   }
 
   /**
@@ -410,8 +404,8 @@ export class FlowAnimator {
     const pausable = this.state === "playing" || this.state === "paused";
     const key = JSON.stringify([box, start, this.controls, speed, this.state]);
     if (group?.dataset.key === key) return;
-    const button = (name, label) =>
-      `part="animation-${name}" role="button" tabindex="0" aria-label="${label}"`;
+    const button = (part, label) =>
+      `part="animation-${part}" role="button" tabindex="0" aria-label="${label}"`;
     const markup = this.controls
       ? controlsMarkup(box, [
           ...(pausable
@@ -420,6 +414,7 @@ export class FlowAnimator {
                   state: "idle",
                   icon: this.state === "playing" ? "pause" : "play",
                   chars: 2,
+                  name: "pause",
                   cls: "rf-anim-btn rf-anim-pause-btn",
                   attrs: button(
                     "pause",
@@ -431,7 +426,9 @@ export class FlowAnimator {
           {
             state: "idle",
             text: speed,
-            chars: SPEED_CHARS,
+            // A speed of the page's own (animate-speed="1.25") is longer
+            chars: Math.max(SPEED_CHARS, speed.length),
+            name: "speed",
             cls: "rf-anim-btn rf-anim-speed-btn",
             attrs: button("speed", `Speed ${speed}, change`),
           },
@@ -440,14 +437,15 @@ export class FlowAnimator {
             text: start.text,
             letters: true,
             sweep: `${this.host.idPrefix || "rf"}-start-fill`,
+            name: "start",
             cls: "rf-anim-btn rf-anim-start-btn",
             attrs: button("play", "Play animation from the start"),
           },
         ])
       : chipMarkup(box, start.state, start.text, { spin: false });
-    // The focused control, by its class: pause comes and goes, so not by its place
+    // The focused control, by its name: pause comes and goes, so not by its place
     const active = this.host.renderRoot.activeElement;
-    const focused = active?.parentNode === group ? active.classList[3] : "";
+    const focused = active?.parentNode === group ? active.dataset.control : "";
     if (!group) {
       group = document.createElementNS(SVG_NS, "g");
       group.setAttribute("class", "rf-anim-start");
@@ -457,7 +455,8 @@ export class FlowAnimator {
     group.dataset.key = key;
     group.innerHTML = markup;
     this.fillStart(this.startPhase === "running" ? this.startFill : 0);
-    if (focused) (group.querySelector(`.${focused}`) || group.firstElementChild)?.focus();
+    if (focused)
+      (group.querySelector(`[data-control="${focused}"]`) || group.firstElementChild)?.focus();
   }
 
   /**
@@ -467,22 +466,19 @@ export class FlowAnimator {
    */
   fillStart(t) {
     this.startFill = t;
+    // With reduced motion it does not sweep: empty, then full
+    if (this.reduced) t = t < 1 ? 0 : 1;
     const fill = this.svg?.querySelector(".rf-anim-start-btn .rf-anim-seg-fill");
     fill?.setAttribute("width", String(Math.round(t * fill.dataset.full * 100) / 100));
     const letters = this.svg?.querySelectorAll(".rf-anim-start-btn tspan") || [];
-    const lit = Math.ceil(t * START_LETTERS);
+    const lit = Math.ceil(t * letters.length);
     letters.forEach((letter, i) => letter.classList.toggle("rf-on", i < lit));
   }
 
-  mark(stepId, state) {
-    this.marks.set(stepId, state);
-    this.applyMarks();
-  }
-
-  /** The line a move travels: the next-step arrow below the box, or the step's n-th action line. */
-  lineOf(seg) {
+  /** A line by its key: the next-step arrow below a box, or a step's n-th action line. */
+  lineOf(key) {
     if (!this.svg) return null;
-    return this.svg.querySelector(`path[data-line="${CSS.escape(`${seg.from}:${seg.line}`)}"]`);
+    return this.svg.querySelector(`path[data-line="${CSS.escape(key)}"]`);
   }
 
   get reduced() {
@@ -491,44 +487,37 @@ export class FlowAnimator {
 
   begin(seg) {
     seg.started = true;
-    seg.duration = segmentMs(seg, seg.kind === "line" ? this.lineOf(seg)?.getTotalLength() : 0);
-    if (seg.kind === "variant") {
-      this.clearMarks();
-      // Kept for the edge pointer too: the caption is off-screen exactly when the pointer shows
-      const { index, count, label, caption } = seg;
-      this.variant = { index, count, label, caption };
-      this.caption(this.variant);
-      this.hooks.onVariant?.({ ...this.variant });
-    } else if (seg.kind === "start") {
-      this.startPhase = "running";
-      this.startFill = 0;
-      this.mark("inputs", "running");
-    } else if (seg.kind === "step") {
-      this.chips.set(seg.stepId, { state: "running", text: chipOf(seg, this.segments).running });
-      this.mark(seg.stepId, "running");
-      this.hooks.onStep?.(seg);
-    } else if (seg.kind === "end") {
-      const box = this.endRest(seg).box;
-      if (box) this.end = { box, move: seg };
-      if (seg.outcome === "passed") this.mark("outputs", "passed");
-      else this.applyMarks();
-      const note = endNote(seg);
-      if (note) this.caption(this.variant, note);
-    }
+    const line = seg.kind === "line" ? this.lineOf(lineKey(seg)) : null;
+    seg.duration = segmentMs(seg, line?.getTotalLength());
+    // What the segment does is said once, for this engine and the animated SVG (effects.js)
+    seg.fx = effectsOf(seg, this.segments, Boolean(this.box("outputs")));
+    this.apply(seg.fx.begin);
+    if (seg.kind === "step") this.hooks.onStep?.(seg);
   }
 
   finish(seg) {
-    if (seg.kind === "start") {
-      this.startPhase = "done";
-      this.mark("inputs", "passed");
-    } else if (seg.kind === "step") {
-      const { state, text } = chipOf(seg, this.segments);
-      this.chips.set(seg.stepId, { state, text });
-      this.mark(seg.stepId, seg.outcome);
-    } else if (seg.kind === "line") {
-      this.lit.push(seg);
-      this.applyMarks();
+    this.apply(seg.fx.finish);
+  }
+
+  /** Applies an effect of effects.js to the diagram. */
+  apply(effect) {
+    if (effect.clear) this.clearMarks();
+    if (effect.variant) {
+      // Kept for the edge pointer too: the caption is off-screen exactly when the pointer shows
+      this.variant = effect.variant;
+      this.hooks.onVariant?.({ ...this.variant });
     }
+    if (effect.start) {
+      this.startPhase = effect.start;
+      if (effect.start === "running") this.startFill = 0;
+    }
+    if (effect.mark) this.marks.set(...effect.mark);
+    if (effect.chip) this.chips.set(effect.chip.key, effect.chip);
+    if (effect.lit) this.lit.push(effect.lit);
+    if (effect.end) this.end = effect.end;
+    if (effect.note) this.note = effect.note;
+    this.caption();
+    this.applyMarks();
   }
 
   /** Draws the segment being played where it is now (after a redraw while paused). */
@@ -538,41 +527,24 @@ export class FlowAnimator {
   }
 
   draw(seg, t) {
-    if (seg.kind === "start") {
-      this.fillStart(t);
-    }
+    if (seg.kind === "start") this.fillStart(t);
     if (!this.dot) return;
+    const { dot } = seg.fx;
     let point = null;
-    let opacity = 1;
-    if (seg.kind === "step") {
-      const r = this.boxRect(seg.stepId);
-      if (r) point = { x: r.x + r.width / 2, y: r.y };
-    } else if (seg.kind === "start") {
-      // Where it sets off from: the bottom of the first box, on the line into the first step
-      const r = this.boxRect("inputs");
-      if (r) point = { x: r.x + r.width / 2, y: r.y + r.height };
-    } else if (seg.kind === "line") {
-      const path = this.lineOf(seg);
+    if (dot?.line) {
+      const path = this.lineOf(dot.line);
       if (path) point = path.getPointAtLength(t * path.getTotalLength());
-    } else if (seg.kind === "end" && !this.end) {
-      // No box to put END on (no step ran, and the diagram has no outputs): the dot rests
-      const rest = this.endRest(seg);
-      const r = this.boxRect(rest.box);
-      if (r) point = { x: r.x + r.width / 2, y: r.y };
-      if (rest.fades) opacity = 1 - t;
+    } else if (dot && !dot.hidden) {
+      // The middle of the box's top or bottom edge
+      const r = this.boxRect(dot.box);
+      if (r) point = { x: r.x + r.width / 2, y: r.y + (dot.edge === "bottom" ? r.height : 0) };
     }
     const show = point && !this.reduced;
     this.dot.style.display = show ? "" : "none";
     if (show) {
       this.dot.setAttribute("cx", String(point.x));
       this.dot.setAttribute("cy", String(point.y));
-      this.dot.style.opacity = String(opacity);
     }
-  }
-
-  /** Where the dot rests at an end, on this diagram (which may have no outputs box). */
-  endRest(seg) {
-    return endRest(seg, this.segments, Boolean(this.box("outputs")));
   }
 
   /** The step the reader should be able to see: the one playing, or the one the dot goes to. */
@@ -581,14 +553,15 @@ export class FlowAnimator {
     if (!seg || seg.kind === "variant" || seg.kind === "start") return "";
     if (seg.kind === "step") return seg.stepId;
     if (seg.kind === "line") return seg.to;
-    return this.endRest(seg).box;
+    return this.end?.box || "";
   }
 
   /**
    * The caption: the variant's label, its whole caption (and an end's note) as the tooltip, and a
    * tour's position ("2/5") beside the Simulated label.
    */
-  caption(variant, note = "") {
+  caption() {
+    const { variant, note } = this;
     const root = this.host.renderRoot;
     const el = root?.querySelector(".flow-anim-caption");
     if (!el) return;

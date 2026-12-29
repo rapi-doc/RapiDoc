@@ -751,7 +751,7 @@ describe("E2E: <rapi-flow> animation", () => {
     assert.deepEqual(back, { held: ["offscreen"], state: "idle", played: "playing" });
   });
 
-  it("pauses when a step is selected, the pause chip resumes it, and it carries on when the view switches", async () => {
+  it("pauses when a step is selected, the pause button resumes it, and it carries on when the view switches", async () => {
     await open("animate=happy&speed=1&loop=infinite");
     await page.waitForTimeout(300);
     const r = await page.evaluate(async () => {
@@ -773,7 +773,7 @@ describe("E2E: <rapi-flow> animation", () => {
         selected: getComputedStyle(svg0.querySelector('[data-step-id="check"] > rect')).stroke,
         text: getComputedStyle(flow).color,
       };
-      // The pause chip now offers to go on: it clears the selection and plays
+      // The pause button now offers to go on: it clears the selection and plays
       const resume = flow.shadowRoot.querySelector('[part~="animation-pause"]');
       const resumeLabel = `${resume.dataset.icon}|${resume.getAttribute("aria-label")}`;
       resume.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
@@ -812,7 +812,7 @@ describe("E2E: <rapi-flow> animation", () => {
     });
   });
 
-  it("pauses and resumes with the pause chip, and a click on a box that selects nothing does neither", async () => {
+  it("pauses and resumes with the pause button, and a click on a box that selects nothing does neither", async () => {
     await open("animate=happy&speed=1&loop=infinite");
     await page.waitForTimeout(300);
     const r = await page.evaluate(async () => {
@@ -868,7 +868,7 @@ describe("E2E: <rapi-flow> animation", () => {
       await flow.updateComplete;
       const root = flow.shadowRoot;
       return {
-        note: root.querySelector('[part~="animation-label-descr"]')?.textContent,
+        note: root.querySelector('[part~="animation-empty"]')?.textContent,
         controls: root.querySelectorAll('[part~="animation-play"]').length,
         state: flow.animator.state,
       };

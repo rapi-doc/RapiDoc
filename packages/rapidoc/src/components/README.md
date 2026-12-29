@@ -60,7 +60,7 @@ The `before-try`, `after-try`, `request-aborted`, `try-dialog-open`, `try-dialog
   clicks and keys the element handles on the diagram (`.rf-anim-btn`), the engine only draws them; `rf-anim-on` on the svg while it plays (lines
   dimmed) and `rf-anim-lit` on each line travelled, the caption text and the edge pointer; never
   the run-state classes. Holds playback off-screen (IntersectionObserver), while the tab is
-  hidden, and for whatever reason the element passes to `hold()` (a selected step pauses it
+  hidden (a selected step pauses it
   instead: the element calls `pause()`, and its `playAnimation()` clears the selection). `rf-anim-paused`
   on the svg while paused fades the dot and the chips. Plays a path's variants in turn, clearing
   the boxes before each; the caption (left of the first box, under the Simulated label; with

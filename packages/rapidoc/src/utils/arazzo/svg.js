@@ -18,6 +18,7 @@
  *   the title, with their labels. Boxes may be narrower (BOX_MIN_MINIMAL).
  */
 
+import { describeAction } from "./action-lines.js";
 import { buildAnimationPath } from "../flow-animation/walker.js";
 import { animationLayer } from "../flow-animation/keyframes.js";
 import { CONTROLS_ROOM } from "../flow-animation/chip.js";
@@ -54,63 +55,6 @@ function truncate(text, maxChars) {
   const s = String(text ?? "");
   if (maxChars < 2) return "";
   return s.length <= maxChars ? s : `${s.slice(0, maxChars - 1)}…`;
-}
-
-/** A short action label for pills: "✗ retry 3× after 2s (if)". */
-export function actionLabel(a) {
-  const mark = a.outcome === "failure" ? "✗" : "✓";
-  let text;
-  if (a.type === "retry") {
-    text = "retry";
-    if (a.retryLimit) text += ` ${a.retryLimit}×`;
-    if (a.retryAfter) text += ` after ${a.retryAfter}s`;
-    if (a.stepId) text += ` from ${a.stepId}`;
-  } else if (a.type === "goto") {
-    text = `goto ${a.stepId || a.workflowId}`;
-  } else text = "end";
-  if (a.conditional) text += " (if)";
-  return `${mark} ${text}`;
-}
-
-/** An action with its criteria, without the mark: "retry 3× after 1s if $statusCode == 503". */
-export function actionSentence(a) {
-  const text = actionLabel({ ...a, conditional: false }).slice(2);
-  const when = (a.criteria || []).map((c) => c.condition).join(" and ");
-  return when ? `${text} if ${when}` : text;
-}
-
-/** Shortens one condition for a step box: "$statusCode == 503" reads "status 503". */
-function shortCondition(condition) {
-  const m = condition.match(/^\$statusCode\s*==\s*(\d+)$/);
-  return m ? `status ${m[1]}` : condition;
-}
-
-/**
- * An action in words, for a step box.
- * `{ when: "status 503", does: "retry 3×, 1s apart", name: "retryOnServiceUnavailable",
- * tag: "Inherited" }`; `name` is the action's own name ("" when the file gives none), `tag` is
- * "Inherited" for an action the step inherits and "" for the step's own. An action without criteria applies whenever the
- * step's checks fail (or pass); `checks` is how many the step has, for the wording. After other
- * actions (`index` > 0 in its outcome's list) it reads "otherwise".
- */
-export function describeAction(a, checks = 0, index = 0) {
-  const criteria = a.criteria || [];
-  let when;
-  if (criteria.length) when = criteria.map((c) => shortCondition(c.condition)).join(" and ");
-  else if (index > 0) when = "otherwise";
-  else if (a.outcome === "failure") {
-    when = checks > 1 ? "checks fail" : checks ? "check fails" : "request fails";
-  } else when = checks > 1 ? "checks pass" : checks ? "check passes" : "request succeeds";
-  let does;
-  if (a.type === "end") does = "stop the workflow";
-  else if (a.type === "goto") does = a.stepId ? `goto ${a.stepId}` : `run workflow ${a.workflowId}`;
-  else {
-    does = "retry";
-    if (a.retryLimit) does += ` ${a.retryLimit}×`;
-    if (a.retryAfter) does += `, ${a.retryAfter}s apart`;
-    if (a.stepId) does += ` from ${a.stepId}`;
-  }
-  return { when, does, name: a.name || "", tag: a.inherited ? "Inherited" : "" };
 }
 
 /** Greedy lane assignment: edges whose spans overlap get different lanes. */
@@ -942,7 +886,7 @@ export function renderFlowDiagram(graph, options = {}) {
   for (const n of nodes) {
     if (n.kind === "io") {
       out.push(
-        `<g class="rf-node rf-io rf-${n.key}"><rect x="${boxX}" y="${n.y}" width="${boxW}" height="${n.h}" rx="8"/>`,
+        `<g class="rf-node rf-io rf-${n.key}"><rect class="rf-box" x="${boxX}" y="${n.y}" width="${boxW}" height="${n.h}" rx="8"/>`,
         `<text class="rf-io-title" x="${boxX + PAD}" y="${n.y + 20 + Math.min(4, n.room)}">${n.title}</text>`,
         ...n.rows.map((r) => renderRow(r, boxX, boxW, n.y + r.by, interactive)),
         `</g>`,
@@ -1007,7 +951,7 @@ export function renderFlowDiagram(graph, options = {}) {
     out.push(
       `<g class="${["rf-node rf-step", kindCls, clickable ? "rf-clickable" : "", ...(stepClasses[s.stepId] || [])].filter(Boolean).join(" ")}" data-step-id="${escapeXml(s.stepId)}"${attrs}>`,
       tip ? `<title>${escapeXml(tip)}</title>` : "",
-      `<rect x="${boxX}" y="${n.y}" width="${boxW}" height="${n.h}" rx="8"/>`,
+      `<rect class="rf-box" x="${boxX}" y="${n.y}" width="${boxW}" height="${n.h}" rx="8"/>`,
       `<text class="rf-title" x="${boxX + PAD}" y="${n.y + 24}">${escapeXml(title)}</text>`,
       sub,
       corner
@@ -1038,9 +982,4 @@ export function renderFlowDiagram(graph, options = {}) {
   out.push("</svg>");
   const legend = ["seq", "success", "failure", "retry"].filter((k) => drawn.has(k));
   return { svg: out.join(""), legend, width };
-}
-
-/** The diagram as an SVG string; see renderFlowDiagram for the options. */
-export function renderFlowSvg(graph, options = {}) {
-  return renderFlowDiagram(graph, options).svg;
 }

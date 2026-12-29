@@ -630,7 +630,7 @@ describe("flow animation: the animated SVG (renderFlowDiagram's animate)", () =>
     const chipsOf = (svg) =>
       [
         ...svg.matchAll(
-          /rf-chip-(\w+)( rf-anim-end)?"><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)".*?<text[^>]*>([^<]*)</g,
+          /rf-chip-(\w+)( rf-anim-end)?"><rect class="rf-chip-box" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)".*?<text[^>]*>([^<]*)</g,
         ),
       ].map((m) => ({
         chip: `${m[1]} ${m[6]}`,
@@ -640,7 +640,7 @@ describe("flow animation: the animated SVG (renderFlowDiagram's animate)", () =>
     const topOf = (svg, cls) => {
       const m = svg.match(
         new RegExp(
-          `class="rf-node [^"]*${cls}[^>]*>(?:<title>[^<]*</title>)?<rect x="([\\d.]+)" y="([\\d.]+)" width="([\\d.]+)"`,
+          `class="rf-node [^"]*${cls}[^>]*>(?:<title>[^<]*</title>)?<rect class="rf-box" x="([\\d.]+)" y="([\\d.]+)" width="([\\d.]+)"`,
         ),
       );
       return [Number(m[1]) + Number(m[3]) / 2, Number(m[2])];
@@ -914,17 +914,16 @@ describe("flow animation: what the element and the animated SVG share", () => {
     assert.deepEqual(chips, ["a ✓ 200", "b ↻ 503", "a ✓ 200 ×2", "b ✓ 200 ×2"]);
   });
 
-  it("rests the dot on the outputs after a pass, else on the last step, fading only on a failure", () => {
+  it("rests the dot on the outputs after a pass, else on the last step that ran", () => {
     const steps = [{ kind: "step", stepId: "a" }, { kind: "line" }, { kind: "step", stepId: "b" }];
     const rest = (end, hasOutputs) => endRest(end, [...steps, end], hasOutputs);
-    assert.deepEqual(rest({ kind: "end", outcome: "passed" }), { box: "outputs", fades: false });
-    assert.deepEqual(rest({ kind: "end", outcome: "passed" }, false), { box: "b", fades: false });
-    assert.deepEqual(rest({ kind: "end", outcome: "failed" }), { box: "b", fades: true });
-    assert.deepEqual(rest({ kind: "end", outcome: "loop" }), { box: "b", fades: false });
+    assert.deepEqual(rest({ kind: "end", outcome: "passed" }), { box: "outputs" });
+    assert.deepEqual(rest({ kind: "end", outcome: "passed" }, false), { box: "b" });
+    assert.deepEqual(rest({ kind: "end", outcome: "failed" }), { box: "b" });
+    assert.deepEqual(rest({ kind: "end", outcome: "loop" }), { box: "b" });
     // A goto back: on the step it went back to, where the dot has just arrived
     assert.deepEqual(rest({ kind: "end", outcome: "loop", loopsBackTo: "a" }), {
       box: "a",
-      fades: false,
     });
   });
 

@@ -11,8 +11,9 @@
  * Positions come from the diagram's geometry, which renderFlowDiagram passes in: every line is
  * made of straight segments, so its length is known without a browser.
  */
-import { FAST, endNote, endRest, segmentMs, segmentsOf } from "./timing.js";
-import { CHIP_CSS, chipMarkup, chipOf, endChip, startChip } from "./chip.js";
+import { FAST, segmentMs, segmentsOf } from "./timing.js";
+import { effectsOf } from "./effects.js";
+import { CHIP_CSS, chipMarkup, startChip } from "./chip.js";
 
 const CAPTION_H = 30;
 const COLORS = { running: "var(--primary)", passed: "var(--green)", failed: "var(--destructive)" };
@@ -53,10 +54,12 @@ export function animationLayer(path, geo, options = {}) {
 
   const lineOf = (seg) =>
     seg.line === "seq" ? geo.seq[seg.from] : (geo.lines[seg.from] || [])[seg.line];
-  const topOf = (key) => {
+  /** The middle of a box's top or bottom edge. */
+  const edgeOf = (key, edge) => {
     const b = geo.boxes[key];
-    return b ? [b.x + b.w / 2, b.y] : null;
+    return b ? [b.x + b.w / 2, b.y + (edge === "bottom" ? b.h : 0)] : null;
   };
+  const topOf = (key) => edgeOf(key, "top");
 
   // ---- The timeline: when each segment starts, in ms ----
   let t = 0;
@@ -74,107 +77,96 @@ export function animationLayer(path, geo, options = {}) {
   let last = [0, 0];
   const at = (ms, p, opacity) => {
     if (p) last = p;
-    dot.push({ ms, p: last, opacity });
+    dot.push({ ms, p: last, opacity: p ? opacity : 0 });
   };
-  // ---- Each box's state over time, and the chips and captions ----
+  // ---- Each box's state over time, and the chips, lit lines and captions ----
   const states = {};
-  const setState = (key, ms, state) => (states[key] ||= [{ ms: 0, state: "" }]).push({ ms, state });
-  const clearAll = (ms) => {
-    for (const key of Object.keys(states)) setState(key, ms, "");
-  };
-  // Boxes, chips and lines are cleared when a variant starts, and when the pass ends
-  const clears = segments.filter((s) => s.kind === "variant").map((s) => s.start);
-  const clearAfter = (ms) => Math.min(total, ...clears.filter((c) => c > ms));
   const chips = [];
   const lit = {};
   const captions = [];
+  // The chip showing in each place (a step's box, START, END), until another takes it or a clear
+  const showing = new Map();
+  const show = (slot, ms, chip) => {
+    const old = showing.get(slot);
+    if (old) old.to = ms;
+    showing.delete(slot);
+    if (!chip) return;
+    chips.push(chip);
+    showing.set(slot, Object.assign(chip, { from: ms, to: total }));
+  };
+  const litNow = [];
+  /** Writes an effect of effects.js into the timeline, at `ms`. */
+  const apply = (effect, ms) => {
+    if (effect.clear) {
+      // Boxes, chips and lines are cleared when a variant starts, and when the pass ends
+      for (const changes of Object.values(states)) changes.push({ ms, state: "" });
+      for (const slot of showing.keys()) show(slot, ms, null);
+      for (const window of litNow.splice(0)) window.to = ms;
+    }
+    if (effect.variant) {
+      const { index, count, caption } = effect.variant;
+      captions.push({
+        text: `${index + 1}/${count} ${caption}`,
+        from: ms,
+        variant: effect.variant,
+      });
+    }
+    if (effect.mark) {
+      const [key, state] = effect.mark;
+      (states[key] ||= [{ ms: 0, state: "" }]).push({ ms, state });
+    }
+    if (effect.chip) show(effect.chip.key, ms, { ...effect.chip });
+    // START on the first box as the path sets off, then green for as long as the path shows
+    if (effect.start) {
+      show("start", ms, { key: "inputs", ...startChip(effect.start), spin: false });
+    }
+    if (effect.lit) {
+      const window = { from: ms, to: total };
+      (lit[effect.lit] ||= []).push(window);
+      litNow.push(window);
+    }
+    // The dot becomes END (or GOTO) where it stopped, on the top edge of the box
+    if (effect.end && topOf(effect.end.box)) {
+      const { box, chip } = effect.end;
+      show("end", ms, { key: box, ...chip, at: topOf(box), cls: "rf-anim-end" });
+    }
+    if (effect.note) {
+      const variant = captions.findLast((c) => c.variant)?.variant;
+      const text = variant
+        ? `${variant.index + 1}/${variant.count} ${variant.caption} · ${effect.note}`
+        : effect.note;
+      captions.push({ text, from: ms });
+    }
+  };
+  const hasOutputs = Boolean(geo.boxes.outputs);
   for (const seg of segments) {
     const end = seg.start + seg.duration;
-    if (seg.kind === "variant") {
-      clearAll(seg.start);
-      at(seg.start, null, 0);
-      at(end, null, 0);
-      captions.push({ text: `${seg.index + 1}/${seg.count} ${seg.caption}`, from: seg.start });
-    } else if (seg.kind === "start") {
-      // START on the first box as the path sets off, then ticked for as long as the path shows
-      setState("inputs", seg.start, "running");
-      setState("inputs", end, "passed");
-      // The dot waits at the bottom of that box, where its line into the first step leaves
-      const from = geo.seq.inputs?.[0] || null;
-      at(seg.start, from, from ? 1 : 0);
-      at(end, from, from ? 1 : 0);
-      const setOff = startChip("running");
-      const onItsWay = startChip("done");
-      chips.push({ key: "inputs", ...setOff, spin: false, from: seg.start, to: end });
-      chips.push({ key: "inputs", ...onItsWay, from: end, to: clearAfter(end) });
-    } else if (seg.kind === "step") {
-      setState(seg.stepId, seg.start, "running");
-      setState(seg.stepId, end, seg.outcome);
-      at(seg.start, topOf(seg.stepId), 1);
-      at(end, topOf(seg.stepId), 1);
-      // RUN while it runs, then the result until the step runs again or the boxes clear
-      const chip = chipOf(seg, segments);
-      const again = segments.find(
-        (s) => s.kind === "step" && s.stepId === seg.stepId && s.start >= end,
-      );
-      const until = Math.min(clearAfter(end), again ? again.start : total);
-      chips.push({
-        key: seg.stepId,
-        state: "running",
-        text: chip.running,
-        from: seg.start,
-        to: end,
+    // What the segment does is said once, for this and the playback engine (effects.js)
+    const fx = effectsOf(seg, segments, hasOutputs);
+    apply(fx.begin, seg.start);
+    const points = fx.dot?.line ? lineOf(seg) : null;
+    if (points) {
+      const length = lengthOf(points) || 1;
+      let walked = 0;
+      points.forEach((p, i) => {
+        if (i) walked += Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]);
+        at(seg.start + (walked / length) * seg.duration, p, 1);
       });
-      chips.push({ key: seg.stepId, state: chip.state, text: chip.text, from: end, to: until });
-    } else if (seg.kind === "line") {
-      const points = lineOf(seg);
-      if (points) {
-        const length = lengthOf(points) || 1;
-        let walked = 0;
-        points.forEach((p, i) => {
-          if (i) walked += Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]);
-          at(seg.start + (walked / length) * seg.duration, p, 1);
-        });
-      } else {
-        at(seg.start, null, 0);
-        at(end, null, 0);
-      }
-      (lit[`${seg.from}:${seg.line}`] ||= []).push({ from: end, to: clearAfter(end) });
     } else {
-      const rest = endRest(seg, segments, Boolean(geo.boxes.outputs));
-      if (rest.box === "outputs") setState("outputs", seg.start, "passed");
-      const p = topOf(rest.box);
-      // The dot becomes END (or GOTO) where it stopped, on the top edge of the box
-      const ends = Boolean(p);
-      at(seg.start, p, 0);
-      at(end, p, 0);
-      if (ends) {
-        const mark = endChip(seg);
-        const until = clearAfter(seg.start);
-        chips.push({
-          key: rest.box,
-          ...mark,
-          from: seg.start,
-          to: until,
-          at: p,
-          cls: "rf-anim-end",
-        });
-      }
-      const note = endNote(seg);
-      if (note) {
-        const variant = segments.find((s) => s.kind === "variant" && s.index === seg.variant);
-        const text = variant
-          ? `${variant.index + 1}/${variant.count} ${variant.caption} · ${note}`
-          : note;
-        captions.push({ text, from: seg.start });
-      }
-      // A caption shows until the next one, or the end of its variant (or of the pass)
+      // On a box's edge (hidden at an end, where END takes its place), or nowhere
+      const p = fx.dot?.box ? edgeOf(fx.dot.box, fx.dot.edge) : null;
+      at(seg.start, p, fx.dot?.hidden ? 0 : 1);
+      at(end, p, fx.dot?.hidden ? 0 : 1);
+    }
+    apply(fx.finish, end);
+    // A caption shows until the next one, or the end of its variant (or of the pass)
+    if (seg.kind === "end") {
       if (!segments.some((s) => s.kind === "variant" && s.index === seg.variant + 1))
         captions.push({ text: "", from: end });
     }
   }
   // A loop starts on clean boxes
-  clearAll(total);
+  apply({ clear: true }, total);
 
   // ---- The markup ----
   const styles = [];

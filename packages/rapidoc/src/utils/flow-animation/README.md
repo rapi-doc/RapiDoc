@@ -47,19 +47,28 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   in every phase), `endChip(move)` (what the dot becomes where a path stops: END, passed or failed,
   END in the retry color after a goto back that would go round again, → GOTO before a goto into
   another workflow),
-  `chipMarkup(box, state, text, { shift, at, chars, spin, cls, attrs })` (its SVG; `shift` puts
-  it left of another chip, `chipWidth` and `CHIP_GAP` say how far; `at` centres it on a point,
-  for END; `chars` fixes its width), `controlsMarkup(box, segments)` (the controls of `<rapi-flow>`
+  `chipMarkup(box, state, text, { at, spin, cls })` (its SVG; `at` centres it on a point,
+  for END), `controlsMarkup(box, segments)` (the controls of `<rapi-flow>`
   in the first box, as one pill of segments; `CONTROLS_ROOM` is how much taller that box is for
-  them) and `CHIP_CSS` (their look, from the theme tokens; `.rf-anim-btn` for a segment of the
-  controls).
+  them), `CHIP_CSS` (the chips' look, from the theme tokens) and `PLAYER_CSS` (what only
+  `<rapi-flow>` draws: END popping in and the controls, `.rf-anim-btn` for a segment; the animated
+  SVG leaves it out).
+- effects.js: `effectsOf(seg, segments, hasOutputs)`: what a segment does when it begins and when
+  it finishes (a box's mark, a chip, START's phase, a lit line, END, the caption's note, a clear),
+  and where the dot is while it plays. The one place that says so: the playback engine applies it
+  to the diagram, keyframes.js writes it out as keyframes. `lineKey(seg)` is a line's `data-line`.
 - timing.js: `segmentMs(seg, lineLength)` (each segment's duration, a line's by its length; `FAST`
   speeds up later retries; an end is held for 2 s, so END can be read before a loop clears it),
   `segmentsOf(path)` (the variants' moves in turn, each led by a `start` segment, START on the
-  first box, then the line from that box into the first step, and each tour variant by a `variant` segment before that), `endRest(seg, segments, hasOutputs)` (where the dot rests at an end, and
-  whether it fades) and `endNote(move)`.
+  first box, then the line from that box into the first step, and each tour variant by a `variant` segment before that), `endRest(seg, segments, hasOutputs)` (the box the dot rests at, at an end) and `endNote(move)`.
 
 ## Invariants
+
+- What a segment shows is decided in effects.js only. flow-animator.js and keyframes.js apply an
+  effect; neither reads a segment's kind to decide a mark, a chip, START or END.
+- A box's own rect is `.rf-box` and a chip's is `.rf-chip-box`: a style rule names one of them,
+  never `rect`, so it cannot reach another rect in the same group. Where two rules can match one
+  element, the one that wins has more classes, never only a later place in the sheet.
 
 - The runner's action rules: the first action whose criteria are met runs; shadowed actions never
   run; a retry past its `retryLimit` (1 when unset) fails the step; retries are counted for the
@@ -90,7 +99,7 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   action with no such status, or shadowed, is left out with a warning; success actions of type
   `retry` are skipped. The branch of a step the default path never reaches plays on the first
   variant that reaches it, its forced steps kept. A variant with the same boxes and lines as an
-  earlier one (status codes aside) is dropped. Captions use `describeAction` of `../arazzo/svg.js`.
+  earlier one (status codes aside) is dropped. Captions use `describeAction` of `../arazzo/action-lines.js`, which also has `lineIndexOf` (which of a step's lines an action draws): that module imports nothing, so this folder never imports svg.js, which imports it.
 - `report` plays only what the run did: the steps of a called workflow (`step › sub`) are left
   out, the calling step is one box; a run that passed ends at the outputs.
 - START and END are the animation's, not the diagram's: a `start` segment is added by

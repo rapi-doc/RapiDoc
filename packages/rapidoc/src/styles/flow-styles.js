@@ -17,12 +17,16 @@ export default css`
     font-size: var(--font-size-description);
     overflow: visible;
   }
-  .rf-node rect {
+  /* A box's own rect is .rf-box: its rules name it, so they never reach a pill inside the box.
+     Where two of them can match one box, the one meant to win has more classes, never only a
+     later place in the sheet: a box, then hover or linked, then a run's result or the selected
+     step, then <rapi-flow>'s animation (in its own styles) */
+  .rf-box {
     fill: var(--card);
     stroke: var(--border);
     stroke-width: 1.25;
   }
-  .rf-io rect {
+  .rf-io > .rf-box {
     fill: var(--muted);
   }
   .rf-title {
@@ -81,41 +85,44 @@ export default css`
   }
   /* A step box under the pointer or focus, or linked by hover (<rapi-flow>: a step with its rows in
      the outputs box): a grey border, so it is not mistaken for the selected step */
-  .rf-clickable:hover rect,
-  .rf-clickable:focus-visible rect,
-  .rf-step.rf-linked rect {
+  .rf-clickable:hover > .rf-box,
+  .rf-clickable:focus-visible > .rf-box,
+  .rf-step.rf-linked > .rf-box {
     stroke: var(--muted-foreground);
     stroke-width: 2;
   }
   /* The selected step, and a running one (<rapi-flow>: its request is in flight, dashed and
-     moving): the accent border. After the hover rule, so a selected step under the pointer keeps it */
-  .rf-step.rf-selected rect,
-  .rf-clickable.rf-selected:hover rect,
-  .rf-clickable.rf-selected:focus-visible rect,
-  .rf-step.rf-running rect {
+     moving): the accent border, also under the pointer */
+  .rf-svg .rf-step.rf-selected > .rf-box,
+  .rf-svg .rf-step.rf-running > .rf-box {
     stroke: var(--primary);
     stroke-width: 2;
   }
   /* After a run (<rapi-flow>, live or from a report): the step's last attempt passed or failed, or
-     the run never reached it. Before the selected rule, which wins on the border */
-  .rf-step.rf-passed:not(.rf-selected) rect {
+     the run never reached it. Not on the selected step, which keeps the accent */
+  .rf-svg .rf-step.rf-passed:not(.rf-selected) > .rf-box {
     stroke: var(--green);
     stroke-width: 2;
   }
-  .rf-step.rf-failed:not(.rf-selected) rect {
+  .rf-svg .rf-step.rf-failed:not(.rf-selected) > .rf-box {
     stroke: var(--destructive);
     stroke-width: 2;
   }
   .rf-step.rf-skipped {
     opacity: 0.5;
   }
-  .rf-step.rf-running rect {
+  .rf-step.rf-running > .rf-box {
     stroke-dasharray: 6 4;
     animation: rf-march 1s linear infinite;
   }
   @keyframes rf-march {
     to {
       stroke-dashoffset: -20;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rf-step.rf-running > .rf-box {
+      animation: none;
     }
   }
   /* Next step: green, as success; the lines of actions are green, red or orange too, so the
@@ -208,7 +215,7 @@ export default css`
   .rf-tag.rf-external {
     font-weight: 600;
   }
-  .rf-step-external > rect:first-of-type {
+  .rf-step-external > .rf-box {
     stroke-dasharray: 5 3;
   }
   .rf-sec-title {
@@ -269,9 +276,8 @@ export default css`
     font-weight: 600;
   }
   /* An end action in a step box: an outlined END pill, red on failure and green on success, as the
-     goto lines. After the box's rect rules (hover, focus, a run), with the same specificity, so they
-     do not restyle it */
-  .rf-node rect.rf-end-pill {
+     goto lines */
+  .rf-end-pill {
     fill: var(--card);
     stroke: var(--rf-kind);
     stroke-width: 1;
@@ -283,7 +289,7 @@ export default css`
     letter-spacing: 0.04em;
   }
   /* The default end of a step with no failure action: the same pill with a dashed border */
-  .rf-node rect.rf-end-pill.rf-default {
+  .rf-end-pill.rf-default {
     stroke-dasharray: 3 2;
   }
   .rf-sec-note {

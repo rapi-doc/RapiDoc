@@ -1177,6 +1177,6 @@ describe("arazzo: x-operation", () => {
     assert.ok(box.includes(">files.example.com/report.pdf<"));
     assert.ok(box.includes("<title>https://files.example.com/report.pdf</title>"));
     assert.ok(box.includes('class="rf-tag rf-external"'));
-    assert.ok(getFlowCss().includes(".rf-step-external > rect:first-of-type"));
+    assert.ok(getFlowCss().includes(".rf-step-external > .rf-box"));
   });
 });
