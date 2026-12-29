@@ -204,7 +204,7 @@ navigation:
           - { slug: reference/cli, icon: terminal-window }
           - { slug: reference/programmatic-api, icon: package }
           - { slug: reference/how-it-works, icon: gear }
-          - label: Upgrade and migrate # last: only for readers who already have a portal
+          - label: Releases and upgrading # last: only for readers who already have a portal
             icon: arrow-circle-up
             collapsed: true
             items:
