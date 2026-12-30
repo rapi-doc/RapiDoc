@@ -278,7 +278,7 @@ describe("sidebar helpers", () => {
       dark: ".dark",
       active: "a.rapidoc-op[aria-current]::before",
     });
-    assert.match(generated, /^:root\{--rapidoc-method-get:#2563eb;/);
+    assert.match(generated, /^:root\{--rapidoc-method-get:#336dec;/);
     assert.match(generated, /\n\.dark\{--rapidoc-method-get:#6ba2fa;/);
     assert.match(
       generated,
