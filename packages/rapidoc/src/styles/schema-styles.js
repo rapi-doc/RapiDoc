@@ -195,6 +195,22 @@ export default css`
     }
   }
 
+  /* A click on a field's name opens its row when the name is cut (schema-base-element.ts), and closes an
+     open one. Where scroll-state queries work (Chromium), a cut name shows it with the pointer. */
+  .collapsed-all-descr .tr.expanded-descr .key-label {
+    cursor: pointer;
+  }
+  @supports (container-type: scroll-state) {
+    .collapsed-all-descr .tr:not(.table-header, .expanded-descr) > .key {
+      container-type: scroll-state;
+    }
+    @container scroll-state(scrollable: inline-end) {
+      .key > * {
+        cursor: pointer;
+      }
+    }
+  }
+
   .xxx-of-key {
     font-size: var(--font-size-xs);
     line-height: calc(var(--font-size-small) + 1px);

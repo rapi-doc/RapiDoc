@@ -77,6 +77,48 @@ describe("E2E: Schema Trees, Tables & Deep Nesting", () => {
       );
     });
 
+    it("opens a row by a click on its field name when the name is cut, and only then", async () => {
+      const found = await page.evaluate(async () => {
+        const resp = document.getElementById("thedoc").shadowRoot.querySelector("api-response");
+        const tree = resp.shadowRoot.querySelector("schema-tree");
+        // Rows open one by one only while descriptions are on one line
+        tree.schemaDescriptionExpanded = "false";
+        await tree.updateComplete;
+        const key = [...tree.shadowRoot.querySelectorAll(".tr.primitive > .key")].find((cell) =>
+          cell.querySelector(".key-label"),
+        );
+        const isCut = () => key.scrollWidth > key.clientWidth;
+        const isOpen = () => key.parentElement.classList.contains("expanded-descr");
+        const clickName = () => key.querySelector(".key-label").click();
+
+        const fits = !isCut();
+        clickName();
+        const openedAFittingName = isOpen();
+
+        // A narrow cell cuts the name and its type
+        key.style.minWidth = "40px";
+        key.style.maxWidth = "40px";
+        const cut = isCut();
+        clickName();
+        const opened = isOpen();
+        const wholeNameShown = !isCut();
+        clickName();
+        const closedAgain = !isOpen();
+
+        tree.schemaDescriptionExpanded = "true";
+        await tree.updateComplete;
+        return { fits, openedAFittingName, cut, opened, wholeNameShown, closedAgain };
+      });
+      assert.deepEqual(found, {
+        fits: true,
+        openedAFittingName: false,
+        cut: true,
+        opened: true,
+        wholeNameShown: true,
+        closedAgain: true,
+      });
+    });
+
     it("renders the null marker on a nullable array", async () => {
       const tree = await readSchema("schema-tree");
       assert.ok(tree?.text.includes("[string]┃null"), "schema-tree renders [string]┃null");
@@ -102,6 +144,60 @@ describe("E2E: Schema Trees, Tables & Deep Nesting", () => {
         };
       });
       assert.deepEqual(found, { tree: false, table: true });
+    });
+
+    it("opens a row by a click on its field name when the name is cut, and only then", async () => {
+      const found = await page.evaluate(() => {
+        const resp = document.getElementById("thedoc").shadowRoot.querySelector("api-response");
+        const root = resp.shadowRoot.querySelector("schema-table").shadowRoot;
+        const container = root.querySelector(".table-container");
+        const keys = [...root.querySelectorAll(".tr:not(.table-header) > .key")].filter(
+          (key) => key.querySelector(".key-label")?.textContent,
+        );
+        const isCut = (key) => key.scrollWidth > key.clientWidth;
+        const isOpen = (key) => key.parentElement.classList.contains("expanded-descr");
+        const clickName = (key) => key.querySelector(".key-label").click();
+
+        // At the page's width every name fits: a click on one does nothing
+        const fitting = keys.find((key) => !isCut(key) && !isOpen(key));
+        clickName(fitting);
+        const openedAFittingName = isOpen(fitting);
+
+        // A narrow field column cuts the long names
+        container.style.gridTemplateColumns = "90px 100px 1fr";
+        const cut = keys.find((key) => isCut(key));
+        clickName(cut);
+        const opened = isOpen(cut);
+        const wholeNameShown = !isCut(cut);
+        clickName(cut);
+        const closedAgain = !isOpen(cut);
+        container.style.gridTemplateColumns = "";
+        return { openedAFittingName, opened, wholeNameShown, closedAgain };
+      });
+      assert.deepEqual(found, {
+        openedAFittingName: false,
+        opened: true,
+        wholeNameShown: true,
+        closedAgain: true,
+      });
+    });
+
+    it("indents a level by a full step up to the tenth, and a quarter step after it", async () => {
+      const paddings = await page.evaluate(() => {
+        const resp = document.getElementById("thedoc").shadowRoot.querySelector("api-response");
+        const root = resp.shadowRoot.querySelector("schema-table").shadowRoot;
+        const key = root.querySelector(".tr.primitive > .key:not(.option)");
+        const level = key.style.getPropertyValue("--level");
+        const paddingAt = (value) => {
+          key.style.setProperty("--level", value);
+          return getComputedStyle(key).paddingInlineStart;
+        };
+        const found = [0, 3, 10, 11, 40].map(paddingAt);
+        key.style.setProperty("--level", level);
+        return found;
+      });
+      // 16px per level and one more for the toggle; past level 10, 4px per level
+      assert.deepEqual(paddings, ["16px", "64px", "176px", "180px", "296px"]);
     });
 
     it("sits on the page like the tree: no box, and names of one level in one line", async () => {
