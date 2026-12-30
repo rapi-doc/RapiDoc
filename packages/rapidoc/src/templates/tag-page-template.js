@@ -313,19 +313,46 @@ export function tagListTemplate(pages) {
   </section>`;
 }
 
+const caret = (d) =>
+  html`<svg class="tag-pagination-arrow" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+
+/**
+ * The previous and next pages in one bar, at the end of a page:
+ *
+ *   [ ‹ Previous ] [                         Orders │ Next › ]
+ *
+ * The next page is the card: its title, a divider, "Next" and a caret. The previous page is a quiet button
+ * that says only "Previous", with its title in the accessible name. On the last page the previous page is
+ * the card instead, mirrored. RapiDoc Portal draws the same bar under its guides (PortalPagination.astro).
+ */
 function paginationTemplate(host, pages, page) {
   const index = pages.indexOf(page);
   const previous = pages[index - 1];
   const next = index === -1 ? undefined : pages[index + 1];
   if (!previous && !next) return "";
-  const link = (target, side, hint, arrow) =>
-    html`<a class="tag-pagination-link ${side}" part="tag-pagination-${side}" href="${hrefOf(host, target.id)}" data-section-id="${target.id}">
-      <span class="tag-pagination-hint">${hint}</span>
-      <span class="tag-pagination-label"><span class="tag-pagination-arrow" aria-hidden="true">${arrow}</span> ${target.label}</span>
-    </a>`;
-  return html`<nav class="tag-pagination section-gap--read-mode" part="section-tag-pagination" aria-label="${host.texts.previousAndNext}">
-    ${previous ? link(previous, "previous", host.texts.previous, "←") : ""}
-    ${next ? link(next, "next", host.texts.next, "→") : ""}
+  const { texts } = host;
+  const divider = html`<span class="tag-pagination-divider" role="none"></span>`;
+  const title = (target) =>
+    html`<span class="tag-pagination-title" part="tag-pagination-title">${target.label}</span>`;
+  return html`<nav class="tag-pagination section-gap--read-mode" part="section-tag-pagination" aria-label="${texts.previousAndNext}">
+    ${
+      previous
+        ? html`<a rel="prev" class="tag-pagination-link previous ${next ? "" : "card"}" part="tag-pagination-previous" href="${hrefOf(host, previous.id)}" data-section-id="${previous.id}" aria-label="${next ? fill(texts.previousPage, { page: previous.label }) : nothing}">
+            ${caret("m10 3-5 5 5 5")}
+            <span class="tag-pagination-hint">${texts.previous}</span>
+            ${next ? "" : html`${divider}${title(previous)}`}
+          </a>`
+        : ""
+    }
+    ${
+      next
+        ? html`<a rel="next" class="tag-pagination-link next card" part="tag-pagination-next" href="${hrefOf(host, next.id)}" data-section-id="${next.id}">
+            ${title(next)}${divider}
+            <span class="tag-pagination-hint">${texts.next}</span>
+            ${caret("m6 3 5 5-5 5")}
+          </a>`
+        : ""
+    }
   </nav>`;
 }
 

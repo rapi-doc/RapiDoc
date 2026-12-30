@@ -94,6 +94,8 @@ export default css`
   .section-gap,
   .section-gap--focused-mode,
   .section-gap--read-mode {
+    /* The sections' side padding, for what draws its own box inside it (the previous and next bar) */
+    --section-padding-inline: 4px;
     padding: 0px 4px;
     scroll-margin-top: var(--scroll-margin-top);
   }
@@ -479,6 +481,7 @@ export default css`
       padding: 24px 8px;
     }
     .section-gap--read-mode {
+      --section-padding-inline: 8px;
       padding: 24px 8px;
     }
     .endpoint-body {
@@ -502,6 +505,7 @@ export default css`
       padding: 12px 80px 12px 80px;
     }
     .section-gap--read-mode {
+      --section-padding-inline: 80px;
       padding: 24px 80px 12px 80px;
     }
   }

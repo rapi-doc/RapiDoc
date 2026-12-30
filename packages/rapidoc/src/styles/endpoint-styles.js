@@ -450,44 +450,83 @@ export default css`
     color: var(--muted-foreground);
     font-variant-numeric: tabular-nums;
   }
-  .tag-pagination {
+  /* One bar: a quiet "Previous" button and the next page as a card (the same bar RapiDoc Portal draws
+     under its guides) */
+  /* Two classes: the bar's own padding, not the section's (.section-gap--read-mode), at every width.
+     The section's side padding becomes the bar's margin, so it lines up with the text above it. */
+  .tag-pagination.section-gap--read-mode {
     display: flex;
-    margin-top: 24px;
-    gap: 12px;
+    margin: 24px var(--section-padding-inline) 0;
+    gap: 4px;
+    padding: 4px;
+    border-radius: calc(min(var(--radius), 0.5rem) + 4px);
+    background: color-mix(in oklab, var(--foreground) 7%, transparent);
   }
   .tag-pagination-link {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: calc(50% - 6px);
+    display: flex;
+    align-items: center;
+    gap: 4px;
     box-sizing: border-box;
-    padding: 12px 16px;
-    border: 1px solid var(--border);
+    min-height: 56px;
+    min-width: 44px;
+    padding: 0 12px;
+    border: 1px solid transparent;
     border-radius: min(var(--radius), 0.5rem);
-    color: var(--foreground);
+    color: var(--muted-foreground);
+    font-size: var(--font-size-small);
+    font-weight: 500;
+    line-height: 1.25;
     text-decoration: none;
+    transition: border-color 0.15s, background-color 0.15s;
   }
   .tag-pagination-link:hover,
   .tag-pagination-link:focus-visible {
-    border-color: var(--primary);
+    background: color-mix(in oklab, var(--foreground) 6%, transparent);
     text-decoration: none;
   }
+  .tag-pagination-link.card {
+    flex: 1;
+    gap: 12px;
+    min-width: 0;
+    border-color: var(--border);
+    background: var(--background);
+  }
+  .tag-pagination-link.card:hover,
+  .tag-pagination-link.card:focus-visible {
+    border-color: var(--foreground);
+    background: var(--background);
+  }
   .tag-pagination-link.next {
-    margin-inline-start: auto;
+    justify-content: flex-end;
     text-align: end;
   }
-  .tag-pagination-link.next .tag-pagination-label {
-    flex-direction: row-reverse;
-  }
-  .tag-pagination-hint {
-    display: block;
-    font-size: var(--font-size-small);
-    color: var(--muted-foreground);
-  }
-  .tag-pagination-label {
-    display: flex;
-    gap: 6px;
+  .tag-pagination-title {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--foreground);
+    font-size: var(--font-size-regular);
     font-weight: 600;
-    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tag-pagination-divider {
+    flex-shrink: 0;
+    width: 1px;
+    height: 32px;
+    background: var(--border);
+  }
+  .tag-pagination-link > svg {
+    flex-shrink: 0;
+  }
+  @media (max-width: 640px) {
+    .tag-pagination-hint,
+    .tag-pagination-divider {
+      display: none;
+    }
+    .tag-pagination-link.previous:not(.card) {
+      justify-content: center;
+      padding: 0;
+    }
   }
   [dir='rtl'] .tag-pagination-arrow {
     transform: scaleX(-1);
