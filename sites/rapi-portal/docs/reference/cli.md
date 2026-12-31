@@ -27,7 +27,6 @@ The command comes from the npm package `@rapidoc/cli`. In a project that has it 
 | `mcp export <spec>` | Writes an MCP server project for the spec ([MCP server](/docs/tools/mcp-server/#from-the-command-line), [every option](https://rapidocui.com/docs/cli/mcp/)). |
 | `mcp serve <spec>` | Runs that MCP server over stdio, without writing files. |
 | `flow run [arazzo files]` | Runs Arazzo workflows against an API as tests, for CI; without files, the `workflows:` of the portal config ([Running in CI](https://flow.rapidocui.com/docs/ci/)). |
-| `migrate [dir] [--from <src>]` | Writes `rapidoc.config.yaml` from a `zudoku` or `redocly` project in `dir` (found in the folder when `--from` is left out). An existing `rapidoc.config.yaml` is replaced only with `--force`, or after asking in a terminal. |
 | `doctor [dir]` | Checks Node, the packages' versions, the portal config and the browser bundle; `--format json` for bug reports. |
 | `completion <zsh \| bash \| fish>` | Prints a completion script for the shell ([Shell completion](https://rapidocui.com/docs/cli/reference/#shell-completion)). |
 | `help [command]` | Shows help, or one command's options and examples (same as `rapidoc <command> --help`). |
@@ -49,9 +48,8 @@ Options and arguments can come in any order (`rapidoc build --out-dir site ./por
 | `--title <title>` | init | Site title. |
 | `--spec <file>` | init | An OpenAPI file to include; repeat for more. Default: every one found in the folder. |
 | `--starter-spec` | init | Use the starter spec instead of the OpenAPI files found. |
-| `--force`, `-f` | init, migrate | init: overwrite existing files (in a terminal, lists them and asks first). migrate: replace an existing `rapidoc.config.yaml` without asking. |
+| `--force`, `-f` | init | Overwrite existing files (in a terminal, lists them and asks first). |
 | `--no-install` | init | Skip `npm install`. |
-| `--from <src>` | migrate | `zudoku` or `redocly` ([Migrating](/docs/tools/migrate/)). |
 | `--format pretty \| json` | doctor | `json` for bug reports. |
 | `--help`, `-h` | all | Show the command's help instead of running it. |
 | `--quiet`, `-q` | all | Print errors and warnings only. |
@@ -77,7 +75,6 @@ In a terminal, commands ask for what their options don't say, and `rapidoc` alon
 | :--- | :--- | :--- |
 | `init` | The site title, which of the OpenAPI files found to include, whether to run `npm install`. Then prints the command that does the same without questions. | `--title`, `--spec` / `--starter-spec`, `--no-install` |
 | `init --force` | Whether to replace the existing files it lists. | `--yes` |
-| `migrate` | Which project to migrate, when `--from` is left out (it looks for `redocly.yaml` and `zudoku.config.*`); whether to replace an existing `rapidoc.config.yaml` (without a terminal, or with `--yes`, it stops unless `--force` is given). | `--from`, `--force` |
 | `dev`, `serve`, `mock` | Whether to use the next free port when the port is taken. Without a terminal, `serve` and `mock` stop (`dev` moves to a free port by itself). | `--port`, `--yes` |
 
 `Ctrl+C` on a question cancels the command (exit code `130`).
@@ -98,5 +95,4 @@ rapidoc mock ./specs --port 4011
 rapidoc validate ./specs/orders-api.yaml
 rapidoc lint --strict
 rapidoc bundle ./specs/orders-api.yaml -o dist/orders-api.json
-rapidoc migrate --from zudoku
 ```

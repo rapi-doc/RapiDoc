@@ -2,7 +2,7 @@
 
 Status: done (2026-11-06): all six phases (phase 5's design in `spec-tooling.md`).
 
-`@rapidoc/cli` covers the portal workflow (`init`, `dev`, `build`, `serve`, `mock`, `validate`, `migrate`)
+`@rapidoc/cli` covers the portal workflow (`init`, `dev`, `build`, `serve`, `mock`, `validate`)
 and loads the heavy engines (`@rapidoc/portal`, `@rapidoc/server`, `@rapidoc/mock`) only when a command
 needs them. That stays. What this plan changes is everything around the commands: how arguments are read,
 how help and errors look, when the CLI asks questions, how much `validate` can be trusted, and a few
@@ -44,7 +44,7 @@ Found by running the CLI (version 0.1.0, `src/index.js`, one 630-line file with 
 packages/rapidoc-cli/src/
 ├── index.js            # dispatcher: picks the command, prints help, maps errors to exit codes
 ├── commands/           # one file per command: { name, summary, usage, options, run(ctx) }
-│   ├── init.js  dev.js  build.js  serve.js  mock.js  validate.js  migrate.js
+│   ├── init.js  dev.js  build.js  serve.js  mock.js  validate.js
 │   └── preview.js  mcp.js  doctor.js  (later phases)
 └── lib/
     ├── args.js         # parseArgs per command, positionals anywhere, typed values, "did you mean"
@@ -90,7 +90,7 @@ Size: medium. Everything later builds on it.
 
 Done with `@clack/prompts` and the menu. Differences from the text below: `--yes` is a global option
 (every command); `--starter-spec` answers "no specs" (the starter spec) so every answer has an option;
-`migrate` also asks before replacing an existing `rapidoc.config.yaml`; `serve` and `mock` start first
+`serve` and `mock` start first
 and ask only on `EADDRINUSE` (checking the port first reported a busy port before a missing build);
 `npm create rapidoc` asks the title and specs (not install) through the same `create-rapidoc/wizard`.
 
@@ -99,8 +99,6 @@ and ask only on `EADDRINUSE` (checking the port first reported a busy port befor
   `rapidoc init docs --title "Acme" --spec specs/orders.yaml --no-install`. New flag `--spec <file>`
   (repeatable) to pick specs without the wizard.
 - **Destructive confirm**: `init --force` over existing files lists them and asks; `--yes` skips.
-- **`migrate` without `--from`**: look for a Redocly (`redocly.yaml`) or Zudoku (`zudoku.config.*`)
-  project and ask to migrate it; without a terminal, exit 2 naming `--from`.
 - **Busy port** (`dev`, `serve`, `mock`): ask to use the next free port; without a terminal, fail as today.
 - **`rapidoc` alone in a terminal**: a short menu (Start the dev server, Build, Validate specs, Run the
   mock server, Create a portal here, Show help). Not in a terminal: the help, as today.
@@ -185,7 +183,7 @@ Size: medium.
 ## Docs and examples to update
 
 - `rapi-portal-doc`: `docs/reference/cli.md` (every phase), `docs/tools/validate.md` (phase 3),
-  `docs/tools/migrate.md` (phase 2), `docs/tools/mcp-server.md` (phase 4), the quickstart (phase 2),
+  `docs/tools/mcp-server.md` (phase 4), the quickstart (phase 2),
   plus new pages for `preview`, `doctor`, `lint`, `bundle`, `diff`.
 - `packages/rapidoc-cli/AGENTS.md`: the new layout, principles and exit codes (phase 1).
 - `rapi-portal-demo`: scripts that pass `--outDir` (phase 1).

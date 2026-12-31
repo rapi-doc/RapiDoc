@@ -30,7 +30,7 @@ Other exports:
 | Export | Does |
 | :--- | :--- |
 | `resolveConfig(raw, baseDir)` | Validates a config object and returns the normalized config, as `loadConfig` does for a file. Throws a `ConfigError` that lists every problem. |
-| `migrateConfig`, `RapidocConfigSchema`, `defineConfig` | The Redocly and Zudoku converter, the zod schema, and the typing helper for a JavaScript config. |
+| `RapidocConfigSchema`, `defineConfig` | The zod schema, and the typing helper for a JavaScript config. |
 | `buildSearchIndex` | The search index of guides and operations. |
 | `checkPortalSpecs`, `checkApiSpec` | What `rapidoc validate` runs. |
 

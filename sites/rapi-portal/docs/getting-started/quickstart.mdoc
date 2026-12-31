@@ -132,7 +132,7 @@ What each folder is for: [Project structure](/docs/getting-started/project-struc
 | `rapidoc: command not found` | Run `npm install` in the project folder first, then run it through `npm run` or `npx rapidoc`. |
 | `npm error could not determine executable to run` | You ran `npx rapidoc` before the CLI was installed. Use `npx @rapidoc/cli` instead. |
 | Port 4321 is in use | In a terminal, the dev server asks to use the next free port; otherwise it picks one and prints the address. To choose one yourself: `npm run dev -- --port 3000`. |
-| `npm run dev` or `npm run build` stops with an error in `rapidoc.config.yaml` | The error names the key and its path; for a key from another portal tool (Redocly, Zudoku) it names the key to use instead. See [Configuration](/docs/configuration/overview/). |
+| `npm run dev` or `npm run build` stops with an error in `rapidoc.config.yaml` | The error names the key and its path; for a key that has another name here, it gives that name. See [Configuration](/docs/configuration/overview/). |
 | Anything else | Run `npx @rapidoc/cli doctor`: it checks the Node version, the packages' versions and the config. |
 
 ## Next steps

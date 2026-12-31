@@ -5,10 +5,6 @@ export {
   resolveConfig,
   findConfigFile,
   CONFIG_CANDIDATES,
-  generateMigratedConfig,
-  migrateConfig,
-  convertConfig,
-  MIGRATION_SOURCES,
   defineConfig,
 } from "./config/index.js";
 

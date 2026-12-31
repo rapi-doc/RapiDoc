@@ -116,9 +116,9 @@ describe("MDX imports of project files", () => {
 });
 
 describe("portal components", () => {
-  const page = '---\ntitle: Page\n---\n\n`<Badge text="New" />` and `<Stepper>`.\n';
+  const page = '---\ntitle: Page\n---\n\n`<Badge text="New" />` and `<Steps>`.\n';
 
-  it("imports them in .mdx pages, and rewrites Zudoku's <Stepper>", () => {
+  it("imports them in .mdx pages", () => {
     const content = normalizeDocContent(page, "page.mdx");
     assert.match(content, /^import \{ Steps, Badge \} from "@rapidoc\/portal\/components";$/m);
     assert.match(content, /<Steps>/);

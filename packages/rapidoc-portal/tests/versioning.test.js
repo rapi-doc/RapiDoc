@@ -4,13 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import YAML from "yaml";
-import {
-  ConfigError,
-  convertConfig,
-  loadConfig,
-  migrateConfig,
-  resolveConfig,
-} from "../src/index.js";
+import { ConfigError, loadConfig, resolveConfig } from "../src/index.js";
 import { activeTab } from "../src/components/header-nav.js";
 import { renderNavBarHtml } from "@rapidoc/prerender/internal";
 import { apiReferencePaths, loadVersionSpec } from "../src/engine/api-routes.js";
@@ -441,80 +435,5 @@ describe("API versions: pages, specs and search", () => {
         assert.match(warnings[0], /^labels v1: 1 operation has no operationId/);
       },
     );
-  });
-});
-
-describe("API versions: rapidoc migrate --from zudoku", () => {
-  it("turns an input list into versions, with redirects from the old version URLs", () => {
-    const {
-      config: migrated,
-      problems,
-      warnings,
-    } = convertConfig(
-      {
-        site: { title: "Z" },
-        navigation: [{ type: "link", label: "Labels", to: "/api" }],
-        apis: [
-          {
-            type: "file",
-            path: "/api",
-            input: [
-              { path: "v3", label: "Version 3", input: "./label-v3.json" },
-              "./label-v2.json",
-              { path: "v1", input: "./all.json?prefix=/v1" },
-            ],
-          },
-          { type: "file", path: "/tracking", input: ["./tracking.json"] },
-          { type: "url", input: [{ path: "v2", input: "https://example.com/b.json?token=1" }] },
-        ],
-      },
-      "zudoku",
-    );
-    assert.deepEqual(problems, []);
-    assert.deepEqual(migrated.apis, [
-      {
-        id: "api",
-        versions: [
-          { spec: "./label-v3.json", version: "v3", label: "Version 3" },
-          "./label-v2.json",
-          { spec: "./all.json", version: "v1" },
-        ],
-      },
-      { id: "tracking", spec: "./tracking.json" },
-      { id: "b", versions: [{ spec: "https://example.com/b.json?token=1", version: "v2" }] },
-    ]);
-    assert.deepEqual(migrated.navigation, [{ label: "Labels", api: "api" }]);
-    assert.deepEqual(migrated.redirects, [
-      { from: "/api", to: "/apis/api" },
-      { from: "/api/v3", to: "/apis/api" },
-      { from: "/api/v1", to: "/apis/api/v1" },
-      { from: "/tracking", to: "/apis/tracking" },
-    ]);
-    assert.deepEqual(warnings, [
-      'apis[0].input[2]: "./all.json?prefix=/v1" selects part of a spec (?prefix=/v1), which RapiDoc Portal doesn\'t do; it now shows all of ./all.json',
-    ]);
-  });
-
-  it("takes the id of a versioned API without a path from its first file, without the version", () => {
-    const { config: migrated } = convertConfig(
-      { apis: { type: "file", input: ["./label-v3.json", "./label-v2.json"] } },
-      "zudoku",
-    );
-    assert.equal(migrated.apis[0].id, "label");
-  });
-
-  it("migrates a zudoku.config.mjs with versions into a config that loads", async () => {
-    const zudoku = `export default {
-  apis: { type: 'file', path: '/labels', input: [{ path: 'v3', input: './specs/labels-v3.json' }, './specs/labels-v2.json'] },
-};\n`;
-    await withProject({ "zudoku.config.mjs": zudoku }, async (dir) => {
-      const result = await migrateConfig(dir, { from: "zudoku" });
-      assert.deepEqual(result.problems, []);
-      const { config: portal } = await loadConfig(dir);
-      assert.deepEqual(
-        portal.apis[0].versions.map((v) => v.path),
-        ["/apis/labels", "/apis/labels/2.0.0"],
-      );
-    });
   });
 });

@@ -45,13 +45,6 @@ A page that still has an old attribute stops the build with the attribute's name
 | Search results for operations linked to `/apis/<id>#<operationId>` | They link to the operation on its tag page, as the sidebar does. Operations hidden with `x-internal` or `x-hidden` are not in the index |
 | `rapidoc dev` and `rapidoc mock` listened on every network interface | `localhost` only. In a container or on a shared server, add `--host 0.0.0.0` |
 
-## The CLI
-
-| 0.2 | 1.0 |
-| :--- | :--- |
-| `rapidoc migrate` replaced an existing `rapidoc.config.yaml` when it could not ask (CI, `--yes`) | It stops unless you pass `--force` |
-| `rapidoc migrate` worked in the current folder only | `rapidoc migrate [dir]` |
-
 ## `rapidoc serve`
 
 | 0.2 | 1.0 |

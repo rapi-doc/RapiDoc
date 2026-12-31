@@ -1,7 +1,7 @@
 /**
  * Sätteri mdast plugin: `:::tip` blocks in Markdown and MDX become the same markup as
  * components/Callout.astro. It runs before Starlight's asides plugin, which then has nothing left
- * to convert. A title comes from `:::tip[Title]` (Starlight) or `:::tip{title="Title"}` (Zudoku);
+ * to convert. A title comes from `:::tip[Title]` (Starlight) or `:::tip{title="Title"}`;
  * `{icon="name"}` picks another Phosphor icon.
  */
 

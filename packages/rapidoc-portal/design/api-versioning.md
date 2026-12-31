@@ -81,18 +81,7 @@ version, so code that ignores versions keeps working. An API with `spec:` gets o
 Consumers that must see all versions: the API reference route, `sync-assets.js`, the search indexer,
 `spec-checks.js` and `split-output.js`.
 
-## 6. Migration (`rapidoc migrate --from zudoku`)
-
-- `input: "./openapi.json"` → `spec:` (as today).
-- `input: ["./v2.json", "./v1.json"]` → `versions:` with bare paths.
-- `input: [{ path: "v2", label: "Version 2.0", input: "./v2.json" }, ...]` → `{ spec, version, label }`;
-  mixed arrays work. A one-element array becomes `spec:`.
-- `?prefix=/v2` (one file split into versions): not supported. The query is dropped and a warning says each
-  of those versions now shows the whole file.
-- Zudoku URLs `<path>/<version path>` get redirects to `/apis/<id>/<version>` when they differ.
-- Fixes the crash on an `input` array ("The "path" argument must be of type string").
-
 ## Out of scope
 
-Splitting one spec into versions, per-version titles/descriptions, a `deprecated` flag, and Redocly's
-versioning (Redocly migration is unchanged).
+Splitting one spec into versions, per-version titles/descriptions, and a
+`deprecated` flag.

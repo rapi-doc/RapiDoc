@@ -212,7 +212,6 @@ navigation:
               - { slug: getting-started/upgrading-to-2-0 }
               - { slug: getting-started/whats-new }
               - { slug: getting-started/upgrading-to-1-0 }
-              - { slug: tools/migrate, label: From Redocly or Zudoku }
   - label: Example API
     icon: code
     api: bookstore

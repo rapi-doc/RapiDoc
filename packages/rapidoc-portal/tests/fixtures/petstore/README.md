@@ -20,7 +20,7 @@ Don't rename or remove these without updating the tests.
 | `docs/getting-started.md` | A page without frontmatter: its title is the first heading |
 | `docs/authentication.md`, `docs/store/pet-statuses.mdx` | `:::` callouts in Markdown and in MDX |
 | `docs/errors.md` | `sidebar_label` and `sidebar_icon`; braces and a comment in Markdown |
-| `docs/clinic.mdx`, `docs/clinic/` | A page and a folder with the same name; `<Stepper>` |
+| `docs/clinic.mdx`, `docs/clinic/` | A page and a folder with the same name; `<Steps>` |
 | `docs/staff/` | The pages `access.test.js` protects |
 | `docs/support/` | A sidebar group made with `autogenerate` |
 

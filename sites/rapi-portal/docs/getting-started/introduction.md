@@ -24,7 +24,6 @@ And, when you need them:
 - **MCP tools for AI agents** (Model Context Protocol): your APIs and workflows as tools, exported or hosted at `/mcp` under the same access rules ([MCP server](/docs/tools/mcp-server/)).
 - **`llms.txt`**, an index of the site for AI assistants, and **Markdown copies** of every page ([LLM output](/docs/configuration/llms/)).
 - **Spec checks in CI**: [validate](/docs/tools/spec-checks/#validate), [lint](/docs/tools/spec-checks/#lint) and [bundle](/docs/tools/spec-checks/#bundle) your OpenAPI files.
-- **Migration** from Zudoku or Redocly with one command ([Migrate](/docs/tools/migrate/)).
 
 **See it live:** [demo.rapidocui.com](https://demo.rapidocui.com/) has example portals. [Large APIs](https://demo.rapidocui.com/large-apis/) shows GitHub's and Stripe's APIs, split by tag and pre-rendered, with measurements. This site itself wears the RapiDoc sites' own colors.
 
@@ -34,7 +33,7 @@ The output is plain HTML, CSS and JavaScript. Host it on GitHub Pages, Netlify, 
 
 | Package | What it does |
 | :--- | :--- |
-| `@rapidoc/cli` | The `rapidoc` command you run, directly or through the `npm run` scripts: `init`, `dev`, `build`, `serve`, `mock`, `validate`, `lint`, `migrate` and [more](/docs/reference/cli/). |
+| `@rapidoc/cli` | The `rapidoc` command you run, directly or through the `npm run` scripts: `init`, `dev`, `build`, `serve`, `mock`, `validate`, `lint` and [more](/docs/reference/cli/). |
 | `@rapidoc/portal` | The engine behind `rapidoc dev` and `rapidoc build`: config, layout, Markdoc tags, search. |
 | `@rapidoc/server` | Behind `rapidoc serve`: serves a built portal with single sign-on (OpenID Connect) and access rules. Optional. |
 | `@rapidoc/mock` | Behind `rapidoc mock`: a mock server for the portal's APIs, with request validation and token checks. Optional. |

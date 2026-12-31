@@ -129,88 +129,6 @@ test("rapidoc init asks for what the options don't say", async (t) => {
   });
 });
 
-test("rapidoc migrate finds the project to migrate", async (t) => {
-  const redoclyProject = (t) => {
-    const dir = tempDir(t);
-    fs.mkdirSync(path.join(dir, "specs"));
-    fs.copyFileSync(SPEC, path.join(dir, "specs/orders.yaml"));
-    fs.writeFileSync(
-      path.join(dir, "redocly.yaml"),
-      "apis:\n  orders:\n    root: ./specs/orders.yaml\n",
-    );
-    return dir;
-  };
-
-  await t.test("nothing to migrate: exit 2 naming --from", (t) => {
-    const result = run(["migrate"], { cwd: tempDir(t) });
-    assert.equal(result.status, 2);
-    assert.match(
-      result.stderr,
-      /No Redocly \(redocly\.yaml\) or Zudoku \(zudoku\.config\.\*\) project/,
-    );
-  });
-
-  await t.test("found, no terminal: exit 2 with the exact option", (t) => {
-    const result = run(["migrate"], { cwd: redoclyProject(t) });
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /Found redocly\.yaml: pass --from redocly \(or --yes\)/);
-  });
-
-  await t.test("found: confirmed in a terminal, or taken with --yes", (t) => {
-    const asked = redoclyProject(t);
-    assert.equal(run(["migrate"], { cwd: asked, answers: [true] }).status, 0);
-    assert.ok(fs.existsSync(path.join(asked, "rapidoc.config.yaml")));
-
-    const yes = redoclyProject(t);
-    assert.equal(run(["migrate", "--yes"], { cwd: yes }).status, 0);
-    assert.ok(fs.existsSync(path.join(yes, "rapidoc.config.yaml")));
-  });
-
-  await t.test("an existing rapidoc.config.yaml is replaced only after asking", (t) => {
-    const dir = redoclyProject(t);
-    fs.writeFileSync(path.join(dir, "rapidoc.config.yaml"), "# mine\n");
-    const declined = run(["migrate", "--from", "redocly"], { cwd: dir, answers: [false] });
-    assert.equal(declined.status, 130);
-    assert.equal(fs.readFileSync(path.join(dir, "rapidoc.config.yaml"), "utf8"), "# mine\n");
-  });
-
-  await t.test("an existing rapidoc.config.yaml and no way to ask: exit 1 naming --force", (t) => {
-    const dir = redoclyProject(t);
-    const file = path.join(dir, "rapidoc.config.yaml");
-    fs.writeFileSync(file, "# mine\n");
-    for (const args of [
-      ["migrate", "--from", "redocly"],
-      ["migrate", "--yes"],
-    ]) {
-      const result = run(args, { cwd: dir });
-      assert.equal(result.status, 1, args.join(" "));
-      assert.match(result.stderr, /rapidoc\.config\.yaml exists: pass --force to replace it/);
-      assert.equal(fs.readFileSync(file, "utf8"), "# mine\n");
-    }
-  });
-
-  await t.test("--force replaces it without asking, -f too", (t) => {
-    for (const flag of ["--force", "-f"]) {
-      const dir = redoclyProject(t);
-      const file = path.join(dir, "rapidoc.config.yaml");
-      fs.writeFileSync(file, "# mine\n");
-      const result = run(["migrate", "--from", "redocly", flag], { cwd: dir });
-      assert.equal(result.status, 0, result.stderr);
-      assert.match(fs.readFileSync(file, "utf8"), /orders/);
-    }
-  });
-
-  await t.test("takes the project's folder as [dir]", (t) => {
-    const dir = redoclyProject(t);
-    const result = run(["migrate", dir, "--from", "redocly"], { cwd: tempDir(t) });
-    assert.equal(result.status, 0, result.stderr);
-    assert.ok(fs.existsSync(path.join(dir, "rapidoc.config.yaml")));
-    const missing = run(["migrate", path.join(dir, "nope"), "--from", "redocly"]);
-    assert.equal(missing.status, 2);
-    assert.match(missing.stderr, /is not a folder/);
-  });
-});
-
 test("a busy port", async (t) => {
   const blocker = net.createServer();
   await new Promise((resolve) => blocker.listen(0, "0.0.0.0", resolve));
@@ -264,7 +182,7 @@ test("rapidoc alone", async (t) => {
   });
 
   await t.test("--yes is a global option", () => {
-    for (const name of ["init", "dev", "build", "serve", "mock", "validate", "migrate"])
+    for (const name of ["init", "dev", "build", "serve", "mock", "validate"])
       assert.match(run([name, "--help"]).stdout, /-y, --yes/, name);
   });
 });

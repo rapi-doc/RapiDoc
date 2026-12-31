@@ -4,15 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import YAML from "yaml";
-import {
-  ConfigError,
-  convertConfig,
-  generateMigratedConfig,
-  loadConfig,
-  migrateConfig,
-  resolveConfig,
-} from "../src/index.js";
+import { ConfigError, loadConfig, resolveConfig } from "../src/index.js";
 import { configJsonSchema } from "../src/config/json-schema.js";
 import { plainSummary } from "../src/config/normalizer.js";
 
@@ -381,132 +373,11 @@ describe("rapidoc.config.yaml (v2)", () => {
     }
   });
 
-  it("points Redocly and Zudoku projects to rapidoc migrate", async () => {
-    await withTempDir({ "redocly.yaml": "apis: {}\n" }, (dir) =>
-      assert.rejects(loadConfig(dir), /Found redocly\.yaml.*rapidoc migrate --from redocly/s),
-    );
-  });
-
   it("ships an up-to-date schema.json (npm run schema)", () => {
     const committed = JSON.parse(
       fs.readFileSync(new URL("../schema.json", import.meta.url), "utf8"),
     );
     assert.deepEqual(committed, configJsonSchema());
     assert.equal(committed.additionalProperties, false);
-  });
-});
-
-describe("rapidoc migrate", () => {
-  it("turns an API path other than /apis/<id> into a redirect", () => {
-    const { config, problems } = convertConfig(
-      {
-        site: { title: "Acme" },
-        apis: [
-          { id: "orders", root: "https://example.com/o.yaml", path: "/catalog/api-orders/" },
-          { id: "labels", root: "https://example.com/l.yaml", path: "/apis/labels" },
-        ],
-        redirects: [{ from: "/old", to: "/docs/new" }],
-      },
-      "zudoku",
-    );
-    assert.deepEqual(problems, []);
-    assert.deepEqual(
-      config.apis.map((a) => a.path),
-      [undefined, undefined],
-    );
-    assert.deepEqual(config.redirects, [
-      { from: "/old", to: "/docs/new" },
-      { from: "/catalog/api-orders", to: "/apis/orders" },
-    ]);
-  });
-
-  it("converts a Redocly project with sidebars.yaml", async () => {
-    await withTempDir(
-      {
-        "redocly.yaml":
-          'apis:\n  inventory:\n    root: ./inventory.yaml\n    title: Inventory API\ntheme:\n  openapi:\n    primaryColor: "#6366f1"\n',
-        "sidebars.yaml":
-          "- group: Getting Started\n  items:\n    - label: Welcome\n      page: welcome.md\n",
-      },
-      async (dir) => {
-        const { content, problems } = await generateMigratedConfig(dir, "redocly");
-        assert.deepEqual(problems, []);
-        assert.ok(content.startsWith("# yaml-language-server: $schema="));
-        const config = YAML.parse(content);
-        assert.deepEqual(config.apis, [
-          { id: "inventory", spec: "./inventory.yaml", title: "Inventory API" },
-        ]);
-        assert.equal(config.theme.primary, "#6366f1");
-        assert.deepEqual(config.navigation[0].items, [
-          { label: "Getting Started", items: [{ label: "Welcome", slug: "welcome" }] },
-        ]);
-        assert.ok(config.navigation.some((tab) => tab.catalog));
-      },
-    );
-  });
-
-  it("converts a Zudoku config: its top-level navigation items are the tabs", () => {
-    const { config, problems } = convertConfig(
-      {
-        site: { title: "Zudoku Portal", logo: { src: { light: "/light.svg", dark: "/dark.svg" } } },
-        apis: { type: "file", input: "./openapi.yaml", path: "/api" },
-        docs: { files: "/pages/**/*.{md,mdx}" },
-        navigation: [
-          {
-            type: "category",
-            label: "Docs",
-            icon: "book",
-            items: ["introduction", { type: "doc", file: "guides/auth", label: "Auth" }],
-          },
-          { type: "link", to: "/api", label: "API Reference" },
-        ],
-      },
-      "zudoku",
-    );
-    assert.deepEqual(problems, []);
-    assert.deepEqual(config.navigation, [
-      {
-        label: "Docs",
-        icon: "book",
-        items: ["introduction", { label: "Auth", slug: "guides/auth" }],
-      },
-      { label: "API Reference", api: "openapi" },
-    ]);
-    assert.deepEqual(config.apis, [{ id: "openapi", spec: "./openapi.yaml" }]);
-    assert.deepEqual(
-      config.redirects,
-      [{ from: "/api", to: "/apis/openapi" }],
-      "the old API URL redirects to /apis/<id>",
-    );
-    assert.deepEqual(config.docs, { dir: "./pages" });
-    assert.deepEqual(config.site.logo, { src: { light: "/light.svg", dark: "/dark.svg" } });
-  });
-
-  it("writes rapidoc.config.yaml next to the source config, and replaces one only with overwrite", async () => {
-    await withTempDir(
-      {
-        "redocly.yaml":
-          "seo:\n  title: Inventory\napis:\n  inventory: https://example.com/inventory.yaml\n",
-      },
-      async (dir) => {
-        const result = await migrateConfig(dir, { from: "redocly" });
-        assert.equal(result.filePath, path.join(dir, "rapidoc.config.yaml"));
-        const { config } = await loadConfig(dir);
-        assert.equal(config.site.title, "Inventory");
-        assert.deepEqual(
-          config.tabs.map((t) => t.kind),
-          ["catalog"],
-        );
-        await assert.rejects(migrateConfig(dir, { from: "redocly" }), /File already exists/);
-        await migrateConfig(dir, { from: "redocly", overwrite: true });
-      },
-    );
-  });
-
-  it("migrates only Redocly and Zudoku configs", () => {
-    assert.throws(
-      () => convertConfig({}, "v1"),
-      /Unknown migration source "v1". Use one of: redocly, zudoku/,
-    );
   });
 });

@@ -438,7 +438,7 @@ describe("RapiDoc Portal build engine", () => {
       const auth = read("docs/authentication");
       assert.ok(
         auth.includes('data-type="lock"') && auth.includes("Keep live keys secret"),
-        "Zudoku's :::lock{title} in Markdown too",
+        ":::lock{title} in Markdown too",
       );
       assert.ok(fulfillment.includes("<starlight-tabs"), "{% tabs %} renders as Starlight tabs");
       assert.ok(fulfillment.includes("sl-steps"), "{% steps %} renders as Starlight steps");

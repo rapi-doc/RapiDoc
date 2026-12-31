@@ -56,7 +56,7 @@ function installed(name) {
 }
 
 const PURPOSE = {
-  "@rapidoc/portal": "dev, build, migrate, validate of a portal",
+  "@rapidoc/portal": "dev, build, validate of a portal",
   "@rapidoc/server": "serve",
   "@rapidoc/mock": "mock",
   "@modelcontextprotocol/sdk": "mcp serve",

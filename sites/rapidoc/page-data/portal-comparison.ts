@@ -207,7 +207,7 @@ export const portalComparison: Comparison = {
           feature: 'Spec checks in CI',
           detail: 'Validate and lint before you publish',
           cells: {
-            portal: { verdict: 'yes', note: 'rapidoc validate and lint; And rapidoc migrate, from Zudoku or Redocly', href: `${PORTAL_DOCS}/tools/spec-checks/` },
+            portal: { verdict: 'yes', note: 'rapidoc validate and lint', href: `${PORTAL_DOCS}/tools/spec-checks/` },
             mintlify: { verdict: 'yes', note: 'mint validate' },
             readme: { verdict: 'yes', note: 'rdme openapi validate' },
             redocly: { verdict: 'yes', note: 'Redocly CLI lint; MIT' },

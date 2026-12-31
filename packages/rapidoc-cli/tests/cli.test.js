@@ -51,7 +51,6 @@ test("@rapidoc/cli Command-Line Tool (Milestone 6)", async (t) => {
     assert.ok(output.includes("RapiDoc CLI (@rapidoc/cli)"));
     assert.ok(output.includes("build [dir]"));
     assert.ok(output.includes("validate [spec|dir]"));
-    assert.ok(output.includes("migrate [dir] [--from <src>]"));
     assert.ok(output.includes("init [dir]"));
     assert.ok(output.includes("serve [dist]"));
     assert.ok(output.includes("mock [dir|spec...]"));
@@ -479,39 +478,6 @@ components:
         assert.match(bad.stderr, /bad\.yaml: /);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
-      }
-    },
-  );
-
-  await t.test(
-    "migrate --from redocly should generate rapidoc.config.yaml from redocly.yaml",
-    () => {
-      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "rapidoc-cli-migrate-"));
-      try {
-        const redoclyYaml = `apis:
-  main:
-    root: ./openapi.yaml
-theme:
-  openapi:
-    theme: dark
-    primaryColor: '#6366f1'
-`;
-        fs.writeFileSync(path.join(tempDir, "redocly.yaml"), redoclyYaml, "utf8");
-
-        const output = execFileSync("node", [CLI_PATH, "migrate", "--from", "redocly"], {
-          cwd: tempDir,
-          encoding: "utf8",
-        });
-
-        assert.ok(output.includes("Successfully generated rapidoc.config.yaml"));
-        assert.ok(fs.existsSync(path.join(tempDir, "rapidoc.config.yaml")));
-
-        const generatedContent = fs.readFileSync(path.join(tempDir, "rapidoc.config.yaml"), "utf8");
-        assert.ok(generatedContent.includes('primary: "#6366f1"'));
-      } finally {
-        if (fs.existsSync(tempDir)) {
-          fs.rmSync(tempDir, { recursive: true, force: true });
-        }
       }
     },
   );

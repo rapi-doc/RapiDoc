@@ -65,8 +65,8 @@ function checkValue(name, def, value, command) {
  *
  *   options: { "out-dir": { type: "string", value: "path", default: "dist", description },
  *              port: { type: "string", kind: "port" }, force: { type: "boolean", short: "f" },
- *              install: { type: "boolean", negatable: true, default: true }, from: { type: "string",
- *              choices: ["redocly", "zudoku"], required: true },
+ *              install: { type: "boolean", negatable: true, default: true }, format: { type: "string",
+ *              choices: ["pretty", "json"], required: true },
  *              "request-timeout": { type: "string", aliases: ["max-fetch-timeout"] } }
  *   positionals: { name: "dir", max: 1 }
  *
