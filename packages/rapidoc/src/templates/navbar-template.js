@@ -78,6 +78,48 @@ export function expandCollapseNavBarTag(navLinkEl, action = "toggle") {
   }
 }
 
+/**
+ * An inline script for a page with a static sidebar (getNavBarHtml) that goes to other pages of the same
+ * API: it gives the list back as the reader left it, before the first paint: the tags they closed are
+ * closed and the list is scrolled to where it was. Put it right after the sidebar's element. The state
+ * is kept for the browser tab (sessionStorage), under `key`: pages with the same key share it.
+ *
+ * It runs before RapiDoc's script is there, so it carries expandCollapseNavBarTag as text: that function
+ * must stay free of anything outside itself.
+ *
+ * @param {string} key - What the pages that share a sidebar have in common, such as the API's address
+ * @returns {string} The text of the script
+ */
+export function getNavStateScript(key) {
+  return `{
+  const nav = document.currentScript.previousElementSibling;
+  const list = nav && nav.querySelector(".nav-scroll");
+  const collapse = ${expandCollapseNavBarTag};
+  const key = ${JSON.stringify(String(key)).replace(/</g, "\\u003c")};
+  const tagOf = (el) => (el.querySelector(".nav-bar-tag-title") || {}).id;
+  if (list) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("rapidoc-nav-state") || "{}");
+      if (saved.key === key) {
+        const closed = new Set(saved.closed);
+        if (closed.size) {
+          list.querySelectorAll(".nav-bar-tag-and-paths.expanded").forEach((el) => {
+            if (closed.has(tagOf(el))) collapse(el, "collapse");
+          });
+        }
+        if (saved.top > 0) list.scrollTop = saved.top;
+      }
+    } catch {}
+    addEventListener("pagehide", () => {
+      const closed = [...list.querySelectorAll(".nav-bar-tag-and-paths.collapsed")].map(tagOf);
+      try {
+        sessionStorage.setItem("rapidoc-nav-state", JSON.stringify({ key, top: list.scrollTop, closed }));
+      } catch {}
+    });
+  }
+}`;
+}
+
 // Opens the tag that holds a sidebar item (a tag group is a fixed label: nothing to open)
 export function expandParentNavContainers(navLinkEl) {
   expandCollapseNavBarTag(navLinkEl, "expand");

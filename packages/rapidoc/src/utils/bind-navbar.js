@@ -100,14 +100,14 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
       if (href) window.history.replaceState(window.history.state, "", href);
     }
 
-    // Scroll active item into view inside the sidebar container
+    // The active item into view inside the sidebar, in one jump: a list that glides is hard to follow
     const navScroll = link.closest(".nav-scroll");
     if (navScroll) {
       const itemRect = link.getBoundingClientRect();
       const scrollRect = navScroll.getBoundingClientRect();
       if (itemRect.top < scrollRect.top + 20 || itemRect.bottom > scrollRect.bottom - 40) {
         const targetTop = itemRect.top - scrollRect.top + navScroll.scrollTop - 40;
-        navScroll.scrollTo({ top: targetTop, behavior: "smooth" });
+        navScroll.scrollTo({ top: targetTop, behavior: "instant" });
       }
     }
   }
@@ -250,10 +250,18 @@ export function bindNavBar(sidebar, rapiDoc, options = {}) {
   window.addEventListener("popstate", handlePopState);
   window.addEventListener("hashchange", handleHashSync);
 
-  // Initial sync on load and spec load. Not in a pre-rendered page the reader has scrolled already: the
-  // element keeps their place, and the address may be of the section they are at
+  // Initial sync on load and spec load. In a pre-rendered page that is scrolled already (by the reader,
+  // or by the page to the section of its address) the element keeps that place, and only an item is
+  // marked: the address's while its section is on the screen (a short page cannot bring it to the top),
+  // else that of the section at the top
   const syncAtStart = () => {
-    if (!rapiDocEl?._hasDsd && !rapiDocEl?._hasKeptPlace) handleHashSync();
+    if (rapiDocEl?._hasDsd) return;
+    if (!rapiDocEl?._hasKeptPlace) return handleHashSync();
+    const addressed = findLinkOfAddress()?.dataset.contentId || elementIdOfHash();
+    const rect =
+      addressed && rapiDocEl.shadowRoot?.getElementById(addressed)?.getBoundingClientRect();
+    const isOnScreen = rect && rect.bottom > 0 && rect.top < window.innerHeight;
+    return setActiveNavId(isOnScreen ? addressed : rapiDocEl._keptPlaceId || "", false);
   };
   if (rapiDocEl) {
     rapiDocEl.addEventListener("spec-loaded", () => setTimeout(syncAtStart, 80));

@@ -177,6 +177,41 @@ describe("API pages, one tag at a time", { skip: !findChromeExecutable() && "no 
     assert.equal(page.loads, 1);
   });
 
+  it("a page that opens at an operation marks that operation in the sidebar", async () => {
+    // Short enough for the pre-rendered page to scroll to the operation before <rapi-doc> takes over
+    await page.setViewportSize({ width: 1280, height: 330 });
+    const orders = await open("/apis/shop/orders#refund-order", "Orders");
+    assert.ok((await page.evaluate(() => scrollY)) > 0, "the page is scrolled");
+    assert.equal(orders.current, "/apis/shop/orders#refund-order");
+  });
+
+  it("the sidebar's list is as the reader left it after a page load", async () => {
+    // Short enough for the list to scroll; the active item stays in view, so bindNavBar leaves it
+    await page.setViewportSize({ width: 1280, height: 330 });
+    await open("/apis/shop/users", "Users");
+    const list = page.locator(".portal-api-nav .nav-scroll");
+    const top = await list.evaluate((el) => {
+      el.scrollTop = 30;
+      return el.scrollTop;
+    });
+    await page.reload();
+    assert.equal(await list.evaluate((el) => el.scrollTop), top);
+    // And a tag they closed stays closed
+    const closed = () =>
+      list.evaluate((el) =>
+        [...el.querySelectorAll(".nav-bar-tag-and-paths.collapsed .nav-bar-tag-title")].map(
+          (a) => a.id,
+        ),
+      );
+    await page.click(".portal-api-nav .nav-bar-tag:has(#link-tag--orders) .nav-bar-tag-icon");
+    assert.deepEqual(await closed(), ["link-tag--orders"]);
+    await page.reload();
+    assert.deepEqual(await closed(), ["link-tag--orders"]);
+    // Another API, or another version, starts at the top
+    await page.goto(`${baseUrl}/apis/shop/v1/users`);
+    assert.equal(await list.evaluate((el) => el.scrollTop), 0);
+  });
+
   it("an operation in two tags: its #hash is looked up in the tag of the address", async () => {
     // The short anchor is the first tag's; the sidebar links the second copy by its full ID
     const users = await open("/apis/shop/users#list-orders", "Users");

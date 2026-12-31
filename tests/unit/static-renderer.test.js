@@ -1164,6 +1164,13 @@ describe("Light DOM scoping of :host selectors (getBundledCss, getNavCss)", () =
     }
   });
 
+  it("getNavStateScript is a script that parses, with the key as a string no markup can end", () => {
+    const script = prerender.getNavStateScript('/apis/a"</script><b>');
+    assert.doesNotThrow(() => new Function(script));
+    assert.ok(!script.includes("</script>"));
+    assert.ok(script.includes("sessionStorage") && script.includes("nav-bar-tag-and-paths"));
+  });
+
   it("exports the documented API by name only: no default export, no internal helpers", () => {
     assert.deepEqual(Object.keys(prerender).sort(), [
       "bindNavBar",
@@ -1172,6 +1179,7 @@ describe("Light DOM scoping of :host selectors (getBundledCss, getNavCss)", () =
       "getNavBarHtml",
       "getNavCss",
       "getNavFilterHtml",
+      "getNavStateScript",
       "getSpecNavigation",
       "getThemeTokensCss",
       "methodPathSlug",

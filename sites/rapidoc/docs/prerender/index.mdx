@@ -230,6 +230,13 @@ For a site that draws its own navigation beside a headless `<rapi-doc>`, as the 
 | `backToDocsHref`, `backToDocsLabel` | | A link below the list. |
 | `itemClassName` | | A class added to every operation link. |
 
+With a page per tag, every click on another tag's operation loads a page, and the new page draws the sidebar from the top with every tag open. `getNavStateScript(key)` returns the text of a small script that gives the list back as the reader left it, before the first paint: the tags they closed are closed and the list is scrolled to where it was. Put it in a `<script>` right after the sidebar's element; pages with the same `key` (the API's address, for example) share the state, which is kept for the browser tab.
+
+```html
+<nav class="api-nav nav-bar">${await getNavBarHtml(spec, { basePath: '/apis/orders', routingMode: 'tag-pages' })}</nav>
+<script>${getNavStateScript('/apis/orders')}</script>
+```
+
 `getSpecNavigation(spec, options)` returns the same tags and operations as data, to build your own: `title`, `version`, `description`, `tagGroups`, `tags` and `remainingTags`. Each tag has `name`, `displayName`, `description`, `elementId`, `expanded` and `paths`, its operations, each with exactly `method`, `path`, `summary`, `description`, `elementId` (its anchor in `<rapi-doc>`), `operationId`, `deprecated` and `isWebhook`. Operations and tags marked `x-internal` or `x-hidden` are left out.
 
 <Aside>

@@ -26,7 +26,9 @@ Default exports are section templates; named exports are helpers used by other t
 - Used by hosts: `setApiServer` (`server-template.js`); `applyApiKey`, `onClearAllApiKeys`,
   `recoverPersistedApiKeys` (`security-scheme-template.js`); `expandedEndpointBodyTemplate`
   (static renderer); `tagHeaderTemplate` (a tag's title, slot and description, in read, focused
-  and tag modes); navbar helpers such as `expandCollapseNavBarTag` (`utils/bind-navbar.js`).
+  and tag modes); navbar helpers such as `expandCollapseNavBarTag` (`utils/bind-navbar.js`), and
+  `getNavStateScript`, the inline script that gives a static sidebar its closed tags and scroll
+  position back on another page (`@rapidoc/prerender` exports it; the portal's API pages use it).
 - Inside `<api-request>`: `inputParametersTemplate`, `requestBodyTemplate`, `apiCallTemplate`;
   `tryInputsOn(host)` (`request-params-template.js`): whether request fields take input (Try on,
   and not `try-style="dialog"`). In dialog mode `apiCallTemplate` renders the last-result chip and

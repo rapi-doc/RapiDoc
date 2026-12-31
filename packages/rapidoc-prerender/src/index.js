@@ -9,7 +9,13 @@ import { getPrerenderCss } from "./components.js";
 import { readOptions } from "./options.js";
 
 export { renderRapiDoc, renderEndpoint, renderSchema } from "./render.js";
-export { getSpecNavigation, getNavBarHtml, getNavFilterHtml, bindNavBar } from "./navigation.js";
+export {
+  getSpecNavigation,
+  getNavBarHtml,
+  getNavFilterHtml,
+  getNavStateScript,
+  bindNavBar,
+} from "./navigation.js";
 export { getFlowCss, getNavCss, getThemeTokensCss } from "../../rapidoc/src/styles/css-bundle.js";
 export {
   toKebabCase,

@@ -1905,7 +1905,9 @@ export default class RapiDoc extends LitElement {
 
   async afterSpecParsedAndValidated(spec, token = this._specLoadSeq) {
     const readerPlace = this._hasDsd && this.growsWithContent ? this.placeOfReader() : null;
-    this._hasKeptPlace = Boolean(readerPlace?.hasScrolled); // read by bindNavBar
+    // Read by bindNavBar, which then marks that section and leaves the page where it is
+    this._hasKeptPlace = Boolean(readerPlace?.hasScrolled);
+    this._keptPlaceId = this._hasKeptPlace ? readerPlace.id : "";
     this._clearDsdIfNeeded();
     this.resolvedSpec = spec;
     // Once per load and before spec-loaded, so a key the page sets there (setApiKey) is not overwritten
