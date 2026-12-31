@@ -87,6 +87,7 @@ navigation:
           - label: Care Plans
             slug: guides/care-plans
       - label: Clinic
+        icon: heartbeat
         items:
           - label: How the Clinic Works
             slug: clinic
@@ -105,6 +106,7 @@ navigation:
           - label: Opening the Clinic
             slug: staff/opening
       - label: Support
+        icon: lifebuoy
         collapsed: true
         autogenerate: support
   - label: Petstore API

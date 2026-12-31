@@ -417,6 +417,14 @@ describe("RapiDoc Portal build engine", () => {
         findAPet.includes('href="/docs/support/faq/"'),
         "autogenerate: support lists the folder",
       );
+      // A top-level group's `icon` is in its label, whether the group stays open or can be closed
+      const label = (text) =>
+        findAPet
+          .match(/<(p|summary) class="portal-sidebar-label[^]*?<\/\1>/g)
+          .find((html) => html.includes(`>${text}</span>`));
+      assert.match(label("Clinic"), /^<p [^]*<svg[^>]*portal-sidebar-icon/);
+      assert.match(label("Support"), /^<summary [^]*<svg[^>]*portal-sidebar-icon/);
+      assert.ok(!label("Pet Shop").includes("portal-sidebar-icon"), "no icon, none drawn");
       const fulfillment = read("docs/guides/book-a-checkup");
       assert.ok(
         fulfillment.includes('class="portal-callout" role="note" data-type="info"'),
