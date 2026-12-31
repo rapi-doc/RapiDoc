@@ -80,9 +80,9 @@ export function expandCollapseNavBarTag(navLinkEl, action = "toggle") {
 
 /**
  * An inline script for a page with a static sidebar (getNavBarHtml) that goes to other pages of the same
- * API: it gives the list back as the reader left it, before the first paint: the tags they closed are
- * closed and the list is scrolled to where it was. Put it right after the sidebar's element. The state
- * is kept for the browser tab (sessionStorage), under `key`: pages with the same key share it.
+ * API: it gives the list back as the reader left it, before the first paint: tags open or closed as
+ * they were, and the list scrolled to where it was. Put it right after the sidebar's element. The state
+ * is kept for the browser tab (sessionStorage), one for each `key`: pages with the same key share it.
  *
  * It runs before RapiDoc's script is there, so it carries expandCollapseNavBarTag as text: that function
  * must stay free of anything outside itself.
@@ -94,26 +94,23 @@ export function getNavStateScript(key) {
   return `{
   const nav = document.currentScript.previousElementSibling;
   const list = nav && nav.querySelector(".nav-scroll");
-  const collapse = ${expandCollapseNavBarTag};
-  const key = ${JSON.stringify(String(key)).replace(/</g, "\\u003c")};
+  const toggle = ${expandCollapseNavBarTag};
+  const key = ${JSON.stringify(`rapidoc-nav-state:${key}`).replace(/</g, "\\u003c")};
   const tagOf = (el) => (el.querySelector(".nav-bar-tag-title") || {}).id;
   if (list) {
     try {
-      const saved = JSON.parse(sessionStorage.getItem("rapidoc-nav-state") || "{}");
-      if (saved.key === key) {
-        const closed = new Set(saved.closed);
-        if (closed.size) {
-          list.querySelectorAll(".nav-bar-tag-and-paths.expanded").forEach((el) => {
-            if (closed.has(tagOf(el))) collapse(el, "collapse");
-          });
-        }
-        if (saved.top > 0) list.scrollTop = saved.top;
+      const saved = JSON.parse(sessionStorage.getItem(key));
+      if (saved) {
+        list.querySelectorAll(".nav-bar-tag-and-paths").forEach((el) => {
+          toggle(el, saved.closed.includes(tagOf(el)) ? "collapse" : "expand");
+        });
+        list.scrollTop = saved.top;
       }
     } catch {}
     addEventListener("pagehide", () => {
       const closed = [...list.querySelectorAll(".nav-bar-tag-and-paths.collapsed")].map(tagOf);
       try {
-        sessionStorage.setItem("rapidoc-nav-state", JSON.stringify({ key, top: list.scrollTop, closed }));
+        sessionStorage.setItem(key, JSON.stringify({ top: list.scrollTop, closed }));
       } catch {}
     });
   }

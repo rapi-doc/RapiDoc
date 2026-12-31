@@ -230,7 +230,7 @@ For a site that draws its own navigation beside a headless `<rapi-doc>`, as the 
 | `backToDocsHref`, `backToDocsLabel` | | A link below the list. |
 | `itemClassName` | | A class added to every operation link. |
 
-With a page per tag, every click on another tag's operation loads a page, and the new page draws the sidebar from the top with every tag open. `getNavStateScript(key)` returns the text of a small script that gives the list back as the reader left it, before the first paint: the tags they closed are closed and the list is scrolled to where it was. Put it in a `<script>` right after the sidebar's element; pages with the same `key` (the API's address, for example) share the state, which is kept for the browser tab.
+With a page per tag, every click on another tag's operation loads a page, and the new page draws the sidebar from the top with every tag open. `getNavStateScript(key)` returns the text of a small script that gives the list back as the reader left it, before the first paint: tags are open or closed as they were, and the list is scrolled to where it was. Put it in a `<script>` right after the sidebar's element; pages with the same `key` (the API's address, for example) share the state, and each key has its own. It is kept for the browser tab. A content security policy that blocks inline scripts has to allow this one.
 
 ```html
 <nav class="api-nav nav-bar">${await getNavBarHtml(spec, { basePath: '/apis/orders', routingMode: 'tag-pages' })}</nav>

@@ -51,12 +51,17 @@ describe("API pages, one tag at a time", { skip: !findChromeExecutable() && "no 
     dir = fs.mkdtempSync(path.join(tmpRoot, "tag-pages-"));
     fs.mkdirSync(path.join(dir, "docs"));
     fs.writeFileSync(path.join(dir, "docs", "index.md"), "---\ntitle: Home\n---\nHello.\n");
+    fs.writeFileSync(path.join(dir, "docs", "guide.md"), "---\ntitle: Guide\n---\nHow to.\n");
     for (const version of ["2", "1"])
       fs.writeFileSync(path.join(dir, `shop-${version}.json`), JSON.stringify(shop(version)));
     fs.writeFileSync(
       path.join(dir, "rapidoc.config.yaml"),
       JSON.stringify({
         site: { title: "S" },
+        navigation: [
+          { label: "Guide", items: ["guide"] },
+          { label: "Shop", api: "shop" },
+        ],
         apis: [
           {
             id: "shop",
@@ -194,6 +199,7 @@ describe("API pages, one tag at a time", { skip: !findChromeExecutable() && "no 
       el.scrollTop = 30;
       return el.scrollTop;
     });
+    assert.ok(top > 0, "the list scrolls in this viewport");
     await page.reload();
     assert.equal(await list.evaluate((el) => el.scrollTop), top);
     // And a tag they closed stays closed
@@ -207,9 +213,44 @@ describe("API pages, one tag at a time", { skip: !findChromeExecutable() && "no 
     assert.deepEqual(await closed(), ["link-tag--orders"]);
     await page.reload();
     assert.deepEqual(await closed(), ["link-tag--orders"]);
-    // Another API, or another version, starts at the top
+    // Another version (or API) has a state of its own, and this one's is still there on the way back
+    const left = await list.evaluate((el) => el.scrollTop);
     await page.goto(`${baseUrl}/apis/shop/v1/users`);
     assert.equal(await list.evaluate((el) => el.scrollTop), 0);
+    assert.deepEqual(await closed(), []);
+    await page.goto(`${baseUrl}/apis/shop/users`);
+    assert.equal(await list.evaluate((el) => el.scrollTop), left);
+    assert.deepEqual(await closed(), ["link-tag--orders"]);
+    // A tag is open again once they open it, also when the page's HTML has it closed
+    await page.route("**/apis/shop/users", async (route) => {
+      const response = await route.fetch();
+      const html = (await response.text()).replaceAll(
+        "nav-bar-tag-and-paths expanded",
+        "nav-bar-tag-and-paths collapsed",
+      );
+      await route.fulfill({ response, body: html });
+    });
+    await page.click(".portal-api-nav .nav-bar-tag:has(#link-tag--orders) .nav-bar-tag-icon");
+    await page.reload();
+    assert.deepEqual(await closed(), []);
+  });
+
+  it("an API's tab goes back to the operation the reader had open, and from the API to its first page", async () => {
+    const tab = (label) => page.click(`.portal-tabs a:has-text("${label}")`);
+    await open("/apis/shop/orders#refund-order", "Orders");
+    await tab("Guide");
+    await page.waitForURL("**/docs/guide/**");
+    // Opened in a new tab first: the link still knows whose page it goes to
+    await page.evaluate(() => {
+      const link = document.querySelector(".portal-tabs a[href='/apis/shop']");
+      link.addEventListener("click", (event) => event.preventDefault(), { once: true });
+      link.click();
+    });
+    await tab("Shop");
+    const back = await settlesOn("/apis/shop/orders#refund-order", "Orders");
+    assert.equal(back.current, "/apis/shop/orders#refund-order");
+    await tab("Shop");
+    await settlesOn("/apis/shop", "");
   });
 
   it("an operation in two tags: its #hash is looked up in the tag of the address", async () => {

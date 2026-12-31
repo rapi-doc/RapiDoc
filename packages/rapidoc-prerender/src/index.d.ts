@@ -215,7 +215,7 @@ export function getBundledCss(options?: { scope?: string }): string;
 export function getNavCss(scope?: string): string;
 /**
  * The text of an inline script for a site with a page per tag (`routingMode: 'tag-pages'`): it gives the
- * sidebar back as the reader left it on the page before (closed tags, scroll position), before the first
+ * sidebar back as the reader left it on the page before (open and closed tags, scroll position), before the first
  * paint. Put it in a `<script>` right after the sidebar's element. Pages with the same `key` share the
  * state, which is kept for the browser tab (sessionStorage).
  */

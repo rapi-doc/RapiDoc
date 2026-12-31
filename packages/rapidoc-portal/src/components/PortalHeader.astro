@@ -988,6 +988,36 @@ const logo = currentTab?.logo
 </style>
 
 <script is:inline>
+  // An API's tab goes back to what the reader last had open in that API, for the browser tab's session.
+  // The tab of the API they are in goes to its first page. Tabs are links in the header, the sidebar and the menu.
+  {
+    const TABS = 'nav[aria-label="Sections"] a';
+    // The tab's own address, also once a click has pointed its link at the last page
+    const homeOf = (tab) => (tab.dataset.home ??= tab.pathname.replace(/\/+$/, ''));
+    const keyOf = (tab) => `portal-tab-page:${homeOf(tab)}`;
+    addEventListener('pagehide', () => {
+      const tab = document.querySelector(`${TABS}[aria-current]`);
+      // Not a tab that only lists APIs, such as the catalog's
+      if (!tab || !document.getElementById('portal-api-sidebar')) return;
+      if (!`${location.pathname}/`.startsWith(`${homeOf(tab)}/`)) return;
+      try {
+        sessionStorage.setItem(keyOf(tab), location.pathname + location.search + location.hash);
+      } catch {}
+    });
+    addEventListener(
+      'click',
+      (event) => {
+        const tab = event.target.closest?.(TABS);
+        if (!tab || tab.hasAttribute('aria-current') || tab.origin !== location.origin) return;
+        try {
+          const page = sessionStorage.getItem(keyOf(tab));
+          if (page) tab.href = page;
+        } catch {}
+      },
+      true,
+    );
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     // 1. Theme switcher: a toggle button, pressed while the dark theme is on
     const themeBtn = document.getElementById('portal-theme-toggle');
