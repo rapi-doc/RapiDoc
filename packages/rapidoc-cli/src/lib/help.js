@@ -49,7 +49,7 @@ ${table([
 In a terminal, commands ask for what their options don't say (\`rapidoc\` alone shows a menu);
 piped, in CI or with --yes they never ask.
 
-dev, build, migrate, folder-wide validate and mock of a portal folder need @rapidoc/portal installed next to
+dev, build, folder-wide validate and mock of a portal folder need @rapidoc/portal installed next to
 the CLI; serve needs @rapidoc/server; mock needs @rapidoc/mock.
 
 Exit codes: 0 success, 1 problems in the input (specs, config, build), 2 a wrong command line.

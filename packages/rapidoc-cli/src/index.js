@@ -22,7 +22,6 @@ import validate from "./commands/validate.js";
 import bundle from "./commands/bundle.js";
 import pdf from "./commands/pdf.js";
 import lint from "./commands/lint.js";
-import migrate from "./commands/migrate.js";
 import preview from "./commands/preview.js";
 import mcp from "./commands/mcp.js";
 import flow from "./commands/flow.js";
@@ -42,7 +41,6 @@ const COMMANDS = [
   pdf,
   mcp,
   flow,
-  migrate,
   doctor,
   completion,
 ];

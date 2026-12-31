@@ -5,8 +5,8 @@ Status: approved and implemented (2026-10-29), uncommitted.
 Where the build differs from the text below:
 
 - `site.image` as a file without `site.url` is a config error, not a warning (the config has no warning channel).
-- Base links also cover `href`/`src` in raw HTML (Markdown) and MDX JSX string attributes (`<img src="/a.png">`),
-  since migrated Zudoku pages use them; only paths in JSX expressions (`src={...}`) are left as written.
+- Base links also cover `href`/`src` in raw HTML (Markdown) and MDX JSX string attributes (`<img src="/a.png">`);
+  only paths in JSX expressions (`src={...}`) are left as written.
 - `noindex` builds without Astro's `site`, so there is also no canonical link.
 - A page titled like the site shows the site title alone (the home page keeps its own title in the template).
 - `rapidoc serve` of a static build (no `auth`, no manifest) doesn't know the base path: it needs
@@ -196,10 +196,6 @@ per access zone.
 ## 6. Everything that changes with it
 
 - `schema.js` (+ `npm run schema` for `schema.json`), `normalizer.js`, the README's config reference.
-- `rapidoc migrate`:
-  - from Zudoku: `basePath` (into `site.url`'s path when `canonicalUrlOrigin` is set, else a warning),
-    `metadata.title`, `docs.llms.llmsTxt: false` → `llms: false`
-  - from Redocly: `seo.image`, `seo.projectTitle` → `titleTemplate`, `scripts.head`, `links`
 - `rapi-portal-demo`: Rapid Parcels gets `site.image` and `theme.css`; Cosmo Cargo stays as is, so the
   defaults stay tested.
 - `create-rapidoc` templates: the new keys as comments.

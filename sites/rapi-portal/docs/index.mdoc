@@ -37,7 +37,7 @@ Reference pages, API versions, the catalog, and RapiDoc's attributes.
 Sign-in with Okta, Microsoft Entra ID, Google or any OpenID Connect provider, and who may read what.
 {% /card %}
 {% card title="Tools and deploy" icon="wrench" href="/docs/tools/mock-server/" %}
-A mock for every API, MCP for agents, spec checks, migrating, and hosting the portal.
+A mock for every API, MCP for agents, spec checks, and hosting the portal.
 {% /card %}
 {% /card-grid %}
 
@@ -46,7 +46,3 @@ A mock for every API, MCP for agents, spec checks, migrating, and hosting the po
 Guides can embed any operation from your specs. This one comes from the [example Bookstore API](/apis/bookstore/). Its **Try** button sends a real request: run the [mock server](/docs/tools/mock-server/) to get answers before your API exists.
 
 {% api-operation api-id="bookstore" path="/books" method="get" /%}
-
-{% callout type="rocket" title="Moving from Zudoku or Redocly?" %}
-`npx @rapidoc/cli migrate` writes a `rapidoc.config.yaml` from your existing Zudoku or Redocly project. [See migrating](/docs/tools/migrate/).
-{% /callout %}

@@ -80,4 +80,4 @@ redirects:
   - { from: /docs/v1/auth, to: https://legacy.acme.com/auth }
 ```
 
-Each redirect is a page at `from` that sends readers to `to`. Use them when you move a page or rename an API id. `rapidoc migrate` writes redirects for APIs that had a custom path in your old portal.
+Each redirect is a page at `from` that sends readers to `to`. Use them when you move a page or rename an API id.

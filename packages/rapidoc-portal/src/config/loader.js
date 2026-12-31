@@ -15,15 +15,6 @@ export const CONFIG_CANDIDATES = [
   "rapidoc.config.ts",
 ];
 
-/** Configs of other portals, which `rapidoc migrate` converts. */
-const FOREIGN_CONFIGS = {
-  "redocly.yaml": "redocly",
-  "redocly.yml": "redocly",
-  "zudoku.config.ts": "zudoku",
-  "zudoku.config.js": "zudoku",
-  "zudoku.config.mjs": "zudoku",
-};
-
 /**
  * Searches for a valid configuration file in the specified directory.
  *
@@ -43,7 +34,7 @@ export function findConfigFile(dir = process.cwd()) {
 /**
  * Parses raw file content according to its extension.
  */
-export async function parseRawFile(filePath) {
+async function parseRawFile(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   const rawText = fs.readFileSync(filePath, "utf8");
 
@@ -108,13 +99,8 @@ export async function loadConfig(dirOrFilePath = process.cwd()) {
   if (fs.existsSync(targetPath) && fs.statSync(targetPath).isDirectory()) {
     const detected = findConfigFile(targetPath);
     if (!detected) {
-      const foreign = Object.keys(FOREIGN_CONFIGS).find((name) =>
-        fs.existsSync(path.join(targetPath, name)),
-      );
       throw new Error(
-        foreign
-          ? `Found ${foreign} but no rapidoc.config.yaml in "${targetPath}". Run \`rapidoc migrate --from ${FOREIGN_CONFIGS[foreign]}\` to create one.`
-          : `No RapiDoc configuration file found in "${targetPath}". Expected one of: ${CONFIG_CANDIDATES.join(", ")}`,
+        `No RapiDoc configuration file found in "${targetPath}". Expected one of: ${CONFIG_CANDIDATES.join(", ")}`,
       );
     }
     targetPath = detected;

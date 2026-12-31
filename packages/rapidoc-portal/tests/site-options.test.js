@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ConfigError, convertConfig, resolveConfig } from "../src/index.js";
+import { ConfigError, resolveConfig } from "../src/index.js";
 import { basePathOf } from "../src/config/normalizer.js";
 import { withBase, withoutBase } from "../src/components/base-path.js";
 import { pageTitle, portalHeadEntries, renderHeadHtml } from "../src/engine/page-head.js";
@@ -363,50 +363,5 @@ describe("site options: LLM output", () => {
       /- \[Open API \(OpenAPI\)\]\(https:\/\/acme.com\/dev\/specs\/open.yaml\): Public\./,
     );
     assert.ok(!text.includes("Secret"));
-  });
-});
-
-describe("site options: migrate", () => {
-  it("maps Zudoku basePath, metadata.title and publishMarkdown", () => {
-    const { config, warnings } = convertConfig(
-      {
-        basePath: "/developers",
-        canonicalUrlOrigin: "https://acme.com",
-        metadata: { title: "%s - Acme", defaultTitle: "Acme" },
-        docs: { publishMarkdown: false },
-      },
-      "zudoku",
-    );
-    assert.equal(config.site.url, "https://acme.com/developers");
-    assert.equal(config.site.titleTemplate, "%s - Acme");
-    assert.equal(config.site.title, "Acme");
-    assert.equal(config.llms, false);
-    assert.deepEqual(warnings, []);
-    assert.ok(
-      convertConfig({ basePath: "/x" }, "zudoku").warnings.some((w) => w.startsWith("basePath:")),
-    );
-  });
-
-  it("maps Redocly seo and head scripts and links", () => {
-    const { config, problems } = convertConfig(
-      {
-        seo: {
-          title: "Acme",
-          siteUrl: "https://acme.com",
-          image: "/card.png",
-          projectTitle: "Acme Dev",
-        },
-        scripts: { head: [{ src: "https://a.example/a.js", async: true, consent: "analytics" }] },
-        links: [{ rel: "preconnect", href: "https://api.example" }],
-      },
-      "redocly",
-    );
-    assert.deepEqual(problems, []);
-    assert.equal(config.site.image, "/card.png");
-    assert.equal(config.site.titleTemplate, "%s | Acme Dev");
-    assert.deepEqual(config.head, [
-      { script: { src: "https://a.example/a.js", async: true } },
-      { link: { rel: "preconnect", href: "https://api.example" } },
-    ]);
   });
 });

@@ -166,7 +166,7 @@ export const rapidocComparison: Comparison = {
           feature: 'Command line',
           detail: 'Checks in CI and local preview',
           cells: {
-            rapidoc: { verdict: 'yes', note: 'rapidoc CLI; validate, lint, bundle, mock, workflow tests, and migrate from Redocly or Zudoku', href: '/docs/cli/' },
+            rapidoc: { verdict: 'yes', note: 'rapidoc CLI; validate, lint, bundle, mock and workflow tests', href: '/docs/cli/' },
             redocly: { verdict: 'yes', note: 'Redocly CLI; lint, bundle, Respect' },
             scalar: { verdict: 'yes', note: 'Scalar CLI' },
             swagger: { verdict: 'paid', note: 'SwaggerHub CLI; Publishes APIs to Swagger Studio from CI' },

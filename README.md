@@ -94,7 +94,6 @@ apis:
 - **For AI agents:** every page as Markdown, `llms.txt` and `llms-full.txt`, MCP manifests for each API, and a `/mcp` endpoint with `rapidoc serve`.
 - **Sign-in and access rules:** with an OpenID Connect provider, `rapidoc serve` keeps pages, specs and search results for signed-in readers, groups or emails.
 - **Static output** for any host: GitHub Pages, Netlify, S3, Nginx.
-- **Coming from Redocly or Zudoku?** `npx rapidoc migrate --from redocly|zudoku` converts the config.
 
 Quickstart and configuration: [portal.rapidocui.com](https://portal.rapidocui.com/docs/getting-started/quickstart/).
 

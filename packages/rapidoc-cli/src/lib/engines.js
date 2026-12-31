@@ -2,7 +2,7 @@ import { ProblemError } from "./errors.js";
 
 /*
  * The engines behind the commands are optional peers, imported only by the commands that need them:
- * @rapidoc/portal (dev, build, migrate, folder-wide validate, mock of a portal folder), @rapidoc/server
+ * @rapidoc/portal (dev, build, folder-wide validate, mock of a portal folder), @rapidoc/server
  * (serve), @rapidoc/mock (mock) and rapipdf (pdf). Never import them at the top of a module.
  * RAPIDOC_PORTAL_MODULE, RAPIDOC_SERVER_MODULE and RAPIDOC_MOCK_MODULE swap the module names (tests use
  * them to simulate a missing engine).

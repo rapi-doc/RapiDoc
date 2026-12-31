@@ -1,8 +1,7 @@
 /**
  * Callout types and their Phosphor icons, shared by Callout.astro (`<Callout>`, `{% callout %}`,
  * `{% aside %}`) and engine/callout-directives.js (`:::type` blocks). The colors are in portal-theme.css.
- * Starlight's (note, tip, caution, danger) and Zudoku's (info, warning, sparkles, rocket, ...) names
- * both work, so migrated docs render as they did.
+ * Starlight's names (note, tip, caution, danger) are among them.
  */
 export const CALLOUT_ICONS = {
   note: "info",

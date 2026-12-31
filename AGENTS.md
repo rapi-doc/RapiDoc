@@ -12,7 +12,7 @@ This repository is managed as an **npm workspaces** monorepo running on **Node.j
 rapidoc/
 ├── packages/
 │   ├── rapidoc/          # Core RapiDoc Web Component library (Lit, Vite)
-│   ├── rapidoc-cli/      # The `rapidoc` command (@rapidoc/cli): init, dev, build, serve, preview, mock, validate, lint, bundle, pdf, mcp, migrate, doctor, completion
+│   ├── rapidoc-cli/      # The `rapidoc` command (@rapidoc/cli): init, dev, build, serve, preview, mock, validate, lint, bundle, pdf, mcp, doctor, completion
 │   ├── rapidoc-portal/   # Developer portal framework for OpenAPI & Markdoc (@rapidoc/portal)
 │   ├── rapidoc-server/   # Serves a built portal with OIDC sign-in and access rules (@rapidoc/server, `rapidoc serve`)
 │   ├── rapidoc-mock/     # Mock server for the portal's APIs, with OAuth scope checks (@rapidoc/mock, `rapidoc mock`)
@@ -91,8 +91,8 @@ All agents must strictly adhere to the following system boundaries:
   - Three layers: loading (`src/load-spec.js`), the headless core (`src/core/`: a resolved spec in, a pdfmake document definition out, no DOM, network or pdfmake) and rendering (`src/render-browser.js`). Keep the core headless: Node builds the same PDF from it.
   - Its output is fixed by `tests/fixtures/baseline/` (serialized document definitions, started from 2.2.1's); `npm run test:rapipdf` compares. A change that alters the PDF on purpose updates the baseline with it.
 - **CLI & Portal (`packages/rapidoc-cli` [@rapidoc/cli], `packages/rapidoc-portal` [@rapidoc/portal])**:
-  - Maintain clean boundaries. `@rapidoc/cli` (bin `rapidoc`) is the single command users run: `init`, `dev`, `build`, `serve`, `preview`, `mock`, `validate`, `lint`, `bundle`, `pdf`, `mcp`, `flow`, `migrate`, `doctor`, `completion`. `@rapidoc/portal` is the docs-as-code developer portal engine and library.
-  - `@rapidoc/portal` is an **optional peer** of the CLI, imported lazily: only `dev`, `build`, `migrate`, folder-wide `validate`, and `mock` and `flow run` in a portal folder (for its config) load it, so `rapidoc init` and `rapidoc validate <spec>` work without Astro installed. Never import it at the top of the CLI.
+  - Maintain clean boundaries. `@rapidoc/cli` (bin `rapidoc`) is the single command users run: `init`, `dev`, `build`, `serve`, `preview`, `mock`, `validate`, `lint`, `bundle`, `pdf`, `mcp`, `flow`, `doctor`, `completion`. `@rapidoc/portal` is the docs-as-code developer portal engine and library.
+  - `@rapidoc/portal` is an **optional peer** of the CLI, imported lazily: only `dev`, `build`, folder-wide `validate`, and `mock` and `flow run` in a portal folder (for its config) load it, so `rapidoc init` and `rapidoc validate <spec>` work without Astro installed. Never import it at the top of the CLI.
   - `@rapidoc/server` (behind `rapidoc serve`) is the CLI's other optional peer, also imported lazily. It depends only on the build output (`dist/public/`, `dist/protected/`, `dist/rapidoc-server.json`), never on `@rapidoc/portal` or Astro; the portal writes that layout in `src/access/split-output.js`. Secrets (session key, client secret) are environment variables of the server, never config keys.
   - `rapidoc init` reuses `create-rapidoc`'s `scaffoldProject`/`findOpenApiSpecs` (`create-rapidoc/scaffold`); keep scaffolding logic only there.
   - `@rapidoc/mock` (behind `rapidoc mock` and `rapidoc flow run --mock`) is the CLI's third optional peer, imported lazily. It reads only spec files (the CLI passes the `apis:` from `loadConfig`), never `@rapidoc/portal` or Astro, and keeps its third-party mock libraries (openapi-backend, json-schema-faker) behind `src/engine/`. Its one built file is the Mock UI (`ui/`, Lit elements bundled into `dist/ui/` with Lit and TanStack Table); `lit`, `@tanstack/table-core` and `vite` are its devDependencies only.

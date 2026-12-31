@@ -136,16 +136,6 @@ function normalizeDocFrontmatter(rawContent, fileName = "") {
 }
 
 /**
- * Rewrites Zudoku-specific imports and tags to their @rapidoc/portal equivalents.
- */
-function rewriteZudokuSyntax(content) {
-  return content
-    .replace(/from\s+["']zudoku\/ui\/[^"']+["']/g, 'from "@rapidoc/portal/components"')
-    .replace(/<Stepper\b[^>]*>/g, "<Steps>")
-    .replace(/<\/Stepper>/g, "</Steps>");
-}
-
-/**
  * Adds an import from @rapidoc/portal/components for every auto-imported component used but not imported.
  */
 function injectComponentImports(content) {
@@ -246,7 +236,7 @@ export function normalizeDocContent(rawContent, fileName = "", { partial = false
   const content = partial ? rawContent : normalizeDocFrontmatter(rawContent, fileName);
   // Only MDX has components and imports: in the other formats, an import would be text on the page.
   if (path.extname(fileName).toLowerCase() !== ".mdx") return content;
-  return injectComponentImports(rewriteZudokuSyntax(content));
+  return injectComponentImports(content);
 }
 
 /**

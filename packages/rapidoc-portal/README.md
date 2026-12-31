@@ -162,7 +162,7 @@ redirects:
   - { from: /old-page, to: /docs/new-page }
 ```
 
-Every API reference page is `/apis/<id>` (with one page per tag below it), and `/apis` redirects to the catalog. An API with `versions:` instead of `spec:` has one spec per version: the first at `/apis/<id>`, the others at `/apis/<id>/<version>`, with a version picker in the API sidebar (`design/api-versioning.md`). To keep an older URL working, add a `redirects` entry; `rapidoc migrate` does this for APIs that had a custom `path`. Docs pages in no tab's sidebar belong to the first documentation tab; APIs without a tab of their own belong to the catalog tab. The portal sets some `<rapi-doc>` attributes itself (`spec-url`, `show-header`, `show-side-nav`, `auto-height`, `update-route`, `goto-path`, `color-scheme`, `primary-color`); setting them under `rapidoc:` is an error that names the key to use instead. `primary-color` (the portal's `theme.primary`) and the portal's background and text colors are left out when `rapidoc.theme` names a RapiDoc preset, which keeps its own colors (`components/rapidoc-theme.js`).
+Every API reference page is `/apis/<id>` (with one page per tag below it), and `/apis` redirects to the catalog. An API with `versions:` instead of `spec:` has one spec per version: the first at `/apis/<id>`, the others at `/apis/<id>/<version>`, with a version picker in the API sidebar (`design/api-versioning.md`). To keep an older URL working, add a `redirects` entry. Docs pages in no tab's sidebar belong to the first documentation tab; APIs without a tab of their own belong to the catalog tab. The portal sets some `<rapi-doc>` attributes itself (`spec-url`, `show-header`, `show-side-nav`, `auto-height`, `update-route`, `goto-path`, `color-scheme`, `primary-color`); setting them under `rapidoc:` is an error that names the key to use instead. `primary-color` (the portal's `theme.primary`) and the portal's background and text colors are left out when `rapidoc.theme` names a RapiDoc preset, which keeps its own colors (`components/rapidoc-theme.js`).
 
 **Served under a path.** When `site.url` has a path (`https://acme.com/developers`), every page is under it. Paths in the config and in docs pages stay relative to the portal (`/docs/intro`); links get the path when they are rendered: Markdown, MDX and Markdoc links and images, `href`/`src` in raw HTML and MDX JSX (`<img src="/a.png">`), the portal's components, and Starlight's hero buttons. Paths built in a JSX expression (`src={...}`) are left as written. `rapidoc serve` serves the build under the same path, and the OIDC callback becomes `<site.url>/_rapidoc/auth/callback`. Behind a proxy that strips part of the path, tell the server where requests arrive: `rapidoc serve dist --mount-path /developers` (or `RAPIDOC_MOUNT_PATH`); links keep the full path (`design/config-batch-1.md`).
 
@@ -171,10 +171,6 @@ Every API reference page is `/apis/<id>` (with one page per tag below it), and `
 Text in the accent color is derived from `theme.primary` at build time so that it keeps WCAG AA contrast (4.5:1) in both themes, and text on accent-filled buttons is black or white, whichever reads better.
 
 The schema lives in [`src/config/schema.js`](src/config/schema.js). After changing it, run `npm run schema` to regenerate `schema.json`.
-
-### Migrating
-
-`rapidoc migrate --from redocly|zudoku` writes a `rapidoc.config.yaml` from a Redocly project (`redocly.yaml` + `sidebars.yaml`) or a Zudoku config, and lists anything the conversion could not resolve. Redocly's sidebars become a Documentation tab, its APIs an API Catalog tab, and `theme.openapi` the theme and `rapidoc:` attributes; Zudoku's top-level navigation items are the tabs. Zudoku's `basePath` (with `canonicalUrlOrigin`) becomes the path of `site.url` and `metadata.title` a `titleTemplate`; Redocly's `seo.siteUrl`, `seo.image` and `seo.projectTitle` become `site.url`, `site.image` and `titleTemplate`, and `scripts.head` and `links` become `head` entries. Only the migrator knows Redocly's and Zudoku's key names.
 
 ### Sign-in and access rules
 
@@ -225,10 +221,9 @@ access:
   - `{% api-operation api-id="<api id>" operation-id="placeOrder" title="..." /%}` embeds one live, interactive operation (`<rapi-doc-mini>`). `api-id` is the `id` of an entry in `apis:`, and `operation-id` an `operationId` in its spec (or `path` and `method`); an unknown id shows a notice on the page and a build warning. Pages with an embed load the RapiDoc bundle; other docs pages don't.
   - Starlight's own Markdoc tags (`aside`, `tabitem`, `cardgrid`, `linkcard`, `filetree`, ...) work too.
   - Tags inside a code fence show as text but are still checked; ` ```markdoc {% process=false %} ` skips the check (for tags from elsewhere). `markdoc` fences are highlighted as Markdown.
-- **Callouts** look the same however they are written: `{% callout %}` or `{% aside %}` in Markdoc, `<Callout>` or `<Aside>` in MDX, and `:::tip` blocks in Markdown and MDX (title as `:::tip[Title]` or `:::tip{title="Title"}`). Types: `note`, `info`, `tip`, `success`, `caution`, `warning`, `danger`, and Zudoku's `sparkles`, `rocket`, `settings`, `zap`, `lock`, `megaphone`; `icon` picks any other Phosphor icon.
+- **Callouts** look the same however they are written: `{% callout %}` or `{% aside %}` in Markdoc, `<Callout>` or `<Aside>` in MDX, and `:::tip` blocks in Markdown and MDX (title as `:::tip[Title]` or `:::tip{title="Title"}`). Types: `note`, `info`, `tip`, `success`, `caution`, `warning`, `danger`, `sparkles`, `rocket`, `settings`, `zap`, `lock` and `megaphone`; `icon` picks any other Phosphor icon.
 - **Partials**: a file or folder of `docs/` whose name starts with `_` is not a page. Include one in Markdoc with `{% partial file="../_partials/key.mdoc" /%}`, or import an `.mdx` one in an MDX page.
 - If both `page.md` and `page.mdx` exist, the `.mdx` one is used.
-- Zudoku imports (`zudoku/ui/...`) and `<Stepper>` are rewritten automatically, so migrated docs work as-is.
 
 ---
 
@@ -272,7 +267,7 @@ const { config } = await loadConfig('./my-portal'); // normalized config
 
 Both `buildPortal` and `startDevServer` accept `keepWorkspace: true` (CLI: `--debug`) to leave the run's workspace in `.rapidoc-temp/` for inspecting the generated Astro project.
 
-Other exports: config helpers (`resolveConfig(raw, baseDir)`: validate and normalize a config object, as `loadConfig` does for a file; `migrateConfig`, `RapidocConfigSchema`, `defineConfig`), search (`buildSearchIndex`), and spec checks (`checkPortalSpecs`, `checkApiSpec`).
+Other exports: config helpers (`resolveConfig(raw, baseDir)`: validate and normalize a config object, as `loadConfig` does for a file; `RapidocConfigSchema`, `defineConfig`), search (`buildSearchIndex`), and spec checks (`checkPortalSpecs`, `checkApiSpec`).
 
 Subpath exports: `./config`, `./search`, `./components` (MDX components and `PortalLayout`), `./components/PortalHead.astro`, `./components/PortalPageHeader.astro`, `./components/PortalPageFooter.astro` (for a project's own pages) and `./schema.json`. The `./internal/*` paths are what the generated workspace imports; they are not public API and can change in any release.
 
@@ -282,7 +277,7 @@ Subpath exports: `./config`, `./search`, `./components` (MDX components and `Por
 
 ```text
 src/
-├── config/        Strict schema (schema.js → schema.json), errors, loader, normalizer (tabs, sidebars), migrator (Redocly/Zudoku)
+├── config/        Strict schema (schema.js → schema.json), errors, loader, normalizer (tabs, sidebars)
 ├── engine/
 │   ├── build-portal.js        buildPortal(): workspace → astro build → cleanup
 │   ├── dev-server.js          startDevServer(): workspace → astro dev → watch → cleanup

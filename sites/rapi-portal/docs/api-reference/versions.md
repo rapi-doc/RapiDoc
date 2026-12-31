@@ -83,7 +83,3 @@ access:
 ```
 
 Each spec follows the pages of its version, so `/specs/payments/v4-beta.yaml` is protected with them. See [Access rules](/docs/access/access-rules/).
-
-## Coming from Zudoku
-
-`rapidoc migrate --from zudoku` turns an `input` list into `versions:`: plain paths stay paths, and `{ path, label, input }` becomes `{ version, label, spec }`. Old version URLs get redirects. A `?prefix=` input, which shows part of one file as a version, isn't supported: the migration drops the query and warns. See [Migrate](/docs/tools/migrate/).

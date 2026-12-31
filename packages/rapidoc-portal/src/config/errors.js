@@ -1,9 +1,9 @@
 /**
  * Readable rapidoc.config.yaml validation errors: one line per problem, with the path of the key
- * and, for key names other portals use (Redocly, Zudoku), the name to use instead.
+ * and, for a key that goes by another name here, the name to use instead.
  */
 
-/** Redocly / Zudoku key → what to write in rapidoc.config.yaml. */
+/** Another name for a key → what to write in rapidoc.config.yaml. */
 const KEY_HINTS = {
   path: "href (links) or slug (doc pages)",
   link: "href",

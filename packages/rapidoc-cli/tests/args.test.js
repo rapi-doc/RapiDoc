@@ -21,7 +21,7 @@ const command = {
     seed: { type: "string", kind: "int" },
     force: { type: "boolean", short: "f" },
     install: { type: "boolean", negatable: true, default: true },
-    from: { type: "string", choices: ["redocly", "zudoku"] },
+    format: { type: "string", choices: ["pretty", "json"] },
   },
 };
 const parse = (...argv) => parseCommandArgs(command, argv);
@@ -46,10 +46,10 @@ test("parseCommandArgs", async (t) => {
 
   await t.test("negatable booleans and choices", () => {
     assert.equal(parse("--no-install").values.install, false);
-    assert.equal(parse("--from", "Redocly").values.from, "redocly", "choices ignore case");
+    assert.equal(parse("--format", "Pretty").values.format, "pretty", "choices ignore case");
     usageError(
-      () => parse("--from", "redoc"),
-      /must be one of redocly, zudoku.*Did you mean redocly\?/,
+      () => parse("--format", "prety"),
+      /must be one of pretty, json.*Did you mean pretty\?/,
     );
     usageError(() => parse("--no-force"), /Unknown option --no-force/);
   });
@@ -90,8 +90,8 @@ test("parseCommandArgs", async (t) => {
 
 test("closest", () => {
   assert.equal(closest("biuld", ["build", "dev", "serve"]), "build");
-  assert.equal(closest("vaildate", ["validate", "migrate"]), "validate");
-  assert.equal(closest("mig", ["migrate", "mock"]), "migrate", "a prefix");
+  assert.equal(closest("vaildate", ["validate", "preview"]), "validate");
+  assert.equal(closest("comp", ["completion", "mock"]), "completion", "a prefix");
   assert.equal(closest("xyz", ["build", "dev"]), undefined);
 });
 
@@ -125,7 +125,7 @@ test("rapidoc dispatcher", async (t) => {
   });
 
   await t.test("every command has help", () => {
-    for (const name of ["init", "dev", "build", "serve", "mock", "validate", "migrate"]) {
+    for (const name of ["init", "dev", "build", "serve", "mock", "validate"]) {
       const result = run([name, "--help"]);
       assert.equal(result.status, 0, name);
       assert.match(result.stdout, new RegExp(`rapidoc ${name}`));
