@@ -152,7 +152,7 @@ export function apiResponseTabTemplate() {
               >
                 ${this.texts.copy}
               </button>
-              <pre style="white-space:pre; min-height:50px; height:var(--resp-area-height); resize:vertical; overflow:auto">
+              <pre style="min-height:50px; height:var(--resp-area-height); resize:vertical; overflow:auto">
 ${responseContent}</pre>
             </div>`
       }
