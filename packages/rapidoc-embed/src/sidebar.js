@@ -18,10 +18,10 @@ const LABELS = {
 /** `--method-*` of <rapi-doc>'s themes: readable as text on a light and on a dark background. */
 const COLORS = {
   light: {
-    get: "#2563eb",
-    post: "#047857",
+    get: "#336dec",
+    post: "#048560",
     put: "#a16207",
-    delete: "#c81e1e",
+    delete: "#dc2626",
     patch: "#7c3aed",
     head: "#854d0e",
     options: "#0e7490",

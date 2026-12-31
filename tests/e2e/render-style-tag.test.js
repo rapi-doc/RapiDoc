@@ -891,6 +891,30 @@ describe('E2E: render-style="tag"', () => {
     assert.equal(await hash(), "#get-order");
   });
 
+  it("bindNavBar: an item out of view is brought into view in one jump, not a glide", async () => {
+    await load({ "show-side-nav": "false" });
+    const tops = await page.evaluate(
+      (html) => {
+        const nav = document.createElement("div");
+        nav.id = "outside";
+        nav.innerHTML = html;
+        document.body.prepend(nav);
+        const list = nav.querySelector(".nav-scroll");
+        list.style.cssText = "display:block; height:60px; overflow:auto";
+        document.getElementById("thedoc").bindNavBar(nav);
+        const before = list.scrollTop;
+        nav.querySelector("#link-list-refunds").click();
+        // In the same task as the click: a smooth scroll has not moved yet
+        return [before, list.scrollTop];
+      },
+      await getNavBarHtml(
+        fileURLToPath(new URL("../fixtures/specs/12-nested-tags.yaml", import.meta.url)),
+      ),
+    );
+    assert.equal(tops[0], 0);
+    assert.ok(tops[1] > 0, `the list is at ${tops[1]}px`);
+  });
+
   it("bindNavBar: in focused, a link in the page has the sidebar's address and adds a history entry", async () => {
     await load({
       "render-style": "focused",

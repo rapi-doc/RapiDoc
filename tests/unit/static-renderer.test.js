@@ -406,6 +406,43 @@ describe("Static Document Pre-Rendering (renderRapiDoc)", () => {
     assert.ok(light.includes('data-layout="column"') && light.includes('data-schema-style="tree"'));
   });
 
+  it("indents a schema's levels by a full step up to the tenth, and a quarter step after it", async () => {
+    // level0 { level1 { ... level13 { leaf } } }
+    let schema = { type: "object", properties: { leaf: { type: "string" } } };
+    for (let level = 13; level >= 0; level--) {
+      schema = { type: "object", properties: { [`level${level}`]: schema } };
+    }
+    const spec = {
+      openapi: "3.1.0",
+      info: { title: "Deep", version: "1" },
+      paths: {
+        "/deep": {
+          get: {
+            responses: {
+              200: { description: "OK", content: { "application/json": { schema } } },
+            },
+          },
+        },
+      },
+    };
+    const options = { spec, defaultSchemaTab: "schema", schemaExpandLevel: 99 };
+
+    const tree = await renderRapiDoc({ ...options, schemaStyle: "tree" });
+    const steps = [
+      ...tree.matchAll(/class="inside-bracket object" style="padding-left:(\d+)px;"/g),
+    ];
+    assert.deepEqual(
+      steps.map((step) => Number(step[1])),
+      // The root object and level0 to level13 each hold a level: ten full steps, then quarter steps
+      [...Array(10).fill(12), ...Array(5).fill(3)],
+    );
+
+    // The table writes each row's level and its CSS turns it into the same kind of steps
+    const table = await renderRapiDoc({ ...options, schemaStyle: "table" });
+    assert.ok(table.includes('style="--level:14"'), "the leaf is at level 14");
+    assert.match(table, /--indent:\s*calc\(\s*var\(--step\) \* min\(var\(--level, 0\), 10\)/);
+  });
+
   it("should serialize customized options onto <rapi-doc> tag and reflect them in static shadow DOM", async () => {
     const htmlOutput = await renderRapiDoc({
       spec: sampleSpec,
@@ -1127,6 +1164,13 @@ describe("Light DOM scoping of :host selectors (getBundledCss, getNavCss)", () =
     }
   });
 
+  it("getNavStateScript is a script that parses, with the key as a string no markup can end", () => {
+    const script = prerender.getNavStateScript('/apis/a"</script><b>');
+    assert.doesNotThrow(() => new Function(script));
+    assert.ok(!script.includes("</script>"));
+    assert.ok(script.includes("sessionStorage") && script.includes("nav-bar-tag-and-paths"));
+  });
+
   it("exports the documented API by name only: no default export, no internal helpers", () => {
     assert.deepEqual(Object.keys(prerender).sort(), [
       "bindNavBar",
@@ -1135,6 +1179,7 @@ describe("Light DOM scoping of :host selectors (getBundledCss, getNavCss)", () =
       "getNavBarHtml",
       "getNavCss",
       "getNavFilterHtml",
+      "getNavStateScript",
       "getSpecNavigation",
       "getThemeTokensCss",
       "methodPathSlug",

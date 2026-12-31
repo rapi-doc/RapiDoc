@@ -134,12 +134,32 @@ export default class SchemaBaseElement extends LitElement {
         (trEl.classList.contains("expanded-descr") ||
           this.descrHasMore(e.target.closest(".descr-body")))
       ) {
-        const isExpanded = trEl.classList.toggle("expanded-descr");
-        trEl
-          .querySelector(".descr-expand-toggle")
-          ?.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+        this.toggleRowDescription(trEl);
+      }
+    } else if (e.target.closest(".tr:not(.table-header) > .td.key")) {
+      // A long field name is cut (in the tree, with its type): a click on it opens the row, which shows it
+      // whole, also when the description fits and so has nothing to expand. Measured at click time, like
+      // descrHasMore.
+      if (
+        this.schemaDescriptionExpanded === "true" ||
+        window.getSelection()?.isCollapsed === false
+      ) {
+        return;
+      }
+      const keyEl = e.target.closest(".td.key");
+      const trEl = keyEl.closest(".tr");
+      if (trEl.classList.contains("expanded-descr") || keyEl.scrollWidth > keyEl.clientWidth) {
+        this.toggleRowDescription(trEl);
       }
     }
+  }
+
+  /** Opens or closes one row (its description, and in the table its field name) */
+  toggleRowDescription(trEl) {
+    const isExpanded = trEl.classList.toggle("expanded-descr");
+    trEl
+      .querySelector(".descr-expand-toggle")
+      ?.setAttribute("aria-expanded", isExpanded ? "true" : "false");
   }
 
   /**

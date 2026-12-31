@@ -503,3 +503,4 @@ export function renderNavBarHtml(resolvedSpec = {}, options) {
 }
 
 export { bindNavBar };
+export { getNavStateScript } from "../../rapidoc/src/templates/navbar-template.js";

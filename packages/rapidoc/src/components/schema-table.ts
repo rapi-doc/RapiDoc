@@ -61,7 +61,11 @@ export default class SchemaTable extends SchemaBaseElement {
             }
             /* The line of what is inside the row under the pointer stands out, like the tree's */
             &.expanded:not(.xxx-of-option):hover + .object-body {
-              --lit-line: calc(var(--line) * 16px + 6px);
+              /* the line of level --line: 6px into its step, or 1px into a deep level's (see .key) */
+              --lit-line: calc(
+                16px * min(var(--line), 10) + 4px * max(var(--line) - 10, 0) + 6px - 5px *
+                  clamp(0, var(--line) - 9, 1)
+              );
             }
           }
           & .td {
@@ -80,10 +84,16 @@ export default class SchemaTable extends SchemaBaseElement {
               color: var(--destructive);
             }
           }
-          /* A step per level, with a line under the toggle of each parent, like the tree's */
+          /* A step per level, with a line under the toggle of each parent, like the tree's. Past the tenth
+             level a level is a quarter of a step, and its lines stand close together: a schema 40 levels
+             deep keeps room for its names, and how deep a row is still shows. */
           & .tr:not(.table-header) .key {
             --step: 16px;
-            padding-inline-start: calc(var(--step) * (var(--level, 0) + 1));
+            --deep-step: 4px;
+            --indent: calc(
+              var(--step) * min(var(--level, 0), 10) + var(--deep-step) * max(var(--level, 0) - 10, 0)
+            );
+            padding-inline-start: calc(var(--indent) + var(--step));
             background:
               linear-gradient(var(--muted-foreground) 0 0) no-repeat var(--lit-line, -1px) 0 / 1px 100%,
               repeating-linear-gradient(
@@ -92,11 +102,19 @@ export default class SchemaTable extends SchemaBaseElement {
                   var(--border) 6px 7px,
                   transparent 7px var(--step)
                 )
-                no-repeat 0 0 / calc(var(--step) * var(--level, 0)) 100%;
+                no-repeat 0 0 / calc(var(--step) * min(var(--level, 0), 10)) 100%,
+              repeating-linear-gradient(
+                  to right,
+                  transparent 0 1px,
+                  var(--border) 1px 2px,
+                  transparent 2px var(--deep-step)
+                )
+                no-repeat calc(var(--step) * 10) 0 / calc(var(--deep-step) * max(var(--level, 0) - 10, 0))
+                100%;
           }
           /* An option lines up with its oneOf / anyOf, and what it holds is a step inside it */
           & .tr:not(.table-header) .key.option {
-            padding-inline-start: calc(var(--step) * var(--level, 0));
+            padding-inline-start: var(--indent);
           }
           & .key-type {
             white-space: normal;
@@ -109,6 +127,13 @@ export default class SchemaTable extends SchemaBaseElement {
           &.collapsed-all-descr .tr:not(.expanded-descr) {
             overflow: hidden;
             max-height: calc(var(--font-size-small) + 16px);
+          }
+          /* A row with its description open shows the field's whole name too, on as many lines as it takes
+             (a name has no spaces, so it breaks anywhere); a closed row cuts it, with the name in its title */
+          &.expanded-all-descr .tr:not(.table-header) .key,
+          &.collapsed-all-descr .tr.expanded-descr .key {
+            white-space: normal;
+            overflow-wrap: anywhere;
           }
         }
 
@@ -149,7 +174,9 @@ export default class SchemaTable extends SchemaBaseElement {
           .table {
             & .table-container {
               display: grid;
-              grid-template-columns: minmax(var(--table-schema-key-width), auto) minmax(150px, auto) 1fr;
+              /* Descriptions keep 40% of the width: in a deep schema the fields, indented a step per level
+                 and never wrapped, would take all of it and leave that column 0px wide */
+              grid-template-columns: minmax(var(--table-schema-key-width), auto) minmax(150px, auto) minmax(40%, 1fr);
             }
             & .table-header,
             & .tr {

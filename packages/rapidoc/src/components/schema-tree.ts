@@ -7,6 +7,15 @@ import CustomStyles from "../styles/custom-styles.js";
 import SchemaBaseElement from "./schema-base-element";
 import { fill } from "../utils/language.js";
 
+const STEP = 12;
+const DEEP_STEP = 3;
+const DEEP_LEVEL = 10;
+
+/** How far in a node of a level starts, in px */
+function treeIndent(level) {
+  return Math.min(level, DEEP_LEVEL) * STEP + Math.max(level - DEEP_LEVEL, 0) * DEEP_STEP;
+}
+
 @customElement("schema-tree")
 export default class SchemaTree extends SchemaBaseElement {
   static get styles() {
@@ -155,8 +164,10 @@ export default class SchemaTree extends SchemaBaseElement {
     const { texts } = this;
     const name = this.nameOf(node);
 
-    const leftPadding = 12;
-    const minFieldColWidth = 400 - indentLevel * leftPadding;
+    // What is inside this node is a step further in; past the tenth level a quarter of one, so a schema
+    // 40 levels deep keeps room for its names and descriptions (the table does the same)
+    const leftPadding = indentLevel >= DEEP_LEVEL ? DEEP_STEP : STEP;
+    const minFieldColWidth = 400 - treeIndent(indentLevel);
     const isExpanded = this.startsExpanded(node, schemaLevel);
     const readWriteBadge = this.getReadWriteBadge(node);
     const readWriteTip = this.getReadWriteTip(node);

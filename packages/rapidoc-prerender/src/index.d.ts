@@ -213,6 +213,13 @@ export function bindNavBar(
 export function getBundledCss(options?: { scope?: string }): string;
 /** The sidebar's CSS; `scope` is the selector of the element that holds it. */
 export function getNavCss(scope?: string): string;
+/**
+ * The text of an inline script for a site with a page per tag (`routingMode: 'tag-pages'`): it gives the
+ * sidebar back as the reader left it on the page before (open and closed tags, scroll position), before the first
+ * paint. Put it in a `<script>` right after the sidebar's element. Pages with the same `key` share the
+ * state, which is kept for the browser tab (sessionStorage).
+ */
+export function getNavStateScript(key: string): string;
 /** The theme's CSS variables, on `:root` or `scope`. */
 export function getThemeTokensCss(theme?: string, scope?: string): string;
 /** A name as the kebab-case slug `<rapi-doc>` uses in anchors and the sidebar uses for tag pages. */

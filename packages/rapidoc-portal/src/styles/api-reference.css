@@ -28,6 +28,19 @@
   --h5-font-size: 1rem;
   --h6-font-size: 0.9375rem;
 }
+/* The previous and next pages at the end of a page: <rapi-doc> draws the same bar as the guides
+   (components/PortalPagination.astro); these are the guides' corners and text sizes for it. */
+:where(.portal-api-main) rapi-doc::part(section-tag-pagination) {
+  border-radius: calc(var(--portal-radius) + 0.25rem);
+}
+:where(.portal-api-main) rapi-doc::part(tag-pagination-previous),
+:where(.portal-api-main) rapi-doc::part(tag-pagination-next) {
+  border-radius: var(--portal-radius);
+  font-size: var(--sl-text-sm, 0.875rem);
+}
+:where(.portal-api-main) rapi-doc::part(tag-pagination-title) {
+  font-size: var(--sl-text-base, 1rem);
+}
 /* The portal's background, text and heading colors, unless `rapidoc.theme` names a preset with its own */
 :where(.portal-api-main) rapi-doc:not([data-portal-preset]) {
   --background: var(--portal-bg);

@@ -95,6 +95,9 @@ The `before-try`, `after-try`, `request-aborted`, `try-dialog-open`, `try-dialog
 - `SchemaBaseElement.willUpdate` resets a falsy or `< 1` `schemaExpandLevel` to `99999`, and
   resets `schemaDescriptionExpanded` to `"false"` and either hide flag to `"true"` when the value
   is not `"true"` or `"false"`.
+- A click on a description opens its row when it has more to show, and a click on a field name opens
+  it when the name is cut; either closes an open row. Both are measured at click time;
+  nothing measures rows as they render [schema-base-element.ts:SchemaBaseElement.handleAllEvents].
 - `isFieldHidden(node)` hides read-only / write-only nodes per the hide flags, and `renderAST`
   skips a hidden node's whole subtree [schema-base-element.ts:SchemaBaseElement.isFieldHidden].
 - A node starts expanded iff `schemaLevel < schemaExpandLevel` and neither it nor, for an array,

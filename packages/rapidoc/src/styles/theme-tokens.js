@@ -605,10 +605,10 @@ export default css`
 
     /* HTTP Method Badges (Light Mode: High Contrast). White badge text, and the colors used as text on
        the tinted card surface, keep WCAG AA contrast (4.5:1). */
-    --method-get: #2563eb;
-    --method-post: #047857;
+    --method-get: #336dec;
+    --method-post: #048560;
     --method-put: #a16207;
-    --method-delete: #c81e1e;
+    --method-delete: #dc2626;
     --method-patch: #7c3aed;
     --method-head: #854d0e;
     --method-options: #0e7490;
@@ -622,7 +622,7 @@ export default css`
 
     /* Named colours (also used by x-badges: color: blue | green | ...) */
     --blue: #2768f4ff;
-    --green: #047857; /* as --method-post */
+    --green: #048560; /* as --method-post */
     --orange: #d97706;
     --red: #c81e1e;
     --purple: #7c3aed;
@@ -665,10 +665,10 @@ export default css`
       --input: color-mix(in srgb, var(--border) 75%, var(--foreground));
       --input-background: var(--background);
 
-      --method-get: #2563eb;
-      --method-post: #047857;
+      --method-get: #336dec;
+      --method-post: #048560;
       --method-put: #a16207;
-      --method-delete: #c81e1e;
+      --method-delete: #dc2626;
       --method-patch: #7c3aed;
       --method-head: #854d0e;
       --method-options: #0e7490;
@@ -680,7 +680,7 @@ export default css`
       --destructive: #c81e1e;
 
       --blue: #2768f4ff;
-      --green: #047857; /* as --method-post */
+      --green: #048560; /* as --method-post */
       --orange: #d97706;
       --red: #c81e1e;
       --purple: #7c3aed;

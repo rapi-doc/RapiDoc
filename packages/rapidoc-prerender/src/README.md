@@ -34,7 +34,8 @@ Public (`index.js`):
   `navBadgeDot` of `rapidoc/src/utils/common-utils.js`, as `<rapi-doc>` draws it.
 - `getNavFilterHtml(options?)` [navigation.js]: the filter box alone.
 - `getBundledCss(options?)` [index.js]: the element's CSS; `scope` is its only option.
-- Re-exports: `bindNavBar` (browser-side, `../../rapidoc/src/utils/bind-navbar.js`); `getNavCss`,
+- Re-exports: `bindNavBar` (browser-side, `../../rapidoc/src/utils/bind-navbar.js`);
+  `getNavStateScript` (`../../rapidoc/src/templates/navbar-template.js`); `getNavCss`,
   `getThemeTokensCss`, `getFlowCss` (`../../rapidoc/src/styles/css-bundle.js`); `toKebabCase`,
   `methodPathSlug`, `operationAnchorSource` (`../../rapidoc/src/utils/slugger.js`);
   `renderArazzoWorkflow` (`../../rapidoc/src/utils/arazzo/index.js`: one Arazzo workflow as an SVG

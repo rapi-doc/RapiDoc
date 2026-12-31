@@ -3,7 +3,7 @@ import PortalLayout from '../components/PortalLayout.astro';
 import PortalMobileNav from '../components/PortalMobileNav.astro';
 import PortalSidebarTabs from '../components/PortalSidebarTabs.astro';
 import Callout from '../components/Callout.astro';
-import { getNavCss, getThemeTokensCss } from '@rapidoc/prerender';
+import { getNavCss, getNavStateScript, getThemeTokensCss } from '@rapidoc/prerender';
 import { renderNavBarHtml, tagSlugOf } from '@rapidoc/prerender/internal';
 import portalConfig from 'virtual:rapidoc-portal/config';
 import { OAUTH_RECEIVER_PATH } from '../engine/sync-assets.js';
@@ -149,6 +149,8 @@ const tagTitles = Object.fromEntries(redirectTo ? [] : [
     <div class="portal-api-nav portal-sidebar nav-bar">
       <Fragment set:html={sidebarNavHtml} />
     </div>
+    {/* The list as the reader left it on another page of this API: closed tags, scroll position */}
+    <script is:inline set:html={getNavStateScript(withBase(version.path))}></script>
   </aside>
 
   <main class="portal-api-main">

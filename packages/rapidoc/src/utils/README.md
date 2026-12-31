@@ -89,6 +89,10 @@ UI helpers:
 - `sanitize.js`: `sanitizeHTML`.
 - `bind-navbar.js`: `bindNavBar` ties a static `getNavBarHtml` sidebar to `<rapi-doc>`. The active
   item follows `nav-active-change`'s `detail.elementId`, so a tag's section highlights the tag.
+  An active item that is out of view is brought into view inside `.nav-scroll` in one jump, never a
+  smooth scroll. In a pre-rendered page that is scrolled when the element takes it over
+  (`_hasKeptPlace`), it marks the item of the address while that section is on the screen, else of
+  the section at the top (`_keptPlaceId`), and scrolls nothing.
   It sets `_navBinding` on the element, through which `sectionHref` (rapidoc.ts) gives the element's own
   links the sidebar's addresses, and which writes the history when such a link goes to another page.
   A link whose section the spec has by name only (operations marked `x-partial`, written by the portal's

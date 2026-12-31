@@ -96,6 +96,8 @@ navigation:
 
 Every tab has a `label`, and can have an `icon` and a `badge`. Each tab must have exactly one of these keys; the build tells you when there are none or several.
 
+An API tab remembers where a reader was: when they come back from another tab, it opens the operation they last had open, with the sidebar as they left it. Clicking the tab of the API they are already in goes to its first page. This is kept until they close the browser tab.
+
 ## A logo per tab
 
 When the tabs are products with logos of their own, a tab can set the header's logo for its pages. `src` is an image in `public/`, or one per color scheme; `badge` replaces `site.logo.badge` there (`false` for none), for example with that product's version. The logo still links to `site.logo.href`.
