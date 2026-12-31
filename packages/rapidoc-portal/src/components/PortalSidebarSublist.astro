@@ -2,8 +2,8 @@
 /**
  * Starlight's SidebarSublist, drawn in the three levels of RapiDoc's sidebar (the API pages' sidebar
  * looks the same):
- * 1. A top-level group is a section label: small upper-case text, not a link. It stays open, except a
- *    group with `collapsed: true`, whose label gets an arrow.
+ * 1. A top-level group is a section label: small upper-case text, not a link, after its `icon` if it has
+ *    one. It stays open, except a group with `collapsed: true`, whose label gets an arrow.
  * 2. Its entries are rows with the entry's configured `icon` (set by route-middleware.js); a group here
  *    opens and closes with an arrow.
  * 3. Deeper entries are compact rows under a guide line, without icons; the current page is ticked on it.
@@ -25,7 +25,7 @@ const { sublist, depth = 0 } = Astro.props;
 
 const hasCurrent = (entries: any[]): boolean =>
   entries.some((entry) => (entry.type === 'link' ? entry.isCurrent : hasCurrent(entry.entries)));
-// Icons only on the second level (and on top-level links, which sit on it)
+// Icons on the first two levels, smaller in a section label; deeper rows have none
 const showIcon = (entry: any) => Boolean(entry.icon) && depth <= 1;
 ---
 
@@ -50,6 +50,7 @@ const showIcon = (entry: any) => Boolean(entry.icon) && depth <= 1;
       ) : depth === 0 && !entry.collapsed ? (
         <li class="portal-sidebar-section">
           <p class="portal-sidebar-label">
+            {showIcon(entry) && <Icon name={entry.icon} size={14} weight="regular" class="portal-sidebar-icon" />}
             <span class="portal-sidebar-text">{entry.label}</span>
             {entry.badge && <Badge variant={entry.badge.variant} class={entry.badge.class} text={entry.badge.text} />}
           </p>
@@ -59,7 +60,7 @@ const showIcon = (entry: any) => Boolean(entry.icon) && depth <= 1;
         <li class:list={{ 'portal-sidebar-section': depth === 0 }}>
           <details open={hasCurrent(entry.entries) || !entry.collapsed}>
             <summary class:list={[depth === 0 ? 'portal-sidebar-label' : 'portal-sidebar-row', { 'has-current': hasCurrent(entry.entries) }]}>
-              {depth > 0 && showIcon(entry) && <Icon name={entry.icon} size={16} weight="regular" class="portal-sidebar-icon" />}
+              {showIcon(entry) && <Icon name={entry.icon} size={depth === 0 ? 14 : 16} weight="regular" class="portal-sidebar-icon" />}
               <span class="portal-sidebar-text">{entry.label}</span>
               {entry.badge && <Badge variant={entry.badge.variant} class={entry.badge.class} text={entry.badge.text} />}
               <StarlightIcon name="right-caret" class="caret" size="1.125rem" />
@@ -158,6 +159,10 @@ const showIcon = (entry: any) => Boolean(entry.icon) && depth <= 1;
     .portal-sidebar-row[aria-current='page'] > .portal-sidebar-icon,
     .portal-sidebar-row.has-current > .portal-sidebar-icon {
       color: var(--portal-primary-text);
+    }
+    /* In a section label: the label's own color, in every state */
+    .portal-sidebar-label > .portal-sidebar-icon {
+      color: inherit;
     }
     summary.portal-sidebar-row.has-current {
       color: var(--portal-fg);
