@@ -101,7 +101,7 @@ real runs: the walker never reads `x-mock-server-status-code` or `statusCodes`.
   variant that reaches it, its forced steps kept. A variant with the same boxes and lines as an
   earlier one (status codes aside) is dropped. Captions use `describeAction` of `../arazzo/action-lines.js`, which also has `lineIndexOf` (which of a step's lines an action draws): that module imports nothing, so this folder never imports svg.js, which imports it.
 - `report` plays only what the run did: the steps of a called workflow (`step › sub`) are left
-  out, the calling step is one box; a run that passed ends at the outputs.
+  out, the calling step is one box; a run that went through to the last step ends at the outputs.
 - START and END are the animation's, not the diagram's: a `start` segment is added by
   `segmentsOf`, not by the walker, and END is drawn when the end move starts, in place of the dot: centred
   on the top edge of the box `endRest` gives. START needs the first box, which `svg.js` draws for an animation also when the workflow
