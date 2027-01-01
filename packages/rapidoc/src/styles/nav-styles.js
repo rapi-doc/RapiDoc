@@ -242,6 +242,7 @@ export default css`
     outline: 2px solid var(--sidebar-ring);
     outline-offset: -2px;
     box-shadow: none;
+    text-decoration: none;
   }
   ::slotted([slot='nav-logo']) {
     max-height: var(--sidebar-logo-max-height);
@@ -330,11 +331,6 @@ export default css`
       background 0.15s ease,
       color 0.15s ease;
   }
-  a.nav-bar-info:hover,
-  a.nav-bar-path:hover,
-  a.nav-bar-tag:hover {
-    text-decoration: none;
-  }
   .nav-bar-info:hover,
   .nav-bar-tag:hover,
   .nav-bar-path:hover,
@@ -342,6 +338,7 @@ export default css`
   .nav-bar-h2:hover {
     color: var(--sidebar-accent-foreground);
     background: var(--sidebar-accent);
+    text-decoration: none;
   }
   .nav-bar-info.active,
   .nav-bar-tag.active,
