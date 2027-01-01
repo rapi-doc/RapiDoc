@@ -1,5 +1,11 @@
 # @rapidoc/mock
 
+## 3.0.0
+
+### Patch Changes
+
+- f0f42be: Updated dependencies to their latest patch and minor releases: Astro 7.5.4, Hono 5.0.6, Ajv 8.21.0, marked 18.4.5, js-yaml 5.6.2, `@apidevtools/json-schema-ref-parser` 16.1.12 and `@clack/prompts` 1.9.1.
+
 ## 2.5.0
 
 No changes in this release.

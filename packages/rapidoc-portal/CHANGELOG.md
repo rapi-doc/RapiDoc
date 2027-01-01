@@ -1,5 +1,80 @@
 # @rapidoc/portal
 
+## 3.0.0
+
+### Major Changes
+
+- 5d8f14d: Markdoc pages end in `.mdoc`, no longer `.markdoc`: rename the files (page addresses stay the same; the build names any that are left). A file or folder of `docs/` whose name starts with `_` is not a page: use it for text that several pages share, with `{% partial file="../_partials/api-key.mdoc" /%}` in Markdoc or an import in MDX. Such files no longer turn up in the search as results that lead nowhere. See [Upgrading from 2.x to 3.0](https://portal.rapidocui.com/docs/getting-started/upgrading-to-3-0/).
+
+  Clearer attribute names, close to those of `<rapi-flow>` and `<rapi-doc-mini>`. In `{% workflow %}`: `arazzo-id` (was `document`), `workflow-id` (`id`), `show-info` (`showInfo`) and `show-view-picker` (`viewPicker`). In `{% api-operation %}`: `api-id` (`api`). A page with an old name stops the build, which gives the new one. New: `operation-id` in `{% api-operation %}`, in place of `path` and `method`.
+
+  `rapidoc build` stops on a broken link: one from a guide, a page of your own, the header or the footer to a page, file or heading the portal does not have. Set `docs.brokenLinks: warn` to build anyway. New `docs.lastUpdated: true` shows when each guide last changed, from the Git history.
+
+  Raw HTML works in `.mdoc` pages, as in Markdown; it was shown as typed. Put text such as `<id>` in backticks: a tag that is not closed stops the build.
+
+  Badges look the same in Markdoc, MDX and the sidebar: a soft tint of their color without a border, readable in both themes.
+
+  In guides, `{% icon %}` and the `icon` of `{% linkbutton %}` and `<LinkButton>` take Phosphor icon names, like the rest of the portal (they took Starlight's), and `{% linkcard %}` and `{% linkbutton %}` lead to the right page on a portal served under a path.
+
+  The highlighted entry of a file tree can be read again, and `<kbd>` in a guide looks like a key.
+
+  A `.md` page that names a portal component, such as `<Card>`, no longer shows an `import` line at the top.
+
+  A `<Button>` or `<OpenPlaygroundButton>` on a line of its own in an MDX guide no longer touches the text around it.
+
+  In a table of a guide, a short value such as `default` is no longer split over two lines on a narrow screen.
+
+  A table of a guide that scrolls sideways can be scrolled with the keyboard.
+
+  New: `{% fields %}` and `{% field %}` in Markdoc, and `<Fields>` and `<Field>` in MDX, show attributes, parameters or keys as a framed table, with their type, default and a list of values under a label of your own, such as `values="ALLOWED:paid,sent"`.
+
+  File trees look like code blocks: the same background, border and corners, with Phosphor icons like the rest of the portal, and quieter comments. They follow `--portal-code-bg`, `--portal-border` and `--portal-radius`.
+
+  Inline code is calmer: a lighter tint without a border, and no tint in tables and headings.
+
+### Minor Changes
+
+- 7a0282c: `rapidoc: { language: de }` shows the API reference pages, their sidebar and operations embedded in guides in another language (`ar`, `de`, `es`, `fr`, `ja`, `pt`, `ru`, `zh`), for the portal or for one API. The Portal's own texts stay in English. The filter box of the API sidebar now says "Filter..." instead of "Filter endpoints...".
+- bad2bcb: A top-level group of a documentation sidebar shows its `icon`, small and in the label's color. The config accepted the key there before but nothing was drawn, so a portal that has it set now shows the icon.
+
+### Patch Changes
+
+- b6256bd: GET, POST and DELETE are a little brighter in the light color scheme (`#336dec`, `#048560`, `#dc2626`), still 4.5:1 or more on white.
+- f0f42be: Updated dependencies to their latest patch and minor releases: Astro 7.5.4, Hono 5.0.6, Ajv 8.21.0, marked 18.4.5, js-yaml 5.6.2, `@apidevtools/json-schema-ref-parser` 16.1.12 and `@clack/prompts` 1.9.1.
+- 9da0406: The items of a header menu and, in the search window, the selected result and the filter under the pointer are highlighted in the light theme too. Their background is now the theme's `--portal-hover-bg`, in both themes.
+- 1155abb: The colors of the methods are easier to read and to tell apart. In dark color schemes, `GET`, `DELETE`, `QUERY` and `TRACE` are lighter. In light ones, `DELETE` is a brighter red, `PUT` is ochre, no longer close to that red, and `HEAD` is a darker brown. In RapiDoc Portal's search, the method badges have light colors in light mode.
+- cc9a99e: With `render-style="tag"`, the previous and next links at the end of a page are one bar: a quiet "Previous" button and the next page as a card, the same bar RapiDoc Portal draws under its guides. The card's title has a new part, `tag-pagination-title`. In a portal, the bar on API pages has the guides' corners and text sizes.
+- 9da0406: The search box in the header shows `/` as its shortcut, where it showed `⌘K`, which is not a key on Windows or Linux. `⌘K` and `Ctrl+K` still work. Typing `/` in a field of the API reference no longer opens the search.
+- 9da0406: The underline of the selected header tab shows at its full 2px; half of it was cut off.
+- 871bb40: A sidebar bound with `bindNavBar` jumps to the current item when it is out of view, where it used to glide there, and marks the operation a pre-rendered page opens at, where the tag stayed marked. `@rapidoc/prerender` has a new function, `getNavStateScript(key)`: an inline script for sites with a page per tag that gives the sidebar back as the reader left it on the page before, with tags open or closed as they were and the list where it was, for each API. A portal's API sidebar uses it, so the item you click does not move when the click loads another tag's page, and an API's tab goes back to the operation you last had open there (the tab of the API you are in goes to its first page).
+- Updated dependencies [4db4ad0]
+- Updated dependencies [facd0b0]
+- Updated dependencies [3db89c0]
+- Updated dependencies [b6256bd]
+- Updated dependencies [b6f3a37]
+- Updated dependencies [9af86fe]
+- Updated dependencies [f0f42be]
+- Updated dependencies [7df0443]
+- Updated dependencies [0817ea7]
+- Updated dependencies [5937ec2]
+- Updated dependencies [7a0282c]
+- Updated dependencies [57783e9]
+- Updated dependencies [1155abb]
+- Updated dependencies [2e23bd1]
+- Updated dependencies [cc9a99e]
+- Updated dependencies [89c743f]
+- Updated dependencies [35f23de]
+- Updated dependencies [35f23de]
+- Updated dependencies [63cd610]
+- Updated dependencies [871bb40]
+- Updated dependencies [8019bcb]
+- Updated dependencies [85845e0]
+- Updated dependencies [42be9b8]
+- Updated dependencies [de1d80c]
+  - rapidoc@16.3.0
+  - @rapidoc/prerender@3.0.0
+  - @rapidoc/mcp@3.0.0
+
 ## 2.5.0
 
 ### Patch Changes

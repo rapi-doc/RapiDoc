@@ -1,5 +1,13 @@
 # rapipdf
 
+## 4.0.2
+
+### Patch Changes
+
+- f0f42be: Updated dependencies to their latest patch and minor releases: Astro 7.5.4, Hono 5.0.6, Ajv 8.21.0, marked 18.4.5, js-yaml 5.6.2, `@apidevtools/json-schema-ref-parser` 16.1.12 and `@clack/prompts` 1.9.1.
+- 7a0282c: RapiDoc in other languages: `language="de"` on `<rapi-doc>` and `<rapi-doc-mini>` shows RapiDoc's own texts in German. Also Arabic (`ar`, laid out from right to left), Spanish (`es`), French (`fr`), Japanese (`ja`), Portuguese (`pt`), Russian (`ru`) and Chinese (`zh`); the default is English. `labels='{"overview": "Start"}'` replaces single texts; `lang/en.json` has them all, to translate into a language of your own. The languages are files of their own (`lang/de.js`, next to `rapidoc-min.js`), loaded only when used: if you host `rapidoc-min.js` yourself, copy the `lang` folder too. `@rapidoc/prerender` takes the same two options and writes the HTML in that language. RapiPdf only changes inside.
+- 2e23bd1: YAML specs are read with js-yaml, also by the spec parser inside the bundles. `rapidoc-min.js` is about 16 KB smaller (gzip) and reads a large YAML spec several times faster; `@rapidoc/prerender` no longer depends on `yaml`. Specs read to the same data. The message for a spec with invalid YAML is js-yaml's, with the line and column and the lines around the mistake.
+
 ## 4.0.1
 
 ### Patch Changes

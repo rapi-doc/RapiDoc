@@ -1,5 +1,17 @@
 # @rapidoc/mcp
 
+## 3.0.0
+
+### Minor Changes
+
+- 5937ec2: `<rapi-flow animate>` now marks where a workflow starts and ends, and its controls are on the diagram. The first box shows START: press it to play the animation from the start, and it fills with green from the left as the path sets off; the buttons beside it, in the same pill, change the speed and, once it plays, pause and resume it. The dot sets off from that box, down its line into the first step. Where a path stops, the dot becomes END, green or red, on the top edge of the box it stopped at, held for two seconds before a loop restarts; a path cut short by a goto back shows an orange END, and one that leaves for another workflow shows GOTO. A workflow with no inputs gets a first box, titled "No inputs", while `animate` is on. The play, replay and speed buttons above the diagram are gone, and with them the CSS part `animation-replay`; `animation-play` and `animation-speed` are now segments of that pill, and `animation-pause` is new. The row above the diagram is gone: **Simulated** and the path's caption are plain text left of the first box (a workflow with one path has **Simulated** alone, under that box), and the view picker of `show-view-picker="true"` is three icons beside the diagram's top right corner, with or without `animate`. The CSS parts of that text are renamed, as one family: `animation` is now `animation-label` (all of it), `animation-label` is `animation-label-title` (**Simulated**), `animation-count` is `animation-label-count` and `animation-caption` is `animation-label-descr`; a rule that hid `animation-label` now hides all of it. "No recorded run to play" has a part of its own, `animation-empty`, so hiding the label leaves it in place. The animated SVG of `renderArazzoWorkflow` shows START and END too. In every diagram, an input takes one line of the first box: an enum's allowed values are in the row's tooltip, no longer on a line of their own, so a long list does not widen the boxes.
+
+  Fixes in `<rapi-flow>`: an END pill inside a step box keeps its own color and border while the step runs and after a run; a custom `animate-speed` such as `1.25` fits its button; the end of a path ("Loops back to…") stays in the caption's tooltip after the animation ends; with reduced motion, START no longer sweeps and a running step's border no longer moves.
+
+### Patch Changes
+
+- f0f42be: Updated dependencies to their latest patch and minor releases: Astro 7.5.4, Hono 5.0.6, Ajv 8.21.0, marked 18.4.5, js-yaml 5.6.2, `@apidevtools/json-schema-ref-parser` 16.1.12 and `@clack/prompts` 1.9.1.
+
 ## 2.5.0
 
 No changes in this release.

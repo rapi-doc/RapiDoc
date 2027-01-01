@@ -1,6 +1,6 @@
 {
   "name": "rapipdf",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "description": "RapiPdf - Generate PDF from an OpenAPI spec",
   "keywords": [
     "api",
