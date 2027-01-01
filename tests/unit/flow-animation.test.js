@@ -914,11 +914,15 @@ describe("flow animation: what the element and the animated SVG share", () => {
     assert.deepEqual(chips, ["a ✓ 200", "b ↻ 503", "a ✓ 200 ×2", "b ✓ 200 ×2"]);
   });
 
-  it("rests the dot on the outputs after a pass, else on the last step that ran", () => {
+  it("rests the dot on the outputs when the path reached them, else on the last step that ran", () => {
     const steps = [{ kind: "step", stepId: "a" }, { kind: "line" }, { kind: "step", stepId: "b" }];
     const rest = (end, hasOutputs) => endRest(end, [...steps, end], hasOutputs);
-    assert.deepEqual(rest({ kind: "end", outcome: "passed" }), { box: "outputs" });
-    assert.deepEqual(rest({ kind: "end", outcome: "passed" }, false), { box: "b" });
+    const through = { kind: "end", outcome: "passed" };
+    const toOutputs = [...steps, { kind: "line", to: "outputs" }, through];
+    assert.deepEqual(endRest(through, toOutputs), { box: "outputs" });
+    assert.deepEqual(endRest(through, toOutputs, false), { box: "b" });
+    // An end action, or a goto into another workflow: a pass that stops at its step
+    assert.deepEqual(rest({ kind: "end", outcome: "passed" }), { box: "b" });
     assert.deepEqual(rest({ kind: "end", outcome: "failed" }), { box: "b" });
     assert.deepEqual(rest({ kind: "end", outcome: "loop" }), { box: "b" });
     // A goto back: on the step it went back to, where the dot has just arrived

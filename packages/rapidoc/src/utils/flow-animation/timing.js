@@ -33,17 +33,18 @@ export function segmentMs(seg, lineLength = 0) {
 
 /**
  * Where the dot rests while an end segment plays (in `<rapi-flow>` and the animated SVG it
- * becomes END or GOTO there): on the step a loop went back to; on the outputs when the path
- * passed and the diagram has them; else on the last step that ran.
+ * becomes END or GOTO there): on the step a loop went back to; on the outputs when the path went
+ * through to them and the diagram has them; else on the last step that ran, also when it ended
+ * the workflow early with a pass.
  * @returns {{ box: string }} `box` is a step id or "outputs" ("" when no step ran)
  */
 export function endRest(seg, segments, hasOutputs = true) {
   // A goto back to a step it has run in this state: the dot has just travelled there
   if (seg.loopsBackTo) return { box: seg.loopsBackTo };
-  if (seg.outcome === "passed" && hasOutputs) return { box: "outputs" };
+  const at = segments.indexOf(seg);
+  if (segments[at - 1]?.to === "outputs" && hasOutputs) return { box: "outputs" };
   let box = "";
-  for (let i = segments.indexOf(seg); i >= 0 && !box; i--)
-    if (segments[i].kind === "step") box = segments[i].stepId;
+  for (let i = at; i >= 0 && !box; i--) if (segments[i].kind === "step") box = segments[i].stepId;
   return { box };
 }
 

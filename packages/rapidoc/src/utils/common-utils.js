@@ -268,7 +268,8 @@ const NAV_ICON_PATHS = {
     '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   servers:
     '<rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/>',
-  auth: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/>',
+  // Phosphor's key
+  auth: '<path d="M8.73 11.52a6.75 6.75 0 1 1 3.75 3.75L11.25 16.5H9v2.25H6.75V21h-3a.75.75 0 0 1-.75-.75v-2.69a.75.75 0 0 1 .22-.53z"/><circle cx="16.88" cy="7.13" r="1.13" fill="currentColor" stroke="none"/>',
 };
 
 /**
