@@ -8,7 +8,7 @@ interface Props {
 const { portalConfig = {} } = Astro.props;
 ---
 
-<!-- Full-Text Search Modal (⌘K / Ctrl+K) -->
+<!-- Full-Text Search Modal (/, ⌘K or Ctrl+K) -->
 <div id="portal-search-modal" data-portal-region="search" data-base={import.meta.env.BASE_URL} class="portal-search-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Search Documentation">
   <div class="portal-search-modal-dialog">
     <div class="portal-search-modal-header">
@@ -129,10 +129,13 @@ const { portalConfig = {} } = Astro.props;
       selectedIndex = 0;
     }
 
-    // Keyboard trigger: ⌘K or Ctrl+K or / (when not typing in an input)
+    // Keyboard trigger: ⌘K or Ctrl+K or / (when not typing in a field)
     document.addEventListener('keydown', (e) => {
       const isCmdK = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k';
-      const isSlash = e.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+      // The field itself, also in the API reference: its shadow root makes activeElement the whole component
+      const target = e.composedPath()[0];
+      const isTyping = target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+      const isSlash = e.key === '/' && !e.metaKey && !e.ctrlKey && !isTyping;
 
       if (isCmdK || isSlash) {
         e.preventDefault();
@@ -464,7 +467,7 @@ const { portalConfig = {} } = Astro.props;
 
   .portal-search-filter-btn:hover {
     color: var(--portal-fg, #cccccc);
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--portal-hover-bg);
   }
 
   .portal-search-filter-btn.active {
@@ -498,7 +501,7 @@ const { portalConfig = {} } = Astro.props;
 
   .portal-search-result-item:hover,
   .portal-search-result-item.selected {
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--portal-hover-bg);
     border-left-color: var(--portal-primary, #f6a821);
   }
 

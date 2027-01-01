@@ -104,10 +104,10 @@ const logo = currentTab?.logo
 
     {
       config.search ? (
-        <button type="button" class="portal-search-trigger" id="portal-search-btn" aria-label="Search ⌘K" aria-keyshortcuts="Meta+K Control+K /">
+        <button type="button" class="portal-search-trigger" id="portal-search-btn" aria-label="Search /" aria-keyshortcuts="/ Meta+K Control+K">
           <Icon name="magnifying-glass" size={16} class="portal-search-icon" />
           <span class="portal-search-text">Search</span>
-          <kbd class="portal-search-kbd">⌘K</kbd>
+          <kbd class="portal-search-kbd">/</kbd>
         </button>
       ) : (
         <span class="portal-search-spacer" />
@@ -510,7 +510,7 @@ const logo = currentTab?.logo
     transition: background-color 0.15s ease;
   }
   .portal-megamenu-hero-card:hover {
-    background-color: rgba(255, 255, 255, 0.04);
+    background-color: var(--portal-hover-bg);
   }
 
   .portal-features-grid {
@@ -534,7 +534,7 @@ const logo = currentTab?.logo
   }
   .portal-feature-item:hover {
     color: var(--ph-fg);
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: var(--portal-hover-bg);
   }
   .portal-feature-icon {
     color: var(--ph-muted);
@@ -719,7 +719,7 @@ const logo = currentTab?.logo
     border: 1px solid transparent;
   }
   .portal-megamenu-card:hover {
-    background-color: rgba(255, 255, 255, 0.04);
+    background-color: var(--portal-hover-bg);
   }
 
   /* A plain duotone icon (24px, no box): grey, the accent on hover. */
@@ -805,6 +805,19 @@ const logo = currentTab?.logo
     flex: 1;
     text-align: start;
   }
+  .portal-search-kbd {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 1.375rem;
+    height: 1.375rem;
+    color: var(--ph-fg);
+    border: 1px solid var(--ph-border);
+    border-radius: 4px;
+    font-size: 0.75rem;
+    line-height: 1;
+    font-family: inherit;
+  }
   @media (width < 50rem) {
     .portal-search-trigger {
       flex: none;
@@ -817,14 +830,6 @@ const logo = currentTab?.logo
     .portal-search-kbd {
       display: none;
     }
-  }
-  .portal-search-kbd {
-    color: var(--ph-fg);
-    background: rgba(255, 255, 255, 0.08);
-    padding: 0.15rem 0.4rem;
-    border-radius: 4px;
-    font-size: 0.75rem;
-    font-family: inherit;
   }
 
   /* Theme switcher: light and dark options side by side, the current one highlighted */
@@ -963,7 +968,8 @@ const logo = currentTab?.logo
   .portal-tab[aria-current='page']::after {
     content: '';
     position: absolute;
-    inset: auto 0 -1px;
+    /* Inside the row: it scrolls sideways, so it cuts off anything below its edge */
+    inset: auto 0 0;
     height: 2px;
     border-radius: 2px;
     background-color: var(--ph-primary);
@@ -1049,7 +1055,7 @@ const logo = currentTab?.logo
       });
     }
 
-    // 3. Search Trigger (⌘K)
+    // 3. Search Trigger (/ or ⌘K)
     const searchBtn = document.getElementById('portal-search-btn');
     if (searchBtn) {
       searchBtn.addEventListener('click', () => {

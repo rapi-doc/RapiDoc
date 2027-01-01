@@ -740,6 +740,24 @@ describe(
           );
         });
 
+      it("/ opens the search, but not while typing in a field of <rapi-doc>", async () => {
+        const page = await openPage("/apis/petstore/pet/", VIEWPORTS[0]);
+        try {
+          const field = page.locator("rapi-doc").locator("textarea:visible").first();
+          const searchShown = () => page.locator("#portal-search-modal").isVisible();
+          await field.fill("");
+          await field.press("/");
+          assert.equal(await field.inputValue(), "/", "the field gets the character");
+          assert.equal(await searchShown(), false);
+
+          await field.evaluate((el) => el.blur());
+          await page.keyboard.press("/");
+          assert.equal(await searchShown(), true);
+        } finally {
+          await page.close();
+        }
+      });
+
       it("mega-menu: Tab passes the trigger without opening it; arrows, Enter and Escape work", async () => {
         const page = await openPage("/docs/getting-started/", VIEWPORTS[0]);
         try {
