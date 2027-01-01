@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0
+
+0.6.0 ships rapidoc 16.3.0 in place of 16.0.0. The options of `setup_rapidoc` and `rapidoc_urls` are unchanged. No attribute is removed, so nothing needs to change.
+
+New since 16.0.0:
+
+- RapiDoc in other languages: `options={"language": "de"}` shows its own texts in German. Also Arabic (`ar`), Spanish (`es`), French (`fr`), Japanese (`ja`), Portuguese (`pt`), Russian (`ru`) and Chinese (`zh`). The app serves the language's file. `options={"labels": {"overview": "Start"}}` replaces single texts.
+- `show-tag-list` and `show-tag-operations` take `list`, `count`, `chips` and `false` (`options={"show-tag-list": "chips"}`); `show-tag-list` also takes `auto`.
+- Parameter lists and `schema-style="table"` have a new look, and long code samples and response examples are cut with "Show more" under them.
+
+Fixes worth knowing: the `example` of a request or response body is shown as it is in the document, where a JSON object was replaced by generated values; `fill-request-fields-with-example="false"` leaves every field of a form body empty; and with `render-style="focused"`, text typed in a request body no longer stays when the reader goes to another operation. The [changelog of rapidoc](https://github.com/rapi-doc/RapiDoc/blob/master/packages/rapidoc/CHANGELOG.md) has the rest.
+
 ## 0.5.0
 
 0.5.0 ships rapidoc 16.0.0 in place of 15.2.1. The options of `setup_rapidoc` and `rapidoc_urls` are unchanged. rapidoc 16 removed some attributes, so check what you pass to `<rapi-doc>`: `sort-tags`, `sort-endpoints-by` and `sort-schemas` are gone, and tags, operations and schemas have the order of the OpenAPI document. To put some first, use `filter-operations` (`options={"filter-operations": "tag:orders /**"}`). `show-badges-in-nav-bar` is gone too: hide the dots with the CSS `rapi-doc::part(nav-badge-dot) { display: none; }`. In the document, write `x-taggroups` as `x-tagGroups`, and `x-tagExpanded` or `x-expanded` as `x-tag-expanded`. The [v15 to v16 migration guide](https://rapidocui.com/docs/rapidoc/migration/v15-to-v16/) has the details.

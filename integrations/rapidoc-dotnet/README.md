@@ -52,7 +52,7 @@ app.MapRapiDoc("/reference", options =>
 
 These are the options of every RapiDoc integration, in .NET naming. An empty string counts as an option that is not set.
 
-The app serves the pack of a `language` in the options (`options.Attributes["language"] = "de"`), so the page is in [German or another language](https://rapidocui.com/docs/rapidoc/customizing/language/); this needs a package that ships rapidoc 16.3 or later.
+The app serves the pack of a `language` in the options (`options.Attributes["language"] = "de"`), so the page is in [German or another language](https://rapidocui.com/docs/rapidoc/customizing/language/); since 0.5.0.
 
 ## Notes
 
@@ -64,6 +64,18 @@ The app serves the pack of a `language` in the options (`options.Attributes["lan
 - The package ships one RapiDoc release (the version in `RAPIDOC_VERSION`); `rapidoc-min.js.LICENSE.txt`, served next to the bundle, lists the libraries inside it.
 
 .NET 8 or later. MIT.
+
+## Upgrading to 0.5.0
+
+0.5.0 ships rapidoc 16.3.0 in place of 16.0.0. The options of `MapRapiDoc` are unchanged. No attribute is removed, so nothing needs to change.
+
+New since 16.0.0:
+
+- RapiDoc in other languages: `options.Attributes["language"] = "de"` shows its own texts in German. Also Arabic (`ar`), Spanish (`es`), French (`fr`), Japanese (`ja`), Portuguese (`pt`), Russian (`ru`) and Chinese (`zh`). The app serves the language's file. The `labels` attribute (`options.Attributes["labels"] = "{\"overview\": \"Start\"}"`) replaces single texts.
+- `show-tag-list` and `show-tag-operations` take `list`, `count`, `chips` and `false` (`options.Attributes["show-tag-list"] = "chips"`); `show-tag-list` also takes `auto`.
+- Parameter lists and `schema-style="table"` have a new look, and long code samples and response examples are cut with "Show more" under them.
+
+Fixes worth knowing: the `example` of a request or response body is shown as it is in the document, where a JSON object was replaced by generated values; `fill-request-fields-with-example="false"` leaves every field of a form body empty; and with `render-style="focused"`, text typed in a request body no longer stays when the reader goes to another operation. The [changelog of rapidoc](https://github.com/rapi-doc/RapiDoc/blob/master/packages/rapidoc/CHANGELOG.md) has the rest.
 
 ## Upgrading to 0.4.0
 

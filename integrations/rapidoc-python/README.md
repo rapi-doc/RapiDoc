@@ -66,7 +66,7 @@ setup_rapidoc(
 
 These are the options of every RapiDoc integration, in Python naming. An empty string counts as an option that is not set.
 
-The app serves the pack of a `language` in the options (`options={"language": "de"}`), so the page is in [German or another language](https://rapidocui.com/docs/rapidoc/customizing/language/); this needs a package that ships rapidoc 16.3 or later.
+The app serves the pack of a `language` in the options (`options={"language": "de"}`), so the page is in [German or another language](https://rapidocui.com/docs/rapidoc/customizing/language/); since 0.6.0.
 
 To keep ReDoc out as well, create the app with `FastAPI(redoc_url=None)`.
 

@@ -6,7 +6,7 @@ Serves a [RapiDoc](https://rapidocui.com) API reference from a Spring Boot app: 
 <dependency>
   <groupId>com.rapidocui</groupId>
   <artifactId>rapidoc-spring-boot-starter</artifactId>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
 </dependency>
 ```
 
@@ -44,7 +44,7 @@ rapidoc:
 
 These are the options of every RapiDoc integration, in Spring's naming. An empty string counts as a property that is not set.
 
-The starter serves the pack of a `language` in the options (`rapidoc.attributes.language=de`), so the page is in [German or another language](https://rapidocui.com/docs/rapidoc/customizing/language/); this needs a package that ships rapidoc 16.3 or later.
+The starter serves the pack of a `language` in the options (`rapidoc.attributes.language=de`), so the page is in [German or another language](https://rapidocui.com/docs/rapidoc/customizing/language/); since 0.3.0.
 
 Write attribute names in kebab-case in properties and YAML: Spring Boot lowercases map keys, so `renderStyle` would arrive as `renderstyle`. In code, camelCase works too.
 
@@ -83,6 +83,18 @@ With both `spec` and `spec-url`, the spec is shown and `spec-url` is the downloa
 ## Other Java frameworks
 
 `com.rapidocui:rapidoc`, which the starter depends on, has no dependencies: `RapiDocContract` is the [RapiDoc integration contract](https://github.com/rapi-doc/RapiDoc/tree/master/packages/rapidoc-embed/conformance) in Java and `RapiDocResponder` turns a request into status, headers and body, so an integration for another framework (Quarkus, Micronaut, Javalin) is a small adapter.
+
+## Upgrading to 0.3.0
+
+0.3.0 ships rapidoc 16.3.0 in place of 16.0.0. The starter's own properties are unchanged. No attribute is removed, so nothing needs to change.
+
+New since 16.0.0:
+
+- RapiDoc in other languages: `rapidoc.attributes.language=de` shows its own texts in German. Also Arabic (`ar`), Spanish (`es`), French (`fr`), Japanese (`ja`), Portuguese (`pt`), Russian (`ru`) and Chinese (`zh`). The app serves the language's file. `rapidoc.attributes.labels={"overview": "Start"}` replaces single texts.
+- `show-tag-list` and `show-tag-operations` take `list`, `count`, `chips` and `false` (`rapidoc.attributes.show-tag-list=chips`); `show-tag-list` also takes `auto`.
+- Parameter lists and `schema-style="table"` have a new look, and long code samples and response examples are cut with "Show more" under them.
+
+Fixes worth knowing: the `example` of a request or response body is shown as it is in the document, where a JSON object was replaced by generated values; `fill-request-fields-with-example="false"` leaves every field of a form body empty; and with `render-style="focused"`, text typed in a request body no longer stays when the reader goes to another operation. The [changelog of rapidoc](https://github.com/rapi-doc/RapiDoc/blob/master/packages/rapidoc/CHANGELOG.md) has the rest.
 
 ## Upgrading to 0.2.0
 
