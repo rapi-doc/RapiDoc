@@ -1,5 +1,48 @@
 # @rapidoc/cli
 
+## 3.0.0
+
+### Patch Changes
+
+- f0f42be: Updated dependencies to their latest patch and minor releases: Astro 7.5.4, Hono 5.0.6, Ajv 8.21.0, marked 18.4.5, js-yaml 5.6.2, `@apidevtools/json-schema-ref-parser` 16.1.12 and `@clack/prompts` 1.9.1.
+- Updated dependencies [4db4ad0]
+- Updated dependencies [facd0b0]
+- Updated dependencies [3db89c0]
+- Updated dependencies [b6256bd]
+- Updated dependencies [b6f3a37]
+- Updated dependencies [9af86fe]
+- Updated dependencies [f0f42be]
+- Updated dependencies [7df0443]
+- Updated dependencies [0817ea7]
+- Updated dependencies [5937ec2]
+- Updated dependencies [9da0406]
+- Updated dependencies [7a0282c]
+- Updated dependencies [7a0282c]
+- Updated dependencies [57783e9]
+- Updated dependencies [1155abb]
+- Updated dependencies [2e23bd1]
+- Updated dependencies [cc9a99e]
+- Updated dependencies [5d8f14d]
+- Updated dependencies [89c743f]
+- Updated dependencies [35f23de]
+- Updated dependencies [35f23de]
+- Updated dependencies [9da0406]
+- Updated dependencies [9da0406]
+- Updated dependencies [bad2bcb]
+- Updated dependencies [63cd610]
+- Updated dependencies [871bb40]
+- Updated dependencies [8019bcb]
+- Updated dependencies [85845e0]
+- Updated dependencies [42be9b8]
+- Updated dependencies [de1d80c]
+  - rapidoc@16.3.0
+  - @rapidoc/portal@3.0.0
+  - rapipdf@4.0.2
+  - @rapidoc/server@3.0.0
+  - @rapidoc/mock@3.0.0
+  - @rapidoc/mcp@3.0.0
+  - create-rapidoc@3.0.0
+
 ## 2.5.0
 
 ### Patch Changes

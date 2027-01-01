@@ -1,5 +1,41 @@
 # @rapidoc/embed
 
+## 1.2.0
+
+### Minor Changes
+
+- 7a0282c: A `language` in `options` works with the bundle served by your app: `options: { language: "de" }` serves that language's texts (`lang/de.js`) next to `rapidoc-min.js`.
+
+### Patch Changes
+
+- b6256bd: GET, POST and DELETE are a little brighter in the light color scheme (`#336dec`, `#048560`, `#dc2626`), still 4.5:1 or more on white.
+- 1155abb: The colors of the methods are easier to read and to tell apart. In dark color schemes, `GET`, `DELETE`, `QUERY` and `TRACE` are lighter. In light ones, `DELETE` is a brighter red, `PUT` is ochre, no longer close to that red, and `HEAD` is a darker brown. In RapiDoc Portal's search, the method badges have light colors in light mode.
+- Updated dependencies [4db4ad0]
+- Updated dependencies [facd0b0]
+- Updated dependencies [3db89c0]
+- Updated dependencies [b6256bd]
+- Updated dependencies [b6f3a37]
+- Updated dependencies [9af86fe]
+- Updated dependencies [f0f42be]
+- Updated dependencies [7df0443]
+- Updated dependencies [0817ea7]
+- Updated dependencies [5937ec2]
+- Updated dependencies [7a0282c]
+- Updated dependencies [57783e9]
+- Updated dependencies [1155abb]
+- Updated dependencies [2e23bd1]
+- Updated dependencies [cc9a99e]
+- Updated dependencies [89c743f]
+- Updated dependencies [35f23de]
+- Updated dependencies [35f23de]
+- Updated dependencies [63cd610]
+- Updated dependencies [871bb40]
+- Updated dependencies [8019bcb]
+- Updated dependencies [85845e0]
+- Updated dependencies [42be9b8]
+- Updated dependencies [de1d80c]
+  - rapidoc@16.3.0
+
 ## 1.1.0
 
 ### Minor Changes

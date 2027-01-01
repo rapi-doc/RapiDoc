@@ -1,5 +1,18 @@
 # @rapidoc/express
 
+## 1.2.0
+
+### Minor Changes
+
+- 7a0282c: A `language` in `options` works with the bundle served by your app: `options: { language: "de" }` serves that language's texts (`lang/de.js`) next to `rapidoc-min.js`.
+
+### Patch Changes
+
+- Updated dependencies [b6256bd]
+- Updated dependencies [7a0282c]
+- Updated dependencies [1155abb]
+  - @rapidoc/embed@1.2.0
+
 ## 1.1.0
 
 ### Minor Changes
