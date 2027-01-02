@@ -262,6 +262,10 @@ export default css`
   .expanded-endpoint-body {
     position: relative;
     padding: 6px 0px;
+    /* A schema table in the Components section has no request panel around it.
+       Without a width it can shrink to, the description column is squeezed out
+       while the same table inside an operation keeps it (#1076). */
+    min-width: 0;
   }
   .expanded-endpoint-body .tag-description {
     background: var(--code-bg);
